@@ -6,6 +6,15 @@ considered done. This is the shared handoff record between Cowork, Claude Code a
 Format:
 
 ```
+## [2026-12-06 01:10] Pack: "nothing is stored" made true now that applications are saved on the device
+
+**Goal:** saved applications (entry below) keep the accepted CV and the job ad in the person's browser. Two sentences on JD Match still said nothing is stored, which was true of our servers only.
+**Files:**
+- edited: `lib/tailor/disclosure.ts` (+ test), `scripts/pack-smoke.mjs` - the sentence above "Tailor my CV" ends "...are not sent, and we keep none of it."
+- edited: `components/jdmatch/JdMatchPanel.tsx` - the intro ends "only the job text is sent, and we never keep it."
+**Notes / risks / follow-up:** the privacy policy on www is unchanged and still true: it says what is sent and that we do not log or store it. Reviewed and run by the main session: tsc, lint 11/11, 961 unit tests; on a local production build with both flags on and the real AI service, accepting a pack saved an application (no photo in the stored record), the list showed before a match on the next visit, the price question replaced the offer on the second visit with no request made before an answer, and "10 packs" stored `ten` and brought the offer back. The price flag stays off in Vercel until the owner approves the two prices.
+**Suggested commit:** fix(jd-match): say "we keep none of it" now that a pack is saved on the device
+
 ## [2026-12-06 00:40] Saved applications in the pack, and a price question behind a new flag that is off
 
 **Goal:** two things the pack was missing. (1) A person applies to several jobs and needs to find the exact CV they sent to each: every accepted pack is now saved on the device and listed on `/jd-match`. Part of the pack, so it shows whenever `NEXT_PUBLIC_APPLICATION_PACK=1`. (2) A price screen as an interest test, behind a NEW flag `NEXT_PUBLIC_PACK_PRICE_TEST`, off by default: nothing is sold and nothing is blocked. With either condition off the page is what it was. Branch `pro-tailor-engine`; nothing pushed, merged or released.

@@ -84,7 +84,7 @@ describe("the on-page disclosure lists every field that is sent", () => {
   });
 
   test("what the sentence says is not sent is not in the request", () => {
-    assert.match(TAILOR_DISCLOSURE, /Your name, contact details and photo are not sent, and nothing is stored\./);
+    assert.match(TAILOR_DISCLOSURE, /Your name, contact details and photo are not sent, and we keep none of it\./);
     const wire = JSON.stringify(request);
     for (const secret of [
       "Zzfirstname",

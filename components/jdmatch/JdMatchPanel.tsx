@@ -896,7 +896,7 @@ export const JdMatchPanel = () => {
                   When the AI rewords a bullet to fit the job it won&apos;t invent
                   experience — if your wording can&apos;t honestly back the keyword,
                   it declines. Your CV stays in your browser; only the job text is
-                  sent, and it&apos;s never stored.
+                  sent, and we never keep it.
                   {/* With the pack on, that sentence has one exception, and it
                       is said here, where the promise is made, as well as above
                       the button that makes it. */}

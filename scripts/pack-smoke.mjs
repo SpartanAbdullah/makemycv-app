@@ -369,7 +369,7 @@ async function flow(browser, width) {
     const disclosure = ((await pack.locator("[data-pack-disclosure]").textContent()) ?? "").replace(/\s+/g, " ").trim();
     check(
       disclosure ===
-        "This sends your headline, summary, job history, skills, certifications, visa status and availability, plus the job ad, to our AI service. Your name, contact details and photo are not sent, and nothing is stored.",
+        "This sends your headline, summary, job history, skills, certifications, visa status and availability, plus the job ad, to our AI service. Your name, contact details and photo are not sent, and we keep none of it.",
       `${tag} the disclosure says what is sent`,
       disclosure,
     );
