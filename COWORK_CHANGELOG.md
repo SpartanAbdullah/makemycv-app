@@ -6,6 +6,21 @@ considered done. This is the shared handoff record between Cowork, Claude Code a
 Format:
 
 ```
+## [2026-12-05 17:30] JD Match: a labelled interest question for a Job Hunt Pass, behind a flag
+
+**Goal:** the 5 Dec GA4 read showed about 1% of people who see the paid review offer click it, so the merged monetisation plan (`docs/monetisation-plan-2026-11/MERGED_PLAN_2026-12-05.md` in the parent folder) builds no checkout and asks first. The owner said "Yes, build it" to the interest question. It asks whether people would use a saved CV version per job, and whether they would pay AED 29 for it. Nothing is sold, built or collected.
+**Files:**
+- created: `components/jdmatch/PassInterestPrompt.tsx` - two questions under the JD Match results, after every free action. First: "An idea, not on sale and not built yet... Would you use that?" (Yes, I'd use it / Not for me). Only after Yes: "If we build it, it would be a one-time AED 29 for 30 days... Would you pay that?" (Yes, I'd pay that / No). Then a thank-you that says nothing is on sale. No link, no form, no email, no CV data. Renders nothing unless `NEXT_PUBLIC_PASS_INTEREST=1`.
+- created: `lib/passInterest.ts` (+ test, 7 cases), `lib/config/passInterest.ts` - the stage order and the per-browser record `mmcv_pass_interest` (versioned, discarded on mismatch). A browser that answered is not asked again. The test also fails if the component stops saying "not on sale" or gains a link, input, form or fetch.
+- edited: `components/jdmatch/JdMatchPanel.tsx` (one line at the end of the result column), `.env.example`, `CLAUDE.md` (feature switch).
+**Notes / risks / follow-up:**
+- **GTM first.** Two new event names need a trigger and tag published before the flag goes on: `pass_interest_view { surface: "jd_match" }`, fired when the question is half on screen, once per session, and `pass_interest_click { surface, outcome }` with outcome `yes | no | would_buy | would_not_buy`. Both parameters already have Data Layer Variables. Without the tags the prompt shows and nothing is counted.
+- The plan's first draft offered the email sign-up after a Yes. Not built: that list's consent text is for CV tips, so putting launch interest on it needs its own consent wording and a privacy-policy line. The second question (would you pay AED 29) replaces it as the stronger signal, with no personal data.
+- The price question says "The builder and downloads stay free". That repeats the public promise; change the sentence if the promise changes.
+- Read-out rule (plan): after 200 views, build the pass at 8% or more Yes and at least 5 "would_buy"; stop under 3% Yes.
+- The post-export card and the review offer are untouched, so the 21 Dec gate read is unaffected.
+**Verification:** tsc; lint 11/11; `npm test` (5 suites); `npm run build` with the flag on and off. Against `next start` with the flag on and a mocked `/api/jd-match` reply: the question renders last in the column at 800px and 375px (no horizontal overflow, buttons 44px high), the view event fires only once it scrolls into view, Yes then "Yes, I'd pay that" pushes `yes` then `would_buy` and stores `{v:1,use:"yes",price:"would_buy"}`, focus lands on the new sentence after each answer, and a reload no longer shows it. With the flag off: absent, no events; `smoke:builder` all checks (axe on JD Match clean). Not run with the flag on: axe on the prompt itself (the smoke opens JD Match without a result).
+**Suggested commit:** feat(jd-match): ask about a Job Hunt Pass before building one (flag off)
 ## [2026-12-05 15:10] Docs: record what is on hold so no session starts it by accident
 
 **Goal:** the owner asked that everything put on hold from the 26 Nov user feedback be written down in the repo, so future sessions know. Until now it was only in the project folder's `docs/ai-mission/FEATURE_BACKLOG.md` (outside git) and in passing in the F3/F4 changelog entry.

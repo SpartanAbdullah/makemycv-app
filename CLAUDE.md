@@ -377,6 +377,12 @@ npm run build
   `RESEND_API_KEY` for email). Locally they stay off; the end-to-end check
   uses a mock PostgREST/Resend (`_cowork/audit-2026-10/scripts/mock-backend.mjs`).
   Every analytics event name also needs a trigger + tag published in GTM.
+- **Job Hunt Pass interest question (2026-12-05)**: `NEXT_PUBLIC_PASS_INTEREST=1` shows
+  two questions under the JD Match results (`components/jdmatch/PassInterestPrompt.tsx`,
+  `lib/passInterest.ts`). It measures interest in an idea that is not built: it must keep
+  saying "not on sale" and must never gain a link, a form or a network call
+  (`passInterest.test.ts` checks). Its events are `pass_interest_view` and
+  `pass_interest_click`.
 - **Scanned-PDF import (2026-11-21)**: `NEXT_PUBLIC_OCR_IMPORT=1` makes the
   builder import read a PDF with no text layer by OCR in the browser
   (`lib/importers/ocr.ts`, `ocrBrowser.ts`); off, a scan fails with
