@@ -67,3 +67,6 @@ next-env.d.ts
 # tesseract.js worker + wasm core, copied from node_modules on postinstall
 # (scripts/copy-ocr-assets.mjs). The language data next to it IS committed.
 /public/ocr/tesseract-*/
+
+# tailoring eval output (scripts/tailor-eval.mjs)
+/.tailor-eval
