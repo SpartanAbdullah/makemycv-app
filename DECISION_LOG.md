@@ -290,3 +290,35 @@ their own suppression.
 ### Incidental fix
 The old `window.setTimeout(… , 1500)` that opened the modal was never cleared and leaked
 if the shell unmounted inside the window. The card opens synchronously; the timer is gone.
+
+---
+
+## 2026-11-28 — User feedback of 26 Nov: two requests built, three things on hold
+
+### Context
+A user emailed `hello@makemycv.ae` on 26 Nov 2026 with four requests. New features had been on
+hold since 5 Nov 2026, until the paid-test checkpoint. On 28 Nov the owner lifted the hold for two
+of the four requests only.
+
+### Built (released 5 Dec 2026, PR #50)
+- **F3:** skills print as separate items instead of one line that read like a sentence.
+- **F4:** technical skills under their own heading on every template and in the Word export, and a
+  General / Technical switch for any skill in the Skills step.
+
+### On hold (owner, 28 Nov 2026)
+1. **Custom or renamable sections (F1).** A user-named section in place of, for example, Projects.
+2. **User section reordering (F2).** A user-chosen section order.
+3. **A hint line for the General / Technical switch.** The switch sits in the panel that opens when
+   a skill is tapped, with no line on the step pointing to it.
+
+### Why
+F1 and F2 are large: each touches the store, the builder, all 14 live templates, every
+`CVDocument.tsx` layout and the Word export, and two-column templates cannot simply reorder. One
+user asked for them, during a hold on new features. The hint line was left out to keep the change to
+exactly what was approved.
+
+### Revisit when
+More users ask for F1 or F2, or after the paid-test checkpoint; add the hint line only if users
+don't find the switch. In every case ask the owner first. The items are listed under
+"⏸️ On hold" in `ROADMAP.md`; the fuller record is backlog section F in
+`docs/ai-mission/FEATURE_BACKLOG.md` in the project folder (outside this repo).

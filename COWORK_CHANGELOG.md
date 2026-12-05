@@ -6,6 +6,17 @@ considered done. This is the shared handoff record between Cowork, Claude Code a
 Format:
 
 ```
+## [2026-12-05 15:10] Docs: record what is on hold so no session starts it by accident
+
+**Goal:** the owner asked that everything put on hold from the 26 Nov user feedback be written down in the repo, so future sessions know. Until now it was only in the project folder's `docs/ai-mission/FEATURE_BACKLOG.md` (outside git) and in passing in the F3/F4 changelog entry.
+**Files:**
+- edited: `ROADMAP.md` - new "⏸️ On hold — owner decision, do not start without asking" section: custom or renamable sections (F1), user section reordering (F2), and the hint line for the General / Technical switch, each with what exists today and the revisit rule; the general hold on new features until the paid-test checkpoint. F3/F4 added under Shipped (PR #50, 5 Dec). Governance rule 2 now says where on-hold items go. `Last updated` 2026-12-05.
+- edited: `DECISION_LOG.md` - entry "2026-11-28 — User feedback of 26 Nov: two requests built, three things on hold": what was built, what is on hold, why, and when to revisit.
+- edited: `CLAUDE.md` - the docs map row for ROADMAP / DECISION_LOG now says to check the On hold list before starting any feature (CLAUDE.md is loaded into every session; ROADMAP is not).
+**Notes / risks / follow-up:** docs only, no code. Reaches `main` with the next release.
+**Verification:** read back; no code touched, so no gates run.
+**Suggested commit:** docs: record the features on hold (F1, F2, skills-switch hint) in ROADMAP, DECISION_LOG and CLAUDE.md
+
 ## [2026-11-28 16:10] Skills: separate items on ATS Clean, Classic and Professional too (backlog F3)
 
 **Goal:** the first F3 pass (entry below) left ATS Clean, Classic and Professional alone because they were not in the approved four, though they also printed skills as one joined line. The owner asked for the same treatment ("Yes, add those three").

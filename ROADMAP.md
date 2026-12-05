@@ -1,6 +1,6 @@
 # MakeMyCV Roadmap
 
-Last updated: 2026-10-24
+Last updated: 2026-12-05
 Source of truth for shipped features, active work, and backlog. Update on every completed task.
 
 ---
@@ -53,7 +53,33 @@ These cannot start until auth exists; auth itself is unscheduled.
 
 ---
 
+## ⏸️ On hold — owner decision, do not start without asking
+
+New features have been on hold since 5 Nov 2026, until the paid-test checkpoint; the owner lifts
+the hold one item at a time. These three came out of a user's email of 26 Nov 2026 and were put on
+hold on 28 Nov 2026 (see `DECISION_LOG.md`, 2026-11-28). Revisit if more users ask, or after the
+paid-test checkpoint — and ask the owner first.
+
+- [ ] **Custom or renamable sections** (backlog F1). Let a user replace a section heading with one
+  that fits them (Volunteering, Awards, Publications …). Today an empty Projects section is already
+  left off every template and the PDF; what is missing is a user-named section. Large: a new section
+  type in the store, a builder step, all 14 live templates, every `CVDocument.tsx` layout and the
+  Word export.
+- [ ] **User section reordering** (backlog F2). Order is fixed per template; the only automatic change
+  is skills-first for IT roles (`lib/data/sectionOrder.ts`). `settings.sectionOrder` is seeded in the
+  store but nothing reads a user's choice and there is no control. Two-column templates cannot simply
+  reorder. Large: every template in both render paths plus the Word export.
+- [ ] **A hint line for the General / Technical switch** in the Skills step. The switch shipped
+  5 Dec 2026 inside the panel that opens when a skill is tapped; nothing on the step says so. The
+  owner chose not to add a hint. Add one only if users don't find the switch.
+
+---
+
 ## ✅ Shipped
+
+### 2026-12 — Skills layout and Technical Skills (backlog F3, F4; PR #50, 5 Dec 2026)
+- [x] 2026-12-05 — Skills print as separate items (no skill split across lines, a lighter separator) on Banner, Chronicle, Gulf Standard, Harvard, ATS Clean, Classic and Professional, preview and PDF.
+- [x] 2026-12-05 — Technical skills under their own heading on every template (and in the Word export); a General / Technical switch for any skill in the Skills step.
 
 ### 2026-10 — Audit fixes (WP-1…WP-9, PR #22 from `stagingmmc`)
 - [x] 2026-10-24 — Feedback loop: one-tap ratings + consented quotes, double opt-in email list (Supabase EU + Resend), Consent Mode v2 banner, tip/share/support events, UTM on shares. Needs env vars + GTM tags before it shows (see COWORK_CHANGELOG).
@@ -128,7 +154,7 @@ These cannot start until auth exists; auth itself is unscheduled.
 **How we use this file:**
 
 1. Every commit that ships a feature should move its item to `✅ Shipped` with the date.
-2. Every new task gets added to the appropriate section (🔴/🟡/🟢/🔵/📚) with one line of context.
+2. Every new task gets added to the appropriate section (🔴/🟡/🟢/🔵/📚) with one line of context. Something the owner has decided not to build yet goes under ⏸️ On hold, with the date and the revisit rule, so no session starts it by accident.
 3. When starting a new Claude Code session, reference this file: "Read ROADMAP.md first — then work on [task]."
 4. Update `Last updated` on every meaningful change.
 5. When a backlog item is overtaken by a decision or shipped in a different shape, move it to 🗄️ Superseded with the reason — don't silently delete it.
