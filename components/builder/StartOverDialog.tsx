@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useBodyScrollLock } from "../../hooks/useBodyScrollLock";
 import { useCvStore } from "../../lib/store/cvStore";
 import { downloadCvBackup } from "../../lib/utils/download";
+import { loadApplications } from "../../lib/applications";
 
 /**
  * "Start a new CV" (product audit 2026-11, O7).
@@ -17,6 +18,11 @@ import { downloadCvBackup } from "../../lib/utils/download";
  * Clearing is permanent on purpose (no undo: the point is that the old CV is
  * NOT one tap away), so the dialog offers the backup file first and opens
  * with the keyboard on Cancel.
+ *
+ * `reset()` also removes the applications saved on JD Match
+ * (lib/applications.ts): each one is a copy of this CV. The dialog says so
+ * when there are any, and that the backup file does not hold them, so the
+ * sentence about what is cleared stays true.
  *
  * Keyboard contract mirrors ExportGateDialog and the JD Match dialogs: focus
  * moves in, Escape cancels, Tab is trapped, focus returns to the opener.
@@ -32,6 +38,9 @@ export const StartOverDialog = ({
   const cancelRef = useRef<HTMLButtonElement | null>(null);
   const reset = useCvStore((s) => s.reset);
   const [backedUp, setBackedUp] = useState(false);
+  // Read once, when the dialog opens. It is only ever mounted by a click, so
+  // there is no server render for this to disagree with.
+  const [savedApplications] = useState(() => loadApplications().length);
 
   useBodyScrollLock(true);
 
@@ -130,6 +139,13 @@ export const StartOverDialog = ({
           This clears the CV saved in this browser: every section, your photo
           and your design choices. There is no account, so it cannot be brought
           back afterwards unless you keep a backup file.
+          {savedApplications > 0 && (
+            <span data-start-over-applications>
+              {" "}
+              It also deletes the {savedApplications} saved application{savedApplications === 1 ? "" : "s"} on
+              this device, and the backup file does not include {savedApplications === 1 ? "it" : "them"}.
+            </span>
+          )}
         </p>
 
         <div style={{ margin: "16px 0 20px" }}>

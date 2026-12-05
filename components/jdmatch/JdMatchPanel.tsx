@@ -30,7 +30,7 @@ import {
   type JdCategory,
   type JdCategoryResult,
 } from "../../lib/jdMatch/types";
-import type { CvExperience } from "../../lib/types/cv";
+import type { CvData, CvExperience } from "../../lib/types/cv";
 import { buildHeatmap } from "../../lib/jdMatch/heatmap";
 import { UAE_FIELD_LABELS, uaeFieldFor } from "../../lib/jdMatch/uaeFields";
 import { buildTailoredCv } from "../../lib/jdMatch/tailorCv";
@@ -64,6 +64,17 @@ import {
   type PackItem,
 } from "../../lib/tailor/staged";
 import { track } from "../../lib/analytics";
+import { SavedApplications, type ApplicationExportState } from "./SavedApplications";
+import { useSavedApplications } from "../../hooks/useSavedApplications";
+import {
+  DEFAULT_APPLICATION_TITLE,
+  createApplication,
+  hasPhoto,
+  withCurrentPhoto,
+  type SavedApplication,
+} from "../../lib/applications";
+import { PackPriceQuestion, PackPriceThanks } from "./PackPricePrompt";
+import { usePackPrice } from "../../hooks/usePackPrice";
 import { ProcessSteps } from "../ui/ProcessSteps";
 
 // isCvEmpty (lib/utils/cvContent.ts): a visitor who landed on /jd-match before
@@ -96,8 +107,22 @@ type PackState = {
   missing: string[];
   /** How many pack changes the last "Accept all" saved. */
   accepted: number;
+  /** The saved application that accept created (lib/applications.ts). */
+  applicationId: string | null;
+  /** The browser refused to store it; the pack card says so. */
+  saveFailed: boolean;
 };
-const PACK_IDLE: PackState = { phase: "idle", items: [], missing: [], accepted: 0 };
+const PACK_IDLE: PackState = {
+  phase: "idle",
+  items: [],
+  missing: [],
+  accepted: 0,
+  applicationId: null,
+  saveFailed: false,
+};
+
+/** Which buttons started the last download: the post-download card goes under them. */
+type DownloadOrigin = "tailor" | "pack" | "application";
 
 /** What a staged change is, in a few words, for the "Accept all" tooltip. */
 const describePending = (c: PendingChange): string =>
@@ -175,7 +200,11 @@ export const JdMatchPanel = () => {
   // download was started (so the post-download card appears next to it).
   const tailorPlan = useTailorPlan();
   const [pack, setPack] = useState<PackState>(PACK_IDLE);
-  const [downloadOrigin, setDownloadOrigin] = useState<"tailor" | "pack">("tailor");
+  const [downloadOrigin, setDownloadOrigin] = useState<DownloadOrigin>("tailor");
+  // Saved applications (device-local; nothing is read with the pack off) and
+  // the pack price question (asks only with its own flag on as well).
+  const applications = useSavedApplications(APPLICATION_PACK_ON);
+  const packPrice = usePackPrice();
   // Bumped whenever the pack is left, so a plan that arrives for an ad the
   // user has already moved on from is dropped instead of staged.
   const packRun = useRef(0);
@@ -317,6 +346,7 @@ export const JdMatchPanel = () => {
 
   const startPack = async () => {
     if (tailorPlan.isLoading || !analyzedText) return;
+    packPrice.carryOn(); // the thanks after the price question has been read
     track("pack_started");
     // The plan is written from the CV as it stands on screen, staged fixes
     // included, so every "before" is what the user is looking at.
@@ -347,8 +377,11 @@ export const JdMatchPanel = () => {
     setSavedCount(null);
     setShowChanges(true); // a plan nobody can see is not reviewable
     setPendingChanges((prev) => [...prev, ...packChanges(items)]);
-    setPack({ phase: "plan", items, missing: outcome.plan.missing, accepted: 0 });
+    setPack({ ...PACK_IDLE, phase: "plan", items, missing: outcome.plan.missing });
     track("pack_plan_shown", { changes: items.length });
+    // One more plan shown in this browser (lib/packPrice.ts). The price
+    // question, when its flag is on, is asked from the second pack onwards.
+    packPrice.notePlanShown();
   };
 
   const keepPackItem = (item: PackItem) => {
@@ -368,7 +401,27 @@ export const JdMatchPanel = () => {
       return;
     }
     track("pack_accepted", { changes: kept });
-    setPack({ phase: "done", items: [], missing: pack.missing, accepted: kept });
+    // The CV being saved right now is the one sent for this job: keep a copy
+    // with the ad, on this device, so it can be found again (the photo is
+    // left out; see lib/applications.ts).
+    const application = createApplication({
+      id: createId(),
+      now: new Date(),
+      title: result?.jobTitle,
+      jobText: analyzedText,
+      changes: kept,
+      cv: workingCv,
+    });
+    const saved = applications.save(application);
+    if (saved) track("application_saved");
+    setPack({
+      ...PACK_IDLE,
+      phase: "done",
+      missing: pack.missing,
+      accepted: kept,
+      applicationId: saved ? application.id : null,
+      saveFailed: !saved,
+    });
   };
 
   const onAnalyze = () => {
@@ -477,6 +530,12 @@ export const JdMatchPanel = () => {
   // (lib/exportRecord.ts), it stops at the completeness gate first, and it
   // shows the post-download card afterwards.
   const [exportGateKind, setExportGateKind] = useState<"pdf" | "docx" | null>(null);
+  // The saved application the last download was for (null = the CV in the
+  // preview). Its snapshot goes through the same gate, record and file name.
+  const [exportApplication, setExportApplication] = useState<SavedApplication | null>(null);
+  // A snapshot has no photo of its own: it is exported with the current one.
+  const cvToExport = (application: SavedApplication | null): CvData =>
+    application ? withCurrentPhoto(application.cv, cv) : previewCv; // export exactly what the preview shows
   const [supportCard, setSupportCard] = useState<{
     ask: ExportAsk;
     sentence: ExportSentence;
@@ -484,8 +543,8 @@ export const JdMatchPanel = () => {
   // Where "Go back and fix" (or the back button) lands in the builder.
   const [leaveHref, setLeaveHref] = useState("/builder");
 
-  const runTailoredDownload = async (kind: "pdf" | "docx") => {
-    const data = previewCv; // export exactly what the preview shows
+  const runTailoredDownload = async (kind: "pdf" | "docx", application: SavedApplication | null = null) => {
+    const data = cvToExport(application);
     const templateId = data.settings.templateId ?? "classic";
     setTailorError(null);
     setTailorDone(false);
@@ -496,6 +555,7 @@ export const JdMatchPanel = () => {
       if (kind === "docx") await exportToDocx(data);
       else await downloadCV(data, "pro", templateId);
       setTailorDone(true);
+      if (application) track("application_download", { format: kind });
       setSupportCard(recordCvExport(kind, templateId, canAskAfterExport));
     } catch {
       setTailorError("Download failed — please try again.");
@@ -504,16 +564,31 @@ export const JdMatchPanel = () => {
     }
   };
 
-  const downloadTailored = async (kind: "pdf" | "docx", origin: "tailor" | "pack" = "tailor") => {
+  const downloadTailored = async (
+    kind: "pdf" | "docx",
+    origin: DownloadOrigin = "tailor",
+    application: SavedApplication | null = null,
+  ) => {
     setDownloadOrigin(origin);
+    setExportApplication(application);
+    const data = cvToExport(application);
     // This file is about to go to an employer: missing required content and
     // unfilled blanks ("__", "[your industry]") are named before it exists,
     // exactly as in the builder. Never a hard block — "Export anyway" stays.
-    if (getMissingItems(previewCv).length > 0 || getUnfilledBlanks(previewCv).length > 0) {
+    if (getMissingItems(data).length > 0 || getUnfilledBlanks(data).length > 0) {
       setExportGateKind(kind);
       return;
     }
-    await runTailoredDownload(kind);
+    await runTailoredDownload(kind, application);
+  };
+
+  // "Your applications": a saved CV goes out through the same function as
+  // every other download on this page. There is no second path.
+  const downloadApplication = (application: SavedApplication, kind: "pdf" | "docx") =>
+    downloadTailored(kind, "application", application);
+
+  const deleteApplication = (id: string) => {
+    if (applications.remove(id)) track("application_deleted");
   };
 
   // Jump to the download panel and turn focus on (Coach hand-off / done-state).
@@ -593,6 +668,16 @@ export const JdMatchPanel = () => {
   // Post-download card. Same component and the same row rule as the builder;
   // the "next step" row offers the letter and the message, since this IS the
   // job match. It renders under whichever buttons produced the file.
+  // The job the last download was for: the saved application's own ad when
+  // the file came from "Your applications", this page's analysis otherwise.
+  const exportedFor =
+    downloadOrigin === "application" && exportApplication
+      ? {
+          jobTitle:
+            exportApplication.title === DEFAULT_APPLICATION_TITLE ? undefined : exportApplication.title,
+          jobText: exportApplication.jobText,
+        }
+      : { jobTitle: result?.jobTitle ?? undefined, jobText: analyzedText };
   const supportCardNode = supportCard && (
     <div
       style={{
@@ -613,17 +698,13 @@ export const JdMatchPanel = () => {
             id: "post_export_cover_letter",
             href: "/cover-letter",
             label: "Write the cover letter",
-            onClick: () =>
-              stashCoverLetterSeed({
-                jobTitle: result?.jobTitle ?? undefined,
-                jobText: analyzedText,
-              }),
+            onClick: () => stashCoverLetterSeed(exportedFor),
           },
           {
             id: "post_export_linkedin_message",
             href: "/linkedin-message",
             label: "Message the recruiter",
-            onClick: () => stashLinkedinMessageSeed({ jobText: analyzedText }),
+            onClick: () => stashLinkedinMessageSeed({ jobText: exportedFor.jobText }),
           },
         ]}
       />
@@ -652,6 +733,24 @@ export const JdMatchPanel = () => {
     };
   });
   const packKeptIds = new Set(pendingChanges.map((c) => c.id));
+
+  // The application this pack was saved as, while it is still in the list.
+  const packApplication = pack.applicationId
+    ? applications.list.find((a) => a.id === pack.applicationId) ?? null
+    : null;
+  // A download from "Your applications" reports under its own row, not as the
+  // preview's download in the pack card or the "Download for this job" block.
+  const fromApplication = downloadOrigin === "application";
+  const applicationExport: ApplicationExportState =
+    fromApplication && exportApplication
+      ? tailorDownloading
+        ? { id: exportApplication.id, status: "busy" }
+        : tailorError
+          ? { id: exportApplication.id, status: "error", message: tailorError }
+          : tailorDone
+            ? { id: exportApplication.id, status: "done" }
+            : null
+      : null;
 
   return (
     <div
@@ -797,7 +896,7 @@ export const JdMatchPanel = () => {
                   When the AI rewords a bullet to fit the job it won&apos;t invent
                   experience — if your wording can&apos;t honestly back the keyword,
                   it declines. Your CV stays in your browser; only the job text is
-                  sent, and it&apos;s never stored.
+                  sent, and we never keep it.
                   {/* With the pack on, that sentence has one exception, and it
                       is said here, where the promise is made, as well as above
                       the button that makes it. */}
@@ -1094,13 +1193,22 @@ export const JdMatchPanel = () => {
                       acceptedCount={pack.accepted}
                       onDownload={() => downloadTailored("pdf", "pack")}
                       downloading={tailorDownloading}
-                      downloadDone={tailorDone}
-                      downloadError={tailorError}
+                      downloadDone={tailorDone && !fromApplication}
+                      downloadError={fromApplication ? null : tailorError}
                       onCoverLetter={() =>
                         stashCoverLetterSeed({ jobTitle: result.jobTitle ?? undefined, jobText: analyzedText })
                       }
                       onRecruiterMessage={() => stashLinkedinMessageSeed({ jobText: analyzedText })}
                       afterDownload={downloadOrigin === "pack" ? supportCardNode : null}
+                      saved={packApplication ? { title: packApplication.title } : null}
+                      saveFailed={pack.saveFailed}
+                      onRenameSaved={(title) => {
+                        if (packApplication) applications.rename(packApplication.id, title);
+                      }}
+                      priceQuestion={
+                        packPrice.stage === "ask" ? <PackPriceQuestion onChoice={packPrice.choose} /> : null
+                      }
+                      notice={packPrice.stage === "thanks" ? <PackPriceThanks /> : null}
                     />
                   )}
 
@@ -1291,8 +1399,8 @@ export const JdMatchPanel = () => {
                         onDownloadPdf={() => downloadTailored("pdf")}
                         onDownloadDocx={() => downloadTailored("docx")}
                         downloading={tailorDownloading}
-                        done={tailorDone}
-                        error={tailorError}
+                        done={tailorDone && !fromApplication}
+                        error={fromApplication ? null : tailorError}
                       />
                       {/* Post-download card, in-flow under the buttons that
                           produced the file (supportCardNode, above). */}
@@ -1305,6 +1413,23 @@ export const JdMatchPanel = () => {
                       nothing unless NEXT_PUBLIC_PASS_INTEREST is "1". */}
                   <PassInterestPrompt />
                 </div>
+              )}
+
+              {/* Saved applications: the CV sent to each job, on this device.
+                  Outside the result block, so someone coming back sees the
+                  list before running a match. Renders nothing while the list
+                  is empty, and not at all with the pack switched off. */}
+              {APPLICATION_PACK_ON && hydrated && (
+                <SavedApplications
+                  applications={applications.list}
+                  photoNote={hasPhoto(cv)}
+                  busy={tailorDownloading}
+                  exportState={applicationExport}
+                  onDownload={downloadApplication}
+                  onRename={applications.rename}
+                  onDelete={deleteApplication}
+                  afterDownload={fromApplication ? supportCardNode : null}
+                />
               )}
             </div>
           </div>
@@ -1351,24 +1476,25 @@ export const JdMatchPanel = () => {
 
       <ExportGateDialog
         open={exportGateKind !== null}
-        missing={exportGateKind ? getMissingItems(previewCv) : []}
-        blanks={exportGateKind ? getUnfilledBlanks(previewCv) : []}
+        missing={exportGateKind ? getMissingItems(cvToExport(exportApplication)) : []}
+        blanks={exportGateKind ? getUnfilledBlanks(cvToExport(exportApplication)) : []}
         onClose={() => setExportGateKind(null)}
         onGoFix={() => {
           setExportGateKind(null);
           // Missing required content first; with none, the first line that
           // still has a blank. Staged job-match changes get the usual
           // keep / discard question before the page changes.
+          const gated = cvToExport(exportApplication);
           const target =
-            getFirstIncompleteSection(previewCv) ??
-            getUnfilledBlanks(previewCv)[0]?.sectionId ??
+            getFirstIncompleteSection(gated) ??
+            getUnfilledBlanks(gated)[0]?.sectionId ??
             null;
           leaveTo(target ? `/builder?step=${target}` : "/builder");
         }}
         onExportAnyway={async () => {
           const kind = exportGateKind;
           setExportGateKind(null);
-          if (kind) await runTailoredDownload(kind);
+          if (kind) await runTailoredDownload(kind, exportApplication);
         }}
       />
 

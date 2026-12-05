@@ -30,4 +30,7 @@ const listInWords = (items: string[]) =>
 
 export const TAILOR_DISCLOSURE =
   `This sends your ${listInWords(Object.values(TAILOR_DISCLOSED_FIELDS))}, plus the job ad, to our AI service. ` +
-  "Your name, contact details and photo are not sent, and nothing is stored.";
+  // "We keep none of it" and not "nothing is stored": an accepted pack is saved
+  // on the person's own device (lib/applications.ts), so only the server-side
+  // half of the old sentence is still true.
+  "Your name, contact details and photo are not sent, and we keep none of it.";

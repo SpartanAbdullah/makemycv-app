@@ -185,6 +185,19 @@ examples: `parseSignals`, `scoreBaseline`, `jdTarget`. Leaving an unreadable
 record behind is worse than dropping it — it can never be used and silently
 suppresses the feature.
 
+**Saved applications (`makemycv:applications`, 2026-12-06) hold copies of the
+CV and live outside the store**, in `lib/applications.ts` (the way set-aside
+skills live in `lib/skills/setAside.ts`): a versioned payload, a parse that
+discards rather than guesses, at most 12 records, each a snapshot of the
+tailored CV **without the photo** plus the pasted ad. There is no hydration
+block in `bindCvStorage()`; screens read the list through
+`hooks/useSavedApplications.ts`. `reset()` calls `clearApplications()`, and
+`startOver.test.ts` and `applications.test.ts` fail if that line goes. A write
+the browser refuses never throws: the oldest record is dropped, the write is
+tried once more, and then the page says the application was not saved.
+`mmcv_pack_count` and `mmcv_pack_price` (`lib/packPrice.ts`) describe the
+browser, not the CV, so `reset()` leaves them alone, like `mmcv_export_asks`.
+
 **Load-time normalisers must carry every field.** `ensureSkillIds()` rebuilds
 each skill on every load. It predated `CvSkill.category` and silently stripped
 it for four months (2026-11 audit). A new field on a type that passes through
@@ -218,7 +231,8 @@ a data-loss bug found by a review of PR #45, 2026-11):
 **"Start a new CV" (Review step, 2026-11) calls `reset()`** behind
 `StartOverDialog`, which offers the backup file first and has no undo on
 purpose — on a shared computer the old CV must not be one tap away. Anything
-new that holds CV-derived data has to be cleared in `reset()`;
+new that holds CV-derived data has to be cleared in `reset()` (saved
+applications are, and the dialog says so when there are any);
 `CV_SESSION_KEYS` lists the sessionStorage keys other modules own
 (`startOver.test.ts` fails if one is renamed at its source).
 
@@ -283,6 +297,13 @@ to do all three (JD Match's "Download for this job" did none until 2026-11):
 
 `exportAsks.test.ts` and `fileName.test.ts` fail when a download path fires
 the event itself or sets `a.download` itself.
+
+JD Match has ONE download function, `downloadTailored(kind, origin,
+application?)`: the preview's CV for "Download for this job" and the pack
+card, a saved application's snapshot (with the current photo,
+`withCurrentPhoto`) for "Your applications". A new download on that page is a
+new `origin`, never a new function (`applications.test.ts` counts the
+`downloadCV(` and `exportToDocx(` calls in the panel).
 
 The post-download card shows one row per export, in this order (owner
 decision 2026-11-21): the next step (JD Match, cover letter), then email,
@@ -407,6 +428,27 @@ npm run build
   included. Events: `pack_started`, `pack_plan_shown { changes }`, `pack_accepted { changes }`,
   `pack_nothing_to_change`. To check it in a browser: build with the flag, `npx next start -p
   3220`, `npm run smoke:pack`; then a flag-off build and `SMOKE_PACK=off npm run smoke:pack`.
+- **Saved applications (2026-12-06)**: part of the application pack, so the same switch
+  (`NEXT_PUBLIC_APPLICATION_PACK=1`) shows them and there is no flag of their own. Accepting a
+  plan saves the tailored CV, the ad and a title on the device (`lib/applications.ts`, key
+  `makemycv:applications`); the pack card says "Saved to your applications on this device." and
+  `/jd-match` lists them under "Your applications" (`components/jdmatch/SavedApplications.tsx`),
+  also before any match. Nothing leaves the browser. Downloads go through the page's own
+  `downloadTailored`. Events: `application_saved`, `application_download { format }`,
+  `application_deleted`.
+- **Pack price question (2026-12-06)**: `NEXT_PUBLIC_PACK_PRICE_TEST=1` (off by default; it does
+  nothing unless the application pack is on too). An interest test: a browser that has already
+  been shown one plan is asked once, IN PLACE of the pack's offer, which bundle it would choose,
+  and the offer comes back after any answer (`components/jdmatch/PackPricePrompt.tsx`,
+  `hooks/usePackPrice.ts`, `lib/packPrice.ts`). Nothing is sold and nothing is blocked. **The two
+  prices live in `lib/config/packPricing.ts` and nowhere else**: a price change is an edit to
+  that file. The plan count (`mmcv_pack_count`) is written whenever the pack is on and read only
+  when the question is; the answer is `mmcv_pack_price`. It must keep saying "not on sale" and
+  must never gain a link, a form, a field or a network call (`packPrice.test.ts` checks, and
+  fails on a figure typed into the component). **Do not switch it on before the owner has said
+  yes to the two prices.** Events: `pack_price_view`, `pack_price_choice { outcome }` (`three` |
+  `ten` | `none`). To check it in a browser: build with both flags, `npx next start -p 3220`,
+  `SMOKE_PRICE=on npm run smoke:pack`.
 - **Scanned-PDF import (2026-11-21)**: `NEXT_PUBLIC_OCR_IMPORT=1` makes the
   builder import read a PDF with no text layer by OCR in the browser
   (`lib/importers/ocr.ts`, `ocrBrowser.ts`); off, a scan fails with

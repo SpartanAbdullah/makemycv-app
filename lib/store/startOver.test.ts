@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { describe, it } from "node:test";
+import { APPLICATIONS_KEY, createApplication, loadApplications, saveApplication } from "../applications";
 import { isCvEmpty } from "../utils/cvContent";
 import { CV_SESSION_KEYS, useCvStore } from "./cvStore";
 
@@ -55,6 +56,38 @@ describe("Start a new CV (reset)", () => {
     const store = read("lib", "store", "cvStore.ts");
     const resetBody = store.slice(store.indexOf("  reset: () => {"));
     assert.match(resetBody.slice(0, resetBody.indexOf("importJson:")), /clearCvSessionKeys\(\)/);
+  });
+
+  it("removes the saved applications, which are copies of the CV", () => {
+    // lib/applications.ts reads globalThis.localStorage; a map stands in.
+    const map = new Map<string, string>();
+    (globalThis as { localStorage?: unknown }).localStorage = {
+      getItem: (k: string) => map.get(k) ?? null,
+      setItem: (k: string, v: string) => void map.set(k, String(v)),
+      removeItem: (k: string) => void map.delete(k),
+    };
+    try {
+      const saved = saveApplication(
+        createApplication({
+          id: "a1",
+          now: new Date("2026-12-06T09:30:00.000Z"),
+          title: "Senior Accountant",
+          jobText: "The ad.",
+          changes: 3,
+          cv: useCvStore.getState().data,
+        }),
+      );
+      assert.equal(saved.saved, true);
+      assert.equal(loadApplications().length, 1);
+      assert.ok(map.has(APPLICATIONS_KEY));
+
+      useCvStore.getState().reset();
+
+      assert.equal(map.has(APPLICATIONS_KEY), false);
+      assert.deepEqual(loadApplications(), []);
+    } finally {
+      delete (globalThis as { localStorage?: unknown }).localStorage;
+    }
   });
 
   it("is reachable from the Review step, behind a dialog that offers a backup", () => {

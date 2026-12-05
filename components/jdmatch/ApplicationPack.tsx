@@ -8,6 +8,7 @@ import { NOTHING_TO_CHANGE_MESSAGE } from "../../lib/tailor/outcome";
 import type { PackItem } from "../../lib/tailor/staged";
 import type { TailorPlanError } from "../../hooks/useTailorPlan";
 import type { JdCategory } from "../../lib/jdMatch/types";
+import { ApplicationTitleField } from "./SavedApplications";
 
 /**
  * The application pack on JD Match (2026-12-05, behind
@@ -28,7 +29,14 @@ import type { JdCategory } from "../../lib/jdMatch/types";
  *            asks for that the CV does not show.
  *   done     "Your application pack": the tailored download (the page's own
  *            download path — gate, export record, file name), the cover
- *            letter and the recruiter message.
+ *            letter and the recruiter message. Since 2026-12-06 it also says
+ *            the application was saved on this device, with its name in a
+ *            field (lib/applications.ts; the list is SavedApplications.tsx).
+ *
+ * The idle card has one more face, behind NEXT_PUBLIC_PACK_PRICE_TEST: when
+ * the panel hands it `priceQuestion`, that question stands INSTEAD of the
+ * offer, so there is no button to press and no request can be made before an
+ * answer. After an answer the offer is back, with `notice` above it.
  *
  * Truthfulness: the list of things the ad also asks for is never applied. The
  * user ticks what is true and each tick goes through the page's own add path,
@@ -81,6 +89,15 @@ type Props = {
   onRecruiterMessage: () => void;
   /** The page's post-download card, when the download started here. */
   afterDownload?: React.ReactNode;
+  /** The saved application this pack became, while it is still in the list. */
+  saved?: { title: string } | null;
+  /** The browser could not store the application (full, or storage blocked). */
+  saveFailed?: boolean;
+  onRenameSaved?: (title: string) => void;
+  /** Shown INSTEAD of the offer in the idle state (the pack price question). */
+  priceQuestion?: React.ReactNode;
+  /** One line above the offer (the thanks after the price question). */
+  notice?: React.ReactNode;
 };
 
 const card: React.CSSProperties = {
@@ -395,6 +412,21 @@ export const ApplicationPack = (props: Props) => {
           {props.acceptedCount} change{props.acceptedCount === 1 ? "" : "s"} saved to your CV. Here is everything
           for this job in one place.
         </p>
+        {props.saved ? (
+          <div data-pack-saved style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+            <p style={quiet}>Saved to your applications on this device.</p>
+            <ApplicationTitleField
+              title={props.saved.title}
+              label="Name of this application"
+              onRename={(title) => props.onRenameSaved?.(title)}
+            />
+          </div>
+        ) : props.saveFailed ? (
+          <p data-pack-save-failed style={quiet}>
+            This application could not be saved on this device. Your CV changes are saved, and you can still
+            download it here.
+          </p>
+        ) : null}
         <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
           <button
             type="button"
@@ -433,8 +465,19 @@ export const ApplicationPack = (props: Props) => {
     );
   }
 
+  // The pack price question (flag off: never handed in). It replaces the
+  // whole offer, button included, until it is answered.
+  if (props.priceQuestion) {
+    return (
+      <section key="price" data-application-pack="price" aria-labelledby="pack-heading" style={card}>
+        {props.priceQuestion}
+      </section>
+    );
+  }
+
   return (
     <section key="idle" data-application-pack="idle" aria-labelledby="pack-heading" style={card}>
+      {props.notice}
       <h2 id="pack-heading" ref={headingRef} tabIndex={-1} style={heading}>
         Prepare my application for this job
       </h2>

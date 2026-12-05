@@ -71,6 +71,10 @@ const PARAM_KEYS = [
   // pack_plan_shown / pack_accepted (2026-12-05, the application pack on JD
   // Match): changes = how many staged changes were shown / kept. A count.
   "changes",
+  // Saved applications and the pack price question (2026-12-06) add no key:
+  // application_download sends `format` (pdf | docx), pack_price_choice sends
+  // `outcome` (three | ten | none), and application_saved, application_deleted
+  // and pack_price_view send nothing. Both keys are reset above.
 ] as const;
 const PARAM_RESET: Record<(typeof PARAM_KEYS)[number], undefined> = Object.fromEntries(
   PARAM_KEYS.map((k) => [k, undefined]),
