@@ -73,6 +73,8 @@ import {
   withCurrentPhoto,
   type SavedApplication,
 } from "../../lib/applications";
+import { PackPriceQuestion, PackPriceThanks } from "./PackPricePrompt";
+import { usePackPrice } from "../../hooks/usePackPrice";
 import { ProcessSteps } from "../ui/ProcessSteps";
 
 // isCvEmpty (lib/utils/cvContent.ts): a visitor who landed on /jd-match before
@@ -199,8 +201,10 @@ export const JdMatchPanel = () => {
   const tailorPlan = useTailorPlan();
   const [pack, setPack] = useState<PackState>(PACK_IDLE);
   const [downloadOrigin, setDownloadOrigin] = useState<DownloadOrigin>("tailor");
-  // Saved applications (device-local; nothing is read with the pack off).
+  // Saved applications (device-local; nothing is read with the pack off) and
+  // the pack price question (asks only with its own flag on as well).
   const applications = useSavedApplications(APPLICATION_PACK_ON);
+  const packPrice = usePackPrice();
   // Bumped whenever the pack is left, so a plan that arrives for an ad the
   // user has already moved on from is dropped instead of staged.
   const packRun = useRef(0);
@@ -342,6 +346,7 @@ export const JdMatchPanel = () => {
 
   const startPack = async () => {
     if (tailorPlan.isLoading || !analyzedText) return;
+    packPrice.carryOn(); // the thanks after the price question has been read
     track("pack_started");
     // The plan is written from the CV as it stands on screen, staged fixes
     // included, so every "before" is what the user is looking at.
@@ -374,6 +379,9 @@ export const JdMatchPanel = () => {
     setPendingChanges((prev) => [...prev, ...packChanges(items)]);
     setPack({ ...PACK_IDLE, phase: "plan", items, missing: outcome.plan.missing });
     track("pack_plan_shown", { changes: items.length });
+    // One more plan shown in this browser (lib/packPrice.ts). The price
+    // question, when its flag is on, is asked from the second pack onwards.
+    packPrice.notePlanShown();
   };
 
   const keepPackItem = (item: PackItem) => {
@@ -1197,6 +1205,10 @@ export const JdMatchPanel = () => {
                       onRenameSaved={(title) => {
                         if (packApplication) applications.rename(packApplication.id, title);
                       }}
+                      priceQuestion={
+                        packPrice.stage === "ask" ? <PackPriceQuestion onChoice={packPrice.choose} /> : null
+                      }
+                      notice={packPrice.stage === "thanks" ? <PackPriceThanks /> : null}
                     />
                   )}
 

@@ -33,6 +33,11 @@ import { ApplicationTitleField } from "./SavedApplications";
  *            the application was saved on this device, with its name in a
  *            field (lib/applications.ts; the list is SavedApplications.tsx).
  *
+ * The idle card has one more face, behind NEXT_PUBLIC_PACK_PRICE_TEST: when
+ * the panel hands it `priceQuestion`, that question stands INSTEAD of the
+ * offer, so there is no button to press and no request can be made before an
+ * answer. After an answer the offer is back, with `notice` above it.
+ *
  * Truthfulness: the list of things the ad also asks for is never applied. The
  * user ticks what is true and each tick goes through the page's own add path,
  * licence guard included. A row that is skipped stays on screen, so skipping
@@ -89,6 +94,10 @@ type Props = {
   /** The browser could not store the application (full, or storage blocked). */
   saveFailed?: boolean;
   onRenameSaved?: (title: string) => void;
+  /** Shown INSTEAD of the offer in the idle state (the pack price question). */
+  priceQuestion?: React.ReactNode;
+  /** One line above the offer (the thanks after the price question). */
+  notice?: React.ReactNode;
 };
 
 const card: React.CSSProperties = {
@@ -456,8 +465,19 @@ export const ApplicationPack = (props: Props) => {
     );
   }
 
+  // The pack price question (flag off: never handed in). It replaces the
+  // whole offer, button included, until it is answered.
+  if (props.priceQuestion) {
+    return (
+      <section key="price" data-application-pack="price" aria-labelledby="pack-heading" style={card}>
+        {props.priceQuestion}
+      </section>
+    );
+  }
+
   return (
     <section key="idle" data-application-pack="idle" aria-labelledby="pack-heading" style={card}>
+      {props.notice}
       <h2 id="pack-heading" ref={headingRef} tabIndex={-1} style={heading}>
         Prepare my application for this job
       </h2>
