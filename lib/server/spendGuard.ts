@@ -49,6 +49,14 @@ const KEY_TTL_SECONDS = 25 * 60 * 60; // 25h — outlives the UTC day it belongs
 /** Units charged by /api/resume-checker/parse (largest prompt + max_tokens). */
 export const PARSE_SPEND_UNITS = 3;
 
+/**
+ * Units charged by /api/tailor, per model call (2026-12-05). It runs on
+ * TAILOR_MODEL (Sonnet), where one call costs about one US cent in the eval:
+ * about 8 times a small Haiku call, which is the 1 unit the other routes pay.
+ * A retry after an unreadable reply is a second call and is charged again.
+ */
+export const TAILOR_SPEND_UNITS = 8;
+
 function dailyCap(): number {
   const raw = Number.parseInt(process.env.AI_DAILY_GLOBAL_CAP ?? "", 10);
   return Number.isFinite(raw) && raw > 0 ? raw : DEFAULT_DAILY_CAP;
