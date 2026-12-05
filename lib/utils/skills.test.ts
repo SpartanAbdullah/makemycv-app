@@ -5,7 +5,7 @@
 import { test, describe } from "node:test";
 import { strict as assert } from "node:assert";
 
-import { splitSkills } from "./skills";
+import { skillGroups, skillListDirection, skillNames, splitSkills } from "./skills";
 import type { CvSkill } from "../types/cv";
 
 const s = (name: string, category?: "technical" | "general"): CvSkill => ({
@@ -34,5 +34,52 @@ describe("splitSkills", () => {
 
   test("empty list", () => {
     assert.deepEqual(splitSkills([]), { general: [], technical: [] });
+  });
+});
+
+describe("skillNames", () => {
+  test("trims, drops empty names, keeps order", () => {
+    assert.deepEqual(skillNames([s(" Excel "), s(""), s("   "), s("SQL")]), ["Excel", "SQL"]);
+  });
+});
+
+describe("skillListDirection", () => {
+  test("a Latin-first list flows left to right", () => {
+    assert.equal(skillListDirection(["Excel", "Power BI"]), "ltr");
+    assert.equal(skillListDirection(["Excel", "التحرير باللغة العربية"]), "ltr");
+  });
+
+  test("an Arabic-first list flows right to left, as the joined line did", () => {
+    assert.equal(skillListDirection(["إدارة المشاريع", "Excel"]), "rtl");
+  });
+
+  test("letterless or empty lists fall back to left to right", () => {
+    assert.equal(skillListDirection(["3D", "C++"]), "ltr");
+    assert.equal(skillListDirection(["123"]), "ltr");
+    assert.equal(skillListDirection([]), "ltr");
+  });
+});
+
+describe("skillGroups", () => {
+  const titles = (skills: CvSkill[]) =>
+    skillGroups(skills).map((g) => [g.key, g.title, g.skills.map((x) => x.name).join("+")]);
+
+  test("untagged CV: one Skills group, as before", () => {
+    assert.deepEqual(titles([s("A"), s("B")]), [["skills", "Skills", "A+B"]]);
+  });
+
+  test("mixed: Skills then Technical Skills, order kept inside each", () => {
+    assert.deepEqual(titles([s("Python", "technical"), s("Leadership"), s("SQL", "technical")]), [
+      ["skills", "Skills", "Leadership"],
+      ["technical-skills", "Technical Skills", "Python+SQL"],
+    ]);
+  });
+
+  test("only technical: one Technical Skills group keyed as the skills section", () => {
+    assert.deepEqual(titles([s("Python", "technical")]), [["skills", "Technical Skills", "Python"]]);
+  });
+
+  test("no skills: no groups", () => {
+    assert.deepEqual(skillGroups([]), []);
   });
 });

@@ -39,7 +39,7 @@ import {
   meaningfulEducation,
 } from "../../lib/utils/education";
 import { isSkillsFirst } from "../../lib/data/sectionOrder";
-import { splitSkills } from "../../lib/utils/skills";
+import { skillGroups, skillListDirection, skillNames, splitSkills } from "../../lib/utils/skills";
 import { PDF_FAMILY, pdfFontPair, pdfFontsReady, type PdfFontPair } from "../../lib/pdf/fonts";
 // Gulf Standard shares its Personal Details rows and degree de-dup rule with
 // the live template so both renderers print identical label/value pairs.
@@ -67,6 +67,7 @@ import {
 } from "../../lib/templates/chronicle";
 import {
   HARVARD_INK,
+  HARVARD_BAR_INK,
   HARVARD_INK_SOFT,
   HARVARD_PAGE_PADDING_PT,
   HARVARD_RULE,
@@ -781,6 +782,62 @@ const PdfChips = ({
   );
 };
 
+/* ─── Skills as separate text items (backlog F3, 2026-11-28) ─ */
+/*
+ * The PDF twin of lib/templates/skillItems.tsx. The inline-skills layouts
+ * printed `names.join(" · ")` as one <Text>, which wraps between any two words
+ * ("Cross-" / "cultural Communication") and reads like a sentence. Each skill
+ * is now its own row item that only wraps as a whole, followed by the
+ * template's separator in a lighter colour with 0.5em of space either side —
+ * the same items, separator and spacing the preview draws. The text layer
+ * still reads "Excel · SQL · Power BI" in order (pdf.js and ATS parsers put a
+ * space at each half-em gap). An Arabic-first list flows right to left, as
+ * the joined line did (`skillListDirection`).
+ */
+const PdfSkillItems = ({
+  names,
+  text,
+  separator,
+  separatorColor,
+  lead,
+  style,
+}: {
+  names: string[];
+  /** Style of every run (font, size, lineHeight, colour); needs a numeric fontSize. */
+  text: Style;
+  separator: string;
+  separatorColor: string;
+  /** Optional run before the first item, e.g. Harvard's bold "Skills:". */
+  lead?: ReactNode;
+  style?: Style;
+}) => {
+  if (names.length === 0) return null;
+  const rtl = skillListDirection(names) === "rtl";
+  const row = rtl ? "row-reverse" : "row";
+  const gap = (typeof text.fontSize === "number" ? text.fontSize : 8.6) * 0.5;
+  return (
+    <View style={{ flexDirection: row, flexWrap: "wrap", columnGap: gap, ...style }}>
+      {lead}
+      {names.map((name, i) => (
+        <View key={`${i}-${name}`} style={{ flexDirection: row, flexShrink: 1 }}>
+          <Text style={{ ...text, flexShrink: 1 }}>{name}</Text>
+          {i < names.length - 1 ? (
+            <Text
+              style={{
+                ...text,
+                color: separatorColor,
+                ...(rtl ? { marginRight: gap } : { marginLeft: gap }),
+              }}
+            >
+              {separator}
+            </Text>
+          ) : null}
+        </View>
+      ))}
+    </View>
+  );
+};
+
 /* ─── Ruled section heading (main columns) ───────────────── */
 /*
  * Executive, Exec Split and Corporate draw small uppercase letter-spaced
@@ -959,20 +1016,29 @@ const ClassicPDFLayout = ({ data }: { data: CvData }) => {
   const skillsBlock =
     generalSkills.length > 0 || technicalSkills.length > 0 ? (
       <>
+        {/* Each skill its own item, light "·" between (backlog F3; classic.tsx matches). */}
         {generalSkills.length > 0 && (
           <View style={section}>
             {heading("Skills")}
-            <Text style={{ ...body, marginTop: contentGap }}>
-              {generalSkills.map((sk) => sk.name).join(", ")}
-            </Text>
+            <PdfSkillItems
+              names={skillNames(generalSkills)}
+              text={body}
+              separator="·"
+              separatorColor={SLATE_400}
+              style={{ marginTop: contentGap }}
+            />
           </View>
         )}
         {technicalSkills.length > 0 && (
           <View style={section}>
             {heading("Technical Skills")}
-            <Text style={{ ...body, marginTop: contentGap }}>
-              {technicalSkills.map((sk) => sk.name).join(", ")}
-            </Text>
+            <PdfSkillItems
+              names={skillNames(technicalSkills)}
+              text={body}
+              separator="·"
+              separatorColor={SLATE_400}
+              style={{ marginTop: contentGap }}
+            />
           </View>
         )}
       </>
@@ -1601,21 +1667,23 @@ const ExecutivePDFLayout = ({ data }: { data: CvData }) => {
           </View>
         )}
 
-        {/* Skills: 10px × 1.7 rows (the 12px dot sits inside that box), 2px apart */}
-        {hasSkills && (
-          <View>
-            <Text style={sideLabel("skills")}>Skills</Text>
-            {data.skills.map((skill, i) => (
-              <Text
-                key={skill.id}
-                style={{ ...s.execSkillItem, color: onAccentMuted, marginTop: i > 0 ? pt(2) : 0 }}
-              >
-                <Text style={{ color: onAccentMuted }}>{"·  "}</Text>
-                {skill.name}
-              </Text>
-            ))}
-          </View>
-        )}
+        {/* Skills: 10px × 1.7 rows (the 12px dot sits inside that box), 2px
+            apart; technical skills under their own label (backlog F4) */}
+        {hasSkills &&
+          skillGroups(data.skills).map((group) => (
+            <View key={group.key}>
+              <Text style={sideLabel(group.key)}>{group.title}</Text>
+              {group.skills.map((skill, i) => (
+                <Text
+                  key={skill.id}
+                  style={{ ...s.execSkillItem, color: onAccentMuted, marginTop: i > 0 ? pt(2) : 0 }}
+                >
+                  <Text style={{ color: onAccentMuted }}>{"·  "}</Text>
+                  {skill.name}
+                </Text>
+              ))}
+            </View>
+          ))}
 
         {/* Languages: 10px × 1.7 rows, 2px apart */}
         {hasLanguages && (
@@ -1828,6 +1896,8 @@ const ATSCleanPDFLayout = ({ data }: { data: CvData }) => {
   const ATS_INK = "#111827";
   const ATS_TEXT = "#374151";
   const ATS_MUTED = "#6B7280";
+  /** gray-400: the skills separator (backlog F3), as in ats-clean.tsx. */
+  const ATS_SEP = "#9CA3AF";
   const bold: Style = { fontFamily: fonts.bold, fontWeight: 700 };
   /** The live root: 11.5px × 1.55, inherited by everything that sets no own line-height. */
   const rootLine = 1.55 * ls;
@@ -1915,19 +1985,26 @@ const ATSCleanPDFLayout = ({ data }: { data: CvData }) => {
         {generalSkills.length > 0 && (
           <View>
             {heading("skills", "Skills")}
-            {/* Text line, not chips, in both renderers — the ATS-safer form
-                (template audit 2026-10 defect 9); ats-clean.tsx matches. */}
-            <Text style={body}>
-              {generalSkills.map((sk) => sk.name).join(" · ")}
-            </Text>
+            {/* Plain text, not chips, in both renderers — the ATS-safer form
+                (template audit 2026-10 defect 9); each skill its own item with
+                a lighter "·" since backlog F3; ats-clean.tsx matches. */}
+            <PdfSkillItems
+              names={skillNames(generalSkills)}
+              text={body}
+              separator="·"
+              separatorColor={ATS_SEP}
+            />
           </View>
         )}
         {technicalSkills.length > 0 && (
           <View>
             {heading(generalSkills.length === 0 ? "skills" : "technical-skills", "Technical Skills")}
-            <Text style={body}>
-              {technicalSkills.map((sk) => sk.name).join(" · ")}
-            </Text>
+            <PdfSkillItems
+              names={skillNames(technicalSkills)}
+              text={body}
+              separator="·"
+              separatorColor={ATS_SEP}
+            />
           </View>
         )}
       </>
@@ -2644,26 +2721,30 @@ const ModernPDFLayout = ({ data }: { data: CvData }) => {
             </>
           )}
 
-          {hasSkills && (
-            <>
-              <ModernHeading style={{ ...heading, ...gapFor(asideOrder, "skills") }}>Skills</ModernHeading>
-              {/* mt-3 flex-wrap gap-2; rounded-full bg-slate-100 px-3 py-1 */}
-              <PdfChips
-                items={data.skills.map((sk) => ({ value: sk.name }))}
-                v={{
-                  fontSize: 9 * fs,
-                  lineHeight: absLine(16, 12),
-                  color: SLATE_900,
-                  backgroundColor: MODERN_SLATE_100,
-                  borderRadius: 999,
-                  paddingVertical: 3,
-                  paddingHorizontal: 9,
-                  gap: 6,
-                }}
-                style={{ marginTop: 9 }}
-              />
-            </>
-          )}
+          {/* Skills, then Technical Skills under their own heading (backlog
+              F4); a technical group after the general one is a later aside
+              section, so it takes the space-y gap. */}
+          {hasSkills &&
+            skillGroups(data.skills).map((group) => (
+              <View key={group.key}>
+                <ModernHeading style={{ ...heading, ...gapFor(asideOrder, group.key) }}>{group.title}</ModernHeading>
+                {/* mt-3 flex-wrap gap-2; rounded-full bg-slate-100 px-3 py-1 */}
+                <PdfChips
+                  items={group.skills.map((sk) => ({ value: sk.name }))}
+                  v={{
+                    fontSize: 9 * fs,
+                    lineHeight: absLine(16, 12),
+                    color: SLATE_900,
+                    backgroundColor: MODERN_SLATE_100,
+                    borderRadius: 999,
+                    paddingVertical: 3,
+                    paddingHorizontal: 9,
+                    gap: 6,
+                  }}
+                  style={{ marginTop: 9 }}
+                />
+              </View>
+            ))}
         </View>
         </View>
       </View>
@@ -2960,26 +3041,28 @@ const ExecSplitPDFLayout = ({ data }: { data: CvData }) => {
             </View>
           )}
 
-          {hasSkills && (
-            <View>
-              <PdfHeading fonts={fonts} v={heading}>Skills</PdfHeading>
-              {/* 9.5px accentText on #F1F5F9, 1px #CBD5E1, radius 3, 1px 6px, gap 4px */}
-              <PdfChips
-                items={data.skills.map((sk) => ({ value: sk.name }))}
-                v={{
-                  fontSize: pt(9.5) * fs,
-                  lineHeight: 1.5 * theme.lineScale,
-                  color: theme.accentText,
-                  backgroundColor: "#F1F5F9",
-                  borderColor: "#CBD5E1",
-                  borderRadius: pt(3),
-                  paddingVertical: pt(1),
-                  paddingHorizontal: pt(6),
-                  gap: pt(4),
-                }}
-              />
-            </View>
-          )}
+          {/* Skills, then Technical Skills under their own heading (backlog F4) */}
+          {hasSkills &&
+            skillGroups(data.skills).map((group) => (
+              <View key={group.key}>
+                <PdfHeading fonts={fonts} v={heading}>{group.title}</PdfHeading>
+                {/* 9.5px accentText on #F1F5F9, 1px #CBD5E1, radius 3, 1px 6px, gap 4px */}
+                <PdfChips
+                  items={group.skills.map((sk) => ({ value: sk.name }))}
+                  v={{
+                    fontSize: pt(9.5) * fs,
+                    lineHeight: 1.5 * theme.lineScale,
+                    color: theme.accentText,
+                    backgroundColor: "#F1F5F9",
+                    borderColor: "#CBD5E1",
+                    borderRadius: pt(3),
+                    paddingVertical: pt(1),
+                    paddingHorizontal: pt(6),
+                    gap: pt(4),
+                  }}
+                />
+              </View>
+            ))}
 
           {hasLanguages && (
             <View>
@@ -3385,25 +3468,26 @@ const CorpSidebarPDFLayout = ({ data }: { data: CvData }) => {
           </View>
         )}
 
-        {/* Skills */}
-        {hasSkills && (
-          <View>
-            <Text style={sideLabel("skills")}>Skills</Text>
-            <PdfChips
-              items={data.skills.map((sk) => ({ value: sk.name }))}
-              v={{
-                fontSize: pt(9) * fs,
-                lineHeight: 1.5 * theme.lineScale,
-                color: onAccentMuted,
-                backgroundColor: mix(onAccent, theme.accent, 0.92),
-                borderRadius: pt(3),
-                paddingVertical: pt(2),
-                paddingHorizontal: pt(6),
-                gap: pt(3),
-              }}
-            />
-          </View>
-        )}
+        {/* Skills, then Technical Skills under their own label (backlog F4) */}
+        {hasSkills &&
+          skillGroups(data.skills).map((group) => (
+            <View key={group.key}>
+              <Text style={sideLabel(group.key)}>{group.title}</Text>
+              <PdfChips
+                items={group.skills.map((sk) => ({ value: sk.name }))}
+                v={{
+                  fontSize: pt(9) * fs,
+                  lineHeight: 1.5 * theme.lineScale,
+                  color: onAccentMuted,
+                  backgroundColor: mix(onAccent, theme.accent, 0.92),
+                  borderRadius: pt(3),
+                  paddingVertical: pt(2),
+                  paddingHorizontal: pt(6),
+                  gap: pt(3),
+                }}
+              />
+            </View>
+          ))}
 
         {/* Languages */}
         {hasLanguages && (
@@ -3581,11 +3665,16 @@ const ProfessionalPDFLayout = ({
       : "",
   ].filter(Boolean) as string[];
 
-  // Live: text-[11.5px] leading-[1.5] centred, items joined by "  •  ".
+  // Live: text-[11.5px] leading-[1.5], each skill its own centred item with
+  // the light "•" (#CBD5E1) between (backlog F3).
   const skillLine = (list: typeof data.skills) => (
-    <Text style={{ ...body, textAlign: "center" }}>
-      {list.map((sk) => sk.name).join("  •  ")}
-    </Text>
+    <PdfSkillItems
+      names={skillNames(list)}
+      text={body}
+      separator="•"
+      separatorColor={SLATE_300}
+      style={{ justifyContent: "center" }}
+    />
   );
   const skillsSection = hasSkills ? (
     <>
@@ -4075,25 +4164,27 @@ const OnyxPDFLayout = ({ data }: { data: CvData }) => {
           </View>
         )}
 
-        {hasSkills && (
-          <View>
-            <PdfHeading fonts={fonts} v={mainHeading("skills")}>Skills</PdfHeading>
-            <PdfChips
-              items={data.skills.map((sk) => ({ value: sk.name }))}
-              v={{
-                fontSize: pt(10.5) * fs,
-                lineHeight: LH_NORMAL,
-                color: "#374151",
-                backgroundColor: "#F3F4F6",
-                borderColor: "#E5E7EB",
-                borderRadius: pt(4),
-                paddingVertical: pt(2),
-                paddingHorizontal: pt(9),
-                gap: pt(6),
-              }}
-            />
-          </View>
-        )}
+        {/* Skills, then Technical Skills under their own heading (backlog F4) */}
+        {hasSkills &&
+          skillGroups(data.skills).map((group) => (
+            <View key={group.key}>
+              <PdfHeading fonts={fonts} v={mainHeading(group.key)}>{group.title}</PdfHeading>
+              <PdfChips
+                items={group.skills.map((sk) => ({ value: sk.name }))}
+                v={{
+                  fontSize: pt(10.5) * fs,
+                  lineHeight: LH_NORMAL,
+                  color: "#374151",
+                  backgroundColor: "#F3F4F6",
+                  borderColor: "#E5E7EB",
+                  borderRadius: pt(4),
+                  paddingVertical: pt(2),
+                  paddingHorizontal: pt(9),
+                  gap: pt(6),
+                }}
+              />
+            </View>
+          ))}
 
         {hasCertifications && (
           <View>
@@ -4424,25 +4515,27 @@ const SandstonePDFLayout = ({ data }: { data: CvData }) => {
           </View>
         )}
 
-        {hasSkills && (
-          <View>
-            <PdfHeading fonts={fonts} v={mainHeading("skills")}>Skills</PdfHeading>
-            <PdfChips
-              items={data.skills.map((sk) => ({ value: sk.name }))}
-              v={{
-                fontSize: pt(10.5) * fs,
-                lineHeight: LH_NORMAL,
-                color: "#44403C",
-                backgroundColor: "#F5F0E6",
-                borderColor: "#E2D8C4",
-                borderRadius: pt(4),
-                paddingVertical: pt(2),
-                paddingHorizontal: pt(9),
-                gap: pt(6),
-              }}
-            />
-          </View>
-        )}
+        {/* Skills, then Technical Skills under their own heading (backlog F4) */}
+        {hasSkills &&
+          skillGroups(data.skills).map((group) => (
+            <View key={group.key}>
+              <PdfHeading fonts={fonts} v={mainHeading(group.key)}>{group.title}</PdfHeading>
+              <PdfChips
+                items={group.skills.map((sk) => ({ value: sk.name }))}
+                v={{
+                  fontSize: pt(10.5) * fs,
+                  lineHeight: LH_NORMAL,
+                  color: "#44403C",
+                  backgroundColor: "#F5F0E6",
+                  borderColor: "#E2D8C4",
+                  borderRadius: pt(4),
+                  paddingVertical: pt(2),
+                  paddingHorizontal: pt(9),
+                  gap: pt(6),
+                }}
+              />
+            </View>
+          ))}
 
         {hasCertifications && (
           <View>
@@ -4630,8 +4723,10 @@ const BannerPDFLayout = ({ data }: { data: CvData }) => {
     );
   };
 
-  const skillLine = (skills: typeof generalSkills) =>
-    skills.map((sk) => sk.name.trim()).filter(Boolean).join(" · ");
+  // Each skill is its own item with a light "·" between (backlog F3).
+  const skillLine = (skills: typeof generalSkills) => (
+    <PdfSkillItems names={skillNames(skills)} text={bodyText} separator="·" separatorColor={SLATE_400} />
+  );
   const showSkillLabels = generalSkills.length > 0 && technicalSkills.length > 0;
 
   return (
@@ -4815,7 +4910,7 @@ const BannerPDFLayout = ({ data }: { data: CvData }) => {
                     General
                   </Text>
                 )}
-                <Text style={bodyText}>{skillLine(generalSkills)}</Text>
+                {skillLine(generalSkills)}
               </View>
             )}
             {technicalSkills.length > 0 && (
@@ -4825,7 +4920,7 @@ const BannerPDFLayout = ({ data }: { data: CvData }) => {
                     Technical
                   </Text>
                 )}
-                <Text style={bodyText}>{skillLine(technicalSkills)}</Text>
+                {skillLine(technicalSkills)}
               </View>
             )}
           </>
@@ -5090,8 +5185,10 @@ const GulfStandardPDFLayout = ({ data }: { data: CvData }) => {
     </View>
   );
 
-  const skillLine = (skills: typeof generalSkills) =>
-    skills.map((skill) => skill.name.trim()).join(" · ");
+  // Each skill is its own item, split by the template's light "|" (backlog F3).
+  const skillLine = (skills: typeof generalSkills) => (
+    <PdfSkillItems names={skillNames(skills)} text={body} separator="|" separatorColor={SLATE_400} />
+  );
   // Sub-labels only when BOTH groups exist (same rule as the live template).
   const showSkillLabels = generalSkills.length > 0 && technicalSkills.length > 0;
   const skillLabel: Style = { ...small, ...bold, color: SLATE_800 };
@@ -5187,20 +5284,20 @@ const GulfStandardPDFLayout = ({ data }: { data: CvData }) => {
         </>
       ) : null}
 
-      {/* ── Core Skills: text lines under bold sub-labels, no chips ── */}
+      {/* ── Core Skills: text items under bold sub-labels, no chips ── */}
       {hasSkills ? (
         <>
           {heading("skills", "CORE SKILLS")}
           {generalSkills.length > 0 ? (
             <View>
               {showSkillLabels ? <Text style={skillLabel}>General</Text> : null}
-              <Text style={body}>{skillLine(generalSkills)}</Text>
+              {skillLine(generalSkills)}
             </View>
           ) : null}
           {technicalSkills.length > 0 ? (
             <View style={{ marginTop: generalSkills.length > 0 ? 4 : 0 }}>
               {showSkillLabels ? <Text style={skillLabel}>Technical</Text> : null}
-              <Text style={body}>{skillLine(technicalSkills)}</Text>
+              {skillLine(technicalSkills)}
             </View>
           ) : null}
         </>
@@ -5602,8 +5699,10 @@ const ChroniclePDFLayout = ({ data }: { data: CvData }) => {
     };
   });
 
-  const skillLine = (skills: typeof generalSkills) =>
-    skills.map((skill) => skill.name.trim()).join(" · ");
+  // Each skill is its own item, split by the template's light "|" (backlog F3).
+  const skillLine = (skills: typeof generalSkills) => (
+    <PdfSkillItems names={skillNames(skills)} text={body} separator="|" separatorColor={SLATE_400} />
+  );
   // Sub-labels only when BOTH groups exist (same rule as the live template).
   const showSkillLabels = generalSkills.length > 0 && technicalSkills.length > 0;
   const skillLabel: Style = { ...small, ...bold, color: SLATE_800 };
@@ -5728,13 +5827,13 @@ const ChroniclePDFLayout = ({ data }: { data: CvData }) => {
           {generalSkills.length > 0 ? (
             <View>
               {showSkillLabels ? <Text style={skillLabel}>General</Text> : null}
-              <Text style={body}>{skillLine(generalSkills)}</Text>
+              {skillLine(generalSkills)}
             </View>
           ) : null}
           {technicalSkills.length > 0 ? (
             <View style={{ marginTop: generalSkills.length > 0 ? 4 : 0 }}>
               {showSkillLabels ? <Text style={skillLabel}>Technical</Text> : null}
-              <Text style={body}>{skillLine(technicalSkills)}</Text>
+              {skillLine(technicalSkills)}
             </View>
           ) : null}
         </>
@@ -6003,12 +6102,27 @@ const HarvardPDFLayout = ({ data }: { data: CvData }) => {
       {hasSkills ? (
         <>
           {heading("skills", "SKILLS & INTERESTS")}
-          {skillLines.map((line, i) => (
-            <Text key={line.label} style={{ ...body, marginBottom: i < skillLines.length - 1 ? 1.5 : 0 }}>
-              <Text style={bold}>{`${line.label}: `}</Text>
-              {line.value}
-            </Text>
-          ))}
+          {skillLines.map((line, i) => {
+            const marginBottom = i < skillLines.length - 1 ? 1.5 : 0;
+            // Skills lines print as separate items (backlog F3); languages
+            // and certifications stay one joined run.
+            return line.items ? (
+              <PdfSkillItems
+                key={line.label}
+                names={line.items}
+                text={body}
+                separator="|"
+                separatorColor={HARVARD_BAR_INK}
+                lead={<Text style={{ ...body, ...bold }}>{`${line.label}:`}</Text>}
+                style={{ marginBottom }}
+              />
+            ) : (
+              <Text key={line.label} style={{ ...body, marginBottom }}>
+                <Text style={bold}>{`${line.label}: `}</Text>
+                {line.value}
+              </Text>
+            );
+          })}
         </>
       ) : null}
     </View>
