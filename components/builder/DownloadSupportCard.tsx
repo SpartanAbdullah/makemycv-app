@@ -6,6 +6,8 @@ import { KOFI_URL } from "../../lib/config/support";
 import { HUMAN_REVIEW_URL } from "../../lib/config/humanReview";
 import { track, trackOncePerSession } from "../../lib/analytics";
 import { FOLLOW_PROFILES } from "../../lib/config/social";
+import { APPLICATION_PACK_ON } from "../../lib/config/applicationPack";
+import { builderNextLinks } from "../../lib/exportNextSteps";
 import type { ExportAsk, ExportSentence } from "../../lib/exportAsks";
 import { useCvStore } from "../../lib/store/cvStore";
 import { RatingStrip } from "../feedback/RatingStrip";
@@ -68,10 +70,9 @@ type Props = {
   nextLabel?: string;
 };
 
-const BUILDER_NEXT_LINKS: NextStepLink[] = [
-  { id: "post_export_jd_match", href: "/jd-match", label: "Match this CV to the job ad" },
-  { id: "post_export_cover_letter", href: "/cover-letter", label: "Write the cover letter" },
-];
+// With the application pack on, the row leads to it (lib/exportNextSteps.ts
+// says why and pins both versions in a test).
+const BUILDER_NEXT_LINKS: NextStepLink[] = builderNextLinks(APPLICATION_PACK_ON);
 
 /* The first export's row: what to do with the CV next. Offered the way a
    peer would (CLAUDE.md, "friendly in-flow discovery") — two plain links, no
