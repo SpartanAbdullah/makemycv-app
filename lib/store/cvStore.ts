@@ -12,6 +12,7 @@ import type { ParseSignals, ScoreGrade } from "../resumeChecker/types";
 import type { JdRequirements } from "../jdMatch/types";
 import { computeScore, SCORING_RUBRIC_VERSION } from "../scoreEngine";
 import { clearSetAside } from "../skills/setAside";
+import { clearApplications } from "../applications";
 import {
   clearCvStorage,
   debounce,
@@ -603,6 +604,9 @@ export const useCvStore = create<CvStore>((set, get) => ({
     // CV inherits a park list belonging to a CV that no longer exists.
     clearSetAside();
     removeStorage(JD_TARGET_STORAGE_KEY);
+    // Saved applications (lib/applications.ts) are copies of this CV, one per
+    // job. They go with it, or the old CV stays one page away on /jd-match.
+    clearApplications();
     // Session-only leftovers of the CV that was just cleared (see
     // CV_SESSION_KEYS). Without this, "Start a new CV" on a shared computer
     // left the previous person's extracted CV text one page away.
