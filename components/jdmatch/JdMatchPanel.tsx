@@ -1410,8 +1410,12 @@ export const JdMatchPanel = () => {
 
                   {/* Last in the column, after every free action: a labelled
                       question about an idea that is not on sale. Renders
-                      nothing unless NEXT_PUBLIC_PASS_INTEREST is "1". */}
-                  <PassInterestPrompt />
+                      nothing unless NEXT_PUBLIC_PASS_INTEREST is "1", and
+                      never beside the application pack: it asks whether a
+                      saved CV per job would be used and says it is "not
+                      built yet", which stopped being true the day the pack
+                      started saving applications (2026-12-06). */}
+                  {!APPLICATION_PACK_ON && <PassInterestPrompt />}
                 </div>
               )}
 

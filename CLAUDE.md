@@ -422,7 +422,9 @@ npm run build
   `lib/passInterest.ts`). It measures interest in an idea that is not built: it must keep
   saying "not on sale" and must never gain a link, a form or a network call
   (`passInterest.test.ts` checks). Its events are `pass_interest_view` and
-  `pass_interest_click`.
+  `pass_interest_click`. **It is not rendered where the application pack is on**
+  (since 2026-12-06): the pack saves a CV per job, so "not built yet" would be untrue.
+  `passInterest.test.ts` fails if the panel shows the two together.
 - **Application pack (2026-12-05)**: `NEXT_PUBLIC_APPLICATION_PACK=1` shows "Prepare my
   application for this job" on JD Match after a match (`components/jdmatch/ApplicationPack.tsx`)
   and opens `/api/tailor`; off, the card is not rendered and the route answers 404. It is the
