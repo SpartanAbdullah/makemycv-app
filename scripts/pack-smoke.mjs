@@ -15,6 +15,17 @@
 //
 //   SMOKE_BASE=http://localhost:3220 by default.
 //
+// The pack price question (2026-12-06) has its own flag, also inlined at
+// build time, so it needs a third build:
+//
+//   NEXT_PUBLIC_APPLICATION_PACK=1 NEXT_PUBLIC_PACK_PRICE_TEST=1 npm run build
+//   npx next start -p 3220
+//   SMOKE_PRICE=on npm run smoke:pack      (the question, then the whole flow
+//                                           again for a browser that answered)
+//
+// Without SMOKE_PRICE the flag-on run also checks that the question never
+// appears on a build that has the price flag off.
+//
 // What the flag-on run checks, at 1280px and at 375px: the card and the
 // disclosure above its button; what the request carries; a before and an
 // after for every change; that nothing is written before "Accept all"; that
@@ -23,6 +34,14 @@
 // stored CV and leaves the skipped one alone; the pack card's three actions
 // and its download; the "nothing to change" note; the analytics events; and
 // axe (no serious or critical violation) on every state.
+//
+// Saved applications (2026-12-06), in the same run: accepting a pack saves
+// one and says so in the card; the name is a field and a rename survives a
+// reload; the list shows before any match; "Show the job ad" opens the ad;
+// PDF and Word of a saved application come out of the page's own download
+// path (named by the one rule, one cv_export each) and are the SAVED CV, not
+// the current one; Delete asks once, inline; a browser that refuses the write
+// is told the application was not saved; and "Start a new CV" clears the list.
 //
 // Deliberately NOT a `test:*` script: `npm test` must stay runnable without a
 // server or a browser. Uses the installed Google Chrome when present.
@@ -34,6 +53,8 @@ import path from "node:path";
 
 const BASE = process.env.SMOKE_BASE ?? "http://localhost:3220";
 const FLAG_ON = (process.env.SMOKE_PACK ?? "on") !== "off";
+// The build under test also has NEXT_PUBLIC_PACK_PRICE_TEST=1.
+const PRICE_ON = process.env.SMOKE_PRICE === "on";
 const failures = [];
 const ok = (label) => console.log(`PASS  ${label}`);
 const fail = (label, detail) => {
@@ -154,6 +175,27 @@ const NOTHING_REPLY = {
   json: { error: "nothing_to_change", message: "Nothing to change for this ad." },
 };
 
+// A saved application as lib/applications.ts stores it, for the runs that
+// start from "this browser already has one".
+const APPLICATIONS_KEY = "makemycv:applications";
+const SEEDED_APPLICATIONS = JSON.stringify({
+  v: 1,
+  items: [
+    {
+      id: "seeded-application",
+      createdAt: "2026-12-01T08:00:00.000Z",
+      title: "Senior Accountant",
+      jobText: JOB_TEXT,
+      changes: 4,
+      cv: CV,
+    },
+  ],
+});
+const ANSWERED_PRICE = JSON.stringify({ v: 1, choice: "none" });
+// A 1×1 PNG: the smallest thing that counts as "the current CV has a photo".
+const TINY_PHOTO =
+  "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
+
 const axePath = path.join(process.cwd(), "node_modules", "axe-core", "axe.min.js");
 
 async function axe(page, label) {
@@ -194,12 +236,34 @@ const events = (page) =>
   page.evaluate(() =>
     (window.dataLayer || [])
       .filter((e) => e && typeof e.event === "string")
-      .map((e) => ({ event: e.event, changes: e.changes })),
+      .map((e) => ({ event: e.event, changes: e.changes, format: e.format, outcome: e.outcome })),
   );
 
-/** A fresh context at `width` with the CV seeded and both routes mocked. */
-async function open(browser, width) {
+const stored = (page, key) => page.evaluate((k) => window.localStorage.getItem(k), key);
+const storedApplications = async (page) => {
+  try {
+    return JSON.parse((await stored(page, APPLICATIONS_KEY)) ?? "null");
+  } catch {
+    return null;
+  }
+};
+
+/**
+ * A fresh context at `width` with the CV seeded and both routes mocked.
+ * `seed` is extra localStorage for this browser; `refuseKey` makes the
+ * browser refuse every write to that key, as a full store would.
+ */
+async function open(browser, width, { seed = {}, refuseKey = null } = {}) {
   const ctx = await browser.newContext({ viewport: { width, height: 900 }, acceptDownloads: true });
+  if (refuseKey) {
+    await ctx.addInitScript((key) => {
+      const setItem = Storage.prototype.setItem;
+      Storage.prototype.setItem = function (k, v) {
+        if (k === key) throw new DOMException("The quota has been exceeded.", "QuotaExceededError");
+        return setItem.call(this, k, v);
+      };
+    }, refuseKey);
+  }
   const state = { tailorReply: { json: PLAN_REPLY }, tailorBodies: [], tailorCalls: 0 };
   await ctx.route("**/api/jd-match", (route) => route.fulfill({ json: { requirements: REQUIREMENTS } }));
   await ctx.route("**/api/tailor", async (route) => {
@@ -214,7 +278,13 @@ async function open(browser, width) {
   const page = await ctx.newPage();
   page.on("pageerror", (e) => fail(`page error @${width}`, String(e).slice(0, 160)));
   await page.goto(`${BASE}/jd-match`, { waitUntil: "domcontentloaded" });
-  await page.evaluate((cv) => window.localStorage.setItem("makemycv:data", JSON.stringify(cv)), CV);
+  await page.evaluate(
+    ([cv, extra]) => {
+      window.localStorage.setItem("makemycv:data", JSON.stringify(cv));
+      for (const [k, v] of Object.entries(extra)) window.localStorage.setItem(k, v);
+    },
+    [CV, seed],
+  );
   await page.reload({ waitUntil: "domcontentloaded" });
   return { ctx, page, state };
 }
@@ -236,11 +306,25 @@ async function analyse(page) {
 
 // ── Flag off: the page is what it was ───────────────────────────────────────
 async function flagOff(browser, width) {
-  const { ctx, page, state } = await open(browser, width);
+  // This browser has a saved application and a pack count from a time the
+  // flag was on. With the flag off none of it may show.
+  const { ctx, page, state } = await open(browser, width, {
+    seed: { [APPLICATIONS_KEY]: SEEDED_APPLICATIONS, mmcv_pack_count: JSON.stringify({ v: 1, count: 3 }) },
+  });
   const tag = `flag off @${width}`;
   try {
+    await page.waitForTimeout(600);
+    check(
+      (await page.locator("[data-saved-applications]").count()) === 0 && (await page.getByText("Your applications").count()) === 0,
+      `${tag}: no "Your applications" before a match, even with one in storage`,
+    );
     await analyse(page);
     await page.waitForTimeout(400);
+    check(
+      (await page.locator("[data-saved-applications]").count()) === 0 && (await page.locator("[data-pack-price]").count()) === 0,
+      `${tag}: no "Your applications" and no price question after a match`,
+    );
+    check((await stored(page, APPLICATIONS_KEY)) === SEEDED_APPLICATIONS, `${tag}: the stored list is left as it was`);
     const cards = await page.locator("[data-application-pack]").count();
     const words = await page.getByText("Prepare my application for this job").count();
     check(cards === 0 && words === 0, `${tag}: no application pack card after a match`, `cards=${cards}, heading=${words}`);
@@ -249,8 +333,8 @@ async function flagOff(browser, width) {
       (await page.getByText("Download for this job").count()) > 0,
       `${tag}: the page's own tailored download is still there`,
     );
-    const packEvents = (await events(page)).filter((e) => e.event.startsWith("pack_"));
-    check(packEvents.length === 0, `${tag}: no pack_* event`, JSON.stringify(packEvents));
+    const packEvents = (await events(page)).filter((e) => e.event.startsWith("pack_") || e.event.startsWith("application_"));
+    check(packEvents.length === 0, `${tag}: no pack_* or application_* event`, JSON.stringify(packEvents));
   } catch (e) {
     fail(tag, String(e).slice(0, 200));
   }
@@ -260,7 +344,9 @@ async function flagOff(browser, width) {
 // ── Flag on: the whole flow ─────────────────────────────────────────────────
 async function flow(browser, width) {
   const desktop = width >= 1024;
-  const { ctx, page, state } = await open(browser, width);
+  // On a build with the price question on, this run is a browser that has
+  // already answered it: the flow must be exactly what it is without the flag.
+  const { ctx, page, state } = await open(browser, width, PRICE_ON ? { seed: { mmcv_pack_price: ANSWERED_PRICE } } : {});
   const tag = `@${width}`;
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "mmcv-pack-"));
   const pack = page.locator("[data-application-pack]");
@@ -469,6 +555,60 @@ async function flow(browser, width) {
       (await minHeight(download)) >= 44 && (await minHeight(letter)) >= 44 && (await minHeight(message)) >= 44,
       `${tag} the three actions are at least 44px high`,
     );
+    // 6b. Accepting saved this application on the device, and the card says so.
+    const savedNote = pack.locator("[data-pack-saved]");
+    check(
+      ((await savedNote.locator("p").first().textContent()) ?? "").trim() === "Saved to your applications on this device.",
+      `${tag} the pack card says "Saved to your applications on this device."`,
+    );
+    const packTitle = savedNote.getByLabel("Name of this application");
+    check((await packTitle.inputValue()) === "Senior Accountant", `${tag} the application is named after the job title, in a field`, await packTitle.inputValue());
+    check((await minHeight(packTitle)) >= 44, `${tag} the name field is at least 44px high`, `${await minHeight(packTitle)}px`);
+    const apps = await storedApplications(page);
+    const first = apps?.items?.[0];
+    check(apps?.v === 1 && apps.items.length === 1, `${tag} one application is stored, in a versioned record`, JSON.stringify(apps).slice(0, 120));
+    check(
+      first?.title === "Senior Accountant" && first?.changes === CHANGES - 1 && first?.jobText === JOB_TEXT && !Number.isNaN(Date.parse(first?.createdAt)),
+      `${tag} it holds the title, the ${CHANGES - 1} changes kept, the pasted ad and the date`,
+      JSON.stringify({ ...first, cv: undefined }).slice(0, 200),
+    );
+    check(
+      first?.cv?.personal?.summary === SUMMARY_NEW &&
+        first?.cv?.experience?.[0]?.bullets?.[1] === B1 &&
+        JSON.stringify(first?.cv?.skills?.map((x) => x.name)) === JSON.stringify([...SKILLS_NEW, "IFRS"]),
+      `${tag} its CV is the tailored CV as it was accepted`,
+    );
+    check(!("photo" in (first?.cv?.personal ?? { photo: 1 })), `${tag} the snapshot carries no photo`);
+    check((await events(page)).filter((e) => e.event === "application_saved").length === 1, `${tag} dataLayer: application_saved once`);
+
+    const list = page.locator("[data-saved-applications]");
+    const listRows = list.locator("[data-application-row]");
+    check(
+      (await list.getByRole("heading", { name: "Your applications" }).count()) === 1 && (await listRows.count()) === 1,
+      `${tag} "Your applications" lists it`,
+    );
+    check(
+      /^\d{1,2} \w{3} \d{4} · 4 changes kept$/.test(((await listRows.first().locator("[data-application-meta]").textContent()) ?? "").trim()),
+      `${tag} the row shows the date and the number of changes`,
+      (await listRows.first().locator("[data-application-meta]").textContent()) ?? "",
+    );
+    check((await list.locator("[data-application-photo-note]").count()) === 0, `${tag} no line about the photo while the CV has none`);
+
+    // Rename in the card: Enter saves it, the list follows, nothing moves.
+    const downloadY = (await download.boundingBox())?.y;
+    await packTitle.fill("  Example Distribution   Senior Accountant ");
+    await packTitle.press("Enter");
+    check(
+      (await packTitle.inputValue()) === "Example Distribution Senior Accountant" &&
+        (await storedApplications(page))?.items?.[0]?.title === "Example Distribution Senior Accountant",
+      `${tag} Enter renames the application (trimmed, one line)`,
+      await packTitle.inputValue(),
+    );
+    check(
+      (await listRows.first().locator("[data-application-title]").inputValue()) === "Example Distribution Senior Accountant",
+      `${tag} the list shows the new name`,
+    );
+    check(Math.abs(((await download.boundingBox())?.y ?? -99) - (downloadY ?? 0)) < 1, `${tag} renaming does not move the buttons below it`);
     await noSideScroll("pack card");
     await axe(page, `${tag} pack card`);
 
@@ -501,6 +641,164 @@ async function flow(browser, width) {
     );
     check(!leaked, `${tag} dataLayer: no CV or advert text in a pack_* event`);
 
+    // 7b. Every plan shown is counted for this browser, whichever flags are on.
+    check(
+      (await stored(page, "mmcv_pack_count")) === JSON.stringify({ v: 1, count: 1 }),
+      `${tag} the plan shown was counted for this browser (mmcv_pack_count)`,
+      (await stored(page, "mmcv_pack_count")) ?? "none",
+    );
+
+    // 7c. Coming back: the list is there before any match, with the new name.
+    // In between, the current CV changed (a new first name, and a photo), so
+    // the checks below can tell the saved CV from the current one.
+    await page.evaluate((photo) => {
+      const cv = JSON.parse(window.localStorage.getItem("makemycv:data"));
+      cv.personal.firstName = "Changed";
+      cv.personal.photo = photo;
+      cv.personal.showPhoto = true;
+      window.localStorage.setItem("makemycv:data", JSON.stringify(cv));
+    }, TINY_PHOTO);
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await list.waitFor({ timeout: 8000 });
+    const row = listRows.first();
+    const rowTitle = row.locator("[data-application-title]");
+    check(
+      (await page.locator("[data-application-pack]").count()) === 0 && (await listRows.count()) === 1,
+      `${tag} after a reload the list shows before any match is run`,
+    );
+    check((await rowTitle.inputValue()) === "Example Distribution Senior Accountant", `${tag} the rename survived the reload`, await rowTitle.inputValue());
+    check(
+      ((await list.locator("[data-application-photo-note]").textContent()) ?? "").trim() ===
+        "Your photo is not kept with them: a download uses the photo on your current CV.",
+      `${tag} with a photo on the current CV, one line says which photo a download uses`,
+    );
+
+    // Rename in the list: leaving the field saves it; an empty name falls back.
+    await rowTitle.fill("ADNOC finance role");
+    await rowTitle.blur();
+    check((await storedApplications(page))?.items?.[0]?.title === "ADNOC finance role", `${tag} leaving the field renames it`);
+    await rowTitle.fill("   ");
+    await rowTitle.press("Enter");
+    check((await rowTitle.inputValue()) === "Application", `${tag} an empty name becomes "Application"`, await rowTitle.inputValue());
+    await rowTitle.fill("Senior Accountant, Example Distribution");
+    await rowTitle.press("Enter");
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await list.waitFor({ timeout: 8000 });
+    check(
+      (await rowTitle.inputValue()) === "Senior Accountant, Example Distribution",
+      `${tag} a rename in the list persists across a reload`,
+      await rowTitle.inputValue(),
+    );
+
+    // The four actions, each a 44px target with its own name.
+    const pdfBtn = row.getByRole("button", { name: "Download CV, Senior Accountant, Example Distribution" });
+    const wordBtn = row.getByRole("button", { name: "Word, Senior Accountant, Example Distribution" });
+    const adBtn = row.getByRole("button", { name: /^Show the job ad/ });
+    const deleteBtn = row.getByRole("button", { name: /^Delete, / });
+    for (const [name, button] of [["Download CV", pdfBtn], ["Word", wordBtn], ["Show the job ad", adBtn], ["Delete", deleteBtn]]) {
+      check((await button.count()) === 1 && (await minHeight(button)) >= 44, `${tag} "${name}" is there and at least 44px high`, `${await button.count()} found`);
+    }
+    check((await minHeight(rowTitle)) >= 44, `${tag} the row's name field is at least 44px high`);
+
+    // "Show the job ad" opens the saved ad under its own button.
+    const ad = row.locator("[data-application-ad]");
+    check((await adBtn.getAttribute("aria-expanded")) === "false" && !(await ad.isVisible()), `${tag} the ad starts closed`);
+    await adBtn.scrollIntoViewIfNeeded();
+    const adBtnY = (await adBtn.boundingBox())?.y;
+    await adBtn.focus();
+    await page.keyboard.press("Enter");
+    check(
+      (await ad.isVisible()) && ((await ad.textContent()) ?? "") === JOB_TEXT,
+      `${tag} "Show the job ad" expands the saved ad (keyboard)`,
+      ((await ad.textContent()) ?? "").slice(0, 60),
+    );
+    const hideBtn = row.getByRole("button", { name: /^Hide the job ad/ });
+    check(
+      (await hideBtn.getAttribute("aria-expanded")) === "true" && Math.abs(((await hideBtn.boundingBox())?.y ?? -99) - (adBtnY ?? 0)) < 1,
+      `${tag} the button says it is open and has not moved`,
+    );
+    await noSideScroll("applications");
+    await axe(page, `${tag} your applications`);
+    await hideBtn.click();
+    check(!(await ad.isVisible()), `${tag} "Hide the job ad" closes it`);
+
+    // Downloads: the page's own path, and the SAVED CV (its name, not "Changed").
+    for (const [kind, button, fileName] of [["pdf", pdfBtn, "CV_Pack_Smoke.pdf"], ["docx", wordBtn, "CV_Pack_Smoke.docx"]]) {
+      try {
+        const [file] = await Promise.all([page.waitForEvent("download", { timeout: 45000 }), button.click()]);
+        const target = path.join(tmp, `saved-${file.suggestedFilename()}`);
+        await file.saveAs(target);
+        const size = fs.statSync(target).size;
+        check(
+          size > 1000 && file.suggestedFilename() === fileName,
+          `${tag} a saved application downloads as ${fileName} (${size} bytes): the saved CV, named by the one rule`,
+          file.suggestedFilename(),
+        );
+        await row.locator("[data-application-status]").getByText("Downloaded. It is the CV saved with this application.").waitFor({ timeout: 5000 });
+        const mine = (await events(page)).filter((e) => e.event === "application_download");
+        check(mine[mine.length - 1]?.format === kind, `${tag} dataLayer: application_download { format: ${kind} }`, JSON.stringify(mine));
+      } catch (e) {
+        fail(`${tag} saved application download (${kind})`, String(e).slice(0, 160));
+      }
+    }
+    const afterDownloads = await events(page);
+    const n = (name) => afterDownloads.filter((e) => e.event === name).length;
+    check(
+      n("cv_export") === 2 && n("cv_export_started") === 2 && n("application_download") === 2,
+      `${tag} dataLayer: each saved download is one cv_export, counted by the page's own record`,
+      `cv_export ${n("cv_export")}, started ${n("cv_export_started")}, application_download ${n("application_download")}`,
+    );
+    check(
+      (await list.locator("[data-download-support-card]").count()) === 1,
+      `${tag} the post-download card appears under the list`,
+    );
+    check(
+      (await storedCv(page))?.personal?.firstName === "Changed",
+      `${tag} downloading a saved application does not touch the current CV`,
+    );
+
+    // Delete asks once, inline, with the keyboard on "Keep it".
+    const rawBeforeDelete = await stored(page, APPLICATIONS_KEY);
+    await deleteBtn.click();
+    const confirm = row.locator("[data-application-confirm]");
+    check(
+      (await confirm.isVisible()) &&
+        (await page.getByRole("dialog").count()) === 0 &&
+        (await page.evaluate(() => (document.activeElement?.textContent ?? "").trim())) === "Keep it",
+      `${tag} Delete asks once, inline (no dialog), with the keyboard on "Keep it"`,
+    );
+    check((await stored(page, APPLICATIONS_KEY)) === rawBeforeDelete, `${tag} nothing is deleted before the answer`);
+    check((await minHeight(confirm.getByRole("button", { name: "Delete it" }))) >= 44, `${tag} the two answers are at least 44px high`);
+    await axe(page, `${tag} delete question`);
+    await confirm.getByRole("button", { name: "Keep it" }).focus();
+    await page.keyboard.press("Enter");
+    check(
+      (await listRows.count()) === 1 && (await page.evaluate(() => (document.activeElement?.textContent ?? "").trim())) === "Delete",
+      `${tag} "Keep it" keeps the row and returns the keyboard to Delete`,
+    );
+    await deleteBtn.click();
+    await confirm.getByRole("button", { name: "Delete it" }).click();
+    check(
+      (await listRows.count()) === 0 && (await stored(page, APPLICATIONS_KEY)) === null,
+      `${tag} "Delete it" removes the application from the list and from storage`,
+      (await stored(page, APPLICATIONS_KEY)) ?? "",
+    );
+    check(
+      ((await list.locator("[data-application-list-status]").textContent()) ?? "").trim() === "Deleted. No saved applications on this device." &&
+        (await page.evaluate(() => document.activeElement?.id ?? "")) === "applications-heading",
+      `${tag} the deletion is said, and the keyboard is on the list's heading`,
+    );
+    check((await events(page)).filter((e) => e.event === "application_deleted").length === 1, `${tag} dataLayer: application_deleted once`);
+    const leakedApp = await page.evaluate(
+      (needles) =>
+        (window.dataLayer || [])
+          .filter((e) => e && typeof e.event === "string" && e.event.startsWith("application_"))
+          .some((e) => needles.some((x) => JSON.stringify(e).includes(x))),
+      ["Accountant", "Example Distribution", "IFRS", "Smoke"],
+    );
+    check(!leakedApp, `${tag} dataLayer: no title, CV or advert text in an application_* event`);
+    await axe(page, `${tag} empty list after a delete`);
+
     // 8. "Nothing to change" is a note, not an error.
     state.tailorReply = NOTHING_REPLY;
     await page.reload({ waitUntil: "domcontentloaded" });
@@ -529,6 +827,13 @@ async function flow(browser, width) {
       JSON.stringify(gaps),
     );
     check((await events(page)).some((e) => e.event === "pack_nothing_to_change"), `${tag} dataLayer: pack_nothing_to_change`);
+    check(
+      (await page.locator("[data-pack-price]").count()) === 0 && !(await events(page)).some((e) => e.event.startsWith("pack_price_")),
+      PRICE_ON
+        ? `${tag} a browser that answered the price question is not asked on its second pack`
+        : `${tag} price flag off: no price question on the second pack, and no pack_price_* event`,
+    );
+    check((await page.locator("[data-saved-applications]").count()) === 0, `${tag} "nothing to change" saves no application`);
     check((await page.evaluate(() => document.activeElement?.id ?? "")) === "pack-heading", `${tag} focus moves to the note's heading`);
     await axe(page, `${tag} nothing to change`);
 
@@ -544,6 +849,29 @@ async function flow(browser, width) {
       `${tag} a failed request shows its message and keeps the offer`,
     );
     await axe(page, `${tag} pack error`);
+
+    // 10. "Start a new CV" clears the saved applications too, and says so.
+    await page.evaluate(([k, v]) => window.localStorage.setItem(k, v), [APPLICATIONS_KEY, SEEDED_APPLICATIONS]);
+    await page.goto(`${BASE}/builder?step=review`, { waitUntil: "domcontentloaded" });
+    await page.waitForTimeout(900);
+    await page.getByTestId("start-over").click();
+    const startOver = page.getByRole("dialog", { name: "Start a new CV?" });
+    await startOver.waitFor({ timeout: 5000 });
+    check(
+      /It also deletes the 1 saved application on this device, and the backup file does not include it\./.test(
+        ((await startOver.textContent()) ?? "").replace(/\s+/g, " "),
+      ),
+      `${tag} the start-over dialog says the saved application goes too`,
+      ((await startOver.locator("#start-over-body").textContent()) ?? "").replace(/\s+/g, " ").slice(-140),
+    );
+    await startOver.getByRole("button", { name: "Clear this CV and start new" }).click();
+    await page.waitForURL(/step=personal/, { timeout: 5000 });
+    await page.waitForTimeout(800);
+    check((await stored(page, APPLICATIONS_KEY)) === null, `${tag} "Start a new CV" removes the saved applications`);
+    check(
+      (await stored(page, "mmcv_pack_count")) !== null,
+      `${tag} …and leaves the browser's own records (the pack count) alone`,
+    );
   } catch (e) {
     fail(`${tag} flow`, String(e).slice(0, 300));
   }
@@ -551,11 +879,171 @@ async function flow(browser, width) {
   await ctx.close();
 }
 
+// ── A browser that refuses the write is told, and nothing else breaks ───────
+async function saveRefused(browser, width) {
+  const { ctx, page } = await open(browser, width, {
+    refuseKey: APPLICATIONS_KEY,
+    seed: PRICE_ON ? { mmcv_pack_price: ANSWERED_PRICE } : {},
+  });
+  const tag = `storage full @${width}`;
+  const pack = page.locator("[data-application-pack]");
+  try {
+    await analyse(page);
+    await pack.getByRole("button", { name: "Tailor my CV" }).click();
+    await page.locator('[data-application-pack="plan"]').waitFor({ timeout: 8000 });
+    await pack.getByRole("button", { name: /^Accept all/ }).click();
+    await page.locator('[data-application-pack="done"]').waitFor({ timeout: 5000 });
+    check(
+      ((await pack.locator("[data-pack-save-failed]").textContent()) ?? "").replace(/\s+/g, " ").trim() ===
+        "This application could not be saved on this device. Your CV changes are saved, and you can still download it here.",
+      `${tag}: the card says the application could not be saved on this device`,
+    );
+    check(
+      (await pack.locator("[data-pack-saved]").count()) === 0 && (await page.locator("[data-saved-applications]").count()) === 0,
+      `${tag}: it does not claim a save, and no list appears`,
+    );
+    await page.waitForTimeout(900);
+    check((await storedCv(page))?.personal?.summary === SUMMARY_NEW, `${tag}: the accepted changes are still saved to the CV`);
+    const seen = await events(page);
+    check(
+      seen.some((e) => e.event === "pack_accepted") && !seen.some((e) => e.event === "application_saved"),
+      `${tag}: pack_accepted is counted, application_saved is not`,
+    );
+    check((await pack.getByRole("button", { name: "Download the tailored CV" }).count()) === 1, `${tag}: the pack's download is still offered`);
+    await axe(page, `${tag}`);
+  } catch (e) {
+    fail(tag, String(e).slice(0, 300));
+  }
+  await ctx.close();
+}
+
+// ── The pack price question (both flags on) ─────────────────────────────────
+const PRICE_BUTTONS = ["3 packs · AED 19", "10 packs · AED 49", "Not for me"];
+
+async function priceFlow(browser, width, choice) {
+  const { ctx, page, state } = await open(browser, width);
+  const tag = `price "${choice}" @${width}`;
+  const pack = page.locator("[data-application-pack]");
+  const question = page.locator('[data-pack-price="ask"]');
+  const thanks = page.locator('[data-pack-price="thanks"]');
+  const priceEvents = async () => (await events(page)).filter((e) => e.event.startsWith("pack_price_"));
+  try {
+    // 1. The first pack: no question, nothing in its way.
+    await analyse(page);
+    await page.locator('[data-application-pack="idle"]').waitFor({ timeout: 5000 });
+    check(
+      (await question.count()) === 0 && (await pack.getByRole("button", { name: "Tailor my CV" }).count()) === 1,
+      `${tag}: the first pack shows the offer, not the question`,
+    );
+    await pack.getByRole("button", { name: "Tailor my CV" }).click();
+    await page.locator('[data-application-pack="plan"]').waitFor({ timeout: 8000 });
+    check((await stored(page, "mmcv_pack_count")) === JSON.stringify({ v: 1, count: 1 }), `${tag}: the plan shown is counted`);
+    check((await question.count()) === 0, `${tag}: no question during the review`);
+    await pack.getByRole("button", { name: /^Accept all/ }).click();
+    await page.locator('[data-application-pack="done"]').waitFor({ timeout: 5000 });
+    check((await question.count()) === 0 && (await priceEvents()).length === 0, `${tag}: no question and no pack_price_* event on the first pack`);
+
+    // 2. Coming back for another: the question stands where the offer was.
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await analyse(page);
+    await page.locator('[data-application-pack="price"]').waitFor({ timeout: 5000 });
+    check(
+      (await pack.getByRole("heading", { name: "Your first pack was free" }).count()) === 1 &&
+        (await pack.getByRole("heading", { name: "Prepare my application for this job" }).count()) === 0,
+      `${tag}: the second visit to the card shows the question instead of the offer`,
+    );
+    const said = ((await question.locator("p").first().textContent()) ?? "").replace(/\s+/g, " ").trim();
+    check(
+      said ===
+        "We plan to sell more packs as credits, with no subscription, and credits will never expire. They are not on sale yet, so nothing is charged and packs stay free for now. Which would you choose?",
+      `${tag}: it says the credits are not on sale and nothing is charged`,
+      said,
+    );
+    const buttons = question.getByRole("group", { name: "Which would you choose?" }).getByRole("button");
+    check(
+      JSON.stringify((await buttons.allTextContents()).map((t) => t.trim())) === JSON.stringify(PRICE_BUTTONS),
+      `${tag}: three answers, with the prices from the one list`,
+      JSON.stringify(await buttons.allTextContents()),
+    );
+    check(
+      (await pack.getByRole("button", { name: "Tailor my CV" }).count()) === 0 &&
+        (await pack.getByRole("link").count()) === 0 &&
+        (await pack.locator("input, form, a").count()) === 0,
+      `${tag}: no "Tailor my CV" button, no link and no field while the question stands`,
+    );
+    check(state.tailorCalls === 1, `${tag}: no request is made before an answer`, `${state.tailorCalls} call(s)`);
+    let lowest = 999;
+    for (let i = 0; i < 3; i++) lowest = Math.min(lowest, Math.round((await buttons.nth(i).boundingBox())?.height ?? 0));
+    check(lowest >= 44, `${tag}: the three answers are at least 44px high`, `${lowest}px`);
+    const w = await page.evaluate(() => document.documentElement.scrollWidth);
+    check(w <= width, `${tag}: no horizontal page scroll`, `scrollWidth ${w}`);
+    await question.scrollIntoViewIfNeeded();
+    await page.waitForFunction(() => (window.dataLayer || []).some((e) => e && e.event === "pack_price_view"), null, { timeout: 5000 }).catch(() => {});
+    const viewed = (await priceEvents()).filter((e) => e.event === "pack_price_view");
+    check(viewed.length === 1, `${tag}: dataLayer: pack_price_view once the question is on screen`, JSON.stringify(await priceEvents()));
+    await axe(page, `${tag} question`);
+
+    // 3. Any answer: recorded, thanked, and the offer is back.
+    const label = choice === "three" ? PRICE_BUTTONS[0] : choice === "ten" ? PRICE_BUTTONS[1] : PRICE_BUTTONS[2];
+    await question.getByRole("button", { name: label }).click();
+    await page.locator('[data-application-pack="idle"]').waitFor({ timeout: 5000 });
+    check(
+      ((await thanks.textContent()) ?? "").trim() === "Thanks, that helps us decide. Packs stay free for now.",
+      `${tag}: the answer is thanked, and packs stay free`,
+      (await thanks.textContent()) ?? "",
+    );
+    check(
+      (await page.evaluate(() => document.activeElement?.getAttribute("data-pack-price") ?? "")) === "thanks",
+      `${tag}: the keyboard is on the thanks, not dropped`,
+    );
+    const tailorBtn = pack.getByRole("button", { name: "Tailor my CV" });
+    check(
+      (await pack.getByRole("heading", { name: "Prepare my application for this job" }).count()) === 1 &&
+        (await tailorBtn.isEnabled()) &&
+        (await pack.locator("[data-pack-disclosure]").count()) === 1,
+      `${tag}: the normal offer is back, with its disclosure and its button`,
+    );
+    const chosen = (await priceEvents()).filter((e) => e.event === "pack_price_choice");
+    check(chosen.length === 1 && chosen[0].outcome === choice, `${tag}: dataLayer: pack_price_choice { outcome: ${choice} }`, JSON.stringify(chosen));
+    check(
+      (await stored(page, "mmcv_pack_price")) === JSON.stringify({ v: 1, choice }),
+      `${tag}: the answer is stored for this browser`,
+      (await stored(page, "mmcv_pack_price")) ?? "none",
+    );
+    check(state.tailorCalls === 1, `${tag}: answering makes no request`);
+    await axe(page, `${tag} thanks and offer`);
+
+    // 4. Carry on: the pack works as before.
+    await tailorBtn.click();
+    await page.locator('[data-application-pack="plan"]').waitFor({ timeout: 8000 });
+    check(state.tailorCalls === 2 && (await thanks.count()) === 0, `${tag}: "Tailor my CV" carries on to the plan`);
+
+    // 5. Never again in this browser.
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await analyse(page);
+    await page.locator('[data-application-pack="idle"]').waitFor({ timeout: 5000 });
+    await page.waitForTimeout(300);
+    check(
+      (await page.locator("[data-pack-price]").count()) === 0 && (await priceEvents()).length === 0,
+      `${tag}: a reload does not ask again`,
+    );
+  } catch (e) {
+    fail(tag, String(e).slice(0, 300));
+  }
+  await ctx.close();
+}
+
 const browser = await launch();
 console.log(`application pack smoke against ${BASE} (flag ${FLAG_ON ? "on" : "off"})\n`);
+console.log(`price question: ${PRICE_ON ? "on" : "off"}\n`);
 for (const width of [1280, 375]) {
-  if (FLAG_ON) await flow(browser, width);
-  else await flagOff(browser, width);
+  if (!FLAG_ON) {
+    await flagOff(browser, width);
+    continue;
+  }
+  if (PRICE_ON) for (const choice of ["three", "ten", "none"]) await priceFlow(browser, width, choice);
+  await flow(browser, width);
+  await saveRefused(browser, width);
 }
 await browser.close();
 
