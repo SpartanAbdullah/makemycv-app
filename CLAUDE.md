@@ -117,6 +117,14 @@ implementation detail.
   `lib/linkedinMessage/payload.ts` (headline, latest role + ≤2 bullets, ≤3
   skill names, visa/availability — no name, summary, contact details or
   photo) plus the pasted job / recruiter text; same three places to update.
+  The CV tailoring tool on JD Match (2026-12-05, owner's yes the same day,
+  behind `NEXT_PUBLIC_APPLICATION_PACK`) is the third and the widest: the
+  excerpt in `lib/tailor/payload.ts` (headline, summary, up to 8 roles with
+  bullets, skill names, certification names, visa/availability — no name,
+  contact details, photo, education or languages) plus the pasted job ad.
+  Four places to update together: the payload, `lib/tailor/disclosure.ts`
+  (the sentence above the button), the intro line on `/jd-match`, and the
+  "AI features" paragraph of the privacy policy on www.
 
 - **Feedback data (2026-10) is the one thing we store about people**, and it
   lives in Supabase (EU region) behind the service-role key in

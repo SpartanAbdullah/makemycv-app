@@ -6,6 +6,17 @@ considered done. This is the shared handoff record between Cowork, Claude Code a
 Format:
 
 ```
+## [2026-12-05 21:40] Application pack: privacy wording made true for release, own daily budget
+
+**Goal:** the owner approved the pack's data flow on 5 Dec ("Yes, go ahead"), so the two things the release was waiting on are done here and on www.
+**Files:**
+- edited: `components/jdmatch/JdMatchPanel.tsx` - the JD Match intro says "only the job text is sent". With the pack on that has one exception, so the same paragraph now ends "The one exception is Tailor my CV, which tells you what it sends before you press it." Shown only when `NEXT_PUBLIC_APPLICATION_PACK=1`; flag off, the page is unchanged.
+- edited: `CLAUDE.md` - "Privacy posture" names the tailoring tool as the third and widest exception, with the four places that must change together (payload, disclosure sentence, the `/jd-match` intro line, the policy on www).
+- edited earlier the same day (commit ebfb5e7): `lib/server/spendGuard.ts`, `app/api/tailor/route.ts`, `lib/tailor/route.test.ts` - the pack counts model calls against its own daily budget (`aiGuard:pack:<date>`, `AI_PACK_DAILY_CAP`, default 300) instead of the budget the free AI tools share.
+**Notes / risks / follow-up:** the policy line is on www in site PR #46, released from a branch off `main`. Still needed before the numbers can be read: a GTM trigger for `pack_started`, `pack_plan_shown`, `pack_accepted`, `pack_nothing_to_change`. Not built yet: saved applications, the free-first-pack count, the price screen, Word in the pack card.
+**Verification:** tsc; lint 11/11; `npm test`; one real run in a browser on a local production build with the flag on (4 changes, figures kept, one skipped and left untouched, three saved, pack card shown).
+**Suggested commit:** fix(jd-match): say the pack's exception where the page promises "only the job text is sent"
+
 ## [2026-12-05 20:30] Application pack: "Prepare my application for this job" on JD Match, behind a flag that is off
 
 **Goal:** wire the tailoring engine of the entry below into the product as one flow on JD Match: tailor the whole CV to the pasted ad, review every change before anything is saved, then get the tailored CV, the cover letter and the recruiter message from one card. Behind `NEXT_PUBLIC_APPLICATION_PACK`, off by default. With the flag off the page is what it was and the new route answers 404. Nothing pushed, merged or released.

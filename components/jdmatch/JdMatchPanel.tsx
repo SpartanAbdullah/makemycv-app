@@ -788,6 +788,16 @@ export const JdMatchPanel = () => {
                   experience — if your wording can&apos;t honestly back the keyword,
                   it declines. Your CV stays in your browser; only the job text is
                   sent, and it&apos;s never stored.
+                  {/* With the pack on, that sentence has one exception, and it
+                      is said here, where the promise is made, as well as above
+                      the button that makes it. */}
+                  {APPLICATION_PACK_ON && (
+                    <>
+                      {" "}
+                      The one exception is <strong style={{ color: "var(--ff-ink-2)" }}>Tailor my CV</strong>,
+                      which tells you what it sends before you press it.
+                    </>
+                  )}
                 </p>
               </div>
 
