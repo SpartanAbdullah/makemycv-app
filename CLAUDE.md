@@ -463,6 +463,6 @@ npm run build
 | `docs/import-parser-fixes-2026-06.md` | Import parser heuristics |
 | `docs/resume-checker-*.md`, `docs/score-parity-smoke-test.md` | Checker and score parity |
 | `docs/ux-audit-2026-06.md`, `docs/feedback-round-2026-06.md` | UX audit findings |
-| `ROADMAP.md`, `DECISION_LOG.md` | Direction and settled decisions |
+| `ROADMAP.md`, `DECISION_LOG.md` | Direction and settled decisions. **Before starting any feature, check ROADMAP's "⏸️ On hold" list**: new features are on hold until the paid-test checkpoint, and items there (custom sections, section reordering, the skills-switch hint) wait for the owner's word |
 
 `README.md` is unmodified boilerplate — do not rely on it.
