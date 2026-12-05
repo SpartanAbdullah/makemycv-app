@@ -23,6 +23,8 @@
  */
 import type { CvData, CvCertification, CvSkill } from "../types/cv";
 import { createId } from "../utils/id";
+import { clipText } from "../tailor/payload";
+import { reorderSkills } from "../tailor/skillOrder";
 import { skillVariantMatch } from "./match";
 
 const norm = (s: string) => s.trim().toLowerCase();
@@ -97,6 +99,14 @@ export function applyBulletRewrite(
  * review them against the live CV and "Discard all" to revert. Replaying them
  * over the base CV (applyPendingChanges) is the working CV the preview and the
  * match score reflect.
+ *
+ * The application pack (2026-12, lib/tailor/staged.ts) stages three more
+ * shapes through the same list, all replace-only:
+ *   - a bullet rewrite that carries `original`: it is applied only while the
+ *     CV still says what the rewrite was written from, so it can never land
+ *     on a bullet the user has since edited or moved;
+ *   - `summary`: replaces an existing summary, under the same `original` rule;
+ *   - `skillOrder`: moves the CV's own skills (reorderSkills never adds one).
  */
 export type PendingChange =
   | { id: string; kind: "skill"; term: string }
@@ -107,7 +117,14 @@ export type PendingChange =
       experienceId: string;
       bulletIndex: number;
       text: string;
-    };
+      /** The bullet the rewrite was written from, whitespace collapsed. */
+      original?: string;
+    }
+  | { id: string; kind: "summary"; original: string; text: string }
+  | { id: string; kind: "skillOrder"; order: string[] };
+
+/** Whitespace collapsed and trimmed, uncut: the form `original` is stored in. */
+const collapsed = (v: string | undefined) => clipText(v, Number.MAX_SAFE_INTEGER);
 
 /** Fold an ordered list of staged changes onto a base CV (pure, immutable). */
 export function applyPendingChanges(
@@ -117,6 +134,22 @@ export function applyPendingChanges(
   return changes.reduce((cv, ch) => {
     if (ch.kind === "skill") return addSkillToCv(cv, ch.term);
     if (ch.kind === "cert") return addCertificationToCv(cv, ch.term);
+    if (ch.kind === "summary") {
+      const text = ch.text.trim();
+      const current = collapsed(cv.personal.summary);
+      // Never written from nothing, and never over a summary the user has
+      // changed since the rewrite was made.
+      if (!text || !current || current !== ch.original || text === cv.personal.summary) return cv;
+      return { ...cv, personal: { ...cv.personal, summary: text } };
+    }
+    if (ch.kind === "skillOrder") {
+      const skills = reorderSkills(cv.skills, ch.order);
+      return skills.every((s, i) => s === cv.skills[i]) ? cv : { ...cv, skills };
+    }
+    if (ch.original !== undefined) {
+      const current = cv.experience.find((e) => e.id === ch.experienceId)?.bullets[ch.bulletIndex];
+      if (current === undefined || collapsed(current) !== ch.original) return cv;
+    }
     return applyBulletRewrite(cv, ch.experienceId, ch.bulletIndex, ch.text);
   }, base);
 }

@@ -11,7 +11,12 @@ import { inferRoleFamily } from "../../lib/data/roleFamily";
 import { canTailorByDomain } from "../../lib/utils/entitlements";
 import { useBulletRewrite } from "../../hooks/useBulletRewrite";
 import { matchRequirementsToCv } from "../../lib/jdMatch/match";
-import { applyPendingChanges, type PendingChange } from "../../lib/jdMatch/applyFix";
+import {
+  applyPendingChanges,
+  hasCertification,
+  hasSkill,
+  type PendingChange,
+} from "../../lib/jdMatch/applyFix";
 import { jdAddNeedsCredentialGuard } from "../../lib/jdMatch/credentialGuard";
 import { isCvEmpty } from "../../lib/utils/cvContent";
 import { createId } from "../../lib/utils/id";
@@ -46,6 +51,19 @@ import { JdHeatmap } from "./JdHeatmap";
 import { JdCoach } from "./JdCoach";
 import { JdTailor } from "./JdTailor";
 import { PassInterestPrompt } from "./PassInterestPrompt";
+import { ApplicationPack, type PackMissingTerm, type PackPhase } from "./ApplicationPack";
+import { APPLICATION_PACK_ON } from "../../lib/config/applicationPack";
+import { useTailorPlan } from "../../hooks/useTailorPlan";
+import { buildTailorRequest, excerptIsTailorable, TAILOR_LIMITS } from "../../lib/tailor/payload";
+import {
+  isCompoundTerm,
+  keptCount,
+  missingTermCategory,
+  packChanges,
+  planToPackItems,
+  type PackItem,
+} from "../../lib/tailor/staged";
+import { track } from "../../lib/analytics";
 import { ProcessSteps } from "../ui/ProcessSteps";
 
 // isCvEmpty (lib/utils/cvContent.ts): a visitor who landed on /jd-match before
@@ -67,6 +85,35 @@ const WEAVE_CATEGORIES: JdCategory[] = ["hardSkills", "keywords"];
 const canAddSkill = (c: JdCategory) => ADD_SKILL_CATEGORIES.includes(c);
 const canAddCert = (c: JdCategory) => c === "certifications";
 const canWeave = (c: JdCategory) => WEAVE_CATEGORIES.includes(c);
+
+// The application pack (NEXT_PUBLIC_APPLICATION_PACK, off by default). `idle`
+// is the only state the flag-off page is ever in, so nothing below changes it.
+type PackState = {
+  phase: PackPhase;
+  /** The plan's changes, each one staged in pendingChanges until skipped. */
+  items: PackItem[];
+  /** What the ad asks for that the CV does not show. Listed, never applied. */
+  missing: string[];
+  /** How many pack changes the last "Accept all" saved. */
+  accepted: number;
+};
+const PACK_IDLE: PackState = { phase: "idle", items: [], missing: [], accepted: 0 };
+
+/** What a staged change is, in a few words, for the "Accept all" tooltip. */
+const describePending = (c: PendingChange): string =>
+  c.kind === "bullet"
+    ? "Rewrite a bullet"
+    : c.kind === "cert"
+      ? `Add certification “${c.term}”`
+      : c.kind === "summary"
+        ? "Re-word the summary"
+        : c.kind === "skillOrder"
+          ? "Re-order the skills"
+          : `Add skill “${c.term}”`;
+
+/** The exact text a staged change puts on the CV, to tint in the preview ("" = nothing to tint). */
+const highlightOf = (c: PendingChange): string =>
+  c.kind === "bullet" || c.kind === "summary" ? c.text : c.kind === "skillOrder" ? "" : c.term;
 
 /**
  * JD Match — split view . Left: paste a JD, see the score + matched/missing
@@ -124,6 +171,15 @@ export const JdMatchPanel = () => {
     term: string;
   } | null>(null);
 
+  // Application pack: the plan as reviewable items, and where the last
+  // download was started (so the post-download card appears next to it).
+  const tailorPlan = useTailorPlan();
+  const [pack, setPack] = useState<PackState>(PACK_IDLE);
+  const [downloadOrigin, setDownloadOrigin] = useState<"tailor" | "pack">("tailor");
+  // Bumped whenever the pack is left, so a plan that arrives for an ad the
+  // user has already moved on from is dropped instead of staged.
+  const packRun = useRef(0);
+
   // Standalone page: hydrate the store ourselves (idempotent). See Phase A.
   useEffect(() => {
     bindCvStorage();
@@ -161,9 +217,7 @@ export const JdMatchPanel = () => {
   // each rewritten bullet. Empty when changes are hidden.
   const highlights = useMemo(
     () =>
-      showChanges
-        ? pendingChanges.map((c) => (c.kind === "bullet" ? c.text : c.term))
-        : [],
+      showChanges ? pendingChanges.map(highlightOf).filter(Boolean) : [],
     [showChanges, pendingChanges],
   );
 
@@ -233,21 +287,89 @@ export const JdMatchPanel = () => {
   const hasPending = pendingChanges.length > 0;
   // A human summary of what's staged, so "Accept all (N)" is never opaque —
   // e.g. after "Clear" removes the per-chip context (review finding).
-  const pendingSummary = pendingChanges
-    .map((c) =>
-      c.kind === "bullet"
-        ? "Rewrite a bullet"
-        : c.kind === "cert"
-          ? `Add certification “${c.term}”`
-          : `Add skill “${c.term}”`,
-    )
-    .join("  ·  ");
+  const pendingSummary = pendingChanges.map(describePending).join("  ·  ");
   const tooShort = jobText.trim().length < JD_MIN_TEXT;
   const disabled = tooShort || isLoading || !hydrated;
   const fixable = isPro && hydrated;
   const hasGaps = result ? result.matchedCount < result.totalRequirements : false;
   const showWork = isDesktop || mobileView === "work";
   const showPreview = isDesktop || mobileView === "cv";
+
+  // ── Application pack ─────────────────────────────────────────────────────
+  // Leave the pack: its staged changes were written for the ad that was
+  // analysed, so they go with it. Other staged fixes stay, as they always did.
+  const resetPack = () => {
+    packRun.current += 1;
+    if (pack.phase === "idle" && !tailorPlan.error) return;
+    const ids = new Set(pack.items.map((i) => i.id));
+    if (ids.size > 0) setPendingChanges((prev) => prev.filter((c) => !ids.has(c.id)));
+    tailorPlan.clear();
+    setPack(PACK_IDLE);
+  };
+
+  // What the ad asks for when the route had nothing to say about it: JD
+  // Match's own gaps, as they stand now.
+  const jdGaps = () =>
+    (result?.terms ?? [])
+      .filter((t) => !t.matched)
+      .map((t) => t.term)
+      .slice(0, TAILOR_LIMITS.missing);
+
+  const startPack = async () => {
+    if (tailorPlan.isLoading || !analyzedText) return;
+    track("pack_started");
+    // The plan is written from the CV as it stands on screen, staged fixes
+    // included, so every "before" is what the user is looking at.
+    const base = workingCv;
+    const request = buildTailorRequest(base, analyzedText);
+    const nothing = (missing: string[]) => {
+      track("pack_nothing_to_change");
+      setPack({ ...PACK_IDLE, phase: "nothing", missing });
+    };
+    if (!excerptIsTailorable(request.cv)) {
+      // No summary, no bullet and fewer than two skills: nothing to re-word.
+      nothing(jdGaps());
+      return;
+    }
+    const runId = (packRun.current += 1);
+    const outcome = await tailorPlan.run(request);
+    if (runId !== packRun.current) return; // the user moved on while it ran
+    if (!outcome) return; // the hook holds the error; the card shows it
+    if (outcome.kind === "nothing") {
+      nothing(jdGaps());
+      return;
+    }
+    const items = planToPackItems(outcome.plan, base, createId);
+    if (items.length === 0) {
+      nothing(outcome.plan.missing.length > 0 ? outcome.plan.missing : jdGaps());
+      return;
+    }
+    setSavedCount(null);
+    setShowChanges(true); // a plan nobody can see is not reviewable
+    setPendingChanges((prev) => [...prev, ...packChanges(items)]);
+    setPack({ phase: "plan", items, missing: outcome.plan.missing, accepted: 0 });
+    track("pack_plan_shown", { changes: items.length });
+  };
+
+  const keepPackItem = (item: PackItem) => {
+    setSavedCount(null);
+    setPendingChanges((prev) => (prev.some((c) => c.id === item.id) ? prev : [...prev, item.change]));
+  };
+  const skipPackItem = (item: PackItem) =>
+    setPendingChanges((prev) => prev.filter((c) => c.id !== item.id));
+
+  // Called by everything that saves the staged list. Counts what the user
+  // kept of the plan and moves the card on to "Your application pack".
+  const notePackAccepted = () => {
+    if (pack.phase !== "plan") return;
+    const kept = keptCount(pack.items, pendingChanges);
+    if (kept === 0) {
+      setPack(PACK_IDLE);
+      return;
+    }
+    track("pack_accepted", { changes: kept });
+    setPack({ phase: "done", items: [], missing: pack.missing, accepted: kept });
+  };
 
   const onAnalyze = () => {
     if (disabled) return;
@@ -258,6 +380,7 @@ export const JdMatchPanel = () => {
     setFocusSkills(false);
     setKeptSkills(new Set());
     setTailorError(null);
+    resetPack();
     setAnalyzedText(jobText.trim());
     run(jobText.trim());
 
@@ -311,6 +434,19 @@ export const JdMatchPanel = () => {
       return;
     }
     stageAdd(category, term);
+  };
+
+  // The pack's "the ad also asks for these" list. A tick is the page's own
+  // Add (licence guard included); clearing it takes the staged add back.
+  const togglePackMissing = (m: PackMissingTerm, next: boolean) => {
+    if (next) {
+      handleAdd(m.category, m.term);
+      return;
+    }
+    setLastChange(null);
+    setPendingChanges((prev) =>
+      prev.filter((c) => !((c.kind === "skill" || c.kind === "cert") && c.term === m.term)),
+    );
   };
 
   // Open the bullet weaver AND bring it into view — the guided flow should never
@@ -368,7 +504,8 @@ export const JdMatchPanel = () => {
     }
   };
 
-  const downloadTailored = async (kind: "pdf" | "docx") => {
+  const downloadTailored = async (kind: "pdf" | "docx", origin: "tailor" | "pack" = "tailor") => {
+    setDownloadOrigin(origin);
     // This file is about to go to an employer: missing required content and
     // unfilled blanks ("__", "[your industry]") are named before it exists,
     // exactly as in the builder. Never a hard block — "Export anyway" stays.
@@ -426,6 +563,7 @@ export const JdMatchPanel = () => {
   const acceptAll = () => {
     if (!hasPending) return;
     const n = pendingChanges.length;
+    notePackAccepted();
     setData(workingCv); // commit → autosaves → the builder/PDF reflect it
     setPendingChanges([]);
     setLastChange(null);
@@ -434,6 +572,11 @@ export const JdMatchPanel = () => {
   };
 
   const discardAll = () => {
+    if (pack.phase === "plan") {
+      packRun.current += 1;
+      tailorPlan.clear();
+      setPack(PACK_IDLE);
+    }
     setPendingChanges([]);
     setLastChange(null);
     setWeave(null);
@@ -446,6 +589,69 @@ export const JdMatchPanel = () => {
     else router.push(href);
   };
   const goBack = () => leaveTo("/builder");
+
+  // Post-download card. Same component and the same row rule as the builder;
+  // the "next step" row offers the letter and the message, since this IS the
+  // job match. It renders under whichever buttons produced the file.
+  const supportCardNode = supportCard && (
+    <div
+      style={{
+        marginTop: 12,
+        borderRadius: 12,
+        overflow: "hidden",
+        border: "1px solid var(--ff-accent-ring)",
+      }}
+    >
+      <DownloadSupportCard
+        open
+        ask={supportCard.ask}
+        sentence={supportCard.sentence}
+        onDismiss={() => setSupportCard(null)}
+        nextLabel="Next for this job:"
+        nextLinks={[
+          {
+            id: "post_export_cover_letter",
+            href: "/cover-letter",
+            label: "Write the cover letter",
+            onClick: () =>
+              stashCoverLetterSeed({
+                jobTitle: result?.jobTitle ?? undefined,
+                jobText: analyzedText,
+              }),
+          },
+          {
+            id: "post_export_linkedin_message",
+            href: "/linkedin-message",
+            label: "Message the recruiter",
+            onClick: () => stashLinkedinMessageSeed({ jobText: analyzedText }),
+          },
+        ]}
+      />
+    </div>
+  );
+
+  // The pack's list of what the ad also asks for, with where each term stands.
+  const packMissing: PackMissingTerm[] = pack.missing.map((term) => {
+    const category = missingTermCategory(term, result?.terms ?? []);
+    const staged = pendingChanges.some(
+      (c) => (c.kind === "skill" || c.kind === "cert") && c.term === term,
+    );
+    const onCv = category === "certifications" ? hasCertification(cv, term) : hasSkill(cv, term);
+    return {
+      term,
+      category,
+      status: uaeFieldFor(term)
+        ? "field"
+        : staged
+          ? "staged"
+          : onCv
+            ? "onCv"
+            : isCompoundTerm(term)
+              ? "choice"
+              : "open",
+    };
+  });
+  const packKeptIds = new Set(pendingChanges.map((c) => c.id));
 
   return (
     <div
@@ -798,7 +1004,10 @@ export const JdMatchPanel = () => {
                     </div>
                     <button
                       type="button"
-                      onClick={clear}
+                      onClick={() => {
+                        resetPack();
+                        clear();
+                      }}
                       style={{
                         alignSelf: "flex-start",
                         background: "none",
@@ -841,6 +1050,38 @@ export const JdMatchPanel = () => {
                       fixes — your score already counts the staged changes. Use
                       “Show changes” to see them applied.
                     </p>
+                  )}
+
+                  {/* Application pack (flag off = not rendered at all). Near
+                      the top of the results: it is the one action that works
+                      on the whole CV, and its review is the next thing to
+                      read once a plan is staged. */}
+                  {APPLICATION_PACK_ON && fixable && (
+                    <ApplicationPack
+                      phase={pack.phase}
+                      loading={tailorPlan.isLoading}
+                      error={tailorPlan.error}
+                      onStart={startPack}
+                      items={pack.items}
+                      keptIds={packKeptIds}
+                      onKeep={keepPackItem}
+                      onSkip={skipPackItem}
+                      pendingCount={pendingChanges.length}
+                      onAcceptAll={acceptAll}
+                      onDiscardAll={discardAll}
+                      missing={packMissing}
+                      onToggleMissing={togglePackMissing}
+                      acceptedCount={pack.accepted}
+                      onDownload={() => downloadTailored("pdf", "pack")}
+                      downloading={tailorDownloading}
+                      downloadDone={tailorDone}
+                      downloadError={tailorError}
+                      onCoverLetter={() =>
+                        stashCoverLetterSeed({ jobTitle: result.jobTitle ?? undefined, jobText: analyzedText })
+                      }
+                      onRecruiterMessage={() => stashLinkedinMessageSeed({ jobText: analyzedText })}
+                      afterDownload={downloadOrigin === "pack" ? supportCardNode : null}
+                    />
                   )}
 
                   {/* Friendly in-flow discovery (CLAUDE.md): the cover letter
@@ -1034,45 +1275,8 @@ export const JdMatchPanel = () => {
                         error={tailorError}
                       />
                       {/* Post-download card, in-flow under the buttons that
-                          produced the file. Same component and the same row
-                          rule as the builder; the "next step" row offers the
-                          letter and the message, since this IS the job match. */}
-                      {supportCard && (
-                        <div
-                          style={{
-                            marginTop: 12,
-                            borderRadius: 12,
-                            overflow: "hidden",
-                            border: "1px solid var(--ff-accent-ring)",
-                          }}
-                        >
-                          <DownloadSupportCard
-                            open
-                            ask={supportCard.ask}
-                            sentence={supportCard.sentence}
-                            onDismiss={() => setSupportCard(null)}
-                            nextLabel="Next for this job:"
-                            nextLinks={[
-                              {
-                                id: "post_export_cover_letter",
-                                href: "/cover-letter",
-                                label: "Write the cover letter",
-                                onClick: () =>
-                                  stashCoverLetterSeed({
-                                    jobTitle: result?.jobTitle ?? undefined,
-                                    jobText: analyzedText,
-                                  }),
-                              },
-                              {
-                                id: "post_export_linkedin_message",
-                                href: "/linkedin-message",
-                                label: "Message the recruiter",
-                                onClick: () => stashLinkedinMessageSeed({ jobText: analyzedText }),
-                              },
-                            ]}
-                          />
-                        </div>
-                      )}
+                          produced the file (supportCardNode, above). */}
+                      {downloadOrigin === "tailor" && supportCardNode}
                     </div>
                   )}
 
@@ -1117,6 +1321,7 @@ export const JdMatchPanel = () => {
             router.push(leaveHref);
           }}
           onAccept={() => {
+            notePackAccepted();
             setData(workingCv);
             setPendingChanges([]);
             router.push(leaveHref);

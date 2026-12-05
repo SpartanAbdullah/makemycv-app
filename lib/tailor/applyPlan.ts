@@ -16,26 +16,11 @@
  * the change is skipped rather than written over their new text.
  */
 
-import type { CvData, CvSkill } from "../types/cv";
+import type { CvData } from "../types/cv";
 import { applyBulletRewrite } from "../jdMatch/applyFix";
-import { TAILOR_LIMITS, clipText } from "./payload";
+import { clipText } from "./payload";
+import { reorderSkills } from "./skillOrder";
 import type { TailorPlan } from "./reply";
-
-const skillKey = (name: string) => clipText(name, TAILOR_LIMITS.skillChars).toLowerCase();
-
-/** The CV's own skill objects in the plan's order; any the plan does not name keep their order at the end. */
-function reorderSkills(skills: CvSkill[], order: string[]): CvSkill[] {
-  const left = skills.map((skill) => ({ skill, used: false }));
-  const out: CvSkill[] = [];
-  for (const name of order) {
-    const hit = left.find((s) => !s.used && skillKey(s.skill.name) === skillKey(name));
-    if (!hit) continue; // not a skill of this CV: never added
-    hit.used = true;
-    out.push(hit.skill);
-  }
-  for (const s of left) if (!s.used) out.push(s.skill);
-  return out;
-}
 
 export function applyTailorPlan(cv: CvData, plan: TailorPlan): CvData {
   let next: CvData = { ...cv };
