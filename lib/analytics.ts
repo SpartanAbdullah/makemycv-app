@@ -68,6 +68,9 @@ const PARAM_KEYS = [
   // (2026-11-21): import_path = "ocr"; ocr_outcome = load_failed | timeout |
   // low_text | error.
   "import_path", "ocr_outcome",
+  // pack_plan_shown / pack_accepted (2026-12-05, the application pack on JD
+  // Match): changes = how many staged changes were shown / kept. A count.
+  "changes",
 ] as const;
 const PARAM_RESET: Record<(typeof PARAM_KEYS)[number], undefined> = Object.fromEntries(
   PARAM_KEYS.map((k) => [k, undefined]),

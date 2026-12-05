@@ -1,0 +1,502 @@
+"use client";
+
+import { useEffect, useRef } from "react";
+import Link from "next/link";
+import { Icon } from "../builder/Icon";
+import { TAILOR_DISCLOSURE } from "../../lib/tailor/disclosure";
+import { NOTHING_TO_CHANGE_MESSAGE } from "../../lib/tailor/outcome";
+import type { PackItem } from "../../lib/tailor/staged";
+import type { TailorPlanError } from "../../hooks/useTailorPlan";
+import type { JdCategory } from "../../lib/jdMatch/types";
+
+/**
+ * The application pack on JD Match (2026-12-05, behind
+ * NEXT_PUBLIC_APPLICATION_PACK — the panel does not render this at all with
+ * the flag off).
+ *
+ * One card that walks through four states in the same place on the page:
+ *
+ *   idle     "Prepare my application for this job": what it does, what it
+ *            sends (the sentence from lib/tailor/disclosure.ts, directly above
+ *            the button), and the button.
+ *   plan     every proposed change with its text before and after and a
+ *            Keep / Skip pair. The changes are already STAGED in the panel's
+ *            own pending list, so the CV preview, "Hide changes", "Accept all"
+ *            and "Discard all" work on them as they do on any other fix.
+ *            Nothing is written to the saved CV until the user accepts.
+ *   nothing  the honest "nothing to change", in normal ink, with what the ad
+ *            asks for that the CV does not show.
+ *   done     "Your application pack": the tailored download (the page's own
+ *            download path — gate, export record, file name), the cover
+ *            letter and the recruiter message.
+ *
+ * Truthfulness: the list of things the ad also asks for is never applied. The
+ * user ticks what is true and each tick goes through the page's own add path,
+ * licence guard included. A row that is skipped stays on screen, so skipping
+ * never moves the next row under the pointer.
+ *
+ * This component owns no data: the panel holds the plan, the staged list and
+ * the CV. It moves the keyboard to the new heading when the state changes,
+ * because the control that was just pressed is gone.
+ */
+
+export type PackPhase = "idle" | "plan" | "nothing" | "done";
+
+export type PackMissingTerm = {
+  term: string;
+  category: JdCategory;
+  /**
+   * open    not on the CV: a tick stages it
+   * staged  ticked in this visit, waiting for "Accept all"
+   * onCv    already on the saved CV
+   * field   a UAE Essentials field (availability), set in the builder instead
+   * choice  alternatives in one phrase ("ACCA, CPA or CA"): not one claim, so
+   *         there is nothing to tick; the user adds the true one themselves
+   */
+  status: "open" | "staged" | "onCv" | "field" | "choice";
+};
+
+type Props = {
+  phase: PackPhase;
+  loading: boolean;
+  error: TailorPlanError | null;
+  onStart: () => void;
+  items: PackItem[];
+  /** Ids of the items still staged. */
+  keptIds: ReadonlySet<string>;
+  onKeep: (item: PackItem) => void;
+  onSkip: (item: PackItem) => void;
+  /** Everything staged on the page, pack or not: what "Accept all" saves. */
+  pendingCount: number;
+  onAcceptAll: () => void;
+  onDiscardAll: () => void;
+  missing: PackMissingTerm[];
+  onToggleMissing: (term: PackMissingTerm, next: boolean) => void;
+  acceptedCount: number;
+  onDownload: () => void;
+  downloading: boolean;
+  downloadDone: boolean;
+  downloadError: string | null;
+  onCoverLetter: () => void;
+  onRecruiterMessage: () => void;
+  /** The page's post-download card, when the download started here. */
+  afterDownload?: React.ReactNode;
+};
+
+const card: React.CSSProperties = {
+  padding: 18,
+  borderRadius: 16,
+  background: "var(--ff-card)",
+  boxShadow: "var(--shadow-float)",
+  display: "flex",
+  flexDirection: "column",
+  gap: 12,
+};
+
+const heading: React.CSSProperties = {
+  fontFamily: "var(--font-display)",
+  fontSize: 17,
+  fontWeight: 700,
+  color: "var(--ff-ink)",
+  margin: 0,
+  outline: "none",
+};
+
+const body: React.CSSProperties = { fontSize: 13.5, color: "var(--ff-ink-2)", lineHeight: 1.55, margin: 0 };
+const quiet: React.CSSProperties = { fontSize: 12.5, color: "var(--ff-muted)", lineHeight: 1.55, margin: 0 };
+
+const smallLabel: React.CSSProperties = {
+  fontFamily: "var(--font-body)",
+  fontSize: 10,
+  letterSpacing: "0.08em",
+  textTransform: "uppercase",
+  color: "var(--ff-muted)",
+};
+
+// Keep reads as the accent when chosen; a chosen Skip is neutral, so a skipped
+// change never looks confirmed.
+const choice = (on: boolean, tone: "keep" | "skip"): React.CSSProperties => ({
+  minHeight: 44,
+  minWidth: 76,
+  padding: "0 16px",
+  borderRadius: 10,
+  border: !on
+    ? "1px solid var(--ff-line-strong)"
+    : tone === "keep"
+      ? "1px solid var(--ff-accent)"
+      : "1px solid var(--ff-ink-2)",
+  background: !on ? "var(--ff-card)" : tone === "keep" ? "var(--ff-accent-soft)" : "var(--ff-sunken)",
+  color: on && tone === "keep" ? "var(--ff-accent-dark)" : "var(--ff-ink-2)",
+  fontFamily: "var(--font-body)",
+  fontSize: 13,
+  fontWeight: 600,
+  cursor: "pointer",
+  display: "inline-flex",
+  alignItems: "center",
+  justifyContent: "center",
+  gap: 6,
+});
+
+const actionLink: React.CSSProperties = { minHeight: 44, textDecoration: "none" };
+
+const KIND_LABEL: Record<PackItem["kind"], string> = {
+  summary: "Summary",
+  bullet: "Bullet",
+  skillOrder: "Skills order",
+};
+
+/* ─── What the ad also asks for: a list to tick, never applied for the user ── */
+const MissingList = ({
+  missing,
+  onToggle,
+}: {
+  missing: PackMissingTerm[];
+  onToggle: (term: PackMissingTerm, next: boolean) => void;
+}) => {
+  if (missing.length === 0) return null;
+  return (
+    <fieldset
+      data-pack-missing
+      style={{ border: "none", padding: 0, margin: 0, minWidth: 0, display: "flex", flexDirection: "column", gap: 2 }}
+    >
+      <legend style={{ ...body, fontWeight: 600, color: "var(--ff-ink)", padding: 0, marginBottom: 4 }}>
+        The ad also asks for these. Tick only what is true for you.
+      </legend>
+      <p style={{ ...quiet, marginBottom: 4 }}>
+        We did not add any of them. A tick stages it on your CV as a skill or a certification, and nothing is
+        saved until you accept.
+      </p>
+      {missing.map((m) =>
+        m.status === "field" || m.status === "choice" ? (
+          <p key={m.term} style={{ ...body, minHeight: 44, display: "flex", alignItems: "center", gap: 10 }}>
+            <span aria-hidden="true" style={{ width: 18, flexShrink: 0, textAlign: "center", color: "var(--ff-muted)" }}>
+              ·
+            </span>
+            <span>
+              {m.term}
+              <span style={{ color: "var(--ff-muted)" }}>
+                {m.status === "field"
+                  ? " — set this in the builder’s UAE Essentials step."
+                  : " — if one of these is true for you, add that one in the builder."}
+              </span>
+            </span>
+          </p>
+        ) : (
+          <label
+            key={m.term}
+            style={{
+              ...body,
+              minHeight: 44,
+              display: "flex",
+              alignItems: "center",
+              gap: 10,
+              cursor: m.status === "onCv" ? "default" : "pointer",
+            }}
+          >
+            <input
+              type="checkbox"
+              checked={m.status !== "open"}
+              disabled={m.status === "onCv"}
+              onChange={(e) => onToggle(m, e.target.checked)}
+              style={{ width: 18, height: 18, flexShrink: 0, accentColor: "var(--ff-accent)" }}
+            />
+            <span>
+              {m.term}
+              {m.status === "onCv" && <span style={{ color: "var(--ff-muted)" }}> — on your CV</span>}
+              {m.status === "staged" && <span style={{ color: "var(--ff-muted)" }}> — staged</span>}
+            </span>
+          </label>
+        ),
+      )}
+    </fieldset>
+  );
+};
+
+/* ─── One proposed change: where, before, after, keep or skip ─────────────── */
+const ChangeRow = ({
+  item,
+  position,
+  total,
+  kept,
+  onKeep,
+  onSkip,
+}: {
+  item: PackItem;
+  position: number;
+  total: number;
+  kept: boolean;
+  onKeep: () => void;
+  onSkip: () => void;
+}) => {
+  const where = item.kind === "bullet" ? `${KIND_LABEL.bullet} · ${item.where}` : KIND_LABEL[item.kind];
+  return (
+    <li
+      data-pack-change={item.kind}
+      data-kept={kept ? "true" : "false"}
+      style={{
+        listStyle: "none",
+        display: "flex",
+        flexDirection: "column",
+        gap: 8,
+        padding: 12,
+        borderRadius: 12,
+        border: "1px solid var(--ff-line)",
+        background: "var(--ff-paper)",
+      }}
+    >
+      <span style={smallLabel}>
+        {position} of {total} · {where}
+      </span>
+      <div>
+        <span style={smallLabel}>Before</span>
+        <p data-pack-before style={{ ...body, marginTop: 2 }}>
+          {item.before}
+        </p>
+      </div>
+      <div
+        style={{
+          padding: "8px 10px",
+          borderRadius: 8,
+          background: kept ? "var(--ff-accent-soft)" : "var(--ff-sunken)",
+        }}
+      >
+        <span style={{ ...smallLabel, color: kept ? "var(--ff-accent-dark)" : "var(--ff-muted)" }}>After</span>
+        <p
+          data-pack-after
+          style={{
+            ...body,
+            marginTop: 2,
+            color: kept ? "var(--ff-ink)" : "var(--ff-muted)",
+            textDecoration: kept ? "none" : "line-through",
+          }}
+        >
+          {item.after}
+        </p>
+      </div>
+      <div
+        role="group"
+        aria-label={`Change ${position} of ${total}: ${where}`}
+        style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}
+      >
+        <button type="button" aria-pressed={kept} onClick={onKeep} style={choice(kept, "keep")}>
+          {kept && <Icon name="check" size={12} />}
+          Keep
+        </button>
+        <button type="button" aria-pressed={!kept} onClick={onSkip} style={choice(!kept, "skip")}>
+          Skip
+        </button>
+        {/* Always rendered, so choosing never changes the row's height. */}
+        <span aria-live="polite" style={{ ...quiet, minHeight: 20 }}>
+          {kept ? "Staged on your CV preview." : "Skipped. Your CV keeps the original."}
+        </span>
+      </div>
+    </li>
+  );
+};
+
+export const ApplicationPack = (props: Props) => {
+  const { phase, loading, error } = props;
+  const headingRef = useRef<HTMLHeadingElement | null>(null);
+  const lastPhase = useRef<PackPhase>(phase);
+
+  // The button that was pressed is gone once the state changes; put the
+  // keyboard on the heading that replaced it. Not on first render: the card
+  // must not steal focus from the page when the results arrive.
+  useEffect(() => {
+    if (lastPhase.current === phase) return;
+    lastPhase.current = phase;
+    headingRef.current?.focus({ preventScroll: false });
+  }, [phase]);
+
+  // Each state is its own keyed section, so React builds it fresh: a button
+  // reused across states would carry the last one's disabled look through its
+  // CSS transition, and its focus with it.
+  if (phase === "plan") {
+    const keptHere = props.items.filter((i) => props.keptIds.has(i.id)).length;
+    return (
+      <section key="plan" data-application-pack="plan" aria-labelledby="pack-heading" style={card}>
+        <h2 id="pack-heading" ref={headingRef} tabIndex={-1} style={heading}>
+          Here is what we would change
+        </h2>
+        <p style={body}>
+          {props.items.length} change{props.items.length === 1 ? "" : "s"}, staged on your CV preview. Each one
+          re-words or re-orders what is already in your CV. Read them and keep or skip each one. Nothing is saved
+          until you accept.
+        </p>
+        <ol style={{ margin: 0, padding: 0, display: "flex", flexDirection: "column", gap: 10 }}>
+          {props.items.map((item, i) => (
+            <ChangeRow
+              key={item.id}
+              item={item}
+              position={i + 1}
+              total={props.items.length}
+              kept={props.keptIds.has(item.id)}
+              onKeep={() => props.onKeep(item)}
+              onSkip={() => props.onSkip(item)}
+            />
+          ))}
+        </ol>
+        <MissingList missing={props.missing} onToggle={props.onToggleMissing} />
+        <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+          <button
+            type="button"
+            className="cv-btn-primary"
+            style={{ minHeight: 44 }}
+            disabled={props.pendingCount === 0}
+            onClick={props.onAcceptAll}
+          >
+            <Icon name="check" size={14} />
+            Accept all{props.pendingCount > 0 ? ` (${props.pendingCount})` : ""}
+          </button>
+          <button type="button" className="cv-btn-secondary" style={{ minHeight: 44 }} onClick={props.onDiscardAll}>
+            Discard all
+          </button>
+          <span style={quiet}>
+            {keptHere} of {props.items.length} kept.
+          </span>
+        </div>
+      </section>
+    );
+  }
+
+  if (phase === "nothing") {
+    return (
+      <section key="nothing" data-application-pack="nothing" aria-labelledby="pack-heading" style={card}>
+        <h2 id="pack-heading" ref={headingRef} tabIndex={-1} style={heading}>
+          Nothing to change
+        </h2>
+        <p data-pack-nothing-note style={body}>
+          {NOTHING_TO_CHANGE_MESSAGE}
+        </p>
+        <MissingList missing={props.missing} onToggle={props.onToggleMissing} />
+        <div>
+          <button
+            type="button"
+            className="cv-btn-secondary cv-btn--sm"
+            style={{ minHeight: 44 }}
+            disabled={loading}
+            onClick={props.onStart}
+          >
+            {loading ? "Checking again…" : "Check again"}
+          </button>
+        </div>
+        {error && <PackError error={error} />}
+      </section>
+    );
+  }
+
+  if (phase === "done") {
+    return (
+      <section key="done" data-application-pack="done" aria-labelledby="pack-heading" style={card}>
+        <h2 id="pack-heading" ref={headingRef} tabIndex={-1} style={heading}>
+          Your application pack
+        </h2>
+        <p style={body}>
+          {props.acceptedCount} change{props.acceptedCount === 1 ? "" : "s"} saved to your CV. Here is everything
+          for this job in one place.
+        </p>
+        <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+          <button
+            type="button"
+            className="cv-btn-primary"
+            style={{ minHeight: 44 }}
+            disabled={props.downloading}
+            onClick={props.onDownload}
+          >
+            <Icon name="download" size={14} />
+            {props.downloading ? "Preparing your CV…" : "Download the tailored CV"}
+          </button>
+          <Link href="/cover-letter" onClick={props.onCoverLetter} className="cv-btn-secondary" style={actionLink}>
+            Write the cover letter
+          </Link>
+          <Link
+            href="/linkedin-message"
+            onClick={props.onRecruiterMessage}
+            className="cv-btn-secondary"
+            style={actionLink}
+          >
+            Write the recruiter message
+          </Link>
+        </div>
+        <p role="status" style={{ ...quiet, minHeight: 20 }}>
+          {props.downloadError ? (
+            <span style={{ color: "var(--ff-red)" }}>{props.downloadError}</span>
+          ) : props.downloadDone ? (
+            "Downloaded. It is the CV shown in the preview."
+          ) : (
+            "The download is a PDF of the CV shown in the preview."
+          )}
+        </p>
+        {props.afterDownload}
+        <MissingList missing={props.missing} onToggle={props.onToggleMissing} />
+      </section>
+    );
+  }
+
+  return (
+    <section key="idle" data-application-pack="idle" aria-labelledby="pack-heading" style={card}>
+      <h2 id="pack-heading" ref={headingRef} tabIndex={-1} style={heading}>
+        Prepare my application for this job
+      </h2>
+      <p style={body}>
+        We can re-word and re-order what is already in your CV so it speaks to this ad: it never adds a fact, and
+        you review every change before anything is saved.
+      </p>
+      <p data-pack-disclosure style={quiet}>
+        {TAILOR_DISCLOSURE}
+      </p>
+      <div>
+        <button
+          type="button"
+          className="cv-btn-primary"
+          style={{ minHeight: 44 }}
+          disabled={loading}
+          aria-busy={loading}
+          onClick={props.onStart}
+        >
+          {loading ? (
+            <span
+              aria-hidden="true"
+              style={{
+                width: 14,
+                height: 14,
+                border: "2px solid rgba(255,255,255,0.45)",
+                borderTopColor: "#fff",
+                borderRadius: "50%",
+                display: "inline-block",
+                animation: "spin 0.8s linear infinite",
+              }}
+            />
+          ) : (
+            <Icon name="sparkle" size={14} />
+          )}
+          {loading ? "Reading your CV against the ad…" : "Tailor my CV"}
+        </button>
+      </div>
+      {/* Reserved line: the answer arrives here without moving the button. */}
+      <p role="status" style={{ ...quiet, minHeight: 20 }}>
+        {loading ? "This usually takes a few seconds." : ""}
+      </p>
+      {error && <PackError error={error} />}
+    </section>
+  );
+};
+
+const PackError = ({ error }: { error: TailorPlanError }) => (
+  <div
+    role="alert"
+    style={{ padding: "10px 12px", borderRadius: 10, background: "#FBEFED", border: "1px solid #F2D2CE" }}
+  >
+    <p style={{ fontSize: 12.5, color: "var(--ff-red)", fontWeight: 500, margin: 0 }}>{error.message}</p>
+    {error.code === "RATE_LIMITED" && error.supportUrl && (
+      <a
+        href={error.supportUrl}
+        target="_blank"
+        rel="noopener noreferrer"
+        style={{ fontSize: 12, fontWeight: 600, color: "var(--ff-accent-dark)", textDecoration: "underline" }}
+      >
+        Support MakeMyCV
+      </a>
+    )}
+  </div>
+);

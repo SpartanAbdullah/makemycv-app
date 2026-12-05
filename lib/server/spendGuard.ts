@@ -49,6 +49,29 @@ const KEY_TTL_SECONDS = 25 * 60 * 60; // 25h — outlives the UTC day it belongs
 /** Units charged by /api/resume-checker/parse (largest prompt + max_tokens). */
 export const PARSE_SPEND_UNITS = 3;
 
+/**
+ * /api/tailor has its OWN daily budget (2026-12-05), counted in model calls.
+ *
+ * It runs on TAILOR_MODEL (Sonnet), where one call costs about one US cent in
+ * the eval: about 8 times a small Haiku call. Charged to the shared budget at
+ * that weight, some 190 tailorings would have used up the day for every other
+ * AI feature, and a free tool would go dark because a newer one was busy. So
+ * the pack counts against "aiGuard:pack:<date>" instead and can only ever
+ * switch itself off. Cap: AI_PACK_DAILY_CAP (default 300 calls a day, about
+ * US$3 at the eval's price). A retry after an unreadable reply is a second
+ * call and is counted again.
+ */
+const DEFAULT_PACK_DAILY_CAP = 300;
+
+function packDailyCap(): number {
+  const raw = Number.parseInt(process.env.AI_PACK_DAILY_CAP ?? "", 10);
+  return Number.isFinite(raw) && raw > 0 ? raw : DEFAULT_PACK_DAILY_CAP;
+}
+
+function packDateKey(now: Date): string {
+  return `aiGuard:pack:${now.toISOString().slice(0, 10)}`;
+}
+
 function dailyCap(): number {
   const raw = Number.parseInt(process.env.AI_DAILY_GLOBAL_CAP ?? "", 10);
   return Number.isFinite(raw) && raw > 0 ? raw : DEFAULT_DAILY_CAP;
@@ -141,6 +164,36 @@ export async function takeSpendUnits(units: number): Promise<SpendVerdict> {
       FALLBACK_CAPACITY_UNITS,
       FALLBACK_REFILL_UNITS_PER_HOUR,
     );
+  }
+}
+
+// Pack fallback when KV is unreachable: its own small per-instance bucket,
+// for the same reason takeSpendUnits has one (bounded, never fail-open).
+const PACK_FALLBACK_CAPACITY = 10;
+const PACK_FALLBACK_REFILL_PER_HOUR = 10;
+const packFallbackBucket: Bucket = {
+  tokens: PACK_FALLBACK_CAPACITY,
+  lastRefillMs: Date.now(),
+};
+
+/**
+ * Count one /api/tailor model call against the pack's own daily budget. Same
+ * contract as takeSpendUnits: call after the per-IP limiter and validation,
+ * immediately before the model call; never throws.
+ */
+export async function takePackCall(): Promise<SpendVerdict> {
+  const now = new Date();
+  try {
+    const key = packDateKey(now);
+    const total = await kv.incrby(key, 1);
+    if (total <= 1) await kv.expire(key, KEY_TTL_SECONDS);
+    if (total > packDailyCap()) {
+      return { allowed: false, retryAfterSeconds: secondsUntilNextUtcDay(now) };
+    }
+    return { allowed: true };
+  } catch (err) {
+    console.warn("[spendGuard] KV unreachable, using in-memory pack bucket:", err);
+    return takeFromBucket(packFallbackBucket, 1, PACK_FALLBACK_CAPACITY, PACK_FALLBACK_REFILL_PER_HOUR);
   }
 }
 

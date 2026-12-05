@@ -21,6 +21,21 @@ export const CLAUDE_MODEL = "claude-haiku-5-5";
 
 export const CLAUDE_EFFORT = "low";
 
+// /api/tailor only (2026-12-05, the application pack). Tailoring a whole CV
+// to a job ad is the one task here where the larger model earned its price in
+// the eval (scripts/tailor-eval.mjs, report in _cowork/pro-tailor-2026-12 in
+// the parent folder): better summaries, about one US cent and 2 to 3 seconds
+// a call at low effort. Every other route stays on CLAUDE_MODEL. It has its
+// own daily budget for that reason (takePackCall in spendGuard.ts).
+export const TAILOR_MODEL = "claude-sonnet-5-5";
+
+export const TAILOR_EFFORT = "low";
+
+// Output ceiling of one tailoring call: a summary, up to 64 bullet rewrites,
+// the skill order and the missing list as one JSON object. The eval ran at
+// this value. A ceiling, not a charge.
+export const TAILOR_MAX_TOKENS = 4096;
+
 // Upper bound on ONE Messages API call (2026-10-31, performance review).
 //
 // Before this, no route passed a signal to fetch(), so a stalled upstream

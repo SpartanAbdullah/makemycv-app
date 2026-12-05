@@ -21,6 +21,7 @@
     "smoke:builder": "node scripts/builder-smoke.mjs",
     "smoke:checker": "node scripts/checker-smoke.mjs",
     "smoke:import": "node scripts/import-smoke.mjs",
+    "smoke:pack": "node scripts/pack-smoke.mjs",
     "fixtures:import": "node scripts/make-import-fixtures.mjs"
   },
   "dependencies": {
