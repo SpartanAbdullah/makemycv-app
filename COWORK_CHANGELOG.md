@@ -6,6 +6,17 @@ considered done. This is the shared handoff record between Cowork, Claude Code a
 Format:
 
 ```
+## [2026-12-05 22:40] A way in to the application pack after a download
+
+**Goal:** the pack went live on JD Match, which about six people a day reach. Some 35 people a day download a CV, and that is the moment they are about to apply. The owner asked for the way in ("continue, add the way in after download").
+**Files:**
+- created: `lib/exportNextSteps.ts` (+ test) - the first download's "next step" links as a pure function. Pack off: the pair it has been since 2026-11-21 (JD Match, cover letter). Pack on: one link, "Tailor it to the job ad, with a cover letter and recruiter message", to `/jd-match`, with its own `cta_id` `post_export_pack`. The cover letter link goes when the pack is on, because the pack includes the letter.
+- edited: `components/builder/DownloadSupportCard.tsx` - the builder's default links come from that function.
+- edited: `components/jdmatch/JdMatchPanel.tsx` - with the pack on, the intro opens with "Applying for a job? Paste the ad below. After the match, Tailor my CV prepares the whole application...", so someone arriving from the card sees what they came for.
+**Notes / risks / follow-up:** the sentence above the row (karak / paid review) is untouched, so the review offer's exposure count for the 21 Dec gate is unaffected. Only the row on the first download (and every fourth) changes. Clicks arrive in GA4 as `cta_click` with `cta_id=post_export_pack`, which GTM already forwards. With the flag off nothing changes, and `smoke:builder` still checks the old pair on a flag-off build.
+**Verification:** tsc; lint 11/11; `npm test` (907 unit tests, 3 new); flag-on build: a real download in the builder at 375px shows the row with the one link (44px tall, no horizontal overflow), JD Match shows the new opening line, `smoke:pack` passes.
+**Suggested commit:** feat(builder): lead the first download to the application pack
+
 ## [2026-12-05 21:40] Application pack: privacy wording made true for release, own daily budget
 
 **Goal:** the owner approved the pack's data flow on 5 Dec ("Yes, go ahead"), so the two things the release was waiting on are done here and on www.

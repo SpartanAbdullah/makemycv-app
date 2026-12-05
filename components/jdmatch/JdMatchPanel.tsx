@@ -780,6 +780,16 @@ export const JdMatchPanel = () => {
                   Match your CV to a job
                 </h1>
                 <p style={{ fontSize: 14, color: "var(--ff-muted)", lineHeight: 1.55 }}>
+                  {/* People now arrive here from the download card for the
+                      pack, so the page says first what they came for. */}
+                  {APPLICATION_PACK_ON && (
+                    <>
+                      <strong style={{ color: "var(--ff-ink-2)" }}>Applying for a job?</strong> Paste the ad
+                      below. After the match, <strong style={{ color: "var(--ff-ink-2)" }}>Tailor my CV</strong>{" "}
+                      prepares the whole application: your CV for this job, then the cover letter and the
+                      recruiter message.{" "}
+                    </>
+                  )}
                   Paste a job description and we&apos;ll find the gaps between it
                   and your CV. Apply one-click fixes and watch them appear on your
                   live CV on the right — they&apos;re <strong style={{ color: "var(--ff-ink-2)" }}>staged for review</strong>,
