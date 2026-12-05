@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { Ratelimit } from "@upstash/ratelimit";
-import { TAILOR_SPEND_UNITS, spendCapResponse, takeSpendUnits } from "@/lib/server/spendGuard";
+import { spendCapResponse, takePackCall } from "@/lib/server/spendGuard";
 import {
   ANTHROPIC_TIMEOUT_MS,
   TAILOR_EFFORT,
@@ -42,7 +42,8 @@ const ROUTE = "api/tailor";
  * Mirrors the other Claude routes: server-only key, per-IP windows with their
  * own prefix (mmcv_tailor_*), validation before spend, the global spend cap,
  * a bounded upstream wait and one retry for a reply that could not be read.
- * It runs on TAILOR_MODEL and is charged TAILOR_SPEND_UNITS a call.
+ * It runs on TAILOR_MODEL and each call counts against the pack's own daily
+ * budget (takePackCall), never the budget the free AI tools share.
  *
  * The route is behind the same flag as its UI. With the flag off it answers
  * 404 before anything else: a feature that is switched off must not leave a
@@ -146,7 +147,7 @@ export async function POST(request: Request) {
       );
     }
 
-    const spend = await takeSpendUnits(TAILOR_SPEND_UNITS);
+    const spend = await takePackCall();
     if (!spend.allowed) return spendCapResponse(spend.retryAfterSeconds);
 
     // One retry when the reply could not be read (cut off, prose instead of
@@ -158,7 +159,7 @@ export async function POST(request: Request) {
     const remainingMs = () => ANTHROPIC_TIMEOUT_MS - (Date.now() - startedAt);
     const attempt = await askWithOneRetry<Attempt>(
       (n) => askModel(apiKey, req, n === 1 ? ANTHROPIC_TIMEOUT_MS : remainingMs()),
-      async () => remainingMs() >= RETRY_MIN_BUDGET_MS && (await takeSpendUnits(TAILOR_SPEND_UNITS)).allowed,
+      async () => remainingMs() >= RETRY_MIN_BUDGET_MS && (await takePackCall()).allowed,
     );
 
     if (attempt.kind === "upstream") {

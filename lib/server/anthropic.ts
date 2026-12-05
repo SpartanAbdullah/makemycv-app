@@ -25,8 +25,8 @@ export const CLAUDE_EFFORT = "low";
 // to a job ad is the one task here where the larger model earned its price in
 // the eval (scripts/tailor-eval.mjs, report in _cowork/pro-tailor-2026-12 in
 // the parent folder): better summaries, about one US cent and 2 to 3 seconds
-// a call at low effort. Every other route stays on CLAUDE_MODEL. The spend
-// guard charges it TAILOR_SPEND_UNITS (spendGuard.ts) for that reason.
+// a call at low effort. Every other route stays on CLAUDE_MODEL. It has its
+// own daily budget for that reason (takePackCall in spendGuard.ts).
 export const TAILOR_MODEL = "claude-sonnet-5-5";
 
 export const TAILOR_EFFORT = "low";

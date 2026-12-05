@@ -11,7 +11,6 @@ import fs from "node:fs";
 import path from "node:path";
 
 import { CLAUDE_MODEL, TAILOR_EFFORT, TAILOR_MAX_TOKENS, TAILOR_MODEL } from "../server/anthropic";
-import { PARSE_SPEND_UNITS, TAILOR_SPEND_UNITS } from "../server/spendGuard";
 import { NOTHING_TO_CHANGE } from "./outcome";
 
 const read = (...p: string[]) => fs.readFileSync(path.join(process.cwd(), ...p), "utf8");
@@ -25,8 +24,6 @@ describe("/api/tailor", () => {
     assert.equal(TAILOR_EFFORT, "low");
     assert.equal(TAILOR_MAX_TOKENS, 4096);
     assert.notEqual(TAILOR_MODEL, CLAUDE_MODEL);
-    assert.equal(TAILOR_SPEND_UNITS, 8);
-    assert.ok(TAILOR_SPEND_UNITS > PARSE_SPEND_UNITS);
     assert.match(code, /model: TAILOR_MODEL/);
     assert.match(code, /max_tokens: TAILOR_MAX_TOKENS/);
     assert.match(code, /output_config: \{ effort: TAILOR_EFFORT \}/);
@@ -52,14 +49,18 @@ describe("/api/tailor", () => {
       at("process.env.ANTHROPIC_API_KEY"),
       at("checkRateLimit(ip, limits)"),
       at("parseTailorRequest(body)"),
-      at("takeSpendUnits(TAILOR_SPEND_UNITS)"),
+      at("takePackCall()"),
       at("askWithOneRetry<Attempt>("),
     ];
     assert.deepEqual(order, [...order].sort((a, b) => a - b));
   });
 
   test("every call is charged, the retry included", () => {
-    assert.equal((code.match(/takeSpendUnits\(TAILOR_SPEND_UNITS\)/g) ?? []).length, 2);
+    assert.equal((code.match(/takePackCall\(\)/g) ?? []).length, 2);
+  });
+
+  test("the pack never draws on the budget the free AI tools share", () => {
+    assert.doesNotMatch(code, /takeSpendUnits/);
   });
 
   test("nothing is stored and neither text is logged", () => {
