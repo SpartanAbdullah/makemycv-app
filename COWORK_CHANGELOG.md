@@ -6,6 +6,25 @@ considered done. This is the shared handoff record between Cowork, Claude Code a
 Format:
 
 ```
+## [2026-12-06 03:10] JD Match: the old interest question no longer shows beside the pack
+
+**Goal:** found while testing PR #54 on production: under the match results the page asked "An idea, not on sale and not built yet. We're thinking about letting you keep a saved copy of your CV for each job you apply to", and directly below it listed "Your applications", which is that saved copy. The sentence stopped being true when saved applications were released.
+**Files:**
+- edited: `components/jdmatch/JdMatchPanel.tsx` - `<PassInterestPrompt />` renders only when `APPLICATION_PACK_ON` is false.
+- edited: `lib/passInterest.test.ts` - fails if the panel shows the question beside the pack, or renders it in a second place.
+- edited: `lib/config/passInterest.ts`, `CLAUDE.md` - notes.
+**Notes / risks / follow-up:** with the pack on in production this retires the interest question there. Its read (at 200 views) will not be reached; the plan already said the pack flow and the price question replace it. `NEXT_PUBLIC_PASS_INTEREST` can stay as it is in Vercel: it now only matters where the pack is off. `pass_interest_view` / `pass_interest_click` stop arriving in GA4 from production once this is released; the daily pulse notes say so.
+**Suggested commit:** fix(jd-match): do not ask about an unbuilt "saved copy" beside the saved applications
+
+## [2026-12-06 02:30] Decision recorded: Pro data on the server, free in the browser
+
+**Goal:** the owner asked where a saved CV lives and what happens on another device, then decided: "the pro version should always be on server and not in browser, free version can stay in browser", and asked for it to be kept in the documentation.
+**Files:**
+- edited: `DECISION_LOG.md` - new entry "2026-12-06 — Where data lives": the decision, what it covers, why, and the consequences (saved applications and credits move to the server before Pro is sold; the privacy promise changes for Pro users only; PDPL points; sign-in stays optional).
+- edited: `CLAUDE.md` - the Pro section states the rule and that no further Pro feature is to be built on browser storage.
+**Notes / risks / follow-up:** docs only, no code. The saved applications released the same day are device-only and are now marked as a preview. The build that follows from this is a sign-in (email and one-time code), server storage for credits and applications, and the privacy changes; it belongs with the payments work.
+**Suggested commit:** docs: record that Pro data lives on the server and the free version in the browser
+
 ## [2026-12-06 01:10] Pack: "nothing is stored" made true now that applications are saved on the device
 
 **Goal:** saved applications (entry below) keep the accepted CV and the job ad in the person's browser. Two sentences on JD Match still said nothing is stored, which was true of our servers only.

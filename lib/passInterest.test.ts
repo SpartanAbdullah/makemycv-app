@@ -76,3 +76,14 @@ test("the prompt says it is not on sale and takes no payment or contact detail",
   assert.doesNotMatch(src, /<a\s|<Link\s|href=/);
   assert.doesNotMatch(src, /<input|<form|fetch\(/);
 });
+
+// The question says a saved CV per job is "not built yet". The application
+// pack saves one (lib/applications.ts), so the two must never share a page.
+test("the question is not shown beside the application pack", () => {
+  const panel = readFileSync(
+    join(process.cwd(), "components", "jdmatch", "JdMatchPanel.tsx"),
+    "utf8",
+  );
+  assert.match(panel, /\{!APPLICATION_PACK_ON && <PassInterestPrompt \/>\}/);
+  assert.equal(panel.match(/<PassInterestPrompt/g)?.length, 1);
+});

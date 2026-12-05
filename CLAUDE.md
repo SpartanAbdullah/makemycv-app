@@ -160,6 +160,17 @@ The scaffolding — `isPro`, `proAccessSource`, `lib/config/coupons.ts`,
 paid tier's revival. **Do not delete it as dead code.** It reads as unused; it
 is parked.
 
+**Where Pro data lives (owner decision, 2026-12-06, `DECISION_LOG.md`): Pro on
+the server, free in the browser.** Credits, saved applications and anything else
+a person gets through Pro are stored server-side behind a sign-in so they follow
+the person to any device. The free builder keeps the CV in the browser with no
+account. The device-only saved applications (`makemycv:applications`, released
+2026-12-06) are a preview while the pack is free: they move to the server before
+anything is sold, and no further Pro feature is to be built on browser storage.
+Server storage of a Pro user's CV changes the privacy promise for those users,
+so the policy on www, the footer line and the privacy section above change in
+the same release.
+
 `canTailorByDomain()` in `lib/utils/entitlements.ts` is the single checkpoint
 for the free-vs-Pro line on domain personalisation. Every tailoring branch calls
 it, so the gate is flipped in one place rather than hunted for. Route new gated
@@ -411,7 +422,9 @@ npm run build
   `lib/passInterest.ts`). It measures interest in an idea that is not built: it must keep
   saying "not on sale" and must never gain a link, a form or a network call
   (`passInterest.test.ts` checks). Its events are `pass_interest_view` and
-  `pass_interest_click`.
+  `pass_interest_click`. **It is not rendered where the application pack is on**
+  (since 2026-12-06): the pack saves a CV per job, so "not built yet" would be untrue.
+  `passInterest.test.ts` fails if the panel shows the two together.
 - **Application pack (2026-12-05)**: `NEXT_PUBLIC_APPLICATION_PACK=1` shows "Prepare my
   application for this job" on JD Match after a match (`components/jdmatch/ApplicationPack.tsx`)
   and opens `/api/tailor`; off, the card is not rendered and the route answers 404. It is the
