@@ -6,6 +6,15 @@ considered done. This is the shared handoff record between Cowork, Claude Code a
 Format:
 
 ```
+## [2026-12-06 02:30] Decision recorded: Pro data on the server, free in the browser
+
+**Goal:** the owner asked where a saved CV lives and what happens on another device, then decided: "the pro version should always be on server and not in browser, free version can stay in browser", and asked for it to be kept in the documentation.
+**Files:**
+- edited: `DECISION_LOG.md` - new entry "2026-12-06 — Where data lives": the decision, what it covers, why, and the consequences (saved applications and credits move to the server before Pro is sold; the privacy promise changes for Pro users only; PDPL points; sign-in stays optional).
+- edited: `CLAUDE.md` - the Pro section states the rule and that no further Pro feature is to be built on browser storage.
+**Notes / risks / follow-up:** docs only, no code. The saved applications released the same day are device-only and are now marked as a preview. The build that follows from this is a sign-in (email and one-time code), server storage for credits and applications, and the privacy changes; it belongs with the payments work.
+**Suggested commit:** docs: record that Pro data lives on the server and the free version in the browser
+
 ## [2026-12-06 01:10] Pack: "nothing is stored" made true now that applications are saved on the device
 
 **Goal:** saved applications (entry below) keep the accepted CV and the job ad in the person's browser. Two sentences on JD Match still said nothing is stored, which was true of our servers only.

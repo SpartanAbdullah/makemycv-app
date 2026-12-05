@@ -322,3 +322,23 @@ More users ask for F1 or F2, or after the paid-test checkpoint; add the hint lin
 don't find the switch. In every case ask the owner first. The items are listed under
 "⏸️ On hold" in `ROADMAP.md`; the fuller record is backlog section F in
 `docs/ai-mission/FEATURE_BACKLOG.md` in the project folder (outside this repo).
+
+---
+
+## 2026-12-06 — Where data lives: Pro on the server, free in the browser
+
+### Decision
+The owner decided on 6 Dec 2026: **the Pro version always keeps its data on the server; the free version can stay in the browser.**
+
+### What that means
+- **Free (MakeMyCV):** the builder, templates, downloads, the checker and JD Match keep working with no account, and the CV stays in the browser's local storage, as it always has.
+- **Pro (MakeMyCV Pro):** anything a person pays for, or gets through Pro, is tied to them and stored server-side so it follows them to any device: their credits, their saved applications (the tailored CV, the job ad, the name) and their base CV where Pro needs it. That needs a sign-in (email and a one-time code is the planned form) and server storage (Supabase is already in use for ratings and the email list).
+
+### Why
+The owner asked where a saved CV lives and what happens on another device. In the browser it is lost on another device, in a private window, or when browser data is cleared. That is acceptable for a free tool and not for something paid: a person who buys packs on a laptop must find their credits and applications on their phone.
+
+### Consequences
+- The saved applications released on 6 Dec 2026 are device-only (`makemycv:applications`). That is a preview while the pack is free. **Before Pro is sold, saved applications and credits move to the server.** Do not build further Pro features on browser storage.
+- Storing a Pro user's CV on the server ends "the CV stays in your browser" for Pro users. The privacy policy on www, the builder's footer promise and `CLAUDE.md`'s privacy section must say exactly who that applies to, in the same release. The free version's promise is unchanged.
+- PDPL applies to the stored data: the purpose, retention, deletion on request and the region have to be stated. The existing Supabase project is in the EU region.
+- Sign-in stays optional. Nobody is asked to create an account to build or download a free CV.
