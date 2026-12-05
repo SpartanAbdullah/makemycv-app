@@ -383,6 +383,22 @@ npm run build
   saying "not on sale" and must never gain a link, a form or a network call
   (`passInterest.test.ts` checks). Its events are `pass_interest_view` and
   `pass_interest_click`.
+- **Application pack (2026-12-05)**: `NEXT_PUBLIC_APPLICATION_PACK=1` shows "Prepare my
+  application for this job" on JD Match after a match (`components/jdmatch/ApplicationPack.tsx`)
+  and opens `/api/tailor`; off, the card is not rendered and the route answers 404. It is the
+  third feature that sends CV text to a server and the widest: `lib/tailor/payload.ts` decides
+  what goes (headline, summary, every role with its bullets, skills, certifications, visa
+  status, availability — no name, contact details or photo), `lib/tailor/disclosure.ts` is the
+  sentence above the button, and `disclosure.test.ts` fails when the two drift apart.
+  **Do not switch it on before the privacy policy on www names it and the owner has said
+  yes**; widening the excerpt means payload, disclosure, policy and this note together. The
+  route runs on `TAILOR_MODEL` (Sonnet, 8 spend units a call), not `CLAUDE_MODEL`. A plan is
+  never applied: `lib/tailor/staged.ts` turns it into staged changes in JD Match's own pending
+  list (before / after and Keep / Skip per change; nothing saved until "Accept all"), and the
+  "ad also asks for" list is ticked by the user through the page's own add path, licence guard
+  included. Events: `pack_started`, `pack_plan_shown { changes }`, `pack_accepted { changes }`,
+  `pack_nothing_to_change`. To check it in a browser: build with the flag, `npx next start -p
+  3220`, `npm run smoke:pack`; then a flag-off build and `SMOKE_PACK=off npm run smoke:pack`.
 - **Scanned-PDF import (2026-11-21)**: `NEXT_PUBLIC_OCR_IMPORT=1` makes the
   builder import read a PDF with no text layer by OCR in the browser
   (`lib/importers/ocr.ts`, `ocrBrowser.ts`); off, a scan fails with
