@@ -45,6 +45,7 @@ import { JdCvPreview, type JdChange } from "./JdCvPreview";
 import { JdHeatmap } from "./JdHeatmap";
 import { JdCoach } from "./JdCoach";
 import { JdTailor } from "./JdTailor";
+import { PassInterestPrompt } from "./PassInterestPrompt";
 import { ProcessSteps } from "../ui/ProcessSteps";
 
 // isCvEmpty (lib/utils/cvContent.ts): a visitor who landed on /jd-match before
@@ -1074,6 +1075,11 @@ export const JdMatchPanel = () => {
                       )}
                     </div>
                   )}
+
+                  {/* Last in the column, after every free action: a labelled
+                      question about an idea that is not on sale. Renders
+                      nothing unless NEXT_PUBLIC_PASS_INTEREST is "1". */}
+                  <PassInterestPrompt />
                 </div>
               )}
             </div>
