@@ -421,6 +421,25 @@ describe("source contracts", () => {
     assert.match(panel, /useSavedApplications\(APPLICATION_PACK_ON\)/);
   });
 
+  // The list sits below the whole result block; the pack card links down to
+  // it. Both sides use one id, so the link cannot point at nothing.
+  test("the pack card links to the list's heading by the list's own id", () => {
+    const list = read("components", "jdmatch", "SavedApplications.tsx");
+    const card = read("components", "jdmatch", "ApplicationPack.tsx");
+    assert.match(list, /export const APPLICATIONS_HEADING_ID = "applications-heading"/);
+    assert.match(list, /<h2 id=\{APPLICATIONS_HEADING_ID\}[^>]*tabIndex=\{-1\}/);
+    assert.match(card, /href=\{`#\$\{APPLICATIONS_HEADING_ID\}`\}/);
+    assert.equal((card.match(/data-pack-applications-link/g) ?? []).length, 1);
+    // Only beside the "Saved" line: a pack that was not saved has no list row.
+    const saved = card.slice(card.indexOf("data-pack-saved"), card.indexOf("data-pack-save-failed"));
+    assert.match(saved, /data-pack-applications-link/);
+    // Counted as a click with an id, never with a title.
+    assert.match(
+      read("components", "jdmatch", "JdMatchPanel.tsx"),
+      /track\("cta_click", \{ cta_id: "pack_applications", cta_location: "pack_card" \}\)/,
+    );
+  });
+
   test("the three events carry an enum at most, never a title or any text", () => {
     const panel = read("components", "jdmatch", "JdMatchPanel.tsx");
     const calls = panel.match(/track\("application_[a-z_]+"[^)]*\)/g) ?? [];

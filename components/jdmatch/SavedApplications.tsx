@@ -49,6 +49,9 @@ type Props = {
   afterDownload?: React.ReactNode;
 };
 
+/** The list's heading. The pack card links to it by this id. */
+export const APPLICATIONS_HEADING_ID = "applications-heading";
+
 const card: React.CSSProperties = {
   padding: 18,
   borderRadius: 16,
@@ -351,8 +354,10 @@ export const SavedApplications = ({
   const total = applications.length;
 
   return (
-    <section data-saved-applications aria-labelledby="applications-heading" style={card}>
-      <h2 id="applications-heading" ref={headingRef} tabIndex={-1} style={heading}>
+    <section data-saved-applications aria-labelledby={APPLICATIONS_HEADING_ID} style={card}>
+      {/* The margin keeps the heading clear of the top of the page when the
+          pack card's link scrolls to it. */}
+      <h2 id={APPLICATIONS_HEADING_ID} ref={headingRef} tabIndex={-1} style={{ ...heading, scrollMarginTop: 16 }}>
         Your applications
       </h2>
       <p style={quiet}>

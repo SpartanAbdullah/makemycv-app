@@ -465,7 +465,9 @@ npm run build
   plan saves the tailored CV, the ad and a title on the device (`lib/applications.ts`, key
   `makemycv:applications`); the pack card says "Saved to your applications on this device." and
   `/jd-match` lists them under "Your applications" (`components/jdmatch/SavedApplications.tsx`),
-  also before any match. Nothing leaves the browser. Downloads go through the page's own
+  also before any match. The list sits below the result block, so the card links down to it
+  ("See your applications", by `APPLICATIONS_HEADING_ID`; counted as `cta_click` with
+  `cta_id=pack_applications`). Nothing leaves the browser. Downloads go through the page's own
   `downloadTailored`. Events: `application_saved`, `application_download { format }`,
   `application_deleted`.
 - **Pack price question (2026-12-06)**: `NEXT_PUBLIC_PACK_PRICE_TEST=1` (off by default; it does

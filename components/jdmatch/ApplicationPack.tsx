@@ -8,7 +8,7 @@ import { NOTHING_TO_CHANGE_MESSAGE } from "../../lib/tailor/outcome";
 import type { PackItem } from "../../lib/tailor/staged";
 import type { TailorPlanError } from "../../hooks/useTailorPlan";
 import type { JdCategory } from "../../lib/jdMatch/types";
-import { ApplicationTitleField } from "./SavedApplications";
+import { APPLICATIONS_HEADING_ID, ApplicationTitleField } from "./SavedApplications";
 
 /**
  * The application pack on JD Match (2026-12-05, behind
@@ -31,7 +31,9 @@ import { ApplicationTitleField } from "./SavedApplications";
  *            download path — gate, export record, file name), the cover
  *            letter and the recruiter message. Since 2026-12-06 it also says
  *            the application was saved on this device, with its name in a
- *            field (lib/applications.ts; the list is SavedApplications.tsx).
+ *            field (lib/applications.ts; the list is SavedApplications.tsx),
+ *            and since 2026-12-07 with a link down to that list, which sits
+ *            below the whole result block.
  *
  * The idle card has one more face, behind NEXT_PUBLIC_PACK_PRICE_TEST: when
  * the panel hands it `priceQuestion`, that question stands INSTEAD of the
@@ -94,6 +96,8 @@ type Props = {
   /** The browser could not store the application (full, or storage blocked). */
   saveFailed?: boolean;
   onRenameSaved?: (title: string) => void;
+  /** The link to "Your applications" was followed (the panel counts it). */
+  onSeeApplications?: () => void;
   /** Shown INSTEAD of the offer in the idle state (the pack price question). */
   priceQuestion?: React.ReactNode;
   /** One line above the offer (the thanks after the price question). */
@@ -155,6 +159,33 @@ const choice = (on: boolean, tone: "keep" | "skip"): React.CSSProperties => ({
 });
 
 const actionLink: React.CSSProperties = { minHeight: 44, textDecoration: "none" };
+
+// A text link with a full-height touch target, beside the "Saved" line.
+const listLink: React.CSSProperties = {
+  minHeight: 44,
+  display: "inline-flex",
+  alignItems: "center",
+  fontSize: 12.5,
+  fontWeight: 600,
+  color: "var(--ff-accent-dark)",
+  textDecoration: "underline",
+  textUnderlineOffset: 3,
+};
+
+/**
+ * Take the person to "Your applications" without changing the address: scroll
+ * the list's heading into view and put the keyboard on it. If the heading is
+ * not on the page the click is left to the browser.
+ */
+function goToApplications(event: React.MouseEvent<HTMLAnchorElement>): boolean {
+  const target = document.getElementById(APPLICATIONS_HEADING_ID);
+  if (!target) return false;
+  event.preventDefault();
+  const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  target.scrollIntoView({ behavior: calm ? "auto" : "smooth", block: "start" });
+  target.focus({ preventScroll: true });
+  return true;
+}
 
 const KIND_LABEL: Record<PackItem["kind"], string> = {
   summary: "Summary",
@@ -414,7 +445,19 @@ export const ApplicationPack = (props: Props) => {
         </p>
         {props.saved ? (
           <div data-pack-saved style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-            <p style={quiet}>Saved to your applications on this device.</p>
+            <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", columnGap: 12 }}>
+              <p style={quiet}>Saved to your applications on this device.</p>
+              <a
+                href={`#${APPLICATIONS_HEADING_ID}`}
+                data-pack-applications-link
+                style={listLink}
+                onClick={(event) => {
+                  if (goToApplications(event)) props.onSeeApplications?.();
+                }}
+              >
+                See your applications
+              </a>
+            </div>
             <ApplicationTitleField
               title={props.saved.title}
               label="Name of this application"
