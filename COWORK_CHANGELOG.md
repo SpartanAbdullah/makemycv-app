@@ -6,6 +6,19 @@ considered done. This is the shared handoff record between Cowork, Claude Code a
 Format:
 
 ```
+## [2026-12-07 16:00] Pack card: a link down to "Your applications"
+
+**Goal:** owner's request, "add the link from the pack card to Your applications". After "Accept all" the pack card says "Saved to your applications on this device.", but the list it names sits below the whole result block, out of sight, and nothing on the card led to it.
+**Files:**
+- edited: `components/jdmatch/ApplicationPack.tsx` - beside the "Saved" line, a text link "See your applications" (44px touch target, underlined, accent-dark). It scrolls the list's heading into view and puts the keyboard on it; the address does not change; with reduced motion the scroll is instant. Shown only when the pack was saved (not in the "could not be saved" state). New optional prop `onSeeApplications`.
+- edited: `components/jdmatch/SavedApplications.tsx` - the heading's id is exported as `APPLICATIONS_HEADING_ID` and the heading has a small scroll margin.
+- edited: `components/jdmatch/JdMatchPanel.tsx` - counts the click: `cta_click` with `cta_id=pack_applications`, `cta_location=pack_card`.
+- edited: `lib/applications.test.ts` - the card links by the list's own id, only beside the "Saved" line, and the click carries an id and no text.
+- edited: `scripts/pack-smoke.mjs` - the link's text and height, the keyboard lands on the heading, the address is unchanged, the heading is on screen, one `cta_click`; the `events` helper now reads `cta_id` and `cta_location`.
+- edited: `CLAUDE.md` (saved applications note).
+**Notes / risks / follow-up:** no new event name, so no GTM change: `cta_click` and its two parameters are already tagged. The "Link clicks" column in `DAILY_PULSE.md` reads `post_export_pack` only, so this id does not touch it. The link is on the "done" card only; the idle card has no link (someone with saved applications and no match sees the list directly, as before). tsc clean, lint 11/11, all five suites pass (984 unit tests), `SMOKE_PRICE=on npm run smoke:pack` passes at 1280 and 375 wide (382 checks, accessibility scan of the pack card included).
+**Suggested commit:** feat(jd-match): link from the pack card to "Your applications"
+
 ## [2026-12-07 14:30] Pack: a rewrite can no longer put the candidate in charge, or change only a word's form
 
 **Goal:** owner's request, "fix the wording weak spots in the pack". Two were seen on production on 5 and 6 Dec with a made-up accountant CV: "Responsible for accounts payable for about 120 suppliers." came back as "Manage accounts payable for about 120 suppliers." (the CV never said the person managed it), and "Helped the external auditors during the year-end audit." came back as "Supported the external auditors during the year-end audit." (the same sentence, offered as a change).

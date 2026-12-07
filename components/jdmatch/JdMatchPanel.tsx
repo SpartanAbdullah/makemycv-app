@@ -1202,6 +1202,9 @@ export const JdMatchPanel = () => {
                       afterDownload={downloadOrigin === "pack" ? supportCardNode : null}
                       saved={packApplication ? { title: packApplication.title } : null}
                       saveFailed={pack.saveFailed}
+                      onSeeApplications={() =>
+                        track("cta_click", { cta_id: "pack_applications", cta_location: "pack_card" })
+                      }
                       onRenameSaved={(title) => {
                         if (packApplication) applications.rename(packApplication.id, title);
                       }}

@@ -236,7 +236,14 @@ const events = (page) =>
   page.evaluate(() =>
     (window.dataLayer || [])
       .filter((e) => e && typeof e.event === "string")
-      .map((e) => ({ event: e.event, changes: e.changes, format: e.format, outcome: e.outcome })),
+      .map((e) => ({
+        event: e.event,
+        changes: e.changes,
+        format: e.format,
+        outcome: e.outcome,
+        cta_id: e.cta_id,
+        cta_location: e.cta_location,
+      })),
   );
 
 const stored = (page, key) => page.evaluate((k) => window.localStorage.getItem(k), key);
@@ -609,6 +616,39 @@ async function flow(browser, width) {
       `${tag} the list shows the new name`,
     );
     check(Math.abs(((await download.boundingBox())?.y ?? -99) - (downloadY ?? 0)) < 1, `${tag} renaming does not move the buttons below it`);
+
+    // The link to the list: same page, no address change, keyboard on the heading.
+    const seeList = savedNote.locator("[data-pack-applications-link]");
+    check(((await seeList.textContent()) ?? "").trim() === "See your applications", `${tag} the pack card links to "Your applications"`);
+    check((await minHeight(seeList)) >= 44, `${tag} that link is at least 44px high`, `${await minHeight(seeList)}px`);
+    const urlBefore = page.url();
+    await seeList.click();
+    await page.waitForFunction(() => document.activeElement?.id === "applications-heading", null, { timeout: 4000 }).catch(() => {});
+    check(
+      (await page.evaluate(() => document.activeElement?.id)) === "applications-heading",
+      `${tag} the link puts the keyboard on the "Your applications" heading`,
+    );
+    check(page.url() === urlBefore, `${tag} the link does not change the address`, page.url());
+    await page.waitForFunction(
+      () => {
+        const r = document.getElementById("applications-heading")?.getBoundingClientRect();
+        return !!r && r.top >= 0 && r.bottom <= window.innerHeight;
+      },
+      null,
+      { timeout: 4000 },
+    ).catch(() => {});
+    check(
+      await page.evaluate(() => {
+        const r = document.getElementById("applications-heading")?.getBoundingClientRect();
+        return !!r && r.top >= 0 && r.bottom <= window.innerHeight;
+      }),
+      `${tag} the heading is on screen after the link`,
+    );
+    check(
+      (await events(page)).filter((e) => e.event === "cta_click" && e.cta_id === "pack_applications" && e.cta_location === "pack_card").length === 1,
+      `${tag} dataLayer: the link is one cta_click with pack_applications`,
+    );
+    await download.scrollIntoViewIfNeeded();
     await noSideScroll("pack card");
     await axe(page, `${tag} pack card`);
 
