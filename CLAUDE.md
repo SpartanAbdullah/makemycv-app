@@ -70,9 +70,10 @@ This app (app.makemycv.ae): `/builder` (the CV builder, entry
 `components/builder/BuilderShell.tsx`), `/jd-match`, `/cover-letter`,
 `/linkedin-message`, `/resume-checker`, `/preview`. Server routes live in
 `app/api/` (`ai-improve`, `jd-match`, `cover-letter`, `linkedin-message`,
-`resume-checker`, `coupons`, `health`, and the feedback trio `rating`,
-`ratings/summary`, `subscribe`), rate-limited and spend-capped through
-`lib/server/`. Everything CV-shaped stays client-side (see privacy below) —
+`resume-checker`, `coupons`, `health`, the feedback trio `rating`,
+`ratings/summary`, `subscribe`, and `account/*` for Pro accounts, which
+answer 404 unless `NEXT_PUBLIC_PRO_ACCOUNTS=1`), rate-limited and
+spend-capped through `lib/server/`. Everything CV-shaped stays client-side (see privacy below) —
 the cover letter and the LinkedIn message are the two disclosed exceptions,
 and each sends an excerpt, not the CV.
 
@@ -85,6 +86,14 @@ on the import button). The root redirect lives in `next.config.ts`, not in
 `app/page.tsx`, because the page version dropped every query string (campaign
 tags included). Keep it there, and keep it temporary.
 
+Since 2026-12-07 the home page on www also has a card that leads to
+`/jd-match` for the application pack ("Tailor my CV to a job ad",
+`components/home/ApplyToJob.tsx` in the site repo, `cta_click` with
+`cta_id=home_pack_tailor_cv`). The site cannot see
+`NEXT_PUBLIC_APPLICATION_PACK`: switching the pack off means removing that
+card in the same release. It carries no price, "free" or "Pro", like the
+pack button here.
+
 ---
 
 ## Privacy posture — the hard constraint
@@ -94,7 +103,9 @@ footer promises this to the user, so it is a product promise, not an
 implementation detail.
 
 - The CV is persisted to `localStorage` only. There is no account, no server
-  copy, no sync.
+  copy, no sync. (Pro accounts, built 2026-12-07 and off, do not change this
+  line: an account holds saved applications, never the CV in the builder.
+  See "Pro accounts" below.)
 - The JD matcher is 100% client-side. **Only `{ jobText }` ever leaves the
   browser** — never CV content. Preserve this when touching `lib/jdMatch/`.
 - Sentry session replay is **deliberately disabled**
@@ -122,11 +133,34 @@ implementation detail.
   excerpt in `lib/tailor/payload.ts` (headline, summary, up to 8 roles with
   bullets, skill names, certification names, visa/availability — no name,
   contact details, photo, education or languages) plus the pasted job ad.
-  Four places to update together: the payload, `lib/tailor/disclosure.ts`
-  (the sentence above the button), the intro line on `/jd-match`, and the
-  "AI features" paragraph of the privacy policy on www.
+  Five places to update together: the payload, `lib/tailor/disclosure.ts`
+  (the sentence above the button), the intro line on `/jd-match`, the
+  "AI features" paragraph of the privacy policy on www, and (since
+  2026-12-07) the last line of the home page's pack card on www
+  (`components/home/ApplyToJob.tsx`), which repeats the sentence.
 
-- **Feedback data (2026-10) is the one thing we store about people**, and it
+- **Pro accounts (2026-12-07, behind `NEXT_PUBLIC_PRO_ACCOUNTS`, OFF) are the
+  first feature that STORES CV content on our server**, not just sends it.
+  Signing in is optional and nothing on the page needs it. What is stored, in
+  Supabase (EU) behind the service-role key: the email address, when the
+  person signed in, which notice they agreed to, and their saved applications
+  (the tailored CV as it was for that job **without the photo**, the pasted
+  ad, a title). Nothing else: not the CV in the builder, no password (sign-in
+  is a 6-digit code by email; only a hash of the code and of the session
+  token is stored). "Delete account" removes all of it at once, and an
+  account with no sign-in for 24 months is deleted the same way at the next
+  sign-in by anyone (`ACCOUNT_LIMITS.unusedDays`; the policy on www states
+  the period, so the two change together). Places that
+  say this and change together: `ACCOUNT_DISCLOSURE` in
+  `lib/account/shared.ts` (the notice above the send button; bump
+  `ACCOUNT_DISCLOSURE_VERSION` when its meaning changes), the privacy policy
+  on www (accounts, the `mmcv_session` cookie, Supabase and Resend in the
+  provider list, the "no accounts" sentences), the builder footer and Review
+  step lines ("…in this browser only, not in any account" when the switch is
+  on), `StartOverDialog`, and this section. **Never log an email address**:
+  the PostgREST path of an account query contains one, so account routes log
+  through `logAccountError` (table and status only), never `logRouteError`.
+- **Feedback data (2026-10) is stored about people too**, and it
   lives in Supabase (EU region) behind the service-role key in
   `lib/server/supabase.ts` — RLS on, no policies, server routes only. A star
   is anonymous; a quote carries a name only if the user typed one and ticked
@@ -171,6 +205,12 @@ Server storage of a Pro user's CV changes the privacy promise for those users,
 so the policy on www, the footer line and the privacy section above change in
 the same release.
 
+**Built 2026-12-07, switched off (`NEXT_PUBLIC_PRO_ACCOUNTS`):** sign-in by
+email and a one-time code, saved applications in the account, and an empty
+credit ledger (`pro_credit_ledger`, read by `creditBalance()`; nothing writes
+to it until payments exist). Credits and payments are not built. See "Pro
+accounts" under "Checks before shipping".
+
 `canTailorByDomain()` in `lib/utils/entitlements.ts` is the single checkpoint
 for the free-vs-Pro line on domain personalisation. Every tailoring branch calls
 it, so the gate is flipped in one place rather than hunted for. Route new gated
@@ -208,6 +248,18 @@ the browser refuses never throws: the oldest record is dropped, the write is
 tried once more, and then the page says the application was not saved.
 `mmcv_pack_count` and `mmcv_pack_price` (`lib/packPrice.ts`) describe the
 browser, not the CV, so `reset()` leaves them alone, like `mmcv_export_asks`.
+
+**With Pro accounts on, the browser list is a waiting room, not the home.**
+A save still lands in `makemycv:applications` first (it is synchronous and
+cannot fail on a bad connection); for a signed-in person
+`syncDeviceApplications()` (`lib/account/store.ts`) then uploads it and
+removes from the browser exactly the records the account accepted. The list
+on screen is `mergeApplications(account, device)`, account first. The account
+store is a module-level store read with `useSyncExternalStore`
+(`hooks/useAccount.ts`), not Zustand and not persisted: the session is an
+HttpOnly cookie the page cannot read. `reset()` calls `forgetSession()`, which
+always asks the server to end the session, so "Start a new CV" leaves a shared
+computer signed out; the account and its applications are kept.
 
 **Load-time normalisers must carry every field.** `ensureSkillIds()` rebuilds
 each skill on every load. It predated `CvSkill.category` and silently stripped
@@ -483,6 +535,34 @@ npm run build
   yes to the two prices.** Events: `pack_price_view`, `pack_price_choice { outcome }` (`three` |
   `ten` | `none`). To check it in a browser: build with both flags, `npx next start -p 3220`,
   `SMOKE_PRICE=on npm run smoke:pack`.
+- **Pro accounts (2026-12-07)**: `NEXT_PUBLIC_PRO_ACCOUNTS=1` (off by default; it does nothing
+  unless the application pack is on too; `lib/config/proAccounts.ts`). On, "Your applications"
+  on `/jd-match` gains a sign-in line (`components/account/AccountEntry.tsx`): email, a 6-digit
+  code by Resend, no password, sign-in is sign-up. Signed in, saved applications live in the
+  account (latest 30) and show on any device, also on one with no CV in the builder. Off, no
+  sign-in line is drawn and every `/api/account/*` route answers 404 before doing anything.
+  Server side: `lib/server/account.ts` is the whole of the logic as `makeAccounts(db, now)`,
+  with the database passed in, so the unit tests and the browser check run it against
+  `lib/server/accountTestDb.ts`; `lib/server/accountHttp.ts` holds the cookie
+  (`mmcv_session`: HttpOnly, Secure, SameSite=Lax, 90 days), `sameOrigin()` (every changing
+  request must come from this app's own pages; SameSite alone would let www through) and the
+  rate limits (code: by IP and by email hash; verify: by IP; writes: by user). A code lasts 10
+  minutes, 5 tries, one use; a new code ends the old one. There is no scheduled job:
+  `issueCode` sweeps codes that ran out more than a day ago and `signIn` sweeps accounts unused
+  for 24 months. Tables:
+  `supabase/migrations/20261207_pro_accounts.sql` (five `pro_*` tables, RLS on, no policies).
+  **Do not switch it on before** the migration is applied to the production project, the
+  privacy policy on www describes accounts and the cookie, and the owner has said yes (he did on
+  2026-12-07; the four events below are in GTM version 12, on the `CE - builder funnel events`
+  trigger). Events: `cta_click` with `cta_id=account_sign_in`, and
+  `account_code_sent`, `account_signed_in`, `account_signed_out`, `account_deleted` (no
+  address, no code, ever). To check it in a browser: `npx tsc -p tsconfig.test.json`, `node
+  scripts/mock-account-backend.mjs` (a stand-in for PostgREST and Resend on :4546), build with
+  both flags, start `next start -p 3221` with `.env.smoke.local` (the `app-wt-pro-accounts`
+  launch entry; **never** the real `.env.local`), `npm run smoke:account`; then a build without
+  the accounts flag and `SMOKE_ACCOUNTS=off npm run smoke:account`. The server must be fresh
+  for each run: without KV the limiter allows 3 requests an hour per caller, so the check
+  gives each browser its own `x-forwarded-for`. `SMOKE_SHOTS=<folder>` keeps pictures.
 - **Scanned-PDF import (2026-11-21)**: `NEXT_PUBLIC_OCR_IMPORT=1` makes the
   builder import read a PDF with no text layer by OCR in the browser
   (`lib/importers/ocr.ts`, `ocrBrowser.ts`); off, a scan fails with

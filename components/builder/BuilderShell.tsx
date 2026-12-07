@@ -74,6 +74,7 @@ import type { ExportAsk, ExportSentence } from "../../lib/exportAsks";
 import { recordCvExport, recordCvExportStarted } from "../../lib/exportRecord";
 import { CookieSettingsLink } from "../consent/CookieSettingsLink";
 import { SUPPORT_URL } from "../../lib/config/support";
+import { PRO_ACCOUNTS_ON } from "../../lib/config/proAccounts";
 type ImportContextValue = {
   /** Opens a PDF/DOCX picker; format is routed by file extension. */
   handleImport: () => void;
@@ -1606,8 +1607,12 @@ export const BuilderShell = ({
                     says so where it is used; this line must not contradict
                     them. */}
                 <p style={{ marginBottom: 6, letterSpacing: "0.02em" }}>
-                  The CV you build here is saved in this browser only — there
-                  is no account. The AI tools and the CV checker send the text
+                  {/* With accounts on, "there is no account" would be untrue:
+                      an account exists, and it holds saved applications, not
+                      this CV (lib/config/proAccounts.ts). */}
+                  The CV you build here is saved in this browser only
+                  {PRO_ACCOUNTS_ON ? ", not in any account" : " — there is no account"}
+                  . The AI tools and the CV checker send the text
                   they need to our server, and each one says what it sends.{" "}
                   <a
                     href="https://www.makemycv.ae/privacy"

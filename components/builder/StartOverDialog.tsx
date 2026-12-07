@@ -5,6 +5,7 @@ import { useBodyScrollLock } from "../../hooks/useBodyScrollLock";
 import { useCvStore } from "../../lib/store/cvStore";
 import { downloadCvBackup } from "../../lib/utils/download";
 import { loadApplications } from "../../lib/applications";
+import { PRO_ACCOUNTS_ON } from "../../lib/config/proAccounts";
 
 /**
  * "Start a new CV" (product audit 2026-11, O7).
@@ -137,13 +138,22 @@ export const StartOverDialog = ({
           style={{ fontSize: 13.5, color: "var(--ff-muted)", lineHeight: 1.55, margin: "8px 0 0" }}
         >
           This clears the CV saved in this browser: every section, your photo
-          and your design choices. There is no account, so it cannot be brought
-          back afterwards unless you keep a backup file.
+          and your design choices.{" "}
+          {PRO_ACCOUNTS_ON
+            ? "The CV in the builder is not kept in any account, so it cannot be brought back afterwards unless you keep a backup file."
+            : "There is no account, so it cannot be brought back afterwards unless you keep a backup file."}
           {savedApplications > 0 && (
             <span data-start-over-applications>
               {" "}
               It also deletes the {savedApplications} saved application{savedApplications === 1 ? "" : "s"} on
               this device, and the backup file does not include {savedApplications === 1 ? "it" : "them"}.
+            </span>
+          )}
+          {PRO_ACCOUNTS_ON && (
+            <span data-start-over-account>
+              {" "}
+              If you are signed in, it also signs you out in this browser. Applications saved in your account are
+              kept; sign in again to see them.
             </span>
           )}
         </p>

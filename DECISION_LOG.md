@@ -361,3 +361,21 @@ The sentence above the row (karak / paid review) and its alternation. The review
 
 ### Revisit when
 The pack read in `docs/monetisation-plan-2026-11/DAILY_PULSE.md` has a week of "Link clicks". If the review page's visits drop against `human_review_view` after this date, say so in the 21 Dec gate read.
+
+## 2026-12-07 — Pro accounts: email and a one-time code, built and switched off
+
+### Decision
+Sign-in for Pro is an email address and a 6-digit code sent to it. No password, no "sign in with Google", no third-party sign-in service. Signing in for the first time creates the account. Built on what the product already uses (Supabase in the EU, Resend), behind `NEXT_PUBLIC_PRO_ACCOUNTS`, which is off.
+
+### Why this form
+- **No password** means nothing to forget, reset or leak, and no password rules to explain to a job seeker on a phone.
+- **No third-party sign-in** keeps the list of companies that learn who uses MakeMyCV unchanged, and adds no new cookie from someone else.
+- **Our own tables, not a sign-in product**: five small tables that only the server key can read. The same thin client that already serves ratings and the email list; no new dependency.
+
+### What is stored, and what is not
+An email address, when the person signed in, which notice they agreed to, and their saved applications (the tailored CV as it was for that job without the photo, the job ad, a title). Not the CV in the builder: the free product's promise is unchanged. "Delete account" removes everything at once.
+
+### Consequences
+- Signing in is optional. Nothing on the page needs it, and a save still lands in the browser first, so a bad connection never loses an application.
+- **Switch-on needs four things together**: the tables in the production project, the privacy policy on www, GTM tags for the four account events, and the owner's yes. The wording and the steps are in the parent folder, `docs/monetisation-plan-2026-11/pro/PRO_ACCOUNTS_SWITCH_ON.md`.
+- Credits have a table and a balance and nothing else. Payments come next and are a separate decision.

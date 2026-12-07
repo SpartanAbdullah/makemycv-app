@@ -70,3 +70,6 @@ next-env.d.ts
 
 # tailoring eval output (scripts/tailor-eval.mjs)
 /.tailor-eval
+
+# Pictures kept by SMOKE_SHOTS (scripts/account-smoke.mjs)
+.smoke-shots/

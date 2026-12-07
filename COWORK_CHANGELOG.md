@@ -6,6 +6,43 @@ considered done. This is the shared handoff record between Cowork, Claude Code a
 Format:
 
 ```
+## [2026-12-07 22:08] Pro accounts: unused accounts are deleted after 24 months; GTM carries the four account events
+
+**Goal:** the owner approved the privacy wording and the switch-on ("Yes, switch it on", 7 Dec). The wording says an account nobody signs in to for 24 months is deleted, so the app has to do it.
+**Files:**
+- edited: `lib/account/shared.ts` - `ACCOUNT_LIMITS.unusedDays = 730`.
+- edited: `lib/server/account.ts` (+ test) - every sign-in deletes accounts whose last sign-in is older than that, with their applications, sessions and ledger (the tables cascade). The person signing in is stamped first, so someone who comes back after 25 months keeps their account. No scheduled job.
+- edited: `CLAUDE.md`.
+**Notes / risks / follow-up:** the sweep runs only when somebody signs in, so the period is "24 months, then the next sign-in by anyone". The policy on www states 24 months: change `unusedDays` and the policy together. GTM: version 12 (published 7 Dec) adds `account_code_sent`, `account_signed_in`, `account_signed_out`, `account_deleted` to the `CE - builder funnel events` trigger; no new tag was needed. **Still switched off.** What is left for the switch: the migration on the production Supabase project (the Supabase connector in this session cannot see that project and the dashboard is not signed in, so this waits for the owner), then `NEXT_PUBLIC_PRO_ACCOUNTS=1` in Vercel and the site's privacy commit (held locally in the site worktree, not pushed) released in the same hour. tsc clean, lint 11/11, all five suites pass (1053 unit tests), `smoke:account` passes.
+**Suggested commit:** feat(account): delete accounts unused for 24 months
+
+## [2026-12-07 21:24] Pro accounts: sign-in by email code and saved applications on the server (built, switched off)
+
+**Goal:** owner's request, "build the sign-in and server storage for Pro", after his rule of 6 Dec that Pro data lives on the server and the free version stays in the browser. Everything here is behind a new switch, `NEXT_PUBLIC_PRO_ACCOUNTS`, which is off: with it off the page draws nothing new and every new route answers 404.
+**Files:**
+- added: `supabase/migrations/20261207_pro_accounts.sql` - five tables: `pro_users`, `pro_login_codes`, `pro_sessions`, `pro_applications`, `pro_credit_ledger`. RLS on, no policies, all rights taken from `anon` and `authenticated`; only the server key reads or writes. NOT applied to any project yet.
+- added: `lib/config/proAccounts.ts` - `PRO_ACCOUNTS_ON` (needs the application pack on too) and the conditions for switching it on.
+- added: `lib/account/shared.ts` (+ test) - limits, the notice a person agrees to (`ACCOUNT_DISCLOSURE`, version `2026-12-07`), the cookie name, email and code parsing, `mergeApplications`, the delete question, one plain sentence per failure.
+- added: `lib/server/account.ts` (+ test), `lib/server/accountHttp.ts`, `lib/server/accountTestDb.ts` - the logic as `makeAccounts(db, now)`: a 6-digit code (10 minutes, 5 tries, one use, stored as a hash, a new one ends the old one), a session (32 random bytes in an HttpOnly, Secure, SameSite=Lax cookie `mmcv_session` for 90 days; only its hash stored), saved applications (latest 30 kept, CV capped at 200 KB, photo stripped again on the server, a repeat upload ignored), rename, delete, delete account, credit balance. A code nobody used is swept a day after it ran out, so an address with no account behind it does not stay in the table.
+- added: `app/api/account/` - `route.ts` (state, delete account), `code`, `verify`, `sign-out`, `applications`, `applications/[id]`. Each returns 404 first when the switch is off; changing requests must come from this app's own pages (`sameOrigin`); rate limits by IP, by email hash and by user.
+- added: `lib/account/store.ts` (+ test), `hooks/useAccount.ts` - the browser's view of the account, read with `useSyncExternalStore`; nothing about the account is kept in browser storage.
+- added: `components/account/AccountEntry.tsx` - the sign-in line at the foot of "Your applications": email, the notice and a privacy link above "Email me a code", the code field, then "Signed in as …", "Sign out" and "Delete account" (asked once, keyboard on "Keep my account").
+- edited: `lib/server/supabase.ts` (`sbInsertNew`, `sbDelete`), `lib/server/email.ts` (`signInCodeEmail`), `lib/applications.ts` (`parseApplicationRecord`).
+- edited: `components/jdmatch/SavedApplications.tsx`, `ApplicationPack.tsx`, `JdMatchPanel.tsx` - signed in, the list is the account's and the browser's merged, the intro says "Saved in your account, the latest 30", the pack card says "Saved to your applications in your account."; the list (or just the sign-in line) is also drawn under the "First, you'll need a CV" screen, so a person on a new device can reach their applications and download them with no CV in the builder.
+- edited: `lib/store/cvStore.ts`, `components/builder/StartOverDialog.tsx` - "Start a new CV" ends the session in this browser and the dialog says so; the account keeps its applications.
+- edited: `components/builder/BuilderShell.tsx`, `components/builder/steps/ReviewStep.tsx` - with the switch on, "there is no account" becomes "not in any account" (it would be untrue otherwise). Unchanged with it off.
+- added: `scripts/mock-account-backend.mjs`, `scripts/account-smoke.mjs` (`npm run smoke:account`); edited: `package.json`, `.gitignore`, `lib/applications.test.ts`, `CLAUDE.md`, `DECISION_LOG.md`.
+**Notes / risks / follow-up:** this is the first feature that stores CV content on our server, so it is a founder decision with a disclosure requirement: **do not switch it on** before (1) the migration is applied to the production Supabase project, (2) the privacy policy on www describes accounts and the `mmcv_session` cookie (draft wording is in the parent folder, `docs/monetisation-plan-2026-11/pro/PRO_ACCOUNTS_SWITCH_ON.md`), (3) GTM has tags for `account_code_sent`, `account_signed_in`, `account_signed_out`, `account_deleted`, (4) the owner has said yes. The browser list stays the first landing place for a save (it cannot fail on a bad connection); signed in, it is a waiting room that empties into the account. Credits: the ledger table and `creditBalance()` exist and nothing writes to them; payments are not built. A signed-in person on a new device can download a saved CV but there is no "put this CV in the builder" action yet. **Checked:** tsc clean, lint 11/11, all five suites pass (1051 unit tests, 67 new); `npm run smoke:account` passes at 1280 and 375 wide against a production build with a stand-in for PostgREST and Resend (sign-in with a bad address, a wrong code and the right one; cookie flags; applications move to the account; rename, download, delete; a second device with no CV; delete account; "Start a new CV"; requests from another site refused; axe on every state); `SMOKE_ACCOUNTS=off` passes on a build without the switch (no sign-in line, no account request, 404 on every route); `smoke:pack` still passes. The migration was run on a real Postgres engine (PGlite, twice, with the constraint, cascade, RLS and grant checks). **Not checked:** a real Supabase project (PostgREST's handling of `on_conflict=user_id,client_id` and of the citext match is only exercised against the stand-in), a real email through Resend, and the limiter with KV present.
+**Suggested commit:** feat(account): Pro sign-in by email code and saved applications on the server, behind NEXT_PUBLIC_PRO_ACCOUNTS (off)
+
+## [2026-12-07 16:50] Docs: the home page on www now leads to the pack
+
+**Goal:** the owner asked for a way in to the application pack from the home page ("Yes, add it", 7 Dec). The card is in the site repo (site PR #51); this entry records what it ties to in this repo.
+**Files:**
+- edited: CLAUDE.md — "Entry links from the site" names the home page card and says it has to go if the pack is switched off; the tailoring disclosure is now five places to update together, the fifth being the card's last line.
+**Notes / risks / follow-up:** no code change here. The card sends people with no CV in the browser to JD Match's "First, you'll need a CV to match" screen. Clicks on it are `cta_click` with `cta_id=home_pack_tailor_cv` on www.
+**Suggested commit:** docs: the home page card that leads to the pack
+
 ## [2026-12-07 16:00] Pack card: a link down to "Your applications"
 
 **Goal:** owner's request, "add the link from the pack card to Your applications". After "Accept all" the pack card says "Saved to your applications on this device.", but the list it names sits below the whole result block, out of sight, and nothing on the card led to it.

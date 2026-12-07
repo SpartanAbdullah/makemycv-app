@@ -13,6 +13,8 @@ import type { JdRequirements } from "../jdMatch/types";
 import { computeScore, SCORING_RUBRIC_VERSION } from "../scoreEngine";
 import { clearSetAside } from "../skills/setAside";
 import { clearApplications } from "../applications";
+import { forgetSession } from "../account/store";
+import { PRO_ACCOUNTS_ON } from "../config/proAccounts";
 import {
   clearCvStorage,
   debounce,
@@ -607,6 +609,10 @@ export const useCvStore = create<CvStore>((set, get) => ({
     // Saved applications (lib/applications.ts) are copies of this CV, one per
     // job. They go with it, or the old CV stays one page away on /jd-match.
     clearApplications();
+    // Pro accounts: the next person at this computer must not find the last
+    // one signed in, with every application (each a full CV) one page away.
+    // The account itself is untouched; signing in again brings it back.
+    if (PRO_ACCOUNTS_ON) forgetSession();
     // Session-only leftovers of the CV that was just cleared (see
     // CV_SESSION_KEYS). Without this, "Start a new CV" on a shared computer
     // left the previous person's extracted CV text one page away.

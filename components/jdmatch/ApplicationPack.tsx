@@ -93,6 +93,8 @@ type Props = {
   afterDownload?: React.ReactNode;
   /** The saved application this pack became, while it is still in the list. */
   saved?: { title: string } | null;
+  /** Where the saved application is kept. "account" for a signed-in person. */
+  savedIn?: "device" | "account";
   /** The browser could not store the application (full, or storage blocked). */
   saveFailed?: boolean;
   onRenameSaved?: (title: string) => void;
@@ -450,7 +452,11 @@ export const ApplicationPack = (props: Props) => {
         {props.saved ? (
           <div data-pack-saved style={{ display: "flex", flexDirection: "column", gap: 6 }}>
             <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", columnGap: 12 }}>
-              <p style={quiet}>Saved to your applications on this device.</p>
+              <p style={quiet}>
+                {props.savedIn === "account"
+                  ? "Saved to your applications in your account."
+                  : "Saved to your applications on this device."}
+              </p>
               <a
                 href={`#${APPLICATIONS_HEADING_ID}`}
                 data-pack-applications-link
