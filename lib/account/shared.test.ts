@@ -172,6 +172,14 @@ describe("source contracts", () => {
     }
   });
 
+  test("what the browser writes down about a sign-out is a mark, never anything about the person", () => {
+    const source = read("lib", "account", "pendingSignOut.ts");
+    assert.doesNotMatch(source, /document\.cookie|SESSION_COOKIE|mmcv_session|sessionStorage|email|token/i);
+    // One write, and it writes the constant.
+    assert.deepEqual(source.match(/setItem\([^)]*\)/g), ["setItem(SIGN_OUT_PENDING_KEY, MARK)"]);
+    assert.match(source, /const MARK = "1";/);
+  });
+
   test("analytics carry no address and no code", () => {
     const entry = read("components", "account", "AccountEntry.tsx");
     const calls = (entry.match(/track\([^)]*\)/g) ?? []).map((c) => c.replace(/\s+/g, " ")).sort();

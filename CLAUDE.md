@@ -261,6 +261,16 @@ HttpOnly cookie the page cannot read. `reset()` calls `forgetSession()`, which
 always asks the server to end the session, so "Start a new CV" leaves a shared
 computer signed out; the account and its applications are kept.
 
+**Only the server can clear that cookie, so a sign-out is written down before
+it is asked for** (`mmcv_sign_out_pending`, `lib/account/pendingSignOut.ts`):
+with no connection the request is lost and the cookie stays. While the mark
+stands, `startAccount()` ends the session BEFORE it asks who is signed in and
+shows no account and no sign-in until that worked; a successful sign-in
+crosses it out. The mark is the same for everyone (never the session or an
+address), it describes the browser, so `reset()` leaves it alone, and it is
+the only storage the account code touches: `store.ts`, `useAccount.ts` and
+`AccountEntry.tsx` must stay free of `localStorage` (`shared.test.ts`).
+
 **Load-time normalisers must carry every field.** `ensureSkillIds()` rebuilds
 each skill on every load. It predated `CvSkill.category` and silently stripped
 it for four months (2026-11 audit). A new field on a type that passes through
@@ -547,7 +557,10 @@ npm run build
   (`mmcv_session`: HttpOnly, Secure, SameSite=Lax, 90 days), `sameOrigin()` (every changing
   request must come from this app's own pages; SameSite alone would let www through) and the
   rate limits (code: by IP and by email hash; verify: by IP; writes: by user). A code lasts 10
-  minutes, 5 tries, one use; a new code ends the old one. There is no scheduled job:
+  minutes, 5 tries, one use; a new code ends the old one (two requests at the same instant can
+  each leave a code: `verifyCode` then accepts either, the tries are shared, and one statement
+  takes every live code at once, so the first one used ends both even when two are typed at
+  the same instant). There is no scheduled job:
   `issueCode` sweeps codes that ran out more than a day ago and `signIn` sweeps accounts unused
   for 24 months. Tables:
   `supabase/migrations/20261207_pro_accounts.sql` (five `pro_*` tables, RLS on, no policies).

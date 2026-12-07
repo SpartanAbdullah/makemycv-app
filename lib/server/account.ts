@@ -10,7 +10,9 @@
  *
  * - A code is six digits from the system's random source, emailed once and
  *   stored only as a SHA-256 of "email:code". It works for ten minutes, for
- *   five tries, once. Asking for a new code kills the old one.
+ *   five tries, once. Asking for a new code kills the old one. (Two requests
+ *   at the same instant can each leave a code; then either works, the five
+ *   tries are shared, and the first one used ends both.)
  * - A session is 32 random bytes in an HttpOnly cookie; only its SHA-256 is
  *   stored. Signing out deletes the row, so a copied cookie stops working.
  * - A saved application is read with the SAME parser the browser uses
@@ -83,6 +85,8 @@ function toRecord(row: ApplicationRow): SavedApplication | null {
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+/** Codes one address can hold at once. More than one only after a race (see verifyCode). */
+const LIVE_CODES = 5;
 
 export function makeAccounts(db: Db, now: () => Date = () => new Date()) {
   const later = (ms: number) => new Date(now().getTime() + ms).toISOString();
@@ -113,33 +117,51 @@ export function makeAccounts(db: Db, now: () => Date = () => new Date()) {
    * its tries, right or wrong, BEFORE the comparison, and the update names
    * the count it read: two requests racing on the same code cannot both
    * spend the same try.
+   *
+   * An address normally has one code. Two requests made at the same instant
+   * (two tabs, a double tap on a slow line) can each remove the old code
+   * before either writes its own, and then two are live and two emails
+   * arrive in either order. Whichever the person types must work, so every
+   * live code is checked, and every live code loses a try on each call: the
+   * five tries belong to the address, not to each code. One sign-in comes
+   * out of them, however the requests fall (see the claim below).
    */
   async function verifyCode(email: string, code: string): Promise<CodeVerdict> {
     const rows = await db.select<{ id: string; code_hash: string; expires_at: string; attempts: number }>(
       "pro_login_codes",
-      `email=eq.${enc(email)}&used_at=is.null&order=created_at.desc&limit=1&select=id,code_hash,expires_at,attempts`,
+      `email=eq.${enc(email)}&used_at=is.null&order=created_at.desc&limit=${LIVE_CODES}&select=id,code_hash,expires_at,attempts`,
     );
-    const row = rows[0];
-    if (!row) return "expired";
-    if (new Date(row.expires_at).getTime() <= now().getTime()) return "expired";
-    if (row.attempts >= ACCOUNT_LIMITS.codeAttempts) return "expired";
-
-    const spent = await db.patch(
-      "pro_login_codes",
-      `id=eq.${row.id}&attempts=eq.${row.attempts}`,
-      { attempts: row.attempts + 1 },
-      "id",
+    const live = rows.filter(
+      (r) => new Date(r.expires_at).getTime() > now().getTime() && r.attempts < ACCOUNT_LIMITS.codeAttempts,
     );
-    if (spent.length === 0) return "wrong";
-    if (!tokenMatches(codeKey(email, code), row.code_hash)) return "wrong";
+    if (live.length === 0) return "expired";
 
-    const used = await db.patch(
+    let row: (typeof live)[number] | null = null;
+    for (const candidate of live) {
+      const spent = await db.patch(
+        "pro_login_codes",
+        `id=eq.${candidate.id}&attempts=eq.${candidate.attempts}`,
+        { attempts: candidate.attempts + 1 },
+        "id",
+      );
+      const matches = tokenMatches(codeKey(email, code), candidate.code_hash);
+      if (spent.length > 0 && matches && !row) row = candidate;
+    }
+    if (!row) return "wrong";
+
+    // ONE statement takes every code this call saw live, not only the one
+    // that matched. Two requests holding two different codes then cannot
+    // both be let in: whichever statement runs second finds its code already
+    // taken. Only the codes seen above are named, so a code issued since is
+    // left alone.
+    const ids = live.map((r) => r.id).filter((id) => UUID_RE.test(id));
+    const taken = await db.patch<{ id: string }>(
       "pro_login_codes",
-      `id=eq.${row.id}&used_at=is.null`,
+      `id=in.(${ids.join(",")})&used_at=is.null`,
       { used_at: now().toISOString() },
       "id",
     );
-    if (used.length === 0) return "expired";
+    if (!taken.some((t) => t.id === row.id)) return "expired";
     await db.remove("pro_login_codes", `email=eq.${enc(email)}`);
     return "ok";
   }
