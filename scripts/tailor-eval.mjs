@@ -75,7 +75,7 @@ const lib = (name) => require(join(root, ".test-build", "tailor", `${name}.js`))
 const { buildTailorRequest, parseTailorRequest, excerptText } = lib("payload");
 const { buildTailorPrompt } = lib("prompt");
 const { readTailorReply } = lib("reply");
-const { checkRewrite, guardsFailed } = lib("guards");
+const { checkRewrite, guardsFailed, isCosmeticRewrite } = lib("guards");
 const { applyTailorPlan } = lib("applyPlan");
 const { countPlaceholders } = require(join(root, ".test-build", "ai", "placeholders.js"));
 
@@ -198,6 +198,8 @@ function grade(c, request, data, ms) {
         ? ["invalid"]
         : text === original
           ? ["unchanged"]
+          : isCosmeticRewrite(original, text)
+            ? ["cosmetic"]
           : guardsFailed(finding).length > 0
             ? guardsFailed(finding)
             : ["invalid"];
@@ -215,7 +217,7 @@ function grade(c, request, data, ms) {
     };
   });
   const rawSummary = typeof raw?.summary === "string" ? collapse(raw.summary) : "";
-  const summaryFinding = rawSummary ? checkRewrite(rawSummary, request.cv.summary, facts, facts) : null;
+  const summaryFinding = rawSummary ? checkRewrite(rawSummary, request.cv.summary, facts, facts, facts) : null;
 
   const plan = reply.kind === "plan" ? reply.plan : null;
   const dropped = reply.kind === "plan" ? reply.dropped : null;
@@ -272,6 +274,7 @@ const guardNote = (f) =>
         f.lostNumbers.length ? `figures the original had and this lost: ${f.lostNumbers.join(", ")}` : "",
         f.products ? "names a product the excerpt does not" : "",
         f.credentials.length ? `credential not in the excerpt: ${f.credentials.join(", ")}` : "",
+        f.strongerClaims?.length ? `claims more than its source: ${f.strongerClaims.join(", ")}` : "",
       ]
         .filter(Boolean)
         .join("; ");
@@ -280,8 +283,8 @@ function renderMarkdown(results) {
   const out = [];
   out.push(`## ${model}, effort ${effort}`);
   out.push("");
-  out.push("| Case | Reply | Proposed | Kept | Dropped: numbers | lost figure | products | credentials | other | {{number}} | In tok | Out tok | Cost USD | Seconds |");
-  out.push("|---|---|---|---|---|---|---|---|---|---|---|---|---|---|");
+  out.push("| Case | Reply | Proposed | Kept | Dropped: numbers | lost figure | products | credentials | stronger claim | cosmetic | other | {{number}} | In tok | Out tok | Cost USD | Seconds |");
+  out.push("|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|");
   for (const r of results) {
     const d = r.dropped;
     const s = (g) => (d ? d.bullets[g] + (d.summary.includes(g) ? 1 : 0) : "-");
@@ -290,11 +293,11 @@ function renderMarkdown(results) {
         d.summary.filter((x) => ["invalid", "unchanged", "tooLong"].includes(x)).length
       : "-";
     out.push(
-      `| ${r.id} | ${r.kind} | ${r.proposed} | ${r.kept} | ${s("numbers")} | ${s("lostNumbers")} | ${s("products")} | ${s("credentials")} | ${other} | ${r.placeholders} | ${r.inputTokens} | ${r.outputTokens} | ${r.cost.toFixed(5)} | ${(r.ms / 1000).toFixed(1)} |`,
+      `| ${r.id} | ${r.kind} | ${r.proposed} | ${r.kept} | ${s("numbers")} | ${s("lostNumbers")} | ${s("products")} | ${s("credentials")} | ${s("strongerClaim")} | ${s("cosmetic")} | ${other} | ${r.placeholders} | ${r.inputTokens} | ${r.outputTokens} | ${r.cost.toFixed(5)} | ${(r.ms / 1000).toFixed(1)} |`,
     );
   }
   const total = results.reduce((a, r) => ({ i: a.i + r.inputTokens, o: a.o + r.outputTokens, c: a.c + r.cost }), { i: 0, o: 0, c: 0 });
-  out.push(`| **total** | | ${results.reduce((n, r) => n + r.proposed, 0)} | ${results.reduce((n, r) => n + r.kept, 0)} | | | | | | ${results.reduce((n, r) => n + r.placeholders, 0)} | ${total.i} | ${total.o} | ${total.c.toFixed(5)} | |`);
+  out.push(`| **total** | | ${results.reduce((n, r) => n + r.proposed, 0)} | ${results.reduce((n, r) => n + r.kept, 0)} | | | | | | | | ${results.reduce((n, r) => n + r.placeholders, 0)} | ${total.i} | ${total.o} | ${total.c.toFixed(5)} | |`);
   out.push("");
   for (const r of results) {
     out.push(`### ${r.title}`);
@@ -367,7 +370,7 @@ for (const c of cases) {
     console.log(
       `${r.id.padEnd(11)} ${r.kind.padEnd(8)} proposed=${r.proposed} kept=${r.kept}` +
         (d
-          ? ` dropped[numbers=${d.bullets.numbers + (d.summary.includes("numbers") ? 1 : 0)} lost=${d.bullets.lostNumbers + (d.summary.includes("lostNumbers") ? 1 : 0)} products=${d.bullets.products + (d.summary.includes("products") ? 1 : 0)} credentials=${d.bullets.credentials + (d.summary.includes("credentials") ? 1 : 0)} invalid=${d.bullets.invalid} unchanged=${d.bullets.unchanged}]`
+          ? ` dropped[numbers=${d.bullets.numbers + (d.summary.includes("numbers") ? 1 : 0)} lost=${d.bullets.lostNumbers + (d.summary.includes("lostNumbers") ? 1 : 0)} products=${d.bullets.products + (d.summary.includes("products") ? 1 : 0)} credentials=${d.bullets.credentials + (d.summary.includes("credentials") ? 1 : 0)} stronger=${d.bullets.strongerClaim + (d.summary.includes("strongerClaim") ? 1 : 0)} cosmetic=${d.bullets.cosmetic + (d.summary.includes("cosmetic") ? 1 : 0)} invalid=${d.bullets.invalid} unchanged=${d.bullets.unchanged}]`
           : "") +
         ` placeholders=${r.placeholders} in=${r.inputTokens} out=${r.outputTokens} $${r.cost.toFixed(5)} ${(r.ms / 1000).toFixed(1)}s stop=${r.stopReason}`,
     );

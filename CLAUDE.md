@@ -363,6 +363,21 @@ These are product invariants, repeatedly re-derived; do not relax them casually.
 - Rewrites edit an **existing** bullet; they never append one (appending
   fabricates an achievement). See the replace-only rule in
   `lib/jdMatch/applyFix.ts`.
+- **A tailored rewrite never claims more than the candidate's own words, and
+  never changes nothing** (`lib/tailor/guards.ts`, 2026-12-07). Two checks sit
+  beside the figure, tool and licence checks, and `lib/tailor/reply.ts` drops
+  what fails them. `strongerClaims()`: a rewrite may not use a word that puts
+  the person in charge ("manage", "lead", "oversee"), claims a result
+  ("improved", "reduced") or a level ("senior", "expert") unless the text it
+  rewrites already has a word of that kind; for the summary the whole excerpt
+  is the source. `isCosmeticRewrite()`: the same sentence with a different
+  tense, a dropped "the" or "helped" swapped for "supported" is not offered.
+  Both were seen on production on 5 and 6 Dec ("Responsible for accounts
+  payable" came back as "Manage accounts payable"). The word lists are short
+  on purpose: a new word is added there with a test, and the prompt in
+  `lib/tailor/prompt.ts` says the same thing so the model does not spend its
+  changes on rewrites that will be thrown away. What the checks cannot see is
+  a change of meaning that uses none of those words.
 - The AI rewrite endpoint is **refuse-capable** — an empty result is an honest
   decline and must surface as one, not as an error or a silent no-op.
   `/api/ai-improve` reads each reply with `readImproveReply()`

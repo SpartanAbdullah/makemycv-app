@@ -61,6 +61,20 @@ test("the system prompt states every rule the reader enforces", () => {
   }
 });
 
+// The two weak spots seen on production (2026-12-05/06). guards.ts drops
+// them; the prompt has to say so, or the model keeps spending changes on them.
+test("the system prompt rules out being put in charge and a swap of helping words", () => {
+  const { system } = buildTailorPrompt(request);
+  assert.match(system, /'Responsible for accounts payable' is 'Handle accounts payable'/);
+  assert.match(system, /NOT 'Manage', 'Lead', 'Own', 'Oversee', 'Run', 'Drive' or 'Head'/);
+  assert.match(system, /only when the SAME bullet\s+already uses it/);
+  assert.match(system, /'Helped' to 'Supported' is the same sentence, not a rewrite/);
+  assert.match(system, /changing only the tense/);
+  assert.match(system, /A result and a level\s+are facts/);
+  // It no longer invites "the plain verb for what was done" without a limit.
+  assert.doesNotMatch(system, /replace a weak opening/);
+});
+
 test("the advert and the excerpt are fenced, and cannot close their own fence", () => {
   const { user } = buildTailorPrompt(request);
   assert.equal(user.match(/<job_advert>/g)?.length, 1);
