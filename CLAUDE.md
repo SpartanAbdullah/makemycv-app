@@ -558,8 +558,9 @@ npm run build
   request must come from this app's own pages; SameSite alone would let www through) and the
   rate limits (code: by IP and by email hash; verify: by IP; writes: by user). A code lasts 10
   minutes, 5 tries, one use; a new code ends the old one (two requests at the same instant can
-  each leave a code: `verifyCode` then accepts either, the tries are shared, and the first one
-  used ends both). There is no scheduled job:
+  each leave a code: `verifyCode` then accepts either, the tries are shared, and one statement
+  takes every live code at once, so the first one used ends both even when two are typed at
+  the same instant). There is no scheduled job:
   `issueCode` sweeps codes that ran out more than a day ago and `signIn` sweeps accounts unused
   for 24 months. Tables:
   `supabase/migrations/20261207_pro_accounts.sql` (five `pro_*` tables, RLS on, no policies).

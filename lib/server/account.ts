@@ -123,7 +123,8 @@ export function makeAccounts(db: Db, now: () => Date = () => new Date()) {
    * before either writes its own, and then two are live and two emails
    * arrive in either order. Whichever the person types must work, so every
    * live code is checked, and every live code loses a try on each call: the
-   * five tries belong to the address, not to each code.
+   * five tries belong to the address, not to each code. One sign-in comes
+   * out of them, however the requests fall (see the claim below).
    */
   async function verifyCode(email: string, code: string): Promise<CodeVerdict> {
     const rows = await db.select<{ id: string; code_hash: string; expires_at: string; attempts: number }>(
@@ -148,13 +149,19 @@ export function makeAccounts(db: Db, now: () => Date = () => new Date()) {
     }
     if (!row) return "wrong";
 
-    const used = await db.patch(
+    // ONE statement takes every code this call saw live, not only the one
+    // that matched. Two requests holding two different codes then cannot
+    // both be let in: whichever statement runs second finds its code already
+    // taken. Only the codes seen above are named, so a code issued since is
+    // left alone.
+    const ids = live.map((r) => r.id).filter((id) => UUID_RE.test(id));
+    const taken = await db.patch<{ id: string }>(
       "pro_login_codes",
-      `id=eq.${row.id}&used_at=is.null`,
+      `id=in.(${ids.join(",")})&used_at=is.null`,
       { used_at: now().toISOString() },
       "id",
     );
-    if (used.length === 0) return "expired";
+    if (!taken.some((t) => t.id === row.id)) return "expired";
     await db.remove("pro_login_codes", `email=eq.${enc(email)}`);
     return "ok";
   }

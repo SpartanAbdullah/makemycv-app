@@ -149,6 +149,76 @@ describe("a sign-in code", () => {
     });
   }
 
+  // The two codes typed at the same instant, in two tabs. The second request
+  // is run to its end at a chosen point inside the first, which is what a
+  // database sees when two requests overlap.
+  for (const point of ["before the first has taken its code", "after it has, before it clears up"] as const) {
+    test(`two live codes checked at once let one request in, not two (${point})`, async () => {
+      const { db, accounts } = setup();
+      const codes = await Promise.all([accounts.issueCode(EMAIL), accounts.issueCode(EMAIL)]);
+      assert.equal(db.tables.pro_login_codes.length, 2);
+
+      let second: string | null = null;
+      const runSecond = async () => {
+        if (second === null) {
+          second = "running";
+          second = await accounts.verifyCode(EMAIL, codes[1]);
+        }
+      };
+      const overlapping = makeAccounts(
+        {
+          ...db,
+          patch: async (table, filter, body, select) => {
+            if (point.startsWith("before") && "used_at" in body) await runSecond();
+            return db.patch(table, filter, body, select);
+          },
+          remove: async (table, filter) => {
+            if (point.startsWith("after") && table === "pro_login_codes") await runSecond();
+            return db.remove(table, filter);
+          },
+        },
+        () => new Date("2026-12-07T08:00:00.000Z"),
+      );
+      const first = await overlapping.verifyCode(EMAIL, codes[0]);
+
+      assert.notEqual(second, null, "the second request never ran");
+      assert.deepEqual([first, second].sort(), ["expired", "ok"]);
+      assert.equal(db.tables.pro_login_codes.filter((r) => r.used_at === null).length, 0);
+    });
+  }
+
+  test("a code issued while another is being checked is left alone", async () => {
+    const { db, accounts } = setup();
+    const old = await accounts.issueCode(EMAIL);
+    let fresh = "";
+    const overlapping = makeAccounts(
+      {
+        ...db,
+        patch: async (table, filter, body, select) => {
+          // Between the check and the claim, a row for the same address
+          // appears that this call never saw.
+          if ("used_at" in body && !fresh) {
+            fresh = "000000";
+            await db.insert("pro_login_codes", {
+              email: EMAIL,
+              code_hash: "not-a-real-hash",
+              created_at: "2026-12-07T08:00:01.000Z",
+              expires_at: "2026-12-07T08:10:01.000Z",
+            });
+          }
+          return db.patch(table, filter, body, select);
+        },
+        // The clean-up after a sign-in is not what this test is about.
+        remove: async () => 0,
+      },
+      () => new Date("2026-12-07T08:00:00.000Z"),
+    );
+    assert.equal(await overlapping.verifyCode(EMAIL, old), "ok");
+    const rows = db.tables.pro_login_codes;
+    assert.equal(rows.length, 2);
+    assert.equal(rows.filter((r) => r.used_at === null).length, 1, "the code it never saw was taken too");
+  });
+
   test("two live codes share the five tries: they do not make ten", async () => {
     const { db, accounts } = setup();
     const codes = await Promise.all([accounts.issueCode(EMAIL), accounts.issueCode(EMAIL)]);

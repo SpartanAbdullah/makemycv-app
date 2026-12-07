@@ -6,6 +6,15 @@ considered done. This is the shared handoff record between Cowork, Claude Code a
 Format:
 
 ```
+## [2026-12-07 23:05] Pro accounts: two codes checked at the same instant let one request in, not two
+
+**Goal:** a point from the automated review on PR #61. After the fix that lets either of two codes work, two requests holding the two different codes could each mark its own code used before either cleared the address, and both were signed in.
+**Files:**
+- edited: `lib/server/account.ts` (+ test) - the step that uses a code is now ONE statement that takes every code the call saw live (`id=in.(…)&used_at=is.null`); the call goes on only if its own code is among the ones it took. A code issued in between is not named, so it is left alone.
+- edited: `CLAUDE.md`.
+**Notes / risks / follow-up:** both codes went to the same inbox, so this was not a way in for a stranger; it broke the "first one used ends both" rule the code states. The tests run the second request to its end at two chosen points inside the first, and one of them fails against the old single-code step. **Still switched off.** tsc clean, lint 11/11, all five suites pass (1066 unit tests).
+**Suggested commit:** fix(account): one statement takes every live code, so two codes cannot both sign in
+
 ## [2026-12-07 22:30] Pro accounts: a sign-out with no connection is finished later; two codes asked for at once both work
 
 **Goal:** two points from the automated review on PR #60 (merged with the switch off), fixed before the switch goes on. (1) A sign-out, or "Start a new CV", made with no connection left the HttpOnly session cookie in the browser: after a reload online, the last person was signed in again on a shared computer. (2) Two code requests for one address at the same instant could each leave a code; only the newest row was checked, so the code in the email that arrived last could be refused.
