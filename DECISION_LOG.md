@@ -379,3 +379,6 @@ An email address, when the person signed in, which notice they agreed to, and th
 - Signing in is optional. Nothing on the page needs it, and a save still lands in the browser first, so a bad connection never loses an application.
 - **Switch-on needs four things together**: the tables in the production project, the privacy policy on www, GTM tags for the four account events, and the owner's yes. The wording and the steps are in the parent folder, `docs/monetisation-plan-2026-11/pro/PRO_ACCOUNTS_SWITCH_ON.md`.
 - Credits have a table and a balance and nothing else. Payments come next and are a separate decision.
+
+### Switched on, 2026-12-07 (late evening)
+The owner said yes to the wording and to the switch the same day. The tables were made in the production project (`makemycv`, EU), the four events were published in GTM, `NEXT_PUBLIC_PRO_ACCOUNTS=1` was set in Vercel, and the privacy policy on www went out in the same hour. To switch it off: remove the variable, redeploy, and take the accounts section out of the policy in the same release.

@@ -6,6 +6,14 @@ considered done. This is the shared handoff record between Cowork, Claude Code a
 Format:
 
 ```
+## [2026-12-07 23:20] Pro accounts are switched on
+
+**Goal:** the owner's "Yes, switch it on" (7 Dec), finished. He signed in to the Supabase account that holds MakeMyCV's project so the tables could be made.
+**Files:**
+- edited: `CLAUDE.md` - the four places that said "off" now say on, where the tables are, and how to switch it off.
+**Notes / risks / follow-up:** done outside the repo, in this order: (1) `supabase/migrations/20261207_pro_accounts.sql` run in the SQL editor of the production project (`makemycv`, eu-west-1); the statements in the editor had the same SHA-256 as the file's; checked after: five `pro_*` tables, RLS on, no policies, no access for `anon` or `authenticated`, full access for `service_role`, and `ratings` held the same 30 rows the live site reports, so it is the project the app uses. (2) `NEXT_PUBLIC_PRO_ACCOUNTS=1` in Vercel, production and preview, plain, with a comment. (3) This commit, so production builds with the variable. (4) The site's privacy page, released in the same hour (site repo). The project is on Supabase's free plan, which keeps no backups, so the policy's "backups are replaced within 30 days" holds with room. **Not done by me and still to do:** a first real sign-in on the live site (a real inbox and a real code: the owner's), which is also the first run against the real database and a real Resend email.
+**Suggested commit:** docs: Pro accounts are switched on
+
 ## [2026-12-07 23:05] Pro accounts: two codes checked at the same instant let one request in, not two
 
 **Goal:** a point from the automated review on PR #61. After the fix that lets either of two codes work, two requests holding the two different codes could each mark its own code used before either cleared the address, and both were signed in.
