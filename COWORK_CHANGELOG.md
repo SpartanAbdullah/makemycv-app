@@ -6,6 +6,19 @@ considered done. This is the shared handoff record between Cowork, Claude Code a
 Format:
 
 ```
+## [2026-12-07 22:30] Pro accounts: a sign-out with no connection is finished later; two codes asked for at once both work
+
+**Goal:** two points from the automated review on PR #60 (merged with the switch off), fixed before the switch goes on. (1) A sign-out, or "Start a new CV", made with no connection left the HttpOnly session cookie in the browser: after a reload online, the last person was signed in again on a shared computer. (2) Two code requests for one address at the same instant could each leave a code; only the newest row was checked, so the code in the email that arrived last could be refused.
+**Files:**
+- created: `lib/account/pendingSignOut.ts` - a mark (`mmcv_sign_out_pending`, always "1") written before the sign-out request and removed only when the server has answered.
+- edited: `lib/account/store.ts` (+ test) - `signOut()` and `forgetSession()` go through it; `startAccount()` ends the session first while the mark stands and shows no account until that worked; a successful sign-in removes the mark; a new notice `sign_out_pending`.
+- edited: `lib/account/shared.ts` (+ test), `components/account/AccountEntry.tsx` - one sentence under "Sign in with email" when the server could not be reached.
+- edited: `lib/server/account.ts` (+ test) - `verifyCode` checks every live code for the address (at most 5) and takes a try from each on every call, so the five tries belong to the address.
+- edited: `scripts/account-smoke.mjs` - a sign-out whose request is lost, a reload that still cannot reach the server, then one that can.
+- edited: `CLAUDE.md`.
+**Notes / risks / follow-up:** while a sign-out is owed and the server still cannot be reached, the page shows no sign-in line at all (a reload online brings it back). A browser that refuses storage has no mark, so there the old gap remains; the request is still sent. Someone who clears the mark by hand in the browser's tools before the next online load gets the old cookie back, which needs the same access as copying the cookie itself. Issuing a code is still not one database step (PostgREST has no transaction here); the fix is on the checking side. **Still switched off**, still waiting for the tables in production. tsc clean, lint 11/11, all five suites pass (1063 unit tests), `smoke:account` passes with the new case (83 checks).
+**Suggested commit:** fix(account): finish a sign-out the server never heard; accept either code after a double request
+
 ## [2026-12-07 22:08] Pro accounts: unused accounts are deleted after 24 months; GTM carries the four account events
 
 **Goal:** the owner approved the privacy wording and the switch-on ("Yes, switch it on", 7 Dec). The wording says an account nobody signs in to for 24 months is deleted, so the app has to do it.

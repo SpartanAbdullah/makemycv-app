@@ -28,6 +28,7 @@ import {
   syncDeviceApplications,
   verifyCode,
 } from "./store";
+import { SIGN_OUT_PENDING_KEY } from "./pendingSignOut";
 
 const EMAIL = "amina@example.com";
 
@@ -149,10 +150,11 @@ async function signIn(server: Server): Promise<void> {
 
 const realFetch = globalThis.fetch;
 let server: Server;
+let stored: Map<string, string>;
 
 beforeEach(() => {
   resetAccountStoreForTests();
-  installStorage();
+  stored = installStorage();
   server = installServer();
   // The store's "am I in a browser" check.
   (globalThis as { window?: unknown }).window = globalThis;
@@ -377,11 +379,75 @@ describe("leaving", () => {
     assert.deepEqual(loadApplications(), []);
   });
 
-  test("this browser ends up signed out even when the server cannot be reached", async () => {
+  test("this browser ends up signed out even when the server cannot be reached, and the person is told", async () => {
     await signIn(server);
     server.next = "offline";
     await signOut();
     assert.equal(getAccountView().status, "out");
+    assert.deepEqual(getAccountView().notice, { kind: "sign_out_pending" });
+    // The cookie is still in the browser, so the intention is written down.
+    assert.notEqual(server.cookie, null);
+    assert.equal(stored.get(SIGN_OUT_PENDING_KEY), "1");
+  });
+
+  test("a sign-out that reached the server leaves nothing written down", async () => {
+    await signIn(server);
+    await signOut();
+    assert.equal(getAccountView().notice, null);
+    assert.equal(stored.has(SIGN_OUT_PENDING_KEY), false);
+  });
+
+  test("the next page that opens finishes a sign-out the server never heard, before it asks who is signed in", async () => {
+    saveApplication(app("a1"));
+    await signIn(server);
+    server.next = "offline";
+    await signOut();
+
+    // A reload, online again. The old cookie would still sign the last person in.
+    resetAccountStoreForTests();
+    server.requests.length = 0;
+    startAccount();
+    await settle();
+
+    assert.deepEqual(server.requests, ["POST /api/account/sign-out", "GET /api/account"]);
+    assert.equal(getAccountView().status, "out");
+    assert.equal(getAccountView().email, null);
+    assert.deepEqual(getAccountView().applications, []);
+    assert.equal(server.db.tables.pro_sessions.length, 0);
+    assert.equal(stored.has(SIGN_OUT_PENDING_KEY), false);
+  });
+
+  test("and while the server still cannot be reached, that page shows no account at all", async () => {
+    await signIn(server);
+    server.next = "offline";
+    await signOut();
+
+    resetAccountStoreForTests();
+    server.requests.length = 0;
+    server.next = "offline";
+    startAccount();
+    await settle();
+
+    // It never asked who is signed in: the answer would have been the last person.
+    assert.deepEqual(server.requests, ["POST /api/account/sign-out"]);
+    assert.equal(getAccountView().status, "unavailable");
+    assert.equal(getAccountView().email, null);
+    assert.equal(stored.get(SIGN_OUT_PENDING_KEY), "1");
+  });
+
+  test("signing in again crosses the old sign-out out, so the new session is not ended by it", async () => {
+    await signIn(server);
+    server.next = "offline";
+    await signOut();
+    await signIn(server);
+    assert.equal(stored.has(SIGN_OUT_PENDING_KEY), false);
+
+    resetAccountStoreForTests();
+    server.requests.length = 0;
+    startAccount();
+    await settle();
+    assert.deepEqual(server.requests.slice(0, 1), ["GET /api/account"]);
+    assert.equal(getAccountView().status, "in");
   });
 
   test("delete removes everything on the server; a failure leaves the person signed in and says so", async () => {
@@ -407,6 +473,31 @@ describe("leaving", () => {
     forgetSession();
     await settle();
     assert.deepEqual(server.requests.slice(-1), ["POST /api/account/sign-out"]);
+    assert.equal(server.db.tables.pro_sessions.length, 0);
+    assert.equal(stored.has(SIGN_OUT_PENDING_KEY), false);
+  });
+
+  test("Start a new CV with no connection: the next person online does not find the last one signed in", async () => {
+    await signIn(server);
+    server.next = "offline";
+    forgetSession();
+    await settle();
+    assert.equal(getAccountView().status, "out");
+    assert.equal(server.db.tables.pro_sessions.length, 1);
+    assert.equal(stored.get(SIGN_OUT_PENDING_KEY), "1");
+
+    resetAccountStoreForTests();
+    startAccount();
+    await settle();
+    assert.equal(getAccountView().status, "out");
+    assert.equal(server.db.tables.pro_sessions.length, 0);
+  });
+
+  test("a browser that will not store anything still signs out", async () => {
+    await signIn(server);
+    installStorage(true);
+    await signOut();
+    assert.equal(getAccountView().status, "out");
     assert.equal(server.db.tables.pro_sessions.length, 0);
   });
 

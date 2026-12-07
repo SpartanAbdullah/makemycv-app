@@ -22,6 +22,7 @@ import {
   parseApplicationRecord,
   type SavedApplication,
 } from "../applications";
+import { markSignOutPending, signOutPending } from "./pendingSignOut";
 import { ACCOUNT_LIMITS, type AccountError, type AccountInfo } from "./shared";
 
 export type AccountStatus =
@@ -36,7 +37,9 @@ export type AccountNotice =
   /** Applications that were in this browser are now in the account. */
   | { kind: "moved"; count: number }
   /** The account could not be reached; what is in this browser is still there. */
-  | { kind: "not_saved" };
+  | { kind: "not_saved" }
+  /** Signed out on this page, but the server has not heard yet (see below). */
+  | { kind: "sign_out_pending" };
 
 export type AccountView = {
   status: AccountStatus;
@@ -105,6 +108,21 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<Re
 /** A session that ended somewhere else: this browser is signed out, quietly. */
 const signedOutHere = () => set({ status: "out", email: null, applications: [], busy: null });
 
+/* ─── A sign-out the server has not heard yet ─────────────────────────────── */
+
+/*
+ * Why a sign-out is written down before it is asked for, and what a page
+ * does while one stands: ./pendingSignOut.ts.
+ */
+
+/** Asks the server to end the session. True when it answered that it has. */
+async function endSessionOnServer(): Promise<boolean> {
+  markSignOutPending(true);
+  const reply = await call("POST", "/api/account/sign-out");
+  if (reply.ok) markSignOutPending(false);
+  return reply.ok;
+}
+
 const readList = (raw: unknown): SavedApplication[] => {
   if (!Array.isArray(raw)) return [];
   const list: SavedApplication[] = [];
@@ -128,6 +146,13 @@ export function startAccount(): void {
   if (started) return;
   started = true;
   void (async () => {
+    // Someone signed out here while the server could not be reached: the
+    // cookie may still be theirs. Until that session is ended this browser
+    // shows no account and no sign-in; the next page that opens tries again.
+    if (signOutPending() && !(await endSessionOnServer())) {
+      set({ status: "unavailable" });
+      return;
+    }
     const reply = await call<AccountInfo>("GET", "/api/account");
     if (!reply.ok) {
       set({ status: "unavailable" });
@@ -159,17 +184,25 @@ export async function verifyCode(email: string, code: string): Promise<AccountEr
     set({ busy: null });
     return reply.ok ? "server_error" : reply.error;
   }
+  // The cookie is this person's now: an older sign-out that never reached
+  // the server must not end the session they have just started.
+  markSignOutPending(false);
   set({ status: "in", email: reply.data.email, busy: null });
   await loadAccountApplications();
   await syncDeviceApplications();
   return null;
 }
 
-/** Ends the session. This browser ends up signed out whatever the server says. */
+/**
+ * Ends the session. The page shows the person signed out whatever happens;
+ * when the server could not be reached the notice says so, and the sign-out
+ * is finished by the next page that opens online (./pendingSignOut.ts).
+ */
 export async function signOut(): Promise<void> {
   set({ busy: "sign_out", notice: null });
-  await call("POST", "/api/account/sign-out");
+  const ended = await endSessionOnServer();
   signedOutHere();
+  if (!ended) set({ notice: { kind: "sign_out_pending" } });
 }
 
 /** Deletes the account and everything in it. False when it could not be done. */
@@ -194,7 +227,9 @@ export function forgetSession(): void {
   // Asked even when this page never learned who is signed in (someone who
   // went straight to the builder): the cookie may still be there.
   if (view.status === "in") signedOutHere();
-  void call("POST", "/api/account/sign-out");
+  // With no connection the request is lost; what is written down is not, and
+  // the next page that opens ends the session before it shows anything.
+  void endSessionOnServer();
 }
 
 /* ─── Applications ────────────────────────────────────────────────────────── */

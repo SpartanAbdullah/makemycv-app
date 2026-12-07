@@ -135,6 +135,30 @@ describe("a sign-in code", () => {
     assert.equal(await accounts.verifyCode(EMAIL, second), "ok");
   });
 
+  // Two tabs, or a double tap on a slow line: each request removes the old
+  // code before either has written its own, so two codes are live and two
+  // emails arrive, in either order.
+  for (const which of [0, 1] as const) {
+    test(`two requests at the same instant: the ${which === 0 ? "first" : "second"} code works, and using it ends the other`, async () => {
+      const { db, accounts } = setup();
+      const codes = await Promise.all([accounts.issueCode(EMAIL), accounts.issueCode(EMAIL)]);
+      assert.equal(db.tables.pro_login_codes.length, 2, "the race this test is about did not happen");
+      assert.equal(await accounts.verifyCode(EMAIL, codes[which]), "ok");
+      assert.equal(db.tables.pro_login_codes.length, 0);
+      assert.equal(await accounts.verifyCode(EMAIL, codes[1 - which]), "expired");
+    });
+  }
+
+  test("two live codes share the five tries: they do not make ten", async () => {
+    const { db, accounts } = setup();
+    const codes = await Promise.all([accounts.issueCode(EMAIL), accounts.issueCode(EMAIL)]);
+    assert.equal(db.tables.pro_login_codes.length, 2);
+    const wrong = ["000000", "000001", "000002", "000003", "000004", "000005", "000006"].filter((c) => !codes.includes(c));
+    for (let i = 0; i < 5; i += 1) assert.equal(await accounts.verifyCode(EMAIL, wrong[i]), "wrong");
+    assert.equal(await accounts.verifyCode(EMAIL, codes[0]), "expired");
+    assert.equal(await accounts.verifyCode(EMAIL, codes[1]), "expired");
+  });
+
   test("a code nobody used is swept a day after it ran out, by the next request from anyone", async () => {
     const { db, accounts, advance } = setup();
     await accounts.issueCode("never.came.back@example.com");

@@ -7,6 +7,7 @@ import { PRO_ACCOUNTS_ON } from "../../lib/config/proAccounts";
 import {
   ACCOUNT_DISCLOSURE,
   ACCOUNT_LIMITS,
+  SIGN_OUT_PENDING_MESSAGE,
   accountErrorMessage,
   deleteAccountQuestion,
   parseCode,
@@ -283,6 +284,11 @@ export const AccountEntry = ({ deviceCount, totalCount }: Props) => {
             Sign in with email
           </button>
         </div>
+        {account.notice?.kind === "sign_out_pending" && (
+          <p role="status" data-account-status style={quiet}>
+            {SIGN_OUT_PENDING_MESSAGE}
+          </p>
+        )}
       </div>
     );
   }

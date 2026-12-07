@@ -112,6 +112,14 @@ export function deleteAccountQuestion(count: number): string {
   return `Delete your account${what}? This cannot be undone. The CV in your builder is not touched.`;
 }
 
+/**
+ * Shown under "Sign in with email" after a sign-out the server did not hear
+ * (no connection). True as written: the page shows nobody signed in, and the
+ * next page this browser opens online ends the session before anything else.
+ */
+export const SIGN_OUT_PENDING_MESSAGE =
+  "You are signed out on this page. We could not reach our server, so this browser will finish signing you out the next time it is online.";
+
 /** One plain sentence per failure. Never the server's own text. */
 export function accountErrorMessage(error: AccountError): string {
   switch (error) {

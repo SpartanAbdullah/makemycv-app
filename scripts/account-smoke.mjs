@@ -32,7 +32,8 @@
 // code and the right one; the cookie (HttpOnly, Secure, SameSite=Lax,
 // invisible to scripts); that what was in the browser is now in the account
 // and no longer in the browser, without a photo; rename, download and delete
-// against the account; the list on a second "device" with no CV; sign-out;
+// against the account; the list on a second "device" with no CV; sign-out,
+// also one the server never hears (no connection);
 // "Start a new CV" ending the session; "Delete account" removing every row;
 // the analytics events (no address, no code); requests from another origin
 // being refused; no sideways scroll at 375px; and axe on every state.
@@ -554,6 +555,54 @@ async function startOver(browser, address) {
   await ctx.close();
 }
 
+// ── C2: a sign-out the server never hears (no connection) ───────────────────
+async function signOutOffline(browser, address) {
+  const tag = "@375 sign out with no connection";
+  const { ctx, page } = await open(browser, 375, "10.20.0.5");
+  const PENDING = "mmcv_sign_out_pending";
+  const hasCookie = async () => (await ctx.cookies()).some((c) => c.name === "mmcv_session");
+  try {
+    await entry(page, "out").waitFor({ timeout: 10000 });
+    await signIn(page, address);
+    const user = await userRow(address);
+
+    // The request is lost on the way: the server cannot clear the cookie.
+    await ctx.route("**/api/account/sign-out", (route) => route.abort("internetdisconnected"));
+    await entry(page, "in").getByRole("button", { name: "Sign out" }).click();
+    await entry(page, "out").waitFor({ timeout: 8000 });
+    const said = await text(entry(page, "out").locator("[data-account-status]"));
+    check(
+      said === "You are signed out on this page. We could not reach our server, so this browser will finish signing you out the next time it is online.",
+      `${tag} the page shows nobody signed in and says the sign-out is not finished`,
+      said,
+    );
+    check((await hasCookie()) && (await rowsOf("pro_sessions", user.id)).length === 1, `${tag} (the cookie and the session are still there: that is the case being tested)`);
+    check((await stored(page, PENDING)) === "1", `${tag} the browser has written down that a sign-out is owed`);
+    check(await noSidewaysScroll(page), `${tag} no sideways scroll`);
+    await axe(page, `${tag} notice`);
+
+    // Reload, still no connection to the sign-out: the old cookie must not show the account.
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await page.waitForTimeout(1500);
+    check(
+      (await page.locator("[data-account-entry]").count()) === 0 && !(await page.locator("body").innerText()).includes(address),
+      `${tag} a reload that still cannot reach the server shows no account and no address`,
+    );
+
+    // Online again: the page ends the session before it asks who is signed in.
+    await ctx.unroute("**/api/account/sign-out");
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await entry(page, "out").waitFor({ timeout: 10000 });
+    check(!(await hasCookie()), `${tag} back online, the next page clears the cookie`);
+    check((await rowsOf("pro_sessions", user.id)).length === 0, `${tag} …and ends the session on the server`);
+    check((await stored(page, PENDING)) === null, `${tag} …and nothing is owed any more`);
+    check(!(await page.locator("body").innerText()).includes(address), `${tag} nobody is signed in`);
+  } catch (e) {
+    fail(`${tag} flow`, String(e).slice(0, 300));
+  }
+  await ctx.close();
+}
+
 // ── D: requests that are not from our own page ──────────────────────────────
 async function strangers() {
   const tag = "requests from elsewhere";
@@ -640,6 +689,7 @@ if (FLAG_ON) {
   await firstDevice(browser, amina);
   await secondDevice(browser, amina);
   await startOver(browser, omar);
+  await signOutOffline(browser, `sara.${RUN}@example.test`);
   await strangers();
 } else {
   for (const width of [1280, 375]) await flagOff(browser, width);
