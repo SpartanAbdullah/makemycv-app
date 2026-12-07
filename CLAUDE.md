@@ -103,7 +103,7 @@ footer promises this to the user, so it is a product promise, not an
 implementation detail.
 
 - The CV is persisted to `localStorage` only. There is no account, no server
-  copy, no sync. (Pro accounts, built 2026-12-07 and off, do not change this
+  copy, no sync. (Pro accounts, on since 2026-12-07, do not change this
   line: an account holds saved applications, never the CV in the builder.
   See "Pro accounts" below.)
 - The JD matcher is 100% client-side. **Only `{ jobText }` ever leaves the
@@ -139,8 +139,8 @@ implementation detail.
   2026-12-07) the last line of the home page's pack card on www
   (`components/home/ApplyToJob.tsx`), which repeats the sentence.
 
-- **Pro accounts (2026-12-07, behind `NEXT_PUBLIC_PRO_ACCOUNTS`, OFF) are the
-  first feature that STORES CV content on our server**, not just sends it.
+- **Pro accounts (2026-12-07, behind `NEXT_PUBLIC_PRO_ACCOUNTS`, ON in
+  production) are the first feature that STORES CV content on our server**, not just sends it.
   Signing in is optional and nothing on the page needs it. What is stored, in
   Supabase (EU) behind the service-role key: the email address, when the
   person signed in, which notice they agreed to, and their saved applications
@@ -205,7 +205,7 @@ Server storage of a Pro user's CV changes the privacy promise for those users,
 so the policy on www, the footer line and the privacy section above change in
 the same release.
 
-**Built 2026-12-07, switched off (`NEXT_PUBLIC_PRO_ACCOUNTS`):** sign-in by
+**Built and switched on 2026-12-07 (`NEXT_PUBLIC_PRO_ACCOUNTS`):** sign-in by
 email and a one-time code, saved applications in the account, and an empty
 credit ledger (`pro_credit_ledger`, read by `creditBalance()`; nothing writes
 to it until payments exist). Credits and payments are not built. See "Pro
@@ -545,8 +545,9 @@ npm run build
   yes to the two prices.** Events: `pack_price_view`, `pack_price_choice { outcome }` (`three` |
   `ten` | `none`). To check it in a browser: build with both flags, `npx next start -p 3220`,
   `SMOKE_PRICE=on npm run smoke:pack`.
-- **Pro accounts (2026-12-07)**: `NEXT_PUBLIC_PRO_ACCOUNTS=1` (off by default; it does nothing
-  unless the application pack is on too; `lib/config/proAccounts.ts`). On, "Your applications"
+- **Pro accounts (2026-12-07)**: `NEXT_PUBLIC_PRO_ACCOUNTS=1` (set in Vercel for production
+  and preview since 2026-12-07; off anywhere it is not set; it does nothing unless the
+  application pack is on too; `lib/config/proAccounts.ts`). On, "Your applications"
   on `/jd-match` gains a sign-in line (`components/account/AccountEntry.tsx`): email, a 6-digit
   code by Resend, no password, sign-in is sign-up. Signed in, saved applications live in the
   account (latest 30) and show on any device, also on one with no CV in the builder. Off, no
@@ -564,10 +565,18 @@ npm run build
   `issueCode` sweeps codes that ran out more than a day ago and `signIn` sweeps accounts unused
   for 24 months. Tables:
   `supabase/migrations/20261207_pro_accounts.sql` (five `pro_*` tables, RLS on, no policies).
-  **Do not switch it on before** the migration is applied to the production project, the
-  privacy policy on www describes accounts and the cookie, and the owner has said yes (he did on
-  2026-12-07; the four events below are in GTM version 12, on the `CE - builder funnel events`
-  trigger). Events: `cta_click` with `cta_id=account_sign_in`, and
+  **Switched on 2026-12-07**, after the three things it needed: the migration applied to the
+  production project (Supabase project `makemycv`, eu-west-1, free plan, in its own Supabase
+  account: the same one that holds `ratings` and `subscribers`), the privacy policy on www
+  describing accounts and the cookie, and the owner's yes. The four events below are in GTM
+  version 12, on the `CE - builder funnel events` trigger. **Switching it off is not just the variable.** Without it every
+  `/api/account/*` route answers 404, "Delete account" included, while the addresses and saved
+  applications are still in the tables. So the policy on www keeps its accounts section for as
+  long as one row is stored, and people need another way to have their data deleted. Either
+  empty the five `pro_*` tables first (deleting people's data is the owner's call) and then
+  remove the variable and the policy section in one release (the site cannot see this switch),
+  or remove the variable, keep the section and add to it that sign-in is paused and deletion
+  is by email. A new environment (another Supabase project) needs the migration first. Events: `cta_click` with `cta_id=account_sign_in`, and
   `account_code_sent`, `account_signed_in`, `account_signed_out`, `account_deleted` (no
   address, no code, ever). To check it in a browser: `npx tsc -p tsconfig.test.json`, `node
   scripts/mock-account-backend.mjs` (a stand-in for PostgREST and Resend on :4546), build with
