@@ -147,7 +147,10 @@ implementation detail.
   (the tailored CV as it was for that job **without the photo**, the pasted
   ad, a title). Nothing else: not the CV in the builder, no password (sign-in
   is a 6-digit code by email; only a hash of the code and of the session
-  token is stored). "Delete account" removes all of it at once. Places that
+  token is stored). "Delete account" removes all of it at once, and an
+  account with no sign-in for 24 months is deleted the same way at the next
+  sign-in by anyone (`ACCOUNT_LIMITS.unusedDays`; the policy on www states
+  the period, so the two change together). Places that
   say this and change together: `ACCOUNT_DISCLOSURE` in
   `lib/account/shared.ts` (the notice above the send button; bump
   `ACCOUNT_DISCLOSURE_VERSION` when its meaning changes), the privacy policy
@@ -544,11 +547,14 @@ npm run build
   (`mmcv_session`: HttpOnly, Secure, SameSite=Lax, 90 days), `sameOrigin()` (every changing
   request must come from this app's own pages; SameSite alone would let www through) and the
   rate limits (code: by IP and by email hash; verify: by IP; writes: by user). A code lasts 10
-  minutes, 5 tries, one use; a new code ends the old one. Tables:
+  minutes, 5 tries, one use; a new code ends the old one. There is no scheduled job:
+  `issueCode` sweeps codes that ran out more than a day ago and `signIn` sweeps accounts unused
+  for 24 months. Tables:
   `supabase/migrations/20261207_pro_accounts.sql` (five `pro_*` tables, RLS on, no policies).
   **Do not switch it on before** the migration is applied to the production project, the
-  privacy policy on www describes accounts and the cookie, the four events below have GTM tags,
-  and the owner has said yes. Events: `cta_click` with `cta_id=account_sign_in`, and
+  privacy policy on www describes accounts and the cookie, and the owner has said yes (he did on
+  2026-12-07; the four events below are in GTM version 12, on the `CE - builder funnel events`
+  trigger). Events: `cta_click` with `cta_id=account_sign_in`, and
   `account_code_sent`, `account_signed_in`, `account_signed_out`, `account_deleted` (no
   address, no code, ever). To check it in a browser: `npx tsc -p tsconfig.test.json`, `node
   scripts/mock-account-backend.mjs` (a stand-in for PostgREST and Resend on :4546), build with

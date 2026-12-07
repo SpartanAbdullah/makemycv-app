@@ -152,6 +152,11 @@ export function makeAccounts(db: Db, now: () => Date = () => new Date()) {
       "email",
       "id,email",
     );
+    // An account nobody has signed in to for two years is deleted, with its
+    // applications, sessions and ledger (the policy on www says so). There is
+    // no job for it: every sign-in sweeps. The person signing in now was
+    // stamped a line above, so they are never among the ones that go.
+    await db.remove("pro_users", `last_sign_in_at=lt.${enc(later(-ACCOUNT_LIMITS.unusedDays * DAY_MS))}`);
     // Sessions that have run out are of no use to anyone; take them away here
     // rather than keep a job for it.
     await db.remove("pro_sessions", `user_id=eq.${user.id}&expires_at=lt.${enc(now().toISOString())}`);

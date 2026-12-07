@@ -201,6 +201,30 @@ describe("signing in", () => {
     assert.equal(await accounts.readSession(again.token), null);
   });
 
+  test("an account nobody signed in to for 24 months is deleted with everything in it, at the next sign-in by anyone", async () => {
+    const { db, accounts, advance } = setup();
+    const { user: gone } = await accounts.signIn("left.long.ago@example.com");
+    await accounts.saveApplications(gone.id, [app("old-1")]);
+    advance((ACCOUNT_LIMITS.unusedDays - 1) * 24 * 60);
+    await accounts.signIn(EMAIL);
+    assert.equal(db.tables.pro_users.length, 2, "a day short of the period: kept");
+    advance(2 * 24 * 60);
+    const { user: here } = await accounts.signIn(EMAIL);
+    assert.deepEqual(db.tables.pro_users.map((r) => r.email), [EMAIL]);
+    assert.equal(db.tables.pro_applications.length, 0);
+    assert.ok(db.tables.pro_sessions.every((s) => s.user_id === here.id));
+  });
+
+  test("someone who comes back after 24 months is not swept by their own sign-in", async () => {
+    const { db, accounts, advance } = setup();
+    const { user } = await accounts.signIn(EMAIL);
+    await accounts.saveApplications(user.id, [app("kept-1")]);
+    advance((ACCOUNT_LIMITS.unusedDays + 30) * 24 * 60);
+    const again = await accounts.signIn(EMAIL);
+    assert.equal(again.user.id, user.id);
+    assert.equal(db.tables.pro_applications.length, 1);
+  });
+
   test("signing in clears this person's sessions that have run out", async () => {
     const { db, accounts, advance } = setup();
     await accounts.signIn(EMAIL);

@@ -22,6 +22,12 @@ export const ACCOUNT_LIMITS = {
   codeAttempts: 5,
   /** Days a browser stays signed in. */
   sessionDays: 90,
+  /**
+   * Days without a sign-in after which an account is deleted, with everything
+   * in it (24 months). The privacy policy on www states this period: change
+   * the two together.
+   */
+  unusedDays: 730,
   /** Bytes of JSON one stored CV may take (a CV without its photo is far smaller). */
   cvBytes: 200_000,
 } as const;

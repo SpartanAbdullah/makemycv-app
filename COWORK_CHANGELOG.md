@@ -6,6 +6,16 @@ considered done. This is the shared handoff record between Cowork, Claude Code a
 Format:
 
 ```
+## [2026-12-07 22:08] Pro accounts: unused accounts are deleted after 24 months; GTM carries the four account events
+
+**Goal:** the owner approved the privacy wording and the switch-on ("Yes, switch it on", 7 Dec). The wording says an account nobody signs in to for 24 months is deleted, so the app has to do it.
+**Files:**
+- edited: `lib/account/shared.ts` - `ACCOUNT_LIMITS.unusedDays = 730`.
+- edited: `lib/server/account.ts` (+ test) - every sign-in deletes accounts whose last sign-in is older than that, with their applications, sessions and ledger (the tables cascade). The person signing in is stamped first, so someone who comes back after 25 months keeps their account. No scheduled job.
+- edited: `CLAUDE.md`.
+**Notes / risks / follow-up:** the sweep runs only when somebody signs in, so the period is "24 months, then the next sign-in by anyone". The policy on www states 24 months: change `unusedDays` and the policy together. GTM: version 12 (published 7 Dec) adds `account_code_sent`, `account_signed_in`, `account_signed_out`, `account_deleted` to the `CE - builder funnel events` trigger; no new tag was needed. **Still switched off.** What is left for the switch: the migration on the production Supabase project (the Supabase connector in this session cannot see that project and the dashboard is not signed in, so this waits for the owner), then `NEXT_PUBLIC_PRO_ACCOUNTS=1` in Vercel and the site's privacy commit (held locally in the site worktree, not pushed) released in the same hour. tsc clean, lint 11/11, all five suites pass (1053 unit tests), `smoke:account` passes.
+**Suggested commit:** feat(account): delete accounts unused for 24 months
+
 ## [2026-12-07 21:24] Pro accounts: sign-in by email code and saved applications on the server (built, switched off)
 
 **Goal:** owner's request, "build the sign-in and server storage for Pro", after his rule of 6 Dec that Pro data lives on the server and the free version stays in the browser. Everything here is behind a new switch, `NEXT_PUBLIC_PRO_ACCOUNTS`, which is off: with it off the page draws nothing new and every new route answers 404.
