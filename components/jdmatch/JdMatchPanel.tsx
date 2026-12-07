@@ -74,6 +74,16 @@ import {
   type SavedApplication,
 } from "../../lib/applications";
 import { PackPriceQuestion, PackPriceThanks } from "./PackPricePrompt";
+import { AccountEntry } from "../account/AccountEntry";
+import { useAccount } from "../../hooks/useAccount";
+import { PRO_ACCOUNTS_ON } from "../../lib/config/proAccounts";
+import { ACCOUNT_LIMITS, mergeApplications } from "../../lib/account/shared";
+import {
+  removeFromAccount,
+  renameInAccount,
+  sendToAccount,
+  syncDeviceApplications,
+} from "../../lib/account/store";
 import { usePackPrice } from "../../hooks/usePackPrice";
 import { ProcessSteps } from "../ui/ProcessSteps";
 
@@ -204,6 +214,15 @@ export const JdMatchPanel = () => {
   // Saved applications (device-local; nothing is read with the pack off) and
   // the pack price question (asks only with its own flag on as well).
   const applications = useSavedApplications(APPLICATION_PACK_ON);
+  // Pro accounts (NEXT_PUBLIC_PRO_ACCOUNTS, off by default). A signed-in
+  // person's list is the account's, plus anything still waiting in this
+  // browser to be sent. Signed out, it is the browser's list, as before.
+  const account = useAccount();
+  const signedIn = PRO_ACCOUNTS_ON && account.status === "in";
+  const applicationList = useMemo(
+    () => (signedIn ? mergeApplications(account.applications, applications.list) : applications.list),
+    [signedIn, account.applications, applications.list],
+  );
   const packPrice = usePackPrice();
   // Bumped whenever the pack is left, so a plan that arrives for an ad the
   // user has already moved on from is dropped instead of staged.
@@ -412,7 +431,15 @@ export const JdMatchPanel = () => {
       changes: kept,
       cv: workingCv,
     });
-    const saved = applications.save(application);
+    const savedHere = applications.save(application);
+    // Signed in: the account is where it is kept. The browser's copy is sent
+    // and then taken out of the browser; a browser that could not store it
+    // (full, or blocked) sends it straight to the account.
+    if (signedIn) {
+      if (savedHere) void syncDeviceApplications();
+      else void sendToAccount(application);
+    }
+    const saved = savedHere || signedIn;
     if (saved) track("application_saved");
     setPack({
       ...PACK_IDLE,
@@ -587,8 +614,16 @@ export const JdMatchPanel = () => {
   const downloadApplication = (application: SavedApplication, kind: "pdf" | "docx") =>
     downloadTailored(kind, "application", application);
 
+  // A record can be in the browser, in the account, or (for a moment) both.
+  const renameApplication = (id: string, title: string) => {
+    applications.rename(id, title);
+    if (signedIn) renameInAccount(id, title);
+  };
+
   const deleteApplication = (id: string) => {
-    if (applications.remove(id)) track("application_deleted");
+    const here = applications.remove(id);
+    const there = signedIn && removeFromAccount(id);
+    if (here || there) track("application_deleted");
   };
 
   // Jump to the download panel and turn focus on (Coach hand-off / done-state).
@@ -736,7 +771,7 @@ export const JdMatchPanel = () => {
 
   // The application this pack was saved as, while it is still in the list.
   const packApplication = pack.applicationId
-    ? applications.list.find((a) => a.id === pack.applicationId) ?? null
+    ? applicationList.find((a) => a.id === pack.applicationId) ?? null
     : null;
   // A download from "Your applications" reports under its own row, not as the
   // preview's download in the pack card or the "Download for this job" block.
@@ -751,6 +786,34 @@ export const JdMatchPanel = () => {
             ? { id: exportApplication.id, status: "done" }
             : null
       : null;
+
+  // Sign in / sign out, at the foot of the list. Not drawn until the server
+  // has said whether this browser is signed in, so the list never shows an
+  // empty box in its place.
+  const accountEntry =
+    PRO_ACCOUNTS_ON && (account.status === "in" || account.status === "out") ? (
+      <AccountEntry deviceCount={applications.list.length} totalCount={applicationList.length} />
+    ) : null;
+
+  // "Your applications": the CV sent to each job. Not rendered at all with
+  // the pack switched off, and nothing while the list is empty (unless
+  // accounts are on: then the way in to an account stands in its place).
+  const applicationsSection = APPLICATION_PACK_ON && hydrated && (
+    <SavedApplications
+      applications={applicationList}
+      photoNote={hasPhoto(cv)}
+      busy={tailorDownloading}
+      exportState={applicationExport}
+      onDownload={downloadApplication}
+      onRename={renameApplication}
+      onDelete={deleteApplication}
+      afterDownload={fromApplication ? supportCardNode : null}
+      where={signedIn ? "account" : "device"}
+      limit={signedIn ? ACCOUNT_LIMITS.applications : undefined}
+      account={accountEntry}
+      showWhenEmpty={signedIn}
+    />
+  );
 
   return (
     <div
@@ -816,7 +879,10 @@ export const JdMatchPanel = () => {
       </header>
 
       {hydrated && cvEmpty ? (
-        <JdEmptyGuide onBuild={() => router.push("/builder")} />
+        // With accounts on, a person on a new device has no CV here yet but
+        // may have applications in their account: the list and the way in
+        // sit under the guide.
+        <JdEmptyGuide onBuild={() => router.push("/builder")} below={PRO_ACCOUNTS_ON ? applicationsSection : null} />
       ) : (
       <>
       {!isDesktop && (
@@ -1201,12 +1267,13 @@ export const JdMatchPanel = () => {
                       onRecruiterMessage={() => stashLinkedinMessageSeed({ jobText: analyzedText })}
                       afterDownload={downloadOrigin === "pack" ? supportCardNode : null}
                       saved={packApplication ? { title: packApplication.title } : null}
+                      savedIn={signedIn ? "account" : "device"}
                       saveFailed={pack.saveFailed}
                       onSeeApplications={() =>
                         track("cta_click", { cta_id: "pack_applications", cta_location: "pack_card" })
                       }
                       onRenameSaved={(title) => {
-                        if (packApplication) applications.rename(packApplication.id, title);
+                        if (packApplication) renameApplication(packApplication.id, title);
                       }}
                       priceQuestion={
                         packPrice.stage === "ask" ? <PackPriceQuestion onChoice={packPrice.choose} /> : null
@@ -1422,22 +1489,9 @@ export const JdMatchPanel = () => {
                 </div>
               )}
 
-              {/* Saved applications: the CV sent to each job, on this device.
-                  Outside the result block, so someone coming back sees the
-                  list before running a match. Renders nothing while the list
-                  is empty, and not at all with the pack switched off. */}
-              {APPLICATION_PACK_ON && hydrated && (
-                <SavedApplications
-                  applications={applications.list}
-                  photoNote={hasPhoto(cv)}
-                  busy={tailorDownloading}
-                  exportState={applicationExport}
-                  onDownload={downloadApplication}
-                  onRename={applications.rename}
-                  onDelete={deleteApplication}
-                  afterDownload={fromApplication ? supportCardNode : null}
-                />
-              )}
+              {/* Saved applications, outside the result block, so someone
+                  coming back sees the list before running a match. */}
+              {applicationsSection}
             </div>
           </div>
         )}
@@ -1520,22 +1574,22 @@ export const JdMatchPanel = () => {
 };
 
 /* ─── Empty-CV guide — landed on JD Match before building or importing ───── */
-const JdEmptyGuide = ({ onBuild }: { onBuild: () => void }) => (
+const JdEmptyGuide = ({ onBuild, below }: { onBuild: () => void; below?: React.ReactNode }) => (
   <div
     style={{
       flex: 1,
       minHeight: 0,
       display: "flex",
-      alignItems: "center",
-      justifyContent: "center",
       padding: 24,
       overflowY: "auto",
     }}
   >
+    {/* `margin: auto` centres the column while it fits and lets it scroll
+        from the top when it does not (centring with justify-content would
+        cut the top off). */}
+    <div style={{ margin: "auto", width: "100%", maxWidth: 460, display: "flex", flexDirection: "column", gap: 16 }}>
     <div
       style={{
-        maxWidth: 460,
-        width: "100%",
         textAlign: "center",
         background: "var(--ff-card)",
         borderRadius: "var(--radius-card)",
@@ -1596,6 +1650,8 @@ const JdEmptyGuide = ({ onBuild }: { onBuild: () => void }) => (
         Your CV stays in your browser. Importing reads your file locally — it&apos;s
         never uploaded.
       </p>
+    </div>
+    {below}
     </div>
   </div>
 );

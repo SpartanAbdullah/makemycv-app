@@ -154,6 +154,15 @@ function readSnapshot(raw: unknown): CvData | null {
   return data;
 }
 
+/**
+ * One record as it would be read from storage, or null when it is not exactly
+ * ours. The account routes use it too (lib/server/account.ts), so a record
+ * means the same thing in the browser and on the server.
+ */
+export function parseApplicationRecord(raw: unknown): SavedApplication | null {
+  return readRecord(raw);
+}
+
 function readRecord(raw: unknown): SavedApplication | null {
   if (!isPlainObject(raw)) return null;
   const { id, createdAt, title, jobText, changes } = raw;

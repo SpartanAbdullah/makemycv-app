@@ -26,6 +26,12 @@ import {
  * Nothing moves under a pointer that is still down: a rename changes no
  * layout, the ad opens below its own button, and the delete question takes
  * the place of the row's buttons only after the click that asked for it.
+ *
+ * Since 2026-12-07 the list can be the account's (lib/account/store.ts, behind
+ * NEXT_PUBLIC_PRO_ACCOUNTS). This component still owns no data and talks to
+ * no server: the panel hands it the list, says where that list is kept
+ * (`where`), and passes the sign-in entry as `account`, which is drawn at the
+ * foot of the section so that nothing above it moves when it arrives.
  */
 
 export type ApplicationExportState = {
@@ -47,6 +53,14 @@ type Props = {
   onDelete: (id: string) => void;
   /** The page's post-download card, when the download started here. */
   afterDownload?: React.ReactNode;
+  /** Where the list is kept: this browser (the default), or the signed-in account. */
+  where?: "device" | "account";
+  /** How many the list keeps, for the sentence under the heading. */
+  limit?: number;
+  /** Sign in / sign out, drawn at the foot of the section. */
+  account?: React.ReactNode;
+  /** Show the section with no rows (a signed-in person with nothing saved yet). */
+  showWhenEmpty?: boolean;
 };
 
 /** The list's heading. The pack card links to it by this id. */
@@ -342,6 +356,10 @@ export const SavedApplications = ({
   onRename,
   onDelete,
   afterDownload,
+  where = "device",
+  limit = APPLICATION_LIMITS.records,
+  account,
+  showWhenEmpty = false,
 }: Props) => {
   const headingRef = useRef<HTMLHeadingElement | null>(null);
   // Set by a delete in this visit. It keeps the section on screen after the
@@ -349,7 +367,22 @@ export const SavedApplications = ({
   // control that no longer exists.
   const [deleted, setDeleted] = useState(false);
 
-  if (applications.length === 0 && !deleted) return null;
+  if (applications.length === 0 && !deleted && !showWhenEmpty) {
+    // Nothing saved in this browser. With accounts on, the way in to an
+    // account still has to be on the page: someone who signed in on another
+    // device has theirs there.
+    if (!account) return null;
+    // Keyed, like the same block at the foot of the full list below, so the
+    // entry is one component across signing in and out (it keeps its state,
+    // and the keyboard can be put back on its button).
+    return (
+      <section data-saved-applications="account-only" aria-label="Your account" style={card}>
+        <div key="account" data-application-account>
+          {account}
+        </div>
+      </section>
+    );
+  }
 
   const total = applications.length;
 
@@ -359,8 +392,10 @@ export const SavedApplications = ({
         Your applications
       </h2>
       <p style={quiet}>
-        Saved in this browser only, the latest {APPLICATION_LIMITS.records}. Each one keeps your CV as it was when
-        you accepted the changes, and the job ad it was written for.
+        {where === "account"
+          ? `Saved in your account, the latest ${limit}, so you can open them on any device.`
+          : `Saved in this browser only, the latest ${limit}.`}{" "}
+        Each one keeps your CV as it was when you accepted the changes, and the job ad it was written for.
         {photoNote && (
           <span data-application-photo-note>
             {" "}
@@ -371,8 +406,19 @@ export const SavedApplications = ({
       {/* Said to a screen reader after every delete; shown only when the list
           is empty, where there is no row left to make the point. */}
       <p role="status" data-application-list-status className={total === 0 ? undefined : "sr-only"} style={body}>
-        {deleted ? (total === 0 ? "Deleted. No saved applications on this device." : "Deleted.") : ""}
+        {deleted
+          ? total === 0
+            ? where === "account"
+              ? "Deleted. No saved applications in your account."
+              : "Deleted. No saved applications on this device."
+            : "Deleted."
+          : ""}
       </p>
+      {total === 0 && !deleted && (
+        <p data-application-empty style={body}>
+          No saved applications yet. One is saved each time you accept the changes for a job.
+        </p>
+      )}
       {total > 0 && (
         <ul style={{ margin: 0, padding: 0, display: "flex", flexDirection: "column", gap: 10 }}>
           {applications.map((application, i) => (
@@ -400,6 +446,11 @@ export const SavedApplications = ({
         </ul>
       )}
       {afterDownload}
+      {account && (
+        <div key="account" data-application-account style={{ paddingTop: 12, borderTop: "1px solid var(--ff-line)" }}>
+          {account}
+        </div>
+      )}
     </section>
   );
 };

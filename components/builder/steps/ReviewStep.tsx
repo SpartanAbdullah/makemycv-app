@@ -36,6 +36,7 @@ import { ShareScoreCard } from "../../ShareScoreCard";
 import { useSharedScoreReport, useGuardedDownload } from "../BuilderShell";
 import type { ExportKind } from "../BuilderShell";
 import type { CvData } from "../../../lib/types/cv";
+import { PRO_ACCOUNTS_ON } from "../../../lib/config/proAccounts";
 
 const A4_W = 794;
 const A4_H = 1123;
@@ -648,7 +649,8 @@ export const ReviewStep = ({
                   lineHeight: 1.5,
                 }}
               >
-                Your CV is saved in this browser only — there is no account. A
+                Your CV is saved in this browser only
+                {PRO_ACCOUNTS_ON ? ", not in any account" : " — there is no account"}. A
                 backup file lets you restore it on another device, or if this
                 browser&rsquo;s data is cleared.
               </p>

@@ -416,7 +416,7 @@ describe("source contracts", () => {
 
   test("the list is rendered only behind the application pack flag", () => {
     const panel = read("components", "jdmatch", "JdMatchPanel.tsx");
-    assert.match(panel, /\{APPLICATION_PACK_ON && hydrated && \(\s*<SavedApplications/);
+    assert.match(panel, /const applicationsSection = APPLICATION_PACK_ON && hydrated && \(\s*<SavedApplications/);
     assert.equal((panel.match(/<SavedApplications\b/g) ?? []).length, 1);
     assert.match(panel, /useSavedApplications\(APPLICATION_PACK_ON\)/);
   });
