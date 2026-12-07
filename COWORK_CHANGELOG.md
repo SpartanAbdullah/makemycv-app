@@ -10,7 +10,7 @@ Format:
 
 **Goal:** the owner's "Yes, switch it on" (7 Dec), finished. He signed in to the Supabase account that holds MakeMyCV's project so the tables could be made.
 **Files:**
-- edited: `CLAUDE.md` - the four places that said "off" now say on, where the tables are, and how to switch it off.
+- edited: `CLAUDE.md` - the four places that said "off" now say on, where the tables are, and what switching it off takes (the automated review of PR #62 pointed out that removing the variable also removes "Delete account" while the data is still stored, so the policy section stays until the tables are empty, or says how to ask for deletion).
 **Notes / risks / follow-up:** done outside the repo, in this order: (1) `supabase/migrations/20261207_pro_accounts.sql` run in the SQL editor of the production project (`makemycv`, eu-west-1); the statements in the editor had the same SHA-256 as the file's; checked after: five `pro_*` tables, RLS on, no policies, no access for `anon` or `authenticated`, full access for `service_role`, and `ratings` held the same 30 rows the live site reports, so it is the project the app uses. (2) `NEXT_PUBLIC_PRO_ACCOUNTS=1` in Vercel, production and preview, plain, with a comment. (3) This commit, so production builds with the variable. (4) The site's privacy page, released in the same hour (site repo). The project is on Supabase's free plan, which keeps no backups, so the policy's "backups are replaced within 30 days" holds with room. **Not done by me and still to do:** a first real sign-in on the live site (a real inbox and a real code: the owner's), which is also the first run against the real database and a real Resend email.
 **Suggested commit:** docs: Pro accounts are switched on
 

@@ -569,10 +569,14 @@ npm run build
   production project (Supabase project `makemycv`, eu-west-1, free plan, in its own Supabase
   account: the same one that holds `ratings` and `subscribers`), the privacy policy on www
   describing accounts and the cookie, and the owner's yes. The four events below are in GTM
-  version 12, on the `CE - builder funnel events` trigger. **To switch it off:** remove the
-  variable in Vercel and redeploy, and take the accounts section out of the policy on www in
-  the same release (the site cannot see this switch). The tables and what is in them stay; a
-  new environment (another Supabase project) needs the migration first. Events: `cta_click` with `cta_id=account_sign_in`, and
+  version 12, on the `CE - builder funnel events` trigger. **Switching it off is not just the variable.** Without it every
+  `/api/account/*` route answers 404, "Delete account" included, while the addresses and saved
+  applications are still in the tables. So the policy on www keeps its accounts section for as
+  long as one row is stored, and people need another way to have their data deleted. Either
+  empty the five `pro_*` tables first (deleting people's data is the owner's call) and then
+  remove the variable and the policy section in one release (the site cannot see this switch),
+  or remove the variable, keep the section and add to it that sign-in is paused and deletion
+  is by email. A new environment (another Supabase project) needs the migration first. Events: `cta_click` with `cta_id=account_sign_in`, and
   `account_code_sent`, `account_signed_in`, `account_signed_out`, `account_deleted` (no
   address, no code, ever). To check it in a browser: `npx tsc -p tsconfig.test.json`, `node
   scripts/mock-account-backend.mjs` (a stand-in for PostgREST and Resend on :4546), build with
