@@ -173,16 +173,20 @@ const listLink: React.CSSProperties = {
 };
 
 /**
- * Take the person to "Your applications" without changing the address: scroll
- * the list's heading into view and put the keyboard on it. If the heading is
+ * Take the person to "Your applications" without changing the address: bring
+ * the list into view and put the keyboard on its heading. If the heading is
  * not on the page the click is left to the browser.
+ *
+ * The scroll is the smallest one that shows the whole list ("nearest" on the
+ * list's section). Aligning the heading with the top also scrolled the window
+ * on a desktop, which pushed the page's top bar out of view.
  */
 function goToApplications(event: React.MouseEvent<HTMLAnchorElement>): boolean {
   const target = document.getElementById(APPLICATIONS_HEADING_ID);
   if (!target) return false;
   event.preventDefault();
   const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  target.scrollIntoView({ behavior: calm ? "auto" : "smooth", block: "start" });
+  (target.closest("section") ?? target).scrollIntoView({ behavior: calm ? "auto" : "smooth", block: "nearest" });
   target.focus({ preventScroll: true });
   return true;
 }
