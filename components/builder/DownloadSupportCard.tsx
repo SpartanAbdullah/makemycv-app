@@ -96,7 +96,9 @@ const NextStepRow = ({ links, label }: { links: NextStepLink[]; label: string })
             onClick?.();
             track("cta_click", { cta_id: id, cta_location: "post_export" });
           }}
-          className="inline-flex min-h-11 items-center font-semibold underline underline-offset-2 hover:opacity-80"
+          // Hover thickens the underline. It used to fade the link to 80%, which
+          // drops it to 4.47:1 on the card's green (axe, 2026-12-07).
+          className="inline-flex min-h-11 items-center font-semibold underline decoration-1 underline-offset-2 hover:decoration-2"
         >
           {label}
         </Link>
