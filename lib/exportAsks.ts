@@ -12,6 +12,10 @@
  * email, then stars, then a follow. A person who exports once is helped, not
  * asked.
  *
+ * With the application pack on the next step is the pack and it takes every
+ * other export (owner's request 2026-12-07, "make the pack link after
+ * download more visible"); see ORDER_PACK.
+ *
  * The count lives beside `mmcv_rated_at` and `mmcv_subscribed_at`, not in the
  * CV store: it describes this browser's asks, never the CV.
  */
@@ -25,12 +29,23 @@ export type AnswerableAsk = "email" | "stars";
 const KEY = "mmcv_export_asks";
 const VERSION = 1;
 const ORDER: readonly ExportAsk[] = ["next", "email", "stars", "follow"];
+/**
+ * With the application pack on (2026-12-07): the next step is the pack, and it
+ * comes round on every other export, starting with the first. Once in four
+ * meant a person saw it on their first download only (people download about
+ * four times), and anyone who had downloaded before the pack existed did not
+ * see it until their fifth. The three asks keep their order and share the
+ * even exports. The first export is still never an ask.
+ */
+const ORDER_PACK: readonly ExportAsk[] = ["next", "email", "next", "stars", "next", "follow"];
 
-const indexFor = (n: number) => (Math.max(1, Math.floor(n)) - 1) % ORDER.length;
+const orderFor = (packOn: boolean) => (packOn ? ORDER_PACK : ORDER);
+const indexFor = (n: number, length: number) => (Math.max(1, Math.floor(n)) - 1) % length;
 
 /** The row SCHEDULED for export `n` (1-based; below 1 counts as the first). */
-export function askForExport(n: number): ExportAsk {
-  return ORDER[indexFor(n)];
+export function askForExport(n: number, packOn = false): ExportAsk {
+  const order = orderFor(packOn);
+  return order[indexFor(n, order.length)];
 }
 
 /**
@@ -38,11 +53,25 @@ export function askForExport(n: number): ExportAsk {
  * one has nothing to ask — the next in the order that does. "next" and
  * "follow" always have something to show, so the walk always ends.
  */
-export function resolveExportAsk(n: number, canAsk: (ask: AnswerableAsk) => boolean): ExportAsk {
-  const start = indexFor(n);
-  for (let step = 0; step < ORDER.length; step += 1) {
-    const ask = ORDER[(start + step) % ORDER.length];
-    if (ask === "next" || ask === "follow" || canAsk(ask)) return ask;
+export function resolveExportAsk(
+  n: number,
+  canAsk: (ask: AnswerableAsk) => boolean,
+  packOn = false,
+): ExportAsk {
+  const order = orderFor(packOn);
+  const start = indexFor(n, order.length);
+  // With the pack on, an ask that has nothing to show gives way to the next
+  // ASK, not to the pack row its neighbour holds: the pack keeps to every
+  // other export and never takes all of them.
+  const scheduled = order[start];
+  if (scheduled === "next") return "next";
+  for (let step = 0; step < order.length; step += 1) {
+    const ask = order[(start + step) % order.length];
+    if (ask === "next") {
+      if (packOn) continue;
+      return ask;
+    }
+    if (ask === "follow" || canAsk(ask)) return ask;
   }
   return "follow";
 }

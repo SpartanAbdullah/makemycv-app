@@ -18,12 +18,25 @@ test("pack on: one link, to the page the pack lives on, with its own id", () => 
   assert.notEqual(links[0].id, builderNextLinks(false)[0].id);
 });
 
-test("the pack link says what the person gets and promises nothing it cannot keep", () => {
-  const { label } = builderNextLinks(true)[0];
-  assert.match(label, /cover letter/i);
-  assert.match(label, /recruiter message/i);
+test("the pack link is the row's one button and says what the person gets", () => {
+  const [pack] = builderNextLinks(true);
+  assert.equal(pack.featured, true);
+  // The button itself: a few words that fit one line on a 320px phone.
+  assert.ok(pack.label.length <= 28, `label is ${pack.label.length} characters`);
+  assert.match(pack.label, /tailor/i);
+  // The sentence beside it names all three parts of the pack.
+  const detail = pack.detail ?? "";
+  assert.match(detail, /job ad|the ad/i);
+  assert.match(detail, /cover letter/i);
+  assert.match(detail, /recruiter message/i);
+  assert.ok(detail.length <= 100, `detail is ${detail.length} characters`);
   // No price, no "free", no "Pro": the pack's terms can change without this line going stale.
-  assert.doesNotMatch(label, /free|pro\b|aed|credit/i);
-  // The row sits in a small card on a phone: keep it to a few words.
-  assert.ok(label.length <= 70, `label is ${label.length} characters`);
+  assert.doesNotMatch(`${pack.label} ${detail}`, /free|pro|aed|credit/i);
+});
+
+test("the old pair stays plain text links", () => {
+  for (const link of builderNextLinks(false)) {
+    assert.equal(link.featured, undefined);
+    assert.equal(link.detail, undefined);
+  }
 });

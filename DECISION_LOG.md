@@ -342,3 +342,22 @@ The owner asked where a saved CV lives and what happens on another device. In th
 - Storing a Pro user's CV on the server ends "the CV stays in your browser" for Pro users. The privacy policy on www, the builder's footer promise and `CLAUDE.md`'s privacy section must say exactly who that applies to, in the same release. The free version's promise is unchanged.
 - PDPL applies to the stored data: the purpose, retention, deletion on request and the region have to be stated. The existing Supabase project is in the EU region.
 - Sign-in stays optional. Nobody is asked to create an account to build or download a free CV.
+
+---
+
+## 2026-12-07 — The pack offer after a download: a button, on every other download
+
+### Decision
+With the application pack on, the post-download card's "next step" is the pack, drawn as a button with one sentence on what the person gets, and it shows on every odd download (1, 3, 5...). Email, stars and follow keep their order and share the even downloads. The owner asked on 7 Dec 2026 to "make the pack link after download more visible".
+
+### Why
+In its first two days (5 and 6 Dec 2026) 50 people downloaded a CV, none clicked the pack link and none started a pack. The link was underlined text beneath the paid-review sentence, shown on one download in four, so a person saw it once at most, and anyone who had downloaded before the pack existed did not see it until their fifth download. The pack is the product's paid direction and the free pack is its demand test; a test nobody sees answers nothing.
+
+### What it changes from 2026-11-21
+The order "next step, email, stars, follow" still holds with the pack off. With it on, each of the three asks comes round once in six downloads, down from once in four. The first download is still never an ask.
+
+### What it does not change
+The sentence above the row (karak / paid review) and its alternation. The review offer's exposure count for the 21 Dec gate is unaffected. No price, "free" or "Pro" appears on the button.
+
+### Revisit when
+The pack read in `docs/monetisation-plan-2026-11/DAILY_PULSE.md` has a week of "Link clicks". If the review page's visits drop against `human_review_view` after this date, say so in the 21 Dec gate read.

@@ -13,6 +13,7 @@
  * A JSON backup is housekeeping, not a finished CV: never record it here.
  */
 import { track } from "./analytics";
+import { APPLICATION_PACK_ON } from "./config/applicationPack";
 import { HUMAN_REVIEW_ON } from "./config/humanReview";
 import {
   nextExportNumber,
@@ -52,7 +53,7 @@ export function recordCvExport(
   track("cv_export", { format, template: templateId });
   const exportNumber = nextExportNumber();
   return {
-    ask: resolveExportAsk(exportNumber, canAsk),
+    ask: resolveExportAsk(exportNumber, canAsk, APPLICATION_PACK_ON),
     sentence: sentenceForExport(exportNumber, HUMAN_REVIEW_ON),
   };
 }
