@@ -56,6 +56,10 @@ export type NextStepLink = {
   id: string;
   href: string;
   label: string;
+  /** One sentence beside a featured link: what the person gets. */
+  detail?: string;
+  /** Drawn as the row's one button instead of a text link. */
+  featured?: boolean;
   onClick?: () => void;
 };
 
@@ -78,22 +82,59 @@ const BUILDER_NEXT_LINKS: NextStepLink[] = builderNextLinks(APPLICATION_PACK_ON)
    peer would (CLAUDE.md, "friendly in-flow discovery") — two plain links, no
    badge, no "new". Each link is a 44px-tall target; the row wraps on a
    phone instead of shrinking the text. */
-const NextStepRow = ({ links, label }: { links: NextStepLink[]; label: string }) => (
-  <div data-next-step-row className="flex flex-wrap items-center gap-x-4 gap-y-0">
-    <span className="font-medium">{label}</span>
-    {links.map(({ id, href, label, onClick }) => (
-      <Link
-        key={id}
-        href={href}
-        onClick={() => {
-          onClick?.();
-          track("cta_click", { cta_id: id, cta_location: "post_export" });
-        }}
-        className="inline-flex min-h-11 items-center font-semibold underline underline-offset-2 hover:opacity-80"
-      >
-        {label}
-      </Link>
-    ))}
+const NextStepRow = ({ links, label }: { links: NextStepLink[]; label: string }) => {
+  const featured = links.length === 1 && links[0].featured ? links[0] : null;
+  if (featured) return <FeaturedNextStep link={featured} label={label} />;
+  return (
+    <div data-next-step-row className="flex flex-wrap items-center gap-x-4 gap-y-0">
+      <span className="font-medium">{label}</span>
+      {links.map(({ id, href, label, onClick }) => (
+        <Link
+          key={id}
+          href={href}
+          onClick={() => {
+            onClick?.();
+            track("cta_click", { cta_id: id, cta_location: "post_export" });
+          }}
+          // Hover thickens the underline. It used to fade the link to 80%, which
+          // drops it to 4.47:1 on the card's green (axe, 2026-12-07).
+          className="inline-flex min-h-11 items-center font-semibold underline decoration-1 underline-offset-2 hover:decoration-2"
+        >
+          {label}
+        </Link>
+      ))}
+    </div>
+  );
+};
+
+/* One next step, drawn as an offer (2026-12-07): the question, one sentence
+   on what the person gets, and a real button. The application pack is the
+   only row that uses it. As a text link beside the review sentence it drew
+   no clicks from the first 50 people who downloaded a CV. Still in-flow and
+   still a peer's suggestion: no badge, no "new", no price, and the card's
+   Dismiss closes it like any other row. The button is 44px tall and takes
+   the full width on a phone, so the sentence never squeezes it. */
+const FeaturedNextStep = ({ link, label }: { link: NextStepLink; label: string }) => (
+  <div
+    data-next-step-row
+    data-next-step-featured
+    className="flex flex-col gap-2.5 rounded-xl border border-[var(--ff-accent-ring)] bg-white px-3.5 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4"
+  >
+    <p className="min-w-0">
+      <span className="font-semibold">{label}</span>
+      {link.detail && <> {link.detail}</>}
+    </p>
+    <Link
+      href={link.href}
+      onClick={() => {
+        link.onClick?.();
+        track("cta_click", { cta_id: link.id, cta_location: "post_export" });
+      }}
+      className="inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-full bg-[var(--ff-accent)] px-5 text-sm font-semibold text-white transition-colors hover:bg-[var(--ff-accent-dark)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ff-accent-dark)]"
+    >
+      {link.label}
+      <span aria-hidden="true">→</span>
+    </Link>
   </div>
 );
 

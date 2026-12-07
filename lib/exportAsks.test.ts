@@ -13,7 +13,7 @@ import {
 
 test("the first export points to the next step, then email, stars, follow", () => {
   assert.deepEqual(
-    [1, 2, 3, 4, 5, 6, 7, 8, 9].map(askForExport),
+    [1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => askForExport(n)),
     ["next", "email", "stars", "follow", "next", "email", "stars", "follow", "next"],
   );
 });
@@ -56,6 +56,47 @@ test("the first export is never an ask, whatever is switched on", () => {
     assert.equal(resolveExportAsk(1, canAsk), "next");
     assert.equal(resolveExportAsk(0, canAsk), "next");
   }
+});
+
+// With the application pack on (2026-12-07) the next step is the pack, and it
+// takes every other export so it is seen more than once in four downloads.
+test("pack on: the next step comes round on every odd export, the asks keep their order", () => {
+  assert.deepEqual(
+    [1, 2, 3, 4, 5, 6, 7, 8].map((n) => askForExport(n, true)),
+    ["next", "email", "next", "stars", "next", "follow", "next", "email"],
+  );
+  assert.equal(askForExport(0, true), "next");
+});
+
+test("pack on: an ask with nothing to show gives way to the next ask, never to the pack row", () => {
+  const only = (...ok: AnswerableAsk[]) => (ask: AnswerableAsk) => ok.includes(ask);
+  assert.deepEqual(
+    [1, 2, 3, 4, 5, 6].map((n) => resolveExportAsk(n, () => true, true)),
+    ["next", "email", "next", "stars", "next", "follow"],
+  );
+  // email answered: its turn goes to stars
+  assert.deepEqual(
+    [1, 2, 3, 4, 5, 6].map((n) => resolveExportAsk(n, only("stars"), true)),
+    ["next", "stars", "next", "stars", "next", "follow"],
+  );
+  // both answered or off: follow, and the pack row still only on odd exports
+  assert.deepEqual(
+    [1, 2, 3, 4, 5, 6].map((n) => resolveExportAsk(n, only(), true)),
+    ["next", "follow", "next", "follow", "next", "follow"],
+  );
+});
+
+test("pack on or off, the sentence above the row alternates the same way", () => {
+  // The review offer's exposure count (21 Dec gate) depends on it.
+  assert.deepEqual(
+    [1, 2, 3, 4, 5, 6].map((n) => sentenceForExport(n, true)),
+    ["service", "karak", "service", "karak", "service", "karak"],
+  );
+});
+
+test("the export record hands the pack switch to the rotation", () => {
+  const record = fs.readFileSync(path.join(process.cwd(), "lib", "exportRecord.ts"), "utf8");
+  assert.match(record, /resolveExportAsk\(exportNumber, canAsk, APPLICATION_PACK_ON\)/);
 });
 
 test("with the service off, the sentence is always the karak line", () => {

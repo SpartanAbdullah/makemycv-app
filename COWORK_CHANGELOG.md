@@ -6,6 +6,18 @@ considered done. This is the shared handoff record between Cowork, Claude Code a
 Format:
 
 ```
+## [2026-12-07 10:30] After a download: the pack link is a button and comes round more often
+
+**Goal:** owner's request, "make the pack link after download more visible". On 5 and 6 Dec 50 people downloaded a CV and none clicked the pack link on the post-download card (GA4 `cta_click`, `cta_id=post_export_pack`), and nobody started a pack. The link was underlined text under the paid-review sentence, and it showed on the first download in every four.
+**Files:**
+- edited: `lib/exportNextSteps.ts` (+ test) - the pack link is `featured`, with a short button label ("Tailor it to the job ad") and one sentence of `detail` ("Paste the ad and get this CV matched to it, with a cover letter and a recruiter message."). Same `cta_id`, same destination. The pack-off pair is unchanged.
+- edited: `components/builder/DownloadSupportCard.tsx` - a featured single link is drawn as an offer: white panel, the question and the sentence, and a filled 44px button that takes the full width on a phone. Plain link rows (pack off, and JD Match's own card) are unchanged.
+- edited: `lib/exportAsks.ts` (+ test) - with the pack on the row order is next, email, next, stars, next, follow: the pack row on every odd download. An ask with nothing to show gives way to the next ask, never to the pack row. With the pack off the order is what it was.
+- edited: `lib/exportRecord.ts` - hands `APPLICATION_PACK_ON` to the rotation.
+- edited: `CLAUDE.md`, `DECISION_LOG.md`, `scripts/builder-smoke.mjs` (comment only).
+**Notes / risks / follow-up:** the sentence above the row (karak / paid review) and its alternation are untouched, and a test now pins that; the review offer's exposure count for the 21 Dec gate is unaffected. On odd downloads the review sentence and the pack button share the card, and the button is the stronger of the two, so clicks through to the review page could drop a little: read that beside the gate. Email, stars and follow each come round once in six downloads, down from once in four. No price, "free" or "Pro" on the button (test). Checked on a local production build with the pack and review flags on: the button showed on downloads 1, 3 and 5, an ask on 2 and 4; 44px tall; no sideways scroll at 320px; the click went to `/jd-match` and pushed `cta_click` with `post_export_pack`. tsc clean, lint 11/11, all five suites pass, `SMOKE_PRICE=on npm run smoke:pack` passes. That smoke first failed on one accessibility check: JD Match's own card now shows its plain next-step links more often, and their hover state (`hover:opacity-80`) measured 4.47:1 on the card's green. The plain links now thicken the underline on hover and keep their colour. Read the result in `docs/monetisation-plan-2026-11/DAILY_PULSE.md` ("Link clicks").
+**Suggested commit:** feat(builder): make the pack offer after a download a button, shown on every other download
+
 ## [2026-12-06 03:10] JD Match: the old interest question no longer shows beside the pack
 
 **Goal:** found while testing PR #54 on production: under the match results the page asked "An idea, not on sale and not built yet. We're thinking about letting you keep a saved copy of your CV for each job you apply to", and directly below it listed "Your applications", which is that saved copy. The sentence stopped being true when saved applications were released.

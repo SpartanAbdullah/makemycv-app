@@ -319,8 +319,12 @@ new `origin`, never a new function (`applications.test.ts` counts the
 The post-download card shows one row per export, in this order (owner
 decision 2026-11-21): the next step (JD Match, cover letter), then email,
 then stars, then follow. A row with nothing to ask gives way to the next one
-(`resolveExportAsk`). The sentence above the row (karak / paid review) is a
-separate alternation — the exposure test depends on it; leave it alone.
+(`resolveExportAsk`). With the application pack on (2026-12-07, owner's
+request to make the pack link more visible) the next step is the pack, drawn
+as a button (`featured` in `lib/exportNextSteps.ts`), and it takes every odd
+export: next, email, next, stars, next, follow. No price, "free" or "Pro" on
+it. The sentence above the row (karak / paid review) is a separate
+alternation — the exposure test depends on it; leave it alone.
 
 ---
 

@@ -211,6 +211,9 @@ try {
 // Audit 2026-11 Q12 (owner decision 2026-11-21): the FIRST export's card
 // offers the next step — match the CV to a job, write the cover letter — and
 // asks for nothing. This is the first export of a fresh browser context.
+// This run is a build with the application pack OFF. With it on, the row is
+// one button to the pack and comes round on every odd export
+// (lib/exportNextSteps.ts, lib/exportAsks.ts; both pinned by unit tests).
 {
   const row = page.locator("[data-download-support-card] [data-next-step-row]");
   const shown = await row.waitFor({ timeout: 4000 }).then(() => true).catch(() => false);
