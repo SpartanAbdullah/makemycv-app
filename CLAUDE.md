@@ -85,6 +85,14 @@ on the import button). The root redirect lives in `next.config.ts`, not in
 `app/page.tsx`, because the page version dropped every query string (campaign
 tags included). Keep it there, and keep it temporary.
 
+Since 2026-12-07 the home page on www also has a card that leads to
+`/jd-match` for the application pack ("Tailor my CV to a job ad",
+`components/home/ApplyToJob.tsx` in the site repo, `cta_click` with
+`cta_id=home_pack_tailor_cv`). The site cannot see
+`NEXT_PUBLIC_APPLICATION_PACK`: switching the pack off means removing that
+card in the same release. It carries no price, "free" or "Pro", like the
+pack button here.
+
 ---
 
 ## Privacy posture — the hard constraint
@@ -122,9 +130,11 @@ implementation detail.
   excerpt in `lib/tailor/payload.ts` (headline, summary, up to 8 roles with
   bullets, skill names, certification names, visa/availability — no name,
   contact details, photo, education or languages) plus the pasted job ad.
-  Four places to update together: the payload, `lib/tailor/disclosure.ts`
-  (the sentence above the button), the intro line on `/jd-match`, and the
-  "AI features" paragraph of the privacy policy on www.
+  Five places to update together: the payload, `lib/tailor/disclosure.ts`
+  (the sentence above the button), the intro line on `/jd-match`, the
+  "AI features" paragraph of the privacy policy on www, and (since
+  2026-12-07) the last line of the home page's pack card on www
+  (`components/home/ApplyToJob.tsx`), which repeats the sentence.
 
 - **Feedback data (2026-10) is the one thing we store about people**, and it
   lives in Supabase (EU region) behind the service-role key in

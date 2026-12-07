@@ -6,6 +6,14 @@ considered done. This is the shared handoff record between Cowork, Claude Code a
 Format:
 
 ```
+## [2026-12-07 16:50] Docs: the home page on www now leads to the pack
+
+**Goal:** the owner asked for a way in to the application pack from the home page ("Yes, add it", 7 Dec). The card is in the site repo (site PR #51); this entry records what it ties to in this repo.
+**Files:**
+- edited: CLAUDE.md — "Entry links from the site" names the home page card and says it has to go if the pack is switched off; the tailoring disclosure is now five places to update together, the fifth being the card's last line.
+**Notes / risks / follow-up:** no code change here. The card sends people with no CV in the browser to JD Match's "First, you'll need a CV to match" screen. Clicks on it are `cta_click` with `cta_id=home_pack_tailor_cv` on www.
+**Suggested commit:** docs: the home page card that leads to the pack
+
 ## [2026-12-07 16:00] Pack card: a link down to "Your applications"
 
 **Goal:** owner's request, "add the link from the pack card to Your applications". After "Accept all" the pack card says "Saved to your applications on this device.", but the list it names sits below the whole result block, out of sight, and nothing on the card led to it.
