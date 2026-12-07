@@ -644,6 +644,8 @@ async function flow(browser, width) {
       }),
       `${tag} the heading is on screen after the link`,
     );
+    // The smallest scroll that shows the list: the page's top bar stays put.
+    check((await page.evaluate(() => window.scrollY)) === 0 || width < 1024, `${tag} the link does not scroll the window on a desktop`, String(await page.evaluate(() => window.scrollY)));
     check(
       (await events(page)).filter((e) => e.event === "cta_click" && e.cta_id === "pack_applications" && e.cta_location === "pack_card").length === 1,
       `${tag} dataLayer: the link is one cta_click with pack_applications`,

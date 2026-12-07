@@ -355,9 +355,7 @@ export const SavedApplications = ({
 
   return (
     <section data-saved-applications aria-labelledby={APPLICATIONS_HEADING_ID} style={card}>
-      {/* The margin keeps the heading clear of the top of the page when the
-          pack card's link scrolls to it. */}
-      <h2 id={APPLICATIONS_HEADING_ID} ref={headingRef} tabIndex={-1} style={{ ...heading, scrollMarginTop: 16 }}>
+      <h2 id={APPLICATIONS_HEADING_ID} ref={headingRef} tabIndex={-1} style={heading}>
         Your applications
       </h2>
       <p style={quiet}>
