@@ -274,8 +274,61 @@ describe("credential guard", () => {
   test("a rewrite that breaks several rules is counted once in the total and once per guard", () => {
     const out = plan(only(bullet("r1", 0, "PMP-certified accountant who led 9 staff in SAP.")));
     assert.deepEqual(out.dropped.bullets, {
-      total: 1, invalid: 0, unchanged: 0, tooLong: 0, numbers: 1, lostNumbers: 1, products: 1, credentials: 1,
+      total: 1, invalid: 0, unchanged: 0, cosmetic: 0, tooLong: 0,
+      numbers: 1, lostNumbers: 1, products: 1, credentials: 1, strongerClaim: 1,
     });
+  });
+
+  // The two weak spots seen on production, 2026-12-05 and 2026-12-06.
+  test("a rewrite that puts the candidate in charge is dropped", () => {
+    const out = plan(only(bullet("r1", 2, "Managed quarterly VAT returns and supplier queries in Tally.")));
+    assert.deepEqual(out.plan.bullets, []);
+    assert.equal(out.dropped.bullets.strongerClaim, 1);
+    assert.equal(out.dropped.bullets.total, 1);
+  });
+
+  test("the same bullet with a plain verb is kept", () => {
+    const out = plan(only(bullet("r1", 2, "Filed quarterly VAT returns on time and handled supplier queries in Tally.")));
+    assert.equal(out.plan.bullets.length, 1);
+    assert.equal(out.dropped.bullets.total, 0);
+  });
+
+  test("a rewrite that only changes a word's form or a helping word is dropped as cosmetic", () => {
+    const tense = plan(only(bullet("r2", 0, "Reconcile 12 bank accounts each month.")));
+    assert.deepEqual(tense.plan.bullets, []);
+    assert.equal(tense.dropped.bullets.cosmetic, 1);
+    assert.equal(tense.dropped.bullets.total, 1);
+    // Exclusive with the guards: it never reaches them.
+    assert.equal(tense.dropped.bullets.strongerClaim, 0);
+  });
+
+  test("the summary may use a word of charge that a bullet backs, and no other", () => {
+    const req: TailorRequest = {
+      ...request,
+      cv: {
+        ...request.cv,
+        roles: [
+          { ...request.cv.roles[0], bullets: ["Managed the month-end close for 4 group companies."] },
+          request.cv.roles[1],
+        ],
+      },
+    };
+    const backed = "Accountant with 6 years in UAE trading companies who manages the month-end close and VAT.";
+    assert.equal(plan({ summary: backed, bullets: [], skillOrder: [], missing: [] }, req).plan.summary, backed);
+    const unbacked = plan({ summary: backed, bullets: [], skillOrder: [], missing: [] });
+    assert.equal(unbacked.plan.summary, null);
+    assert.deepEqual(unbacked.dropped.summary, ["strongerClaim"]);
+  });
+
+  test("a summary that only changes a word's form is dropped as cosmetic", () => {
+    const out = plan({
+      summary: "Accountants with 6 years in UAE trading company, cover the month-end close and VAT",
+      bullets: [],
+      skillOrder: [],
+      missing: [],
+    });
+    assert.equal(out.plan.summary, null);
+    assert.deepEqual(out.dropped.summary, ["cosmetic"]);
   });
 });
 

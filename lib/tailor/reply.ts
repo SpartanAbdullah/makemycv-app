@@ -11,10 +11,12 @@
  *             Usually a one-off; a route would ask once more.
  *
  * What a plan may contain, whatever the model wrote:
- *   - a bullet rewrite points at a bullet the excerpt has, differs from it,
- *     is at most 600 characters, adds no figure, product or credential and
- *     loses no figure the bullet had (lib/tailor/guards.ts). It replaces; nothing is ever appended, and a
- *     blank bullet is never filled in;
+ *   - a bullet rewrite points at a bullet the excerpt has, differs from it
+ *     by more than a word's form or a helping word, is at most 600
+ *     characters, adds no figure, product or credential, uses no word of
+ *     charge, result or level the bullet does not, and loses no figure the
+ *     bullet had (lib/tailor/guards.ts). It replaces; nothing is ever
+ *     appended, and a blank bullet is never filled in;
  *   - the summary is a rewrite of an existing summary under the same guards,
  *     with the whole excerpt as its source;
  *   - `skillOrder` is the CV's own skills and nothing else;
@@ -28,7 +30,7 @@
 
 import { responseText } from "../server/anthropic";
 import { normalizePlaceholders } from "../ai/placeholders";
-import { checkRewrite, guardsFailed, type TailorGuard } from "./guards";
+import { checkRewrite, guardsFailed, isCosmeticRewrite, type TailorGuard } from "./guards";
 import { TAILOR_LIMITS, excerptText, type TailorRequest } from "./payload";
 
 export type TailorBulletChange = {
@@ -50,24 +52,28 @@ export type TailorPlan = {
   missing: string[];
 };
 
-export type TailorDropReason = "invalid" | "unchanged" | "tooLong" | TailorGuard;
+export type TailorDropReason = "invalid" | "unchanged" | "cosmetic" | "tooLong" | TailorGuard;
 
 export type TailorDropped = {
   /**
    * Bullet rewrites removed. `total` counts each removed rewrite once.
-   * invalid / unchanged / tooLong are exclusive; a rewrite that reached the
-   * guards is counted under every guard it failed, so those three can add up
-   * to more than the rewrites they removed.
+   * invalid / unchanged / cosmetic / tooLong are exclusive; a rewrite that
+   * reached the guards is counted under every guard it failed, so the guard
+   * counts can add up to more than the rewrites they removed.
    */
   bullets: {
     total: number;
     invalid: number;
     unchanged: number;
+    /** The same sentence with a word's form or a helping word changed. */
+    cosmetic: number;
     tooLong: number;
     numbers: number;
     lostNumbers: number;
     products: number;
     credentials: number;
+    /** A word of charge, result or level the bullet does not use. */
+    strongerClaim: number;
   };
   /** Why the proposed summary was removed; [] when it was kept or none was proposed. */
   summary: TailorDropReason[];
@@ -182,7 +188,10 @@ export function readTailorReply(data: unknown, request: TailorRequest): TailorRe
   const facts = excerptText(cv) + (cv.certifications.length > 0 ? "\ncertified certification" : "");
 
   const dropped: TailorDropped = {
-    bullets: { total: 0, invalid: 0, unchanged: 0, tooLong: 0, numbers: 0, lostNumbers: 0, products: 0, credentials: 0 },
+    bullets: {
+      total: 0, invalid: 0, unchanged: 0, cosmetic: 0, tooLong: 0,
+      numbers: 0, lostNumbers: 0, products: 0, credentials: 0, strongerClaim: 0,
+    },
     summary: [],
     skills: 0,
     missing: 0,
@@ -192,7 +201,7 @@ export function readTailorReply(data: unknown, request: TailorRequest): TailorRe
   // ── Bullets ────────────────────────────────────────────────────────────
   const bullets: TailorBulletChange[] = [];
   const taken = new Set<string>();
-  const dropBullet = (reason: "invalid" | "unchanged" | "tooLong") => {
+  const dropBullet = (reason: "invalid" | "unchanged" | "cosmetic" | "tooLong") => {
     dropped.bullets.total += 1;
     dropped.bullets[reason] += 1;
   };
@@ -222,6 +231,11 @@ export function readTailorReply(data: unknown, request: TailorRequest): TailorRe
       dropBullet("unchanged");
       continue;
     }
+    // "Helped" for "Supported", or "Help" for "Helped": the same sentence.
+    if (isCosmeticRewrite(original, text)) {
+      dropBullet("cosmetic");
+      continue;
+    }
     if (text.length > TAILOR_LIMITS.replyBulletChars) {
       dropBullet("tooLong");
       continue;
@@ -246,10 +260,13 @@ export function readTailorReply(data: unknown, request: TailorRequest): TailorRe
       dropped.summary = ["invalid"];
     } else if (rawSummary === cv.summary) {
       dropped.summary = ["unchanged"];
+    } else if (isCosmeticRewrite(cv.summary, rawSummary)) {
+      dropped.summary = ["cosmetic"];
     } else if (rawSummary.length > TAILOR_LIMITS.replySummaryChars) {
       dropped.summary = ["tooLong"];
     } else {
-      const failed = guardsFailed(checkRewrite(rawSummary, cv.summary, facts, facts));
+      // The summary may claim what any part of the excerpt claims.
+      const failed = guardsFailed(checkRewrite(rawSummary, cv.summary, facts, facts, facts));
       if (failed.length > 0) dropped.summary = failed;
       else summary = rawSummary;
     }

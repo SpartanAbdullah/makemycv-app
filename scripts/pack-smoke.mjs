@@ -162,7 +162,7 @@ const PLAN_REPLY = {
     missing: ["IFRS", "SAP", "ACCA"],
   },
   dropped: {
-    bullets: { total: 0, invalid: 0, unchanged: 0, tooLong: 0, numbers: 0, lostNumbers: 0, products: 0, credentials: 0 },
+    bullets: { total: 0, invalid: 0, unchanged: 0, cosmetic: 0, tooLong: 0, numbers: 0, lostNumbers: 0, products: 0, credentials: 0, strongerClaim: 0 },
     summary: [],
     skills: 0,
     missing: 0,

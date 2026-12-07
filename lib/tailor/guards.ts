@@ -3,7 +3,7 @@
  *
  * The prompt tells the model to add no fact. A prompt is a request, not a
  * guarantee, so every rewrite is read again here and compared with the
- * candidate's own text. Four questions, each answered from the text alone:
+ * candidate's own text. Six questions, each answered from the text alone:
  *
  *   numbers      does the rewrite carry a figure its source does not?
  *   lostNumbers  did it lose a figure the original had? (tailoring that
@@ -14,13 +14,21 @@
  *   credentials  does it name a licence or certification the excerpt does
  *                not (`isCredentialTerm`), or claim one in general words
  *                ("licensed", "certified") the excerpt never uses?
+ *   strongerClaim  does it use a word of charge, result or level its source
+ *                does not ("Responsible for accounts payable" came back as
+ *                "Manage accounts payable" on production, 2026-12-05/06)?
+ *   cosmetic     is it the same sentence with a helping word swapped or a
+ *                word's form changed ("Helped" came back as "Supported", and
+ *                as "Help")? Not a false claim, just not a change; asked
+ *                separately through `isCosmeticRewrite`.
  *
  * All of them err towards dropping. A dropped rewrite costs the user one
  * suggestion; a kept invention goes to an employer under their name.
  *
- * What they cannot see: a new claim made of ordinary words ("led the team",
- * "improved accuracy"), and a brand or tool that is in neither list. Those
- * rest on the prompt and on the user reading each change before accepting it.
+ * What they cannot see: a new claim made of words that are in none of the
+ * lists ("built the process", "trusted by clients"), and a brand or tool
+ * that is in neither product list. Those rest on the prompt and on the user
+ * reading each change before accepting it.
  *
  * Pure and dependency-free.
  */
@@ -142,9 +150,121 @@ export function unbackedCredentials(newText: string, sourceText: string): string
   return [...named, ...claimed];
 }
 
+/* ── Stronger claims ──────────────────────────────────────────────────────── */
+
+/** Where a verb starts a clause: "Lead a team", "…, and run the close", "who own". */
+const CLAUSE_START = String.raw`(?:^|[.,;:]\s*|\b(?:and|to|who|also|currently|now)\s+)`;
+const atClauseStart = (forms: string) => new RegExp(`${CLAUSE_START}(?:${forms})\\b`, "i");
+
+/**
+ * Words that say more than "did the work": being in charge of it, getting a
+ * result from it, or being at a level. Each is one family; a rewrite may use
+ * a family only when its source already does. The forms are the verb's, not
+ * its nouns ("manager", "management", "sales leads", "payroll run" are not
+ * claims), and the ambiguous ones count only where a verb would stand.
+ */
+const STRONGER_CLAIMS: { label: string; res: RegExp[] }[] = [
+  // In charge.
+  { label: "manage", res: [/\bmanag(?:e|es|ed|ing)\b/i] },
+  { label: "lead", res: [/\bled\b/i, atClauseStart("lead|leads|leading")] },
+  { label: "head", res: [/\bheaded\b/i, /\bhead(?:s|ing)? up\b/i] },
+  { label: "oversee", res: [/\bovers(?:ee|ees|aw|een|eeing)\b/i, /\boversight\b/i] },
+  { label: "supervise", res: [/\bsupervis(?:e|es|ed|ing|ion)\b/i] },
+  { label: "direct", res: [/\bdirect(?:s|ed|ing)\b/i] },
+  { label: "own", res: [/\b(?:owns|owned|owning|ownership)\b/i, atClauseStart("own")] },
+  { label: "run", res: [/\b(?:ran|running)\b/i, atClauseStart("run|runs")] },
+  { label: "drive", res: [/\bdrove\b/i, atClauseStart("drive|drives|driving")] },
+  { label: "in charge", res: [/\bin charge of\b/i] },
+  { label: "spearhead", res: [/\bspearhead/i] },
+  { label: "champion", res: [/\bchampion(?:s|ed|ing)\b/i] },
+  { label: "orchestrate", res: [/\borchestrat/i] },
+  { label: "pioneer", res: [/\bpioneer/i] },
+  // A result.
+  { label: "improve", res: [/\bimprov(?:e|es|ed|ing|ement|ements)\b/i] },
+  { label: "increase", res: [/\bincreas(?:e|es|ed|ing)\b/i] },
+  { label: "reduce", res: [/\breduc(?:e|es|ed|ing|tion|tions)\b/i] },
+  { label: "grow", res: [/\b(?:grew|grown|growing|growth)\b/i, atClauseStart("grow|grows")] },
+  { label: "boost", res: [/\bboost(?:s|ed|ing)?\b/i] },
+  { label: "optimise", res: [/\boptimi[sz]/i] },
+  { label: "streamline", res: [/\bstreamlin/i] },
+  { label: "maximise", res: [/\bmaximi[sz]/i] },
+  { label: "minimise", res: [/\bminimi[sz]/i] },
+  { label: "accelerate", res: [/\baccelerat/i] },
+  { label: "transform", res: [/\btransform/i] },
+  { label: "exceed", res: [/\bexceed(?:s|ed|ing)?\b/i, /\boutperform/i, /\bsurpass/i] },
+  { label: "achieve", res: [/\bachiev(?:e|es|ed|ing|ement|ements)\b/i] },
+  { label: "win", res: [/\bwon\b/i, /\bsecured\b/i] },
+  { label: "save", res: [/\b(?:saved|saving|savings)\b/i] },
+  { label: "successful", res: [/\bsuccess(?:ful|fully)?\b/i] },
+  // A level.
+  { label: "senior", res: [/\bsenior\b/i, /\bseasoned\b/i] },
+  { label: "expert", res: [/\bexpert(?:s|ise)?\b/i] },
+  { label: "specialist", res: [/\bspeciali[sz]/i] },
+  { label: "advanced", res: [/\badvanced\b/i] },
+  { label: "extensive", res: [/\bextensive\b/i, /\bin-depth\b/i] },
+  { label: "proven", res: [/\bproven\b/i] },
+  { label: "strong", res: [/\bstrong(?:ly)?\b/i, /\bhighly\b/i] },
+];
+
+/**
+ * The claim families `newText` uses that `sourceText` does not. For a bullet
+ * the source is the bullet itself: "Lead the month-end close" is not backed
+ * by a different bullet that says "Led a team". For the summary it is the
+ * whole excerpt.
+ */
+export function strongerClaims(newText: string, sourceText: string): string[] {
+  const uses = (text: string, res: RegExp[]) => res.some((re) => re.test(text));
+  return STRONGER_CLAIMS.filter(({ res }) => uses(newText, res) && !uses(sourceText, res)).map(
+    ({ label }) => label,
+  );
+}
+
+/* ── Cosmetic rewrites ────────────────────────────────────────────────────── */
+
+/** One word for "was not the one in charge": swapping these changes nothing. */
+const HELPING_WORDS = new Set([
+  "help", "helps", "helped", "helping",
+  "assist", "assists", "assisted", "assisting",
+  "support", "supports", "supported", "supporting",
+  "aid", "aids", "aided", "aiding",
+]);
+const ARTICLES = new Set(["a", "an", "the"]);
+
+/** A word without its ending, crudely: "prepared", "prepares", "preparing" and "prepare" are one. */
+function wordRoot(word: string): string {
+  if (HELPING_WORDS.has(word)) return "help";
+  if (word.length <= 3) return word;
+  // "companies" and "company", "applied" and "apply".
+  const y = word.replace(/ie[sd]$/, "y");
+  const cut = y.replace(/(?:ing|ed|es|s)$/, "").replace(/e$/, "");
+  // "running" and "run", "planned" and "plan".
+  return cut.replace(/([b-df-hj-np-tv-z])\1$/, "$1");
+}
+
+function sentenceRoots(text: string): string[] {
+  return text
+    .toLowerCase()
+    .replace(/&/g, " and ")
+    .split(/[^a-z0-9{}%]+/)
+    .filter((w) => w && !ARTICLES.has(w))
+    .map(wordRoot);
+}
+
+/**
+ * True when `newText` is `original` with nothing changed but a word's form
+ * (tense, plural), an article, the punctuation, or one helping word for
+ * another. A different word order is a real change (the prompt asks for the
+ * part the advert cares about first), so the order has to match.
+ */
+export function isCosmeticRewrite(original: string, newText: string): boolean {
+  const a = sentenceRoots(original);
+  const b = sentenceRoots(newText);
+  return a.length === b.length && a.every((root, i) => root === b[i]);
+}
+
 /* ── One answer for one piece of text ─────────────────────────────────────── */
 
-export type TailorGuard = "numbers" | "lostNumbers" | "products" | "credentials";
+export type TailorGuard = "numbers" | "lostNumbers" | "products" | "credentials" | "strongerClaim";
 
 export type GuardFinding = {
   /** Figures the source does not have. */
@@ -155,25 +275,31 @@ export type GuardFinding = {
   products: boolean;
   /** Credential names or claim words the excerpt does not have. */
   credentials: string[];
+  /** Words of charge, result or level the rewrite's own source does not use. */
+  strongerClaims: string[];
 };
 
 /**
  * Check one rewrite of `original`. `numbersSource` is where its figures may
  * come from (the role's own bullets for a bullet, the whole excerpt for the
  * summary); `excerpt` is everything the candidate sent, for products and
- * credentials.
+ * credentials. `claimsSource` is what backs a word of charge, result or
+ * level: the original itself unless the caller says otherwise (the summary
+ * passes the whole excerpt).
  */
 export function checkRewrite(
   newText: string,
   original: string,
   numbersSource: string,
   excerpt: string,
+  claimsSource: string = original,
 ): GuardFinding {
   return {
     numbers: inventedNumbers(newText, numbersSource),
     lostNumbers: lostNumbers(original, newText),
     products: namesUnmentionedProduct(newText, excerpt),
     credentials: unbackedCredentials(newText, excerpt),
+    strongerClaims: strongerClaims(newText, claimsSource),
   };
 }
 
@@ -183,5 +309,6 @@ export function guardsFailed(finding: GuardFinding): TailorGuard[] {
   if (finding.lostNumbers.length > 0) failed.push("lostNumbers");
   if (finding.products) failed.push("products");
   if (finding.credentials.length > 0) failed.push("credentials");
+  if (finding.strongerClaims.length > 0) failed.push("strongerClaim");
   return failed;
 }
