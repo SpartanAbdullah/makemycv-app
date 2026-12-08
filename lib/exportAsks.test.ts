@@ -11,10 +11,10 @@ import {
   type AnswerableAsk,
 } from "./exportAsks";
 
-test("the first export points to the next step, then email, stars, follow", () => {
+test("the first export points to the next step, then the rating, email, follow", () => {
   assert.deepEqual(
     [1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => askForExport(n)),
-    ["next", "email", "stars", "follow", "next", "email", "stars", "follow", "next"],
+    ["next", "stars", "email", "follow", "next", "stars", "email", "follow", "next"],
   );
 });
 
@@ -28,27 +28,34 @@ test("with everything askable, the shown row is the scheduled one", () => {
   const all = () => true;
   assert.deepEqual(
     [1, 2, 3, 4, 5].map((n) => resolveExportAsk(n, all)),
-    ["next", "email", "stars", "follow", "next"],
+    ["next", "stars", "email", "follow", "next"],
   );
 });
 
 test("a row with nothing to ask gives way to the next one that has", () => {
   const only = (...ok: AnswerableAsk[]) => (ask: AnswerableAsk) => ok.includes(ask);
-  // email already given (or switched off): its turn goes to stars
+  // email already given (or switched off): its turn goes to follow
   assert.deepEqual(
     [1, 2, 3, 4].map((n) => resolveExportAsk(n, only("stars"))),
-    ["next", "stars", "stars", "follow"],
+    ["next", "stars", "follow", "follow"],
   );
-  // stars already given: its turn goes to follow
+  // rating already given (or switched off): its turn goes to email
   assert.deepEqual(
     [1, 2, 3, 4].map((n) => resolveExportAsk(n, only("email"))),
-    ["next", "email", "follow", "follow"],
+    ["next", "email", "email", "follow"],
   );
   // both off (local builds, or both answered): never an empty row
   assert.deepEqual(
     [1, 2, 3, 4, 5].map((n) => resolveExportAsk(n, only())),
     ["next", "follow", "follow", "follow", "next"],
   );
+});
+
+// Owner's yes, 2026-12-08: the rating is the first thing we ask for, on the
+// second download, pack on or off.
+test("the rating is the ask on the second export", () => {
+  assert.equal(askForExport(2), "stars");
+  assert.equal(askForExport(2, true), "stars");
 });
 
 test("the first export is never an ask, whatever is switched on", () => {
@@ -63,7 +70,7 @@ test("the first export is never an ask, whatever is switched on", () => {
 test("pack on: the next step comes round on every odd export, the asks keep their order", () => {
   assert.deepEqual(
     [1, 2, 3, 4, 5, 6, 7, 8].map((n) => askForExport(n, true)),
-    ["next", "email", "next", "stars", "next", "follow", "next", "email"],
+    ["next", "stars", "next", "email", "next", "follow", "next", "stars"],
   );
   assert.equal(askForExport(0, true), "next");
 });
@@ -72,12 +79,17 @@ test("pack on: an ask with nothing to show gives way to the next ask, never to t
   const only = (...ok: AnswerableAsk[]) => (ask: AnswerableAsk) => ok.includes(ask);
   assert.deepEqual(
     [1, 2, 3, 4, 5, 6].map((n) => resolveExportAsk(n, () => true, true)),
-    ["next", "email", "next", "stars", "next", "follow"],
+    ["next", "stars", "next", "email", "next", "follow"],
   );
-  // email answered: its turn goes to stars
+  // rating answered: its turn goes to email
+  assert.deepEqual(
+    [1, 2, 3, 4, 5, 6].map((n) => resolveExportAsk(n, only("email"), true)),
+    ["next", "email", "next", "email", "next", "follow"],
+  );
+  // email answered: its turn goes to follow, the rating keeps the second export
   assert.deepEqual(
     [1, 2, 3, 4, 5, 6].map((n) => resolveExportAsk(n, only("stars"), true)),
-    ["next", "stars", "next", "stars", "next", "follow"],
+    ["next", "stars", "next", "follow", "next", "follow"],
   );
   // both answered or off: follow, and the pack row still only on odd exports
   assert.deepEqual(

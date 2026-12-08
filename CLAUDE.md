@@ -162,10 +162,16 @@ implementation detail.
   through `logAccountError` (table and status only), never `logRouteError`.
 - **Feedback data (2026-10) is stored about people too**, and it
   lives in Supabase (EU region) behind the service-role key in
-  `lib/server/supabase.ts` — RLS on, no policies, server routes only. A star
-  is anonymous; a quote carries a name only if the user typed one and ticked
-  consent, and is shown on www only after `approved_at` is set BY HAND in the
-  dashboard. Email sign-ups are double opt-in (`/api/subscribe` → Resend →
+  `lib/server/supabase.ts` — RLS on, no policies, server routes only. A
+  rating is anonymous, and so are the reasons tapped after it (2026-12-08:
+  "what did you like?" after 4 or 5, "what went wrong?" after 1 to 3; ids in
+  `RATING_TAGS`, `lib/feedback/rating.ts`, stored in `ratings.tags`). The
+  reasons of happy ratings are shown on www as totals only. A typed line
+  carries a name only if the user typed one and ticked consent, and is shown
+  on www only after `approved_at` is set BY HAND in the dashboard; a line
+  typed after a rating below 4 is a note to the team and the route never
+  marks it quotable. The privacy page on www says all of this: a new thing
+  stored with a rating changes that page in the same release. Email sign-ups are double opt-in (`/api/subscribe` → Resend →
   `/confirm`), store the consent text version, and unsubscribe in one click.
   Never log the email or the quote; analytics params stay enums and counts.
 - **Analytics consent is Consent Mode v2** (`lib/consent.ts`,
@@ -379,12 +385,13 @@ new `origin`, never a new function (`applications.test.ts` counts the
 `downloadCV(` and `exportToDocx(` calls in the panel).
 
 The post-download card shows one row per export, in this order (owner
-decision 2026-11-21): the next step (JD Match, cover letter), then email,
-then stars, then follow. A row with nothing to ask gives way to the next one
-(`resolveExportAsk`). With the application pack on (2026-12-07, owner's
+decision 2026-11-21, and his yes on 2026-12-08 to put the rating ahead of
+email): the next step (JD Match, cover letter), then the rating, then email,
+then follow. The first export is never an ask. A row with nothing to ask
+gives way to the next one (`resolveExportAsk`). With the application pack on (2026-12-07, owner's
 request to make the pack link more visible) the next step is the pack, drawn
 as a button (`featured` in `lib/exportNextSteps.ts`), and it takes every odd
-export: next, email, next, stars, next, follow. No price, "free" or "Pro" on
+export: next, rating, next, email, next, follow. No price, "free" or "Pro" on
 it. The sentence above the row (karak / paid review) is a separate
 alternation — the exposure test depends on it; leave it alone.
 
@@ -498,6 +505,24 @@ npm run build
   `RESEND_API_KEY` for email). Locally they stay off; the end-to-end check
   uses a mock PostgREST/Resend (`_cowork/audit-2026-10/scripts/mock-backend.mjs`).
   Every analytics event name also needs a trigger + tag published in GTM.
+- **The rating ask (2026-12-08)** is faces, then chips, then an optional
+  line (`components/feedback/RatingStrip.tsx`, `RatingFace.tsx`). The face is
+  the rating and is saved by the tap (`POST /api/rating`, 1 to 5 as before, so
+  the average on www carries on). Reasons are saved by `PATCH` a moment after
+  the last tap and when the card closes or the tab is hidden; they do not
+  spend the one-time token, the typed line does. `ratings.tags` comes from
+  `supabase/migrations/20261208_rating_tags.sql`: **a new environment needs
+  it before this code**, though `/api/ratings/summary` reads the scores again
+  without the column rather than lose the home page's count. Chips differ by
+  screen (`chipsFor`); adding one is a new id in `RATING_TAGS` (never reuse an
+  id for another meaning: the stored ids are the history). Events:
+  `rating_view { surface }` (the question came into view, once per tab and
+  screen), `rating_submit { stars, surface }`, `rating_reasons { surface,
+  stars, changes }` (on Done; `changes` is how many reasons), `rating_quote
+  { surface, consent }`. To check it in a browser: `mock-feedback-backend`
+  and `app-wt-reviews` in the parent folder's `.claude/launch.json`, built
+  with `NEXT_PUBLIC_FEEDBACK=1`; without KV the limiter allows 3 requests an
+  hour per caller, so restart the app between ratings.
 - **Job Hunt Pass interest question (2026-12-05)**: `NEXT_PUBLIC_PASS_INTEREST=1` shows
   two questions under the JD Match results (`components/jdmatch/PassInterestPrompt.tsx`,
   `lib/passInterest.ts`). It measures interest in an idea that is not built: it must keep

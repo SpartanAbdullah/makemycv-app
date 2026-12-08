@@ -4,13 +4,20 @@ import { checkRateLimit, getClientIp, makeLimiter } from "@/lib/server/rateLimit
 import { sbInsert, sbPatch, sbSelect, supabaseConfigured } from "@/lib/server/supabase";
 import { hashToken, newToken, tokenMatches } from "@/lib/server/tokens";
 import { preflight, withCors } from "@/lib/server/cors";
-import { RATING_LIMITS, parseRatingQuote, parseRatingSubmit } from "@/lib/feedback/rating";
+import { RATING_LIMITS, parseRatingFollowUp, parseRatingSubmit, tagsForStars } from "@/lib/feedback/rating";
 import { logRouteError } from "@/lib/server/logRouteError";
 
 /**
  * Ratings (2026-10-24).
- *   POST  { stars, surface }                      → { id, token }   one-tap star
- *   PATCH { id, token, quote, quoteConsent, … }   → { ok }          optional follow-up line, within 24h
+ *   POST  { stars, surface }                      → { id, token }   one-tap score
+ *   PATCH { id, token, tags }                     → { ok }          tapped reasons, as often as they change
+ *   PATCH { id, token, quote, quoteConsent, … }   → { ok }          optional typed line, once
+ *
+ * Both follow-ups need the token the POST returned and stop working 24 hours
+ * after the score. Reasons (2026-12-08) can be sent again while the person is
+ * still tapping; the typed line spends the token, so it is one edit only.
+ * Reasons that do not fit the score (a "liked" on a 2) are dropped here, and
+ * a line after a score below 4 is never marked as quotable.
  *
  * No IP is stored. The per-IP limiter runs in KV with its own prefix and the
  * IP never reaches the database. Country comes from Vercel's edge header
@@ -22,6 +29,12 @@ export const runtime = "nodejs";
 const limits = {
   daily: makeLimiter({ limiter: Ratelimit.slidingWindow(6, "24 h"), prefix: "mmcv_rate_daily" }),
   burst: makeLimiter({ limiter: Ratelimit.slidingWindow(3, "60 s"), prefix: "mmcv_rate_burst" }),
+};
+// The follow-up is already tied to one rating by its token; this only stops
+// one caller from hammering the database with it.
+const followUpLimits = {
+  daily: makeLimiter({ limiter: Ratelimit.slidingWindow(40, "24 h"), prefix: "mmcv_rate_more_daily" }),
+  burst: makeLimiter({ limiter: Ratelimit.slidingWindow(10, "60 s"), prefix: "mmcv_rate_more_burst" }),
 };
 
 const json = (request: Request, body: unknown, status = 200) =>
@@ -63,31 +76,46 @@ export async function POST(request: Request) {
 export async function PATCH(request: Request) {
   try {
     if (!supabaseConfigured()) return json(request, { error: "unavailable" }, 503);
+    const throttle = await checkRateLimit(getClientIp(request), followUpLimits);
+    if (!throttle.allowed) return json(request, { error: "rate_limited" }, 429);
+
     const body = await request.json().catch(() => null);
-    const req = parseRatingQuote(body);
+    const req = parseRatingFollowUp(body);
     if (!req) return json(request, { error: "bad_request" }, 400);
 
-    const rows = await sbSelect<{ id: string; created_at: string; edit_token_hash: string | null; quote: string | null }>(
+    const rows = await sbSelect<{ id: string; created_at: string; stars: number; edit_token_hash: string | null }>(
       "ratings",
-      `id=eq.${req.id}&select=id,created_at,edit_token_hash,quote`,
+      `id=eq.${req.id}&select=id,created_at,stars,edit_token_hash`,
     );
     const row = rows[0];
     if (!row || !tokenMatches(req.token, row.edit_token_hash)) return json(request, { error: "forbidden" }, 403);
     if (Date.now() - Date.parse(row.created_at) > RATING_LIMITS.quoteWindowMs) return json(request, { error: "expired" }, 410);
 
-    await sbPatch(
-      "ratings",
-      `id=eq.${req.id}`,
-      {
-        quote: req.quote,
-        quote_consent: req.quoteConsent,
-        display_name: req.quoteConsent && req.displayName ? req.displayName : null,
-        display_role: req.quoteConsent && req.displayRole ? req.displayRole : null,
-        // One edit only: the token is spent.
-        edit_token_hash: null,
-      },
-      "id",
-    );
+    const patch: Record<string, unknown> = {};
+    if (req.tags) patch.tags = tagsForStars(req.tags, row.stars);
+    if (req.quote) {
+      // Only a happy rating can be offered for quoting; a line after a low
+      // score is a note to the team, whatever the request says.
+      const quotable = req.quoteConsent && row.stars >= 4;
+      patch.quote = req.quote;
+      patch.quote_consent = quotable;
+      patch.display_name = quotable && req.displayName ? req.displayName : null;
+      patch.display_role = quotable && req.displayRole ? req.displayRole : null;
+      // One typed line only: the token is spent.
+      patch.edit_token_hash = null;
+    }
+    try {
+      await sbPatch("ratings", `id=eq.${req.id}`, patch, "id");
+    } catch (err) {
+      // A database that has not had 20261208_rating_tags.sql applied refuses
+      // the unknown column. The typed line must not be lost with it: save
+      // the rest. Reasons on their own have nothing else to save.
+      const rest = { ...patch };
+      delete rest.tags;
+      if (!("tags" in patch) || Object.keys(rest).length === 0) throw err;
+      logRouteError("api/rating PATCH tags", err);
+      await sbPatch("ratings", `id=eq.${req.id}`, rest, "id");
+    }
     return json(request, { ok: true });
   } catch (err) {
     logRouteError("api/rating PATCH", err);
