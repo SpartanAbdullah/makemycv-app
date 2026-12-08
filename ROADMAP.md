@@ -78,7 +78,7 @@ paid-test checkpoint — and ask the owner first.
 
 ## ✅ Shipped
 
-### 2026-12 — Highlights and bold labels (user feedback of 8 Dec 2026; on `stagingmmc`, not yet on `main`)
+### 2026-12 — Highlights and bold labels (user feedback of 8 Dec 2026; PR #67, released 8 Dec 2026)
 - [x] 2026-12-08 — The personal-details labels (Visa, Available, Driving licence, Nationality) print in bold on ATS Clean, preview and PDF, and in the Word export.
 - [x] 2026-12-08 — A "Highlights" switch in the Design panel for ATS Clean and Classic: skills in boxes, labels and section headings in a colour the user picks. Off by default; the layout and the text do not change.
 - [x] 2026-12-08 — The same direction across the other templates: bold personal-details labels on Harvard, Professional and Professional Photo; the Highlights switch on Banner, Chronicle, Gulf Standard, Professional and Professional Photo (skills in boxes) and on Modern (a colour the user picks, in place of its fixed emerald). Eight of 14 templates have the switch; five already had boxes and colour by design; Harvard stays plain.

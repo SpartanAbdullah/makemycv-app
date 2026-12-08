@@ -515,7 +515,10 @@ These are product invariants, repeatedly re-derived; do not relax them casually.
   only when the person says it about themselves, with the cue beside it
   ("12th pass from India" is not one, nor is "Indian National Bank"). A
   missed "current" or nationality is the cheap error: the person ticks a
-  box. What a full list cuts off (more jobs, bullets or skills than a draft
+  box. A course the person says they did not finish (`unfinishedStudies()`)
+  is left out unless its own name says so in their words ("12th fail"): the
+  CV has no "not completed" field and a degree in the list reads as held.
+  What a full list cuts off (more jobs, bullets or skills than a draft
   holds) is counted apart, as `cut`, and the review says so in its own
   sentence: nothing was wrong with those. What fails is dropped,
   never repaired, and the review screen says how many items were left out.

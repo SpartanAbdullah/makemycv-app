@@ -47,6 +47,7 @@ import {
   readSource,
   statesLevel,
   statesNationality,
+  unfinishedStudies,
   type ProseProblem,
 } from "./guards";
 import { DRAFT_LIMITS } from "./prompt";
@@ -200,7 +201,7 @@ export function readDescribeReply(data: unknown, sourceText: string): DescribeRe
   });
 
   // ── Education ──────────────────────────────────────────────────────────
-  const education: ParsedEducation[] = [];
+  const studies: ParsedEducation[] = [];
   for (const item of capped(reply.education, DRAFT_LIMITS.education)) {
     const e = record(item);
     if (!e) continue;
@@ -210,7 +211,7 @@ export function readDescribeReply(data: unknown, sourceText: string): DescribeRe
       dropEntry();
       continue;
     }
-    education.push({
+    studies.push({
       degree,
       school,
       field: name(e.field),
@@ -218,6 +219,16 @@ export function readDescribeReply(data: unknown, sourceText: string): DescribeRe
       endDate: date(e.endDate),
     });
   }
+  // A course the person says they did not finish would print as a degree:
+  // the CV has no field that says otherwise. Dropped, and counted.
+  const notFinished = unfinishedStudies(
+    studies.map((s) => ({ degree: s.degree ?? "", field: s.field ?? "", school: s.school ?? "" })),
+    source,
+  );
+  const education = studies.filter((_, i) => {
+    if (notFinished[i]) dropEntry();
+    return !notFinished[i];
+  });
 
   // ── Skills ─────────────────────────────────────────────────────────────
   const skills: string[] = [];

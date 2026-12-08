@@ -335,6 +335,29 @@ describe("what the model adds is dropped, never repaired", () => {
     assert.deepEqual(read({}).parsed.viaDescription, { dropped: 0 });
   });
 
+  test("a course the person did not finish is left out and counted, not printed as a degree", () => {
+    const typed =
+      "I work as a waiter at Blue Lane Cafe in Ajman. I finished high school in 2014. " +
+      "After that I joined diploma in hotel management but did not complete it.";
+    const body = {
+      experience: [{ role: "Waiter", company: "Blue Lane Cafe", location: "Ajman", isCurrent: false, bullets: [] }],
+      education: [
+        { degree: "Diploma in hotel management", field: "", school: "", startDate: "", endDate: "" },
+        { degree: "High school", field: "", school: "", startDate: "", endDate: "2014" },
+      ],
+    };
+    const reply = draft(readDescribeReply(message(body), typed));
+    assert.deepEqual(reply.parsed.education?.map((e) => e.degree), ["High school"]);
+    assert.equal(reply.dropped.entries, 1);
+    assert.equal(reply.dropped.total, 1);
+    // Said in the person's own words, it stays.
+    const said = { ...body, education: [{ ...body.education[0], degree: "Diploma in hotel management not complete" }] };
+    assert.deepEqual(
+      draft(readDescribeReply(message(said), typed)).parsed.education?.map((e) => e.degree),
+      ["Diploma in hotel management not complete"],
+    );
+  });
+
   test("values of the wrong type are ignored, not thrown on", () => {
     const { parsed } = read({
       name: 7, summary: ["x"], skills: "Tally", languages: ["Hindi", 4, null],
