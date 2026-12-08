@@ -6,6 +6,14 @@ considered done. This is the shared handoff record between Cowork, Claude Code a
 Format:
 
 ```
+## [2026-12-08 06:40] The rating ask is released: column added, app and site live, events in Tag Manager
+
+**Goal:** finish the release of the tap rating (entry of 05:44 below) after the owner signed in to Supabase.
+**Files:**
+- edited: `CLAUDE.md` - where the four rating events are in Tag Manager, and that this is released.
+**Notes / risks / follow-up:** done outside the repo, in this order: (1) `supabase/migrations/20261208_rating_tags.sql` run in the SQL editor of the production project (`makemycv`, eu-west-1); checked after: column and `ratings_tags_max` present, RLS on, no policies, 30 ratings, all with no reasons yet. (2) Site PR #56 (`staging` to `main`, 4cb40f7) merged first so the privacy page was live before reasons were stored, then app PR #65 (eb0e337). **PR #65 came from a branch `release-reviews-tap` at 848713e, not from `stagingmmc`**, so the plain-words intake (8b8266a, switched off, waiting for the owner's yes) stayed out of `main`; `main` is merged back into `stagingmmc` here. (3) Checked on production: the privacy page says 8 December 2026 and describes the reasons; `/api/ratings/summary` returns `liked` and `likedFrom` (both empty until people tap); the builder's bundle has the new question; `PATCH /api/rating` answers. **Not done on production: tapping a face**, because that would put a rating of ours into the real average. (4) GTM version 13: `rating_view` and `rating_reasons` added to the `CE - feedback & engagement events` trigger, new variable `DLV - changes`, and the GA4 feedback tag sends `changes`. Found on the way: no tag sent `changes` before, so `pack_plan_shown` and `pack_accepted` reach GA4 without their counts; adding `changes` to the builder funnel tag would fix that. `changes` is not registered as a custom dimension in GA4 yet. One typed line is waiting for the owner's approval in `ratings` (5 stars, consent ticked, 4 Dec); `approved_at` is his to set.
+**Suggested commit:** docs: the rating ask is released
+
 ## [2026-12-08 06:00] Describe yourself in your own words: a draft CV from plain text (built, switched off)
 
 **Goal:** owner's request, "continue, build the plain-words intake" (phase 4 of the Pro plan: free text in, base CV out, through the existing review screen). A person with no CV types a few sentences about their work, in simple English, and gets a draft to check. Free, no sign-in. Everything is behind a new switch, `NEXT_PUBLIC_DESCRIBE_CV`, which is off: with it off the page draws nothing new and the new route answers 404.

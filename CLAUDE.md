@@ -548,7 +548,11 @@ npm run build
   `rating_view { surface }` (the question came into view, once per tab and
   screen), `rating_submit { stars, surface }`, `rating_reasons { surface,
   stars, changes }` (on Done; `changes` is how many reasons), `rating_quote
-  { surface, consent }`. To check it in a browser: `mock-feedback-backend`
+  { surface, consent }`. All four are on the `CE - feedback & engagement
+  events` trigger since GTM version 13 (2026-12-08), which also added
+  `DLV - changes` to that tag: no tag sent `changes` before, so the pack's
+  `changes` counts still do not reach GA4. Released to production the same
+  day (PR #65, with site PR #56). To check it in a browser: `mock-feedback-backend`
   and `app-wt-reviews` in the parent folder's `.claude/launch.json`, built
   with `NEXT_PUBLIC_FEEDBACK=1`; without KV the limiter allows 3 requests an
   hour per caller, so restart the app between ratings.
