@@ -63,6 +63,8 @@ export const IMPORT_FILE_TYPES = [
   "other",
   "none",
   "ats_report",
+  /** Not a file: a draft made from typed text (lib/describe). */
+  "description",
 ] as const;
 export type ImportFileType = (typeof IMPORT_FILE_TYPES)[number];
 

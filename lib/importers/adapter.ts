@@ -109,6 +109,12 @@ export type ParsedDocument = {
    *  read from the page images by OCR (lib/importers/ocr.ts). MappingReview
    *  asks the person to check the result; analytics get `import_path: "ocr"`. */
   viaOcr?: boolean;
+  /** Set when the document was drafted from a description the person typed
+   *  (lib/describe, behind NEXT_PUBLIC_DESCRIBE_CV) instead of read from a
+   *  file. MappingReview asks them to check every line, and says how many
+   *  pieces were left out because they could not be matched to their own
+   *  words. A count only, never content. */
+  viaDescription?: { dropped: number };
 };
 
 /** Why a parse failed. Since 2026-10-31 the kinds are the closed taxonomy in

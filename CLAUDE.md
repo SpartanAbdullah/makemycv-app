@@ -72,7 +72,8 @@ This app (app.makemycv.ae): `/builder` (the CV builder, entry
 `app/api/` (`ai-improve`, `jd-match`, `cover-letter`, `linkedin-message`,
 `resume-checker`, `coupons`, `health`, the feedback trio `rating`,
 `ratings/summary`, `subscribe`, and `account/*` for Pro accounts, which
-answer 404 unless `NEXT_PUBLIC_PRO_ACCOUNTS=1`), rate-limited and
+answer 404 unless `NEXT_PUBLIC_PRO_ACCOUNTS=1`, and `describe`, which
+answers 404 unless `NEXT_PUBLIC_DESCRIBE_CV=1`), rate-limited and
 spend-capped through `lib/server/`. Everything CV-shaped stays client-side (see privacy below) —
 the cover letter and the LinkedIn message are the two disclosed exceptions,
 and each sends an excerpt, not the CV.
@@ -138,6 +139,18 @@ implementation detail.
   "AI features" paragraph of the privacy policy on www, and (since
   2026-12-07) the last line of the home page's pack card on www
   (`components/home/ApplyToJob.tsx`), which repeats the sentence.
+  "Describe yourself in your own words" (2026-12-08, behind
+  `NEXT_PUBLIC_DESCRIBE_CV`, **built and OFF**) is the fourth, and the first
+  that sends text the person typed rather than an excerpt of the CV: a
+  description of up to 4,000 characters goes to `/api/describe` to be sorted
+  into a draft CV. `stripContact()` in `lib/describe/shared.ts` removes email
+  addresses, phone numbers and links in the browser and again on the server,
+  so the model never sees them; nothing is stored or logged, and the typed
+  text is held in component state only. `DESCRIBE_DISCLOSURE` in that file is
+  the sentence above the button. **Do not switch it on before the privacy
+  policy on www names it and the owner has said yes.** Places that change
+  together: `stripContact()`, `DESCRIBE_DISCLOSURE`, the "AI features"
+  paragraph of the policy on www, and this note.
 
 - **Pro accounts (2026-12-07, behind `NEXT_PUBLIC_PRO_ACCOUNTS`, ON in
   production) are the first feature that STORES CV content on our server**, not just sends it.
@@ -440,6 +453,22 @@ These are product invariants, repeatedly re-derived; do not relax them casually.
   `lib/tailor/prompt.ts` says the same thing so the model does not spend its
   changes on rewrites that will be thrown away. What the checks cannot see is
   a change of meaning that uses none of those words.
+- **A draft made from a description holds only what the person typed**
+  (`lib/describe/reply.ts`, `lib/describe/guards.ts`, 2026-12-08). The model
+  sorts; the code decides what is kept. Every name (employer, job title,
+  school, degree, skill, language, place, visa status, date) must be made of
+  the person's own words, spelling and capitals aside. Every bullet and the
+  summary pass the tailoring checks (no new figure, tool, licence or stronger
+  claim), carry no capitalised name the person did not type and are mostly
+  their own words. A language level is kept only when stated beside that
+  language, "current job" only when the text says so, a driving licence only
+  when one is mentioned, a nationality only when the person says it about
+  themselves ("12th pass from India" is not one). What fails is dropped,
+  never repaired, and the review screen says how many items were left out.
+  What the checks cannot see: a fact moved from one job to another, and a
+  change of meaning made of the person's own words. That is why the draft
+  goes through the import review screen and is never written to the CV
+  directly.
 - The AI rewrite endpoint is **refuse-capable** — an empty result is an honest
   decline and must surface as one, not as an error or a silent no-op.
   `/api/ai-improve` reads each reply with `readImproveReply()`
@@ -585,6 +614,29 @@ npm run build
   the accounts flag and `SMOKE_ACCOUNTS=off npm run smoke:account`. The server must be fresh
   for each run: without KV the limiter allows 3 requests an hour per caller, so the check
   gives each browser its own `x-forwarded-for`. `SMOKE_SHOTS=<folder>` keeps pictures.
+- **Describe yourself in your own words (2026-12-08)**: `NEXT_PUBLIC_DESCRIBE_CV=1` (off
+  everywhere; not set in Vercel; `lib/config/describeCv.ts`). On, the Personal step shows
+  "No CV yet? Describe yourself in your own words" under the file import
+  (`components/builder/DescribeDialog.tsx`, `hooks/useDescribeCv.ts`); the text goes to
+  `/api/describe`, and the draft opens on the import review screen (`MappingReview`, with a
+  note that it is a draft and how many items were left out) and reaches the CV only through
+  `handleImportConfirm`. Off, no button is drawn and the route answers 404. It is free and
+  needs no sign-in. The route runs on `CLAUDE_MODEL` at low effort, 2 spend units a call, 5
+  drafts a day and 2 a minute per IP (`mmcv_describe_*`), and **sends a JSON schema
+  (`DESCRIBE_SCHEMA` in `lib/describe/prompt.ts`) as `output_config.format`**: without it 5
+  of 12 real replies were JSON that did not parse. The schema has plain string fields only
+  ("" means not stated): the API takes no lengths and limits "string or null" fields.
+  English only in v1 (`isMostlyLatin`); other scripts are turned away with a sentence. No new
+  event names: `cta_click` (`cta_id=describe_open`), and `cv_import` / `cv_import_failed`
+  with `file_type=description`. **Do not switch it on before the privacy policy on www names
+  it and the owner has said yes.** To check it in a browser: build with the flag, start
+  `next start -p 3221` with `.env.smoke.local` (the `app-wt-pro-accounts` launch entry),
+  `npm run smoke:describe` (the route is mocked); then a build without the flag and
+  `SMOKE_DESCRIBE=off npm run smoke:describe`. `scripts/describe-eval.mjs` runs seven made-up
+  descriptions against the real model (about 0.0005 USD and 2 to 3 seconds a draft) and shows
+  what the model wrote beside what the checks kept: run it after any change to the prompt or
+  the checks. A mocked route proves the page, not the model: the broken-JSON fault was only
+  found by a real call.
 - **Scanned-PDF import (2026-11-21)**: `NEXT_PUBLIC_OCR_IMPORT=1` makes the
   builder import read a PDF with no text layer by OCR in the browser
   (`lib/importers/ocr.ts`, `ocrBrowser.ts`); off, a scan fails with

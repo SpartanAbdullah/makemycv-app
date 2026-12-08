@@ -23,6 +23,7 @@
     "smoke:import": "node scripts/import-smoke.mjs",
     "smoke:pack": "node scripts/pack-smoke.mjs",
     "smoke:account": "node scripts/account-smoke.mjs",
+    "smoke:describe": "node scripts/describe-smoke.mjs",
     "fixtures:import": "node scripts/make-import-fixtures.mjs"
   },
   "dependencies": {
