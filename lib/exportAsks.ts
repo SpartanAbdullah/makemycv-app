@@ -8,9 +8,14 @@
  * Order (owner decision 2026-11-21, product audit Q12 — it supersedes the
  * 2026-11-07 "follow first"): the moment after a download is when a person
  * most wants the next useful step, so the FIRST export points to it — tailor
- * the CV to a job, write the cover letter. The asks that serve us come after:
- * email, then stars, then a follow. A person who exports once is helped, not
- * asked.
+ * the CV to a job, write the cover letter. The asks that serve us come after.
+ * A person who exports once is helped, not asked.
+ *
+ * Among the asks the rating comes first, then email, then a follow (owner's
+ * yes, 2026-12-08; it was email, stars, follow). The rating is one tap and it
+ * is the proof the home page shows; with the pack on it used to wait for the
+ * fourth download, which most people never make, so about 3 in 100 exporters
+ * were ever asked.
  *
  * With the application pack on the next step is the pack and it takes every
  * other export (owner's request 2026-12-07, "make the pack link after
@@ -28,7 +33,7 @@ export type AnswerableAsk = "email" | "stars";
 
 const KEY = "mmcv_export_asks";
 const VERSION = 1;
-const ORDER: readonly ExportAsk[] = ["next", "email", "stars", "follow"];
+const ORDER: readonly ExportAsk[] = ["next", "stars", "email", "follow"];
 /**
  * With the application pack on (2026-12-07): the next step is the pack, and it
  * comes round on every other export, starting with the first. Once in four
@@ -37,7 +42,7 @@ const ORDER: readonly ExportAsk[] = ["next", "email", "stars", "follow"];
  * see it until their fifth. The three asks keep their order and share the
  * even exports. The first export is still never an ask.
  */
-const ORDER_PACK: readonly ExportAsk[] = ["next", "email", "next", "stars", "next", "follow"];
+const ORDER_PACK: readonly ExportAsk[] = ["next", "stars", "next", "email", "next", "follow"];
 
 const orderFor = (packOn: boolean) => (packOn ? ORDER_PACK : ORDER);
 const indexFor = (n: number, length: number) => (Math.max(1, Math.floor(n)) - 1) % length;

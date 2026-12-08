@@ -6,6 +6,21 @@ considered done. This is the shared handoff record between Cowork, Claude Code a
 Format:
 
 ```
+## [2026-12-08 05:44] The rating ask is tap, tap, done: faces, then what you liked, then an optional line
+
+**Goal:** the owner's request of 8 Dec ("people don't like to type... tap, tap, tap, and done", then "Yes, please build it and make it premium"). The review before it found: ratings were collected (30, average 4.4, shown on www) but the second step was a text box nobody used (no quote on the site), nothing was learned from a low score, and with the pack on the stars waited for the 4th download, so about 3 in 100 exporters were asked.
+**Files:**
+- edited: `lib/feedback/rating.ts` (+ test) - `RATING_TAGS` (the reasons a person can tap, `like_*` after 4 or 5, `fix_*` after 1 to 3), `chipsFor(surface, stars)`, `parseRatingFollowUp` (was `parseRatingQuote`; reasons, a typed line, or both), `tagsForStars`, `countLiked`, and `liked` / `likedFrom` on the public summary.
+- edited: `app/api/rating/route.ts` - `PATCH` saves reasons as often as they change without spending the one-time token, and the typed line once (it spends the token). Reasons from the wrong side of the score are dropped, a line after a score below 4 is never marked quotable, the follow-up has its own rate limit, and a database without the new column still saves the typed line.
+- edited: `app/api/ratings/summary/route.ts` - adds how often each "liked" reason was tapped by people who gave 4 or 5; reads the scores again without the column if the database does not have it, so the home page's count cannot disappear.
+- created: `components/feedback/RatingFace.tsx` - the five faces, drawn as SVG in the product's colours (emoji differ by phone).
+- edited: `components/feedback/RatingStrip.tsx`, `app/globals.css` - faces, then chips, then "Add a few words". The face is the rating and is saved by the tap. Reasons save themselves 2.5 s after the last tap and when the card closes or the tab is hidden. After a happy rating the line can be offered for quoting (tick, first name, role, as before); after an unhappy one it is a note to the team. The email block is unchanged.
+- edited: `lib/exportAsks.ts` (+ test) - the rating is the first ask, on the 2nd download (pack on: next, rating, next, email, next, follow; pack off: next, rating, email, follow). The first download is still never an ask.
+- created: `supabase/migrations/20261208_rating_tags.sql` - `ratings.tags text[] not null default '{}'`, at most 8.
+- edited: `CLAUDE.md`.
+**Notes / risks / follow-up:** **NOT in production and the migration is NOT applied**: the Supabase dashboard asked for a sign-in in both browsers, and that is the owner's. Order for the release: (1) run the migration in the production project, (2) app and site together (the site's privacy page describes the reasons), (3) GTM: add `rating_view` and `rating_reasons` to the events trigger (their parameters `surface`, `stars`, `changes` are existing variables); until then those two reach the data layer and go nowhere. Released before the migration the app would not break (the fallbacks above) but tapped reasons would not be saved. The owner's 21 Nov order put email ahead of the rating; he said yes on 8 Dec to swapping them, which will slow email sign-ups from the post-download card. A mis-tapped face cannot be changed (as before). The cover letter and LinkedIn message pages still do not ask. Checked in a browser against the mock backend on a production build, at 800 px and 375 px: 2nd download shows the faces; 5 then two chips then a line with the tick stored `tags: [like_easy, like_uae]`, the line and `quote_consent: true`; 2 then one chip then a note stored `tags: [fix_download]` and `quote_consent: false`; the four events fired with enums and counts only. tsc clean, lint 11/11, all five suites pass.
+**Suggested commit:** feat(feedback): rate with a face, tap what you liked or what went wrong; rating asked on the 2nd download
+
 ## [2026-12-07 23:20] Pro accounts are switched on
 
 **Goal:** the owner's "Yes, switch it on" (7 Dec), finished. He signed in to the Supabase account that holds MakeMyCV's project so the tables could be made.
