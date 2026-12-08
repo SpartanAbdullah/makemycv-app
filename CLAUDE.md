@@ -552,10 +552,12 @@ npm run build
   events` trigger since GTM version 13 (2026-12-08), which also added
   `DLV - changes` to that tag: no tag sent `changes` before, so the pack's
   `changes` counts still do not reach GA4. Released to production the same
-  day (PR #65, with site PR #56). To check it in a browser: `mock-feedback-backend`
-  and `app-wt-reviews` in the parent folder's `.claude/launch.json`, built
-  with `NEXT_PUBLIC_FEEDBACK=1`; without KV the limiter allows 3 requests an
-  hour per caller, so restart the app between ratings.
+  day (PR #65, with site PR #56). To check it in a browser: start
+  `mock-feedback-backend` (the parent folder's `.claude/launch.json`; a
+  stand-in for PostgREST on :4545), build with `NEXT_PUBLIC_FEEDBACK=1`, and
+  run `next start` with an env file whose `SUPABASE_URL` is the mock (**never**
+  the real `.env.local`); without KV the limiter allows 3 requests an hour
+  per caller, so restart the app between ratings.
 - **Job Hunt Pass interest question (2026-12-05)**: `NEXT_PUBLIC_PASS_INTEREST=1` shows
   two questions under the JD Match results (`components/jdmatch/PassInterestPrompt.tsx`,
   `lib/passInterest.ts`). It measures interest in an idea that is not built: it must keep
