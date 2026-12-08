@@ -6,6 +6,14 @@ considered done. This is the shared handoff record between Cowork, Claude Code a
 Format:
 
 ```
+## [2026-12-08 09:36] Released: bold personal-details labels and the Highlights switch
+
+**Goal:** the owner's "Yes, release it" (8 Dec) to the two entries below.
+**Files:**
+- edited: `ROADMAP.md`, this file. No code.
+**Notes / risks / follow-up:** PR #67 from `stagingmmc` (38a8636), merged as main 35b63ff. The checks on the commit had passed on its push to `stagingmmc`; the PR's own run of the same jobs was still going at the merge (main held nothing staging did not: its one extra commit is the merge of #66). Checked on app.makemycv.ae in a fresh browser after the deploy was ready (nothing downloaded, no rating tapped): the Design panel shows the Highlights switch with its own sentence on Classic, ATS Clean, Modern, Professional and Banner and no switch on Executive and Harvard; switching it on for Classic is saved and brings the colour swatches back; the preview pages print skills in boxes on Classic, ATS Clean, Modern, Banner and Professional with the switch on; the personal-details labels are bold on Harvard and Professional. No environment variable, analytics event or site change goes with it. Still to do, by the owner: send the reply to the user who asked (draft in the parent folder, `_cowork/highlights-2026-12-08/reply-to-subahan.md`). Not done: renamable sections (his "Software" heading), on the on-hold list.
+**Suggested commit:** docs: the Highlights switch and the bold labels are released
+
 ## [2026-12-08 10:40] Highlights and bold labels across the templates, not only the two the user named
 
 **Goal:** the owner's point on the entry below: the user showed a direction, so apply it wherever it fits. All 14 templates were put side by side with the same sample CV and read on the three things he raised: are the personal-details labels emphasised, do skills print as a line or as boxes, can the user choose the colour.
