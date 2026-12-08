@@ -125,6 +125,15 @@ describe("the describe flag", () => {
     assert.match(hook, /\.\.\.stripped\.contact/);
   });
 
+  test("while a draft is being made the dialog cannot be closed, by Escape either", () => {
+    // Closing it would not stop the request: the draft would open the review
+    // screen on someone who had just left.
+    const dialog = strip(read("components", "builder", "DescribeDialog.tsx"));
+    assert.match(dialog, /if \(e\.key === "Escape"\) \{\s*if \(!busyRef\.current\) onCancel\(\);/);
+    assert.match(dialog, /onClick=\{busy \? undefined : onCancel\}/);
+    assert.match(dialog, /onClick=\{onCancel\} disabled=\{busy\}/);
+  });
+
   test("the draft goes through the import review, never straight into the CV, and the text is not kept", () => {
     const shell = strip(read("components", "builder", "BuilderShell.tsx"));
     assert.match(shell, /setImportState\(\{ phase: "review", source: DESCRIBE_SOURCE, parsed \}\)/);

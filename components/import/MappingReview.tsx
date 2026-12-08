@@ -373,6 +373,14 @@ export const MappingReview = ({ source, parsed, onConfirm, onCancel }: Props) =>
                   ` We left out ${parsed.viaDescription.dropped} ${
                     parsed.viaDescription.dropped === 1 ? "item" : "items"
                   } we could not match to your own words. Empty fields are for you to fill in.`}
+                {(parsed.viaDescription.cut ?? 0) > 0 &&
+                  ` A draft holds a limited number of jobs, bullet points and skills: ${
+                    parsed.viaDescription.cut
+                  } more ${
+                    parsed.viaDescription.cut === 1 ? "was" : "were"
+                  } left out for length. Add ${
+                    parsed.viaDescription.cut === 1 ? "it" : "them"
+                  } yourself if you need ${parsed.viaDescription.cut === 1 ? "it" : "them"}.`}
               </p>
             )}
             {/* D7a (session 6): the PDF adapter reads MAX_PDF_PAGES pages; say

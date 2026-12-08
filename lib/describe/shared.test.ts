@@ -38,7 +38,8 @@ describe("stripContact", () => {
   test("an address typed without https or www is a link too", () => {
     for (const link of [
       "sana.com", "sanakhan.dev", "portfolio.sana.io/work", "sana-khan.co.uk", "sana.com.pk", "sana.co.in",
-      "sana.ae", "my-work.online", "SANA.COM",
+      "sana.ae", "my-work.online", "SANA.COM", "Sana.com", "sana.me", "sana.co", "sana.ai", "sana.om", "sana.sa",
+      "sana.ph", "sana.in/work", "about.me/sana", "sanakhan.tech", "sana.design/portfolio", "work.sana.studio",
     ]) {
       const { text, contact, removed } = stripContact(`My work is on ${link} and I worked as a designer.`);
       assert.equal(text, "My work is on and I worked as a designer.", link);
@@ -58,7 +59,13 @@ describe("stripContact", () => {
       "Socket.IO and draw.io", "at Booking.com for 3 years", "at Souq.com as a picker", "on Monday.com every day",
       "3.5 years in sales", "file names like report.pdf", "at ABC Pvt. Ltd. as a clerk", "for A.B. Trading Co. L.L.C",
       // Two sentences with a missing space, not an address.
-      "in sales.Net profit grew", "on the site.Online orders doubled",
+      "in sales.Net profit grew", "on the site.Online orders doubled", "at lulu.in 2019 i moved to dubai",
+      "at carrefour.my duties were cash and customers", "for emaar.site engineer for 3 years",
+      "in lulu.store keeper was my job", "at lulu.im working there now", "in dubai.al futtaim group",
+      "for noon.qa engineer for 2 years", "in lulu.hr department", "under lulu.mr ali was my manager",
+      // A short form with its full stop, a time, a tool.
+      "as Sr.QA engineer", "as sr.qa engineer", "as asst.hr manager", "for ABC Pvt.Ltd.in Dubai",
+      "till 10.pm daily", "with Open.AI tools", "after Dip.Ed from Pune", "at Propertyfinder.ae in sales",
     ]) {
       const { text, removed } = stripContact(`I worked ${kept}.`);
       assert.equal(removed, 0, kept);

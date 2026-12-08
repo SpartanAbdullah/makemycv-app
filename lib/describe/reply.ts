@@ -61,6 +61,12 @@ export type DescribeDropped = {
   prose: Record<ProseProblem | "placeholders", number>;
   /** Jobs and courses left with neither a title nor a place. */
   entries: number;
+  /**
+   * Pieces that passed the checks, or were never read, because a list was
+   * full (more jobs, bullets, skills than a draft holds). Not part of
+   * `total`: nothing was wrong with them, so the review says so separately.
+   */
+  cut: number;
 };
 
 export type DescribeReply =
@@ -102,6 +108,13 @@ export function readDescribeReply(data: unknown, sourceText: string): DescribeRe
       names: 0, ungrounded: 0, placeholders: 0,
     },
     entries: 0,
+    cut: 0,
+  };
+
+  /** At most `max` items of a list; what is past the cap is counted, not lost in silence. */
+  const capped = (v: unknown, max: number): unknown[] => {
+    if (Array.isArray(v) && v.length > max) dropped.cut += v.length - max;
+    return list(v, max);
   };
 
   /** A name or label made of the person's own words, or "". */
@@ -142,7 +155,7 @@ export function readDescribeReply(data: unknown, sourceText: string): DescribeRe
   const experience: ParsedExperience[] = [];
   /** What the model said about each kept job being the current one. */
   const markedCurrent: boolean[] = [];
-  for (const item of list(reply.experience, DRAFT_LIMITS.roles)) {
+  for (const item of capped(reply.experience, DRAFT_LIMITS.roles)) {
     const e = record(item);
     if (!e) continue;
     const role = name(e.role);
@@ -153,9 +166,13 @@ export function readDescribeReply(data: unknown, sourceText: string): DescribeRe
     }
     const seen = new Set<string>();
     const bullets: string[] = [];
-    for (const b of list(e.bullets, DRAFT_LIMITS.bullets * 2)) {
+    for (const b of capped(e.bullets, DRAFT_LIMITS.bullets * 2)) {
       const bullet = prose(b, DRAFT_LIMITS.bulletChars, 1);
-      if (!bullet || seen.has(bullet.toLowerCase()) || bullets.length >= DRAFT_LIMITS.bullets) continue;
+      if (!bullet || seen.has(bullet.toLowerCase())) continue;
+      if (bullets.length >= DRAFT_LIMITS.bullets) {
+        dropped.cut += 1;
+        continue;
+      }
       seen.add(bullet.toLowerCase());
       bullets.push(bullet);
     }
@@ -184,7 +201,7 @@ export function readDescribeReply(data: unknown, sourceText: string): DescribeRe
 
   // ── Education ──────────────────────────────────────────────────────────
   const education: ParsedEducation[] = [];
-  for (const item of list(reply.education, DRAFT_LIMITS.education)) {
+  for (const item of capped(reply.education, DRAFT_LIMITS.education)) {
     const e = record(item);
     if (!e) continue;
     const degree = name(e.degree);
@@ -205,9 +222,13 @@ export function readDescribeReply(data: unknown, sourceText: string): DescribeRe
   // ── Skills ─────────────────────────────────────────────────────────────
   const skills: string[] = [];
   const seenSkills = new Set<string>();
-  for (const item of list(reply.skills, DRAFT_LIMITS.skills * 2)) {
+  for (const item of capped(reply.skills, DRAFT_LIMITS.skills * 2)) {
     const skill = name(item, DRAFT_LIMITS.skillChars);
-    if (!skill || seenSkills.has(skill.toLowerCase()) || skills.length >= DRAFT_LIMITS.skills) continue;
+    if (!skill || seenSkills.has(skill.toLowerCase())) continue;
+    if (skills.length >= DRAFT_LIMITS.skills) {
+      dropped.cut += 1;
+      continue;
+    }
     seenSkills.add(skill.toLowerCase());
     skills.push(skill);
   }
@@ -215,11 +236,14 @@ export function readDescribeReply(data: unknown, sourceText: string): DescribeRe
   // ── Languages ──────────────────────────────────────────────────────────
   const languageDetails: ParsedLanguage[] = [];
   const seenLanguages = new Set<string>();
-  for (const item of list(reply.languages, DRAFT_LIMITS.languages * 2)) {
+  for (const item of capped(reply.languages, DRAFT_LIMITS.languages * 2)) {
     const l = record(item);
     const language = name(l ? l.name : item, DRAFT_LIMITS.skillChars);
     if (!language || seenLanguages.has(language.toLowerCase())) continue;
-    if (languageDetails.length >= DRAFT_LIMITS.languages) break;
+    if (languageDetails.length >= DRAFT_LIMITS.languages) {
+      dropped.cut += 1;
+      continue;
+    }
     seenLanguages.add(language.toLowerCase());
     const asked = l ? text(l.level) : "";
     // The model's word for the level is only a hint that there is one
@@ -244,7 +268,7 @@ export function readDescribeReply(data: unknown, sourceText: string): DescribeRe
 
   // ── Certifications ─────────────────────────────────────────────────────
   const certifications: ParsedCertification[] = [];
-  for (const item of list(reply.certifications, DRAFT_LIMITS.certifications)) {
+  for (const item of capped(reply.certifications, DRAFT_LIMITS.certifications)) {
     const c = record(item);
     if (!c) continue;
     const certificate = name(c.name);
@@ -310,7 +334,7 @@ export function readDescribeReply(data: unknown, sourceText: string): DescribeRe
           },
         }
       : {}),
-    viaDescription: { dropped: dropped.total },
+    viaDescription: { dropped: dropped.total, ...(dropped.cut > 0 ? { cut: dropped.cut } : {}) },
   };
 
   return { kind: "draft", parsed, dropped };

@@ -320,6 +320,21 @@ describe("what the model adds is dropped, never repaired", () => {
     assert.equal(parsed.experience?.[0].bullets?.length, DRAFT_LIMITS.bullets);
   });
 
+  test("what a full list cuts off is counted, apart from what the checks removed", () => {
+    const many = Array.from({ length: DRAFT_LIMITS.roles + 2 }, () => HONEST.experience[1]);
+    const bullets = Array.from(
+      { length: DRAFT_LIMITS.bullets + 3 },
+      (_, i) => `Helped customers and arranged the shelves${".".repeat(i + 1)}`,
+    );
+    const reply = read({ experience: [{ ...HONEST.experience[1], bullets }, ...many] });
+    // Three jobs past the limit (one more than `many` adds) and three bullets.
+    assert.equal(reply.dropped.cut, 3 + 3);
+    assert.equal(reply.dropped.total, 0, "nothing was wrong with them");
+    assert.deepEqual(reply.parsed.viaDescription, { dropped: 0, cut: 6 });
+    // With nothing cut the field is not there at all.
+    assert.deepEqual(read({}).parsed.viaDescription, { dropped: 0 });
+  });
+
   test("values of the wrong type are ignored, not thrown on", () => {
     const { parsed } = read({
       name: 7, summary: ["x"], skills: "Tally", languages: ["Hindi", 4, null],

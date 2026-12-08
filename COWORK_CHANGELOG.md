@@ -6,6 +6,17 @@ considered done. This is the shared handoff record between Cowork, Claude Code a
 Format:
 
 ```
+## [2026-12-08 07:55] Describe yourself: links on every ending, Escape while drafting, and what a full list cuts off
+
+**Goal:** three more findings, from the review of PR #66, fixed before the feature goes live.
+**Files:**
+- edited: `lib/describe/shared.ts` — the bare-address matcher of 07:15 knew a dozen endings, so "sana.me", "sana.co" or "sana.ai" still went to the AI provider. It now knows the common endings and every country's two letters, and `looksLikeAddress()` leaves alone what is written like an address and is not one: a name on `NAMES_LIKE_ADDRESSES` (longer now: Bayut.com, Propertyfinder.ae, Amazon.ae), an ending with a capital in text that is not all capitals ("Sales.Net profit", "Sr.QA", "Open.AI"), a short form before the full stop ("asst.hr", "Pvt.Ltd.in"), a time ("10.pm"), and an ending that is an everyday word (`WORD_ENDINGS`: "lulu.in 2019", "emaar.site engineer", "dubai.al futtaim") unless the address has a path or three parts.
+- edited: `components/builder/DescribeDialog.tsx` — Escape did close the dialog while a draft was being made, though the Cancel button and the backdrop were disabled. The request went on, and its draft then opened the review screen on someone who had just left. Escape is ignored while drafting.
+- edited: `lib/describe/reply.ts`, `lib/importers/adapter.ts`, `components/import/MappingReview.tsx` — a reply with more jobs, bullets, skills, languages, courses or certificates than a draft holds was cut without a word. What is past a limit is now counted (`dropped.cut`, apart from `dropped.total`: nothing was wrong with those), passed to the review as `viaDescription.cut`, and the review note says in its own sentence how many were left out for length.
+- edited: `lib/describe/shared.test.ts`, `reply.test.ts`, `route.test.ts` (84 tests in this folder); `CLAUDE.md`.
+**Notes / risks / follow-up:** the link promise still has one gap, on purpose, and `CLAUDE.md` names it: an address on an ending that is also an everyday word, typed with two parts and no path ("sana.in", "sana.it", "sana.design"), is sent, because the same letters are far more often a sentence end with no space ("lulu.in 2019"). Removing those would take employers out of the drafts of the people this feature is for. A file name with a country ending ("notes.md", "app.py") is removed as a link; nothing is invented, the words are just not sent. tsc clean, lint 11/11, `npm test` passes, `smoke:describe` passes on a production build with the switch on.
+**Suggested commit:** fix(describe): links on every ending; Escape waits for the draft; items cut for length are counted
+
 ## [2026-12-08 07:15] Describe yourself: bare web addresses are removed; "current" and nationality are tied to the person's own words
 
 **Goal:** three findings from the review of PR #64, fixed before the feature goes live. Each one let the draft, or what is sent, say more than the page promises.

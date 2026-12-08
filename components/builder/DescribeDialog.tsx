@@ -24,8 +24,9 @@ import { DESCRIBE_DISCLOSURE, DESCRIBE_LIMITS, wordCount } from "../../lib/descr
  * text is sent to our AI provider, with email addresses, phone numbers and
  * links removed first (hooks/useDescribeCv.ts does that before the request).
  *
- * Keyboard contract mirrors StartOverDialog: focus moves in, Escape cancels,
- * Tab is trapped, focus returns to the opener.
+ * Keyboard contract mirrors StartOverDialog: focus moves in, Escape cancels
+ * (except while a draft is being made), Tab is trapped, focus returns to the
+ * opener.
  */
 export const DescribeDialog = ({
   text,
@@ -45,6 +46,14 @@ export const DescribeDialog = ({
   const fieldRef = useRef<HTMLTextAreaElement | null>(null);
   const describe = useDescribeCv();
   const busy = describe.isLoading;
+  // While a draft is being made the dialog cannot be closed: not by the
+  // button, not by the backdrop and not by Escape. Closing it would not stop
+  // the request, and its draft would then open the review screen on someone
+  // who had just left.
+  const busyRef = useRef(false);
+  useEffect(() => {
+    busyRef.current = busy;
+  }, [busy]);
 
   useBodyScrollLock(true);
 
@@ -53,7 +62,7 @@ export const DescribeDialog = ({
     fieldRef.current?.focus();
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
-        onCancel();
+        if (!busyRef.current) onCancel();
         return;
       }
       if (e.key === "Tab" && ref.current) {

@@ -148,10 +148,14 @@ implementation detail.
   addresses, phone numbers and links in the browser and again on the server,
   so the model never sees them; nothing is stored or logged, and the typed
   text is held in component state only. A link includes an address typed
-  bare ("sana.com"): the promise is "links are removed", so an address that
-  is not on the short list of names written like one (`NAMES_LIKE_ADDRESSES`:
-  ASP.NET, Booking.com) is removed, even when it was an employer. A new name
-  goes on that list with a test. `DESCRIBE_DISCLOSURE` in that file is
+  bare, on any ending ("sana.com", "sana.me", "sana.co.uk"): the promise is
+  "links are removed", so an address that is not on the short list of names
+  written like one (`NAMES_LIKE_ADDRESSES`: ASP.NET, Booking.com) is
+  removed, even when it was an employer. A new name goes on that list with
+  a test. The known gap, on purpose: an ending that is also an everyday
+  word ("lulu.in 2019", "emaar.site engineer", `WORD_ENDINGS`) is far more
+  often a full stop with no space after it, so there an address is removed
+  only when it has a path or three parts. "sana.in" on its own is sent. `DESCRIBE_DISCLOSURE` in that file is
   the sentence above the button, and the policy on www names the feature
   in its "AI features" paragraph. Places that change
   together: `stripContact()`, `DESCRIBE_DISCLOSURE`, the "AI features"
@@ -480,7 +484,9 @@ These are product invariants, repeatedly re-derived; do not relax them casually.
   only when the person says it about themselves, with the cue beside it
   ("12th pass from India" is not one, nor is "Indian National Bank"). A
   missed "current" or nationality is the cheap error: the person ticks a
-  box. What fails is dropped,
+  box. What a full list cuts off (more jobs, bullets or skills than a draft
+  holds) is counted apart, as `cut`, and the review says so in its own
+  sentence: nothing was wrong with those. What fails is dropped,
   never repaired, and the review screen says how many items were left out.
   What the checks cannot see: a fact moved from one job to another, and a
   change of meaning made of the person's own words. That is why the draft
