@@ -13,6 +13,7 @@ import { getEssentialChips } from "../utils/essentials";
 import { skillGroups } from "../utils/skills";
 import { resolveTheme } from "./theme";
 import { bulletLiProps } from "./utils";
+import { sizeToFit } from "../pdf/lineBreaks";
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -231,10 +232,13 @@ export const ExecutiveTemplate = ({
         >
           <div
             style={{
-              fontSize: `${22 * fs}px`,
+              // The band is 200px with 20px of padding. One word wider than
+              // that is set a little smaller, as the PDF sets it (F50).
+              fontSize: `${sizeToFit(`${firstName} ${lastName}`, { width: 160, size: 22 * fs, face: data.settings.fontFamily ?? "sans", bold: true, slack: 10 })}px`,
               fontWeight: 700,
               lineHeight: 1.15 * ls,
               color: onAccent,
+              overflowWrap: "break-word",
             }}
           >
             {firstName}

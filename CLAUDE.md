@@ -798,6 +798,44 @@ npm run build
   every template three times (fixture, tripled experience, density extremes)
   and `scripts/pdf-ops-check.mjs` fails on alpha colours or a missing band.
   Verify parity with pdf.js text extraction, not by eye.
+- **Where a PDF line or a PDF page may break (detail sweep, 2026-12-08).**
+  Three rules, each found as a fault on a real page.
+  *Lines.* react-pdf's hyphenator stays off; the callback is `wholeWords`
+  (`lib/pdf/lineBreaks.ts`). textkit asks it about the runs of spaces too and
+  draws a hyphen after any word that is followed by something other than
+  ONE space, so a row with a two-space separator printed "UAE •-" where it
+  wrapped; `wholeWords` answers spaces one at a time. A `<Text>` with its own
+  `hyphenationCallback` replaces the global one, so take it from that file
+  (`breakToFit` includes the space rule), never write one inline.
+  *Sidebars.* A contact line in a sidebar is a `SidebarLine`: a string wider
+  than the band may end a line after `.` `/` `-` `_` or before `@`, with no
+  hyphen drawn; anything that fits is left whole, and a string may run into
+  half the band's side padding (`slack`) before it is broken: an address 3pt
+  too wide reads better whole than cut in two. Do not step the font size
+  down by length again (the 6.2pt emails still ran out of the band). A bare
+  `<Link>` cannot carry the callback (react-pdf wraps it in a Text of its own
+  and drops the prop), which is why the link is a run inside the Text. The
+  sidebar name is sized by `sizeToFit()` in the PDF and in the preview
+  (Executive, Onyx, Sandstone) with the same numbers in px and pt: change
+  both. The widths are estimates per character class, measured with fontkit
+  on `public/fonts/pdf/*.ttf`; a new face needs its row in `WIDTHS`.
+  *Pages.* `minPresenceAhead` works only on a node that has a sibling before
+  it, so a heading that is the first thing in its section View needs a
+  `<KeepAnchor />` in front of it (`PdfHeading`, `SideLabel` and Classic's
+  `heading()` have one). A heading View is also `wrap={false}`, or its rule
+  can fall past the page end and leave the label behind. Where the first
+  block under a heading cannot break (a project, an education entry), write
+  `keepWithFirst(heading, list)`: no fixed `minPresenceAhead` is sure to be
+  taller than the block. A bullet row is `wrap={false}`, so a dot never
+  stays behind without its text. Two sections side by side in the main
+  column (Languages | Certifications on Classic and the Professionals) are a
+  `PairRow`: with a keep rule on each heading, one column went to the next
+  page while its neighbour stayed (`fidelity:pdf` caught it as a changed
+  section order), so the two headings are one unbreakable row.
+  `_cowork/detail-fixes-2026-12-08/sweep.cjs` (parent folder) renders one
+  long CV in 18 lengths per template and counts pages that end on a bare
+  heading or a bare dot: 0 of 252 is the bar (`FINE=1` adds lengths for the
+  pair row on those three templates: 0 of 216).
 - **Every PDF `<Text>` sets its own `lineHeight`.** react-pdf does not resolve a
   line box from the run's own size: a `<Text>` without `lineHeight` inherits the
   page's already-resolved 8.6 × 1.45 = 12.47pt box whatever its font size (a 20pt

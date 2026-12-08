@@ -13,6 +13,7 @@ import { getEssentialChips } from "../utils/essentials";
 import { skillGroups } from "../utils/skills";
 import { resolveTheme } from "./theme";
 import { bulletLiProps } from "./utils";
+import { sizeToFit } from "../pdf/lineBreaks";
 
 /**
  * "Sandstone" — warm beige left sidebar with a profile photo, inspired by the
@@ -207,7 +208,8 @@ export const SandstoneTemplate = ({
           </div>
         )}
 
-        <div style={{ fontSize: `${20 * fs}px`, fontWeight: 700, color: onAccent, textAlign: "center", lineHeight: 1.2 * ls }}>
+        {/* The band is 230px with 22px of padding. One word wider than that is set a little smaller, as the PDF sets it (F50). */}
+        <div style={{ fontSize: `${sizeToFit(`${firstName} ${lastName}`, { width: 186, size: 20 * fs, face: data.settings.fontFamily ?? "sans", bold: true, slack: 11 })}px`, fontWeight: 700, color: onAccent, textAlign: "center", lineHeight: 1.2 * ls, overflowWrap: "break-word" }}>
           {firstName} {lastName}
         </div>
         {headline && (
