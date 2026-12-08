@@ -6,6 +6,25 @@ considered done. This is the shared handoff record between Cowork, Claude Code a
 Format:
 
 ```
+## [2026-12-08 07:15] Describe yourself: bare web addresses are removed; "current" and nationality are tied to the person's own words
+
+**Goal:** three findings from the review of PR #64, fixed before the feature goes live. Each one let the draft, or what is sent, say more than the page promises.
+**Files:**
+- edited: `lib/describe/shared.ts` — `stripContact()` also removes an address typed without "https://" or "www." ("sana.com", "sana.co.uk", "portfolio.sana.dev/work") and hands it back as the website. Before, only addresses with a scheme, "www." or one of three named sites were removed, so a personal site typed bare went to the AI provider although the sentence above the button says links are removed. Degrees ("B.Com", "M.Com") stay; so do names written like an address that are on the short list `NAMES_LIKE_ADDRESSES` (ASP.NET, Socket.IO, Booking.com, Souq.com); so does "sales.Net profit" (two sentences with a missing space).
+- edited: `lib/describe/guards.ts`, `lib/describe/reply.ts` — new `currentRoles()`. "Current job" was accepted for any job once the text said "now" or "since" anywhere, so with one current and one past job the model could mark the past one. Now, with two or more jobs in the draft, the words that say so must stand in the same sentence (or the same part of it, split at commas and "then", "and", "before") as a word only that job has. One job in the draft: as before.
+- edited: `lib/describe/guards.ts` — `statesNationality()` no longer accepts the word "national", "citizen" or "passport" anywhere in the text. The cue has to stand beside the nationality: "Indian national" (not followed by "Bank"), "nationality: Indian", "Indian passport holder", "citizen of India", or "I am Indian" / "I am from India" as before.
+- edited: `lib/describe/shared.test.ts`, `guards.test.ts`, `reply.test.ts` — 8 new tests (82 in this folder). `CLAUDE.md` — the privacy note and the truthfulness bullet say the same.
+**Notes / risks / follow-up:** all three err on the side of leaving something out. An employer written like an address that is not on the list ("Cars24.com" is, "Pets.ae" is not) is removed and the job arrives without its employer, to be typed on the review screen: add the name to the list with a test. A sentence that names two jobs with no comma between them, or "I am still there" on its own, marks no job as current: the person ticks the box. Seven made-up descriptions were run against the real model after the change (0.0032 USD): the three with two jobs kept "current" on the right one. tsc clean, lint 11/11, `npm test` passes.
+**Suggested commit:** fix(describe): remove bare web addresses; tie "current" and nationality to the person's own words
+
+## [2026-12-08 06:50] "Describe yourself in your own words" is switched on
+
+**Goal:** the owner's "Yes, switch it on" (8 Dec), to the feature and to the privacy sentence proposed in the entry below.
+**Files:**
+- edited: `CLAUDE.md`, `lib/config/describeCv.ts` (comment), `DECISION_LOG.md` - the places that said "off" now say on, and what switching it off takes.
+**Notes / risks / follow-up:** first opened as PR #64 from its own branch (`describe-cv`, cut from `main`), because staging also held the rating change of 05:44. That change was released while #64 was in review (PR #65), so #64 was closed unmerged and the release goes from `stagingmmc` as usual, together with the review fixes in the entry above. Done outside the repo, in this order: (1) `NEXT_PUBLIC_DESCRIBE_CV=1` in Vercel, production and preview, plain, with a comment; (2) this release, so production is rebuilt with the switch; (3) the privacy page on www in the same hour (its "AI features" paragraph names the feature). No GTM change: the feature reuses `cta_click`, `cv_import` and `cv_import_failed`. Read: `cv_import` with `file_type=description` against `cta_click` with `cta_id=describe_open`, and `cv_export` from people who started that way. Cost to watch: 2 spend units a draft on the shared daily budget, at most 5 drafts a day per IP.
+**Suggested commit:** docs: the plain-words intake is switched on
+
 ## [2026-12-08 06:40] The rating ask is released: column added, app and site live, events in Tag Manager
 
 **Goal:** finish the release of the tap rating (entry of 05:44 below) after the owner signed in to Supabase.
