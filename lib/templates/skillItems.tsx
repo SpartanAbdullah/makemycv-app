@@ -74,8 +74,9 @@ export const SkillItems = ({
 };
 
 /**
- * A skills list printed as chips: the Highlights form of `SkillItems` on ATS
- * Clean and Classic (user feedback 2026-12-08, lib/templates/highlights.ts).
+ * A skills list printed as chips: the Highlights form of `SkillItems` on the
+ * templates in TEMPLATES_WITH_HIGHLIGHTS (user feedback 2026-12-08,
+ * lib/templates/highlights.ts).
  *
  * Each skill is a rounded box in a pale tint of the accent colour with a
  * slightly darker outline. Still real text in reading order, one flex item per
@@ -90,6 +91,7 @@ export const SkillChips = ({
   colors,
   style,
   className,
+  centered = false,
 }: {
   names: string[];
   colors: HighlightColors;
@@ -97,6 +99,8 @@ export const SkillChips = ({
   style?: CSSProperties;
   /** Tailwind text classes, for a template that styles by class (Classic). */
   className?: string;
+  /** Centre each row, for a template whose skills are centred (Professional). */
+  centered?: boolean;
 }) => {
   if (names.length === 0) return null;
   const rtl = skillListDirection(names) === "rtl";
@@ -111,6 +115,7 @@ export const SkillChips = ({
         display: "flex",
         flexWrap: "wrap",
         gap: `${HIGHLIGHT_CHIP.gap}px`,
+        ...(centered ? { justifyContent: "center" } : {}),
       }}
     >
       {names.map((name, i) => (

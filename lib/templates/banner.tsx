@@ -10,7 +10,8 @@ import { skillNames, splitSkills } from "../utils/skills";
 import { mix } from "../utils/color";
 import { getFullName, bulletLiProps } from "./utils";
 import { resolveTheme } from "./theme";
-import { SkillItems } from "./skillItems";
+import { SkillChips, SkillItems } from "./skillItems";
+import { highlightsOn, resolveHighlights } from "./highlights";
 
 /**
  * "Banner" — a full-width accent header band (large square portrait on the
@@ -252,9 +253,14 @@ export const BannerTemplate = ({ data }: { data: CvData; plan?: PlanTier }) => {
   };
 
   // Each skill is its own item with a light "·" between (backlog F3).
-  const skillLine = (skills: typeof generalSkills) => (
-    <SkillItems names={skillNames(skills)} separator="·" separatorColor={SLATE_400} style={bodyText} />
-  );
+  // Highlights (2026-12-08, opt-in): skills as boxes in a tint of the accent.
+  const highlights = highlightsOn(data.settings) ? resolveHighlights(theme) : null;
+  const skillLine = (skills: typeof generalSkills) =>
+    highlights ? (
+      <SkillChips names={skillNames(skills)} colors={highlights} style={{ ...bodyText, marginTop: "2px" }} />
+    ) : (
+      <SkillItems names={skillNames(skills)} separator="·" separatorColor={SLATE_400} style={bodyText} />
+    );
   const showSkillLabels = generalSkills.length > 0 && technicalSkills.length > 0;
 
   return (

@@ -404,6 +404,33 @@ try {
   } else {
     fail("Classic: Highlights off", `stored=${await storedHighlights()}`);
   }
+
+  // Modern is the other template with fixed colours and the switch; Banner has
+  // the switch and always shows its swatches; Executive has no switch at all.
+  await page.goto(`${BASE}/builder?template=modern&step=review`, { waitUntil: "domcontentloaded" });
+  await page.waitForTimeout(900);
+  const modernNote = ((await page.getByTestId("colours-fixed-note").textContent().catch(() => "")) ?? "").trim();
+  if (/Switch on Highlights to choose a colour\.$/.test(modernNote) && (await highlights.count()) === 1) {
+    ok("Modern: fixed-colours line points at the Highlights switch");
+  } else {
+    fail("Modern: fixed-colours line points at the Highlights switch", `note="${modernNote}", switch=${await highlights.count()}`);
+  }
+  await page.goto(`${BASE}/builder?template=banner&step=review`, { waitUntil: "domcontentloaded" });
+  await page.waitForTimeout(900);
+  if ((await highlights.count()) === 1 && (await page.getByTestId("colours-fixed-note").count()) === 0) {
+    ok("Banner: Highlights switch beside the colour swatches");
+  } else {
+    fail("Banner: Highlights switch beside the colour swatches", `switch=${await highlights.count()}`);
+  }
+  await page.goto(`${BASE}/builder?template=executive&step=review`, { waitUntil: "domcontentloaded" });
+  await page.waitForTimeout(900);
+  if ((await highlights.count()) === 0) ok("Executive: no Highlights switch (it has boxes and colour by design)");
+  else fail("Executive: no Highlights switch");
+  // Leave Classic selected, as before these checks: the accessibility pass
+  // below reads the pages with the live preview on screen, and a template's
+  // own colours are not what it is there to judge.
+  await page.goto(`${BASE}/builder?template=classic&step=review`, { waitUntil: "domcontentloaded" });
+  await page.waitForTimeout(900);
 } catch (e) {
   fail("template deep link / template notices", String(e).slice(0, 200));
 }

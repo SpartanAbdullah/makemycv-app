@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useCvStore } from "../../lib/store/cvStore";
 import { getTemplateById } from "../../lib/templates";
-import { accentShows, getTemplateCapabilities } from "../../lib/templates/capabilities";
+import { accentShows, getTemplateCapabilities, highlightsSummary } from "../../lib/templates/capabilities";
 import type { CvFontFamily, PhotoShape } from "../../lib/types/cv";
 import { onColor } from "../../lib/utils/color";
 import { Icon } from "./Icon";
@@ -467,8 +467,7 @@ export const CustomizePanel = () => {
             color: "var(--ff-muted)",
           }}
         >
-          Skills in boxes, and your colour on labels and section headings.
-          The layout and the text stay the same.
+          {highlightsSummary(settings.templateId)} The layout and the text stay the same.
         </p>
       </Group>
       </>

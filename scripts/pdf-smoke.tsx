@@ -177,7 +177,16 @@ const PERSONA_IDS = ["chronicle", "harvard"];
 
 // The templates with the opt-in Highlights switch (TEMPLATES_WITH_HIGHLIGHTS
 // in lib/templates/capabilities.ts; capabilities.test.ts keeps the two lists equal).
-const HIGHLIGHT_IDS = ["ats-clean", "classic"];
+const HIGHLIGHT_IDS = [
+  "ats-clean",
+  "classic",
+  "modern",
+  "professional",
+  "professional-photo",
+  "gulf-standard",
+  "chronicle",
+  "banner",
+];
 
 async function main() {
   // react-pdf turns rgba() into 8-digit hex that pdfkit misparses as solid

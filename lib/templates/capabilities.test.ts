@@ -10,6 +10,7 @@ import {
   TEMPLATES_WITHOUT_DATE_OF_BIRTH,
   TEMPLATES_WITHOUT_PHOTO,
   accentShows,
+  highlightsSummary,
   describeOmittedDetails,
   getOmittedDetails,
   getTemplateCapabilities,
@@ -129,7 +130,8 @@ describe("template capabilities", () => {
   it("the PDF reads the Highlights switch once per template that has it", () => {
     const pdf = stripComments(read("components", "pdf", "CVDocument.tsx"));
     const reads = pdf.match(/\bhighlightsOn\(data\.settings\)/g) ?? [];
-    assert.equal(reads.length, TEMPLATES_WITH_HIGHLIGHTS.length);
+    // Professional and Professional Photo are one layout.
+    assert.equal(reads.length, new Set(TEMPLATES_WITH_HIGHLIGHTS.map(fileFor)).size);
     const smoke = read("scripts", "pdf-smoke.tsx");
     const ids = smoke.match(/const HIGHLIGHT_IDS = \[([^\]]*)\]/)?.[1] ?? "";
     assert.deepEqual(
@@ -137,6 +139,13 @@ describe("template capabilities", () => {
       [...TEMPLATES_WITH_HIGHLIGHTS].sort(),
       "scripts/pdf-smoke.tsx HIGHLIGHT_IDS must list the same templates",
     );
+  });
+
+  it("every template with the switch says what it changes, and no other does", () => {
+    for (const id of REGISTRY_IDS) {
+      const has = TEMPLATES_WITH_HIGHLIGHTS.includes(id);
+      assert.equal(highlightsSummary(id).length > 0, has, `${id}: summary under the Highlights switch`);
+    }
   });
 
   it("Highlights is opt-in: off unless the setting is exactly true", () => {
@@ -152,9 +161,11 @@ describe("template capabilities", () => {
     // ATS Clean always draws its header rule in the colour.
     assert.equal(accentShows("ats-clean", {}), true);
     assert.equal(accentShows("executive", {}), true);
-    // Harvard and Modern never do, and have no switch to change that.
+    // Modern is like Classic: its own colours until the switch is on.
+    assert.equal(accentShows("modern", {}), false);
+    assert.equal(accentShows("modern", { highlights: true }), true);
+    // Harvard never does, and has no switch to change that.
     assert.equal(accentShows("harvard", { highlights: true }), false);
-    assert.equal(accentShows("modern", { highlights: true }), false);
     for (const id of TEMPLATES_ACCENT_ONLY_WITH_HIGHLIGHTS) {
       assert.ok(TEMPLATES_WITH_HIGHLIGHTS.includes(id), `${id} has no Highlights switch`);
       // Every accent read in such a template must sit behind the switch.

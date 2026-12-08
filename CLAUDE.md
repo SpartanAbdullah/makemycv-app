@@ -362,8 +362,8 @@ Apply the same reasoning to any future per-skill visibility state.
 ## What each template prints (`lib/templates/capabilities.ts`)
 
 Not every template prints every field: Harvard and Professional draw no
-photo, four templates print no date of birth, and Modern and Harvard draw
-nothing in the accent colour (Classic draws it only with Highlights on, see
+photo, four templates print no date of birth, and Harvard draws nothing in
+the accent colour (Classic and Modern draw it only with Highlights on, see
 below). `capabilities.ts` is the one list. The
 Design panel reads it (swatches give way to one line where the colour has no
 effect) and `TemplateOmissionNote` reads it (one sentence in the Review step
@@ -374,23 +374,34 @@ template that draws a photo ignores the user's "Show photo on CV" switch
 (Professional Photo did until 2026-11).
 
 **Highlights (2026-12-08, `CvSettings.highlights`, off by default)** is a
-switch in the Design panel for the templates in `TEMPLATES_WITH_HIGHLIGHTS`
-(ATS Clean and Classic): skills print as boxes, and the personal-details
-labels and the section headings take the chosen colour. The words, their
-order and the layout do not change, so the PDF's text layer reads the same.
-It is opt-in on purpose: Classic is the default template and the stored
-colour defaults to teal, so a Classic that read the colour without the
-switch would turn every existing CV teal (`DECISION_LOG.md`, 2026-12-08).
+switch in the Design panel for the eight templates in
+`TEMPLATES_WITH_HIGHLIGHTS`: the ones whose skills print as a line of text
+(ATS Clean, Classic, Banner, Chronicle, Gulf Standard, Professional,
+Professional Photo) and Modern, whose colours were fixed. On, skills print
+as boxes in a tint of the chosen colour and the personal-details labels take
+the colour; on ATS Clean, Classic and Modern the section headings do too.
+`highlightsSummary(templateId)` is the sentence under the switch and says
+which of these applies. The words, their order and the layout do not change,
+so the PDF's text layer reads the same. It is opt-in on purpose: Classic is
+the default template and the stored colour defaults to teal, so a Classic
+that read the colour without the switch would turn every existing CV teal
+(`DECISION_LOG.md`, 2026-12-08). The five templates without the switch
+(Executive, Executive Split, Corporate, Onyx, Sandstone) already have boxes
+and colour by design; Harvard stays plain on purpose.
 `lib/templates/highlights.ts` is the one place that decides whether it is on
 (`highlightsOn`) and which colours it uses (`resolveHighlights`); the
 preview and the PDF both read it. Whether the colour control is shown is
-`accentShows(templateId, settings)`, never `usesAccent` alone. A third
-template joins by going on the list, reading `highlightsOn(data.settings)`
-in its live template and once in its PDF layout, and gaining a
-`-highlights` PDF in `smoke:pdf`; the tests fail on any of the three
-missing. The bold labels on ATS Clean's personal-details line are not part
-of the switch: they print for everyone, in the Word export too.
+`accentShows(templateId, settings)`, never `usesAccent` alone (Classic and
+Modern show it only with the switch on). A template joins by going on the
+list, reading `highlightsOn(data.settings)` in its live template and once in
+its PDF layout (the two Professionals share one), getting a sentence in
+`HIGHLIGHTS_SUMMARY` and a `-highlights` PDF in `smoke:pdf`; the tests fail
+on any of these missing. The personal-details labels are bold on every
+template whether the switch is on or not, and in the Word export.
 `/preview/<id>?persona=highlights` shows a template with the switch on.
+**A request made about one template is checked against all 14 before it is
+done**: the first build of this feature covered only the two templates the
+user named, and six more had the same gap.
 
 `getEssentialChips()` returns a stable `key` (`visa` / `availability` /
 `licence` / `nationality`) beside the printed `label`. **Look a chip up by

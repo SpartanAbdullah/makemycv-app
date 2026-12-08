@@ -32,26 +32,58 @@ export const TEMPLATES_WITHOUT_DATE_OF_BIRTH: readonly string[] = [
 
 /**
  * Templates that draw nothing in the user's accent colour, whatever the
- * settings. Harvard prints black only; Modern uses its own fixed slate and
- * emerald.
+ * settings. Harvard prints black only.
  */
-export const TEMPLATES_WITHOUT_ACCENT: readonly string[] = ["modern", "harvard"];
+export const TEMPLATES_WITHOUT_ACCENT: readonly string[] = ["harvard"];
 
 /**
  * Templates with the opt-in "Highlights" switch (`settings.highlights`,
- * lib/templates/highlights.ts): skills as chips, and the personal-details
- * labels and section headings in the accent colour. The plain single-column
- * pair a user asked to have dressed up without losing the structure (feedback
- * 2026-12-08).
+ * lib/templates/highlights.ts). A user asked for it on ATS Clean and Classic
+ * (feedback 2026-12-08); the same day it was extended to every template whose
+ * skills print as a line of text, and to Modern, whose colours were fixed.
+ * The five templates left out (Executive, Executive Split, Corporate, Onyx,
+ * Sandstone) already print skills in boxes and take the colour by design;
+ * Harvard stays plain on purpose.
  */
-export const TEMPLATES_WITH_HIGHLIGHTS: readonly string[] = ["ats-clean", "classic"];
+export const TEMPLATES_WITH_HIGHLIGHTS: readonly string[] = [
+  "ats-clean",
+  "classic",
+  "modern",
+  "professional",
+  "professional-photo",
+  "gulf-standard",
+  "chronicle",
+  "banner",
+];
 
 /**
- * Templates whose ONLY use of the accent colour is Highlights. Classic prints
- * in fixed slate until the switch is on, so its colour swatches stay hidden
- * until then (a picker whose choice never shows is a dead control).
+ * Templates whose ONLY use of the accent colour is Highlights. Classic and
+ * Modern print in their own fixed colours until the switch is on, so their
+ * colour swatches stay hidden until then (a picker whose choice never shows
+ * is a dead control).
  */
-export const TEMPLATES_ACCENT_ONLY_WITH_HIGHLIGHTS: readonly string[] = ["classic"];
+export const TEMPLATES_ACCENT_ONLY_WITH_HIGHLIGHTS: readonly string[] = ["classic", "modern"];
+
+/**
+ * What switching Highlights on changes, per template, in the words the Design
+ * panel prints under the switch. It differs because the templates start from
+ * different places: Banner's labels are already in the colour, Modern's
+ * skills are already in boxes.
+ */
+const HIGHLIGHTS_SUMMARY: Record<string, string> = {
+  "ats-clean": "Skills in boxes, and your colour on labels and section headings.",
+  classic: "Skills in boxes, and your colour on labels and section headings.",
+  modern: "Your colour on the labels, the section headings and the skill boxes.",
+  professional: "Skills in boxes, and your colour on the labels.",
+  "professional-photo": "Skills in boxes, and your colour on the labels.",
+  "gulf-standard": "Skills in boxes, and your colour on the labels.",
+  chronicle: "Skills in boxes, and your colour on the labels.",
+  banner: "Skills in boxes, in your colour.",
+};
+
+/** The sentence under the Highlights switch; empty for a template without it. */
+export const highlightsSummary = (templateId: string | undefined): string =>
+  HIGHLIGHTS_SUMMARY[templateId ?? "classic"] ?? "";
 
 export type TemplateCapabilities = {
   printsPhoto: boolean;

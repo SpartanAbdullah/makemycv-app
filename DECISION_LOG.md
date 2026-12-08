@@ -444,3 +444,17 @@ The owner asked for both to be built the same day.
   Professional) have no switch: nobody asked, and each is two more render paths.
 - His mock-up also renamed "Certifications" to "Software". That is renamable sections (F1), still on
   hold from 28 Nov; this is the second time the same user has reached for it.
+
+## 2026-12-08 (later) — The user's direction is applied across the templates
+
+**Context.** The first build of the day answered the user's email literally: ATS Clean and Classic. The owner's response: "he just pointed us into a direction, doesn't mean that we should only do what he said, we should explore it across our templates."
+
+**Decided.**
+1. The personal-details labels are emphasised on every template. Harvard and the two Professionals were the ones that printed them plain or lighter than the value; they are bold now, for everyone.
+2. Every template whose skills print as a line of text offers the Highlights switch: Banner, Chronicle, Gulf Standard, Professional and Professional Photo joined ATS Clean and Classic.
+3. Every template except Harvard lets the user choose a colour. Modern was the last one with fixed colours; it takes the colour through the same switch, so no existing Modern CV changes.
+4. Harvard gets the bold labels only. Its plainness is the format people pick it for.
+5. Executive, Executive Split, Corporate, Onyx and Sandstone are unchanged: they already do all three by design.
+
+**The rule this leaves behind.** When a user asks for something on one template, the answer is checked against all 14 before it is called done: put them side by side with the same CV and read them for the thing that was asked.
+
