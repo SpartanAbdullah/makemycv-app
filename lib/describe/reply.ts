@@ -39,9 +39,9 @@ import type {
 } from "../importers/adapter";
 import type { LanguageLevel } from "../types/cv";
 import {
+  currentRoles,
   isDrivingLicence,
   isOwnName,
-  mentionsCurrentJob,
   mentionsDrivingLicence,
   proseProblem,
   readSource,
@@ -139,8 +139,9 @@ export function readDescribeReply(data: unknown, sourceText: string): DescribeRe
   };
 
   // ── Experience ─────────────────────────────────────────────────────────
-  const stillWorking = mentionsCurrentJob(source);
   const experience: ParsedExperience[] = [];
+  /** What the model said about each kept job being the current one. */
+  const markedCurrent: boolean[] = [];
   for (const item of list(reply.experience, DRAFT_LIMITS.roles)) {
     const e = record(item);
     if (!e) continue;
@@ -158,20 +159,28 @@ export function readDescribeReply(data: unknown, sourceText: string): DescribeRe
       seen.add(bullet.toLowerCase());
       bullets.push(bullet);
     }
-    const saysPresent = PRESENT_RE.test(text(e.endDate));
-    const isCurrent = stillWorking && (e.isCurrent === true || saysPresent);
+    markedCurrent.push(e.isCurrent === true || PRESENT_RE.test(text(e.endDate)));
     experience.push({
       role,
       company,
       location: name(e.location),
       startDate: date(e.startDate),
-      endDate: isCurrent ? "" : date(e.endDate),
-      isCurrent,
+      endDate: date(e.endDate),
+      isCurrent: false,
       // No bullets is left undefined: the mapper then gives the card one
       // empty line to type in.
       ...(bullets.length > 0 ? { bullets } : {}),
     });
   }
+  // "Current" is the person's statement about one job, not about the text
+  // as a whole: with two jobs in the draft, the one they still hold is the
+  // one their own words tie it to, whichever the model marked.
+  const stillHeld = currentRoles(experience.map((e) => ({ role: e.role ?? "", company: e.company ?? "" })), source);
+  experience.forEach((e, i) => {
+    if (!markedCurrent[i] || !stillHeld[i]) return;
+    e.isCurrent = true;
+    e.endDate = "";
+  });
 
   // ── Education ──────────────────────────────────────────────────────────
   const education: ParsedEducation[] = [];

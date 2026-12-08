@@ -61,6 +61,41 @@ export type StrippedText = {
 const EMAIL_RE = /[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+/g;
 const URL_RE =
   /\b(?:https?:\/\/|www\.)[^\s,;()<>]+|\b(?:[a-z0-9-]+\.)*(?:linkedin\.com|github\.com|behance\.net)\/[^\s,;()<>]+/gi;
+/**
+ * An address typed without "https://" or "www.": "sana.com",
+ * "portfolio.sana.dev/work", "sana.co.uk". The first part has two characters
+ * or more, so "B.Com" and "M.Com" stay degrees. The endings are the ones
+ * people's own sites use; a country ending that is also a common word
+ * ("in", "me", "co") counts only after "com.", "co.", "net." or "org.".
+ */
+const BARE_ADDRESS_RE =
+  /(?<![\w@.-])[a-z0-9][a-z0-9-]+\.(?:[a-z0-9][a-z0-9-]*\.)*(?:com|net|org|io|ae|dev|app|info|biz|xyz|site|online|pk|uk|(?:com?|net|org)\.[a-z]{2})(?![\w-])(?!\.[a-z]{2}\b)(?:\/[^\s,;()<>]*)?/gi;
+
+/**
+ * Names that are written like an address: a tool or an employer, not the
+ * person's own link. They are kept, because "I worked at Booking.com" has to
+ * reach the draft with its employer. An address that is not on this list is
+ * removed: a missing employer is typed in on the review screen, a personal
+ * site that was sent cannot be taken back.
+ */
+const NAMES_LIKE_ADDRESSES = new Set([
+  "asp.net", "vb.net", "ado.net", "ml.net", "dot.net", "socket.io", "draw.io", "monday.com", "make.com",
+  "salesforce.com", "booking.com", "amazon.com", "souq.com", "noon.com", "namshi.com", "talabat.com",
+  "bayt.com", "naukri.com", "naukrigulf.com", "dubizzle.com", "indeed.com", "cars24.com",
+]);
+
+/**
+ * True when `match` is to be removed as a link. "Sales.Net profit" is two
+ * sentences with a missing space, not an address: an ending written with a
+ * capital first letter only is left alone.
+ */
+function looksLikeAddress(match: string): boolean {
+  const host = match.split("/")[0];
+  if (NAMES_LIKE_ADDRESSES.has(host.toLowerCase())) return false;
+  const ending = host.slice(host.lastIndexOf(".") + 1);
+  return !/^[A-Z][a-z]+$/.test(ending);
+}
+
 /** A run of nine or more digits, or a number that opens with + or 0 and is written in groups. */
 const PHONE_RE = /(?<![\w+])(?:\+|00)?\d(?:[ \-()]{0,2}\d){7,16}(?!\w)/g;
 const YEAR_RE = /(?<!\d)(?:19|20)\d{2}(?!\d)/g;
@@ -77,7 +112,9 @@ function looksLikePhone(match: string): boolean {
 
 /**
  * `raw` without email addresses, phone numbers and links. Each is replaced
- * by a space, so the words around it stay apart.
+ * by a space, so the words around it stay apart. A link is anything with
+ * "https://" or "www.", a profile address, and an address typed bare
+ * ("sana.com"): the sentence above the button promises all of them.
  */
 export function stripContact(raw: string): StrippedText {
   const contact: DescribeContact = {};
@@ -92,6 +129,12 @@ export function stripContact(raw: string): StrippedText {
     const url = m.replace(/[.!?]+$/, "");
     if (/linkedin\.com/i.test(url)) contact.linkedin ??= url;
     else contact.website ??= url;
+    removed += 1;
+    return " ";
+  });
+  text = text.replace(BARE_ADDRESS_RE, (m) => {
+    if (!looksLikeAddress(m)) return m;
+    contact.website ??= m.replace(/[.!?]+$/, "");
     removed += 1;
     return " ";
   });

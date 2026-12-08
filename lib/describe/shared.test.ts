@@ -35,6 +35,37 @@ describe("stripContact", () => {
     assert.match(text, /Carrefour in Dubai as cashier from 2019 to 2022/);
   });
 
+  test("an address typed without https or www is a link too", () => {
+    for (const link of [
+      "sana.com", "sanakhan.dev", "portfolio.sana.io/work", "sana-khan.co.uk", "sana.com.pk", "sana.co.in",
+      "sana.ae", "my-work.online", "SANA.COM",
+    ]) {
+      const { text, contact, removed } = stripContact(`My work is on ${link} and I worked as a designer.`);
+      assert.equal(text, "My work is on and I worked as a designer.", link);
+      assert.equal(contact.website, link, link);
+      assert.equal(removed, 1, link);
+    }
+    // At the end of a sentence the full stop is not part of the address.
+    const last = stripContact("I worked as a designer. My work is on sana.com.");
+    assert.equal(last.contact.website, "sana.com");
+    assert.doesNotMatch(last.text, /sana/);
+  });
+
+  test("a degree, a tool or an employer written with a dot is not a link", () => {
+    for (const kept of [
+      "B.Com from Kerala University", "M.Com in 2019", "B.Tech and M.Tech", "M.B.A. from Pune", "Ph.D in chemistry",
+      "in the U.A.E. since 2019", "ASP.NET and VB.NET", "ASP.NET/MVC and C#.NET", "Node.js and Vue.js",
+      "Socket.IO and draw.io", "at Booking.com for 3 years", "at Souq.com as a picker", "on Monday.com every day",
+      "3.5 years in sales", "file names like report.pdf", "at ABC Pvt. Ltd. as a clerk", "for A.B. Trading Co. L.L.C",
+      // Two sentences with a missing space, not an address.
+      "in sales.Net profit grew", "on the site.Online orders doubled",
+    ]) {
+      const { text, removed } = stripContact(`I worked ${kept}.`);
+      assert.equal(removed, 0, kept);
+      assert.equal(text, `I worked ${kept}.`);
+    }
+  });
+
   test("every common way of writing a phone number", () => {
     for (const phone of [
       "0501234567", "050 123 4567", "050-123-4567", "+971501234567", "00971 50 123 4567",

@@ -264,6 +264,52 @@ const CURRENT_RE =
 
 export const mentionsCurrentJob = (source: Source): boolean => CURRENT_RE.test(source.text);
 
+const SENTENCE_BREAK_RE = /[.!?;\n]+/;
+/** Inside a sentence: a comma, or a word that turns to another job. */
+const TURN_RE = /,+|\b(?:then|and|but|before|after|previously|earlier|later|whereas|while)\b/gi;
+
+/**
+ * Which of the jobs in a draft the person says they still hold. One job in
+ * the draft: saying so anywhere is enough. More than one: the words that say
+ * so ("now", "since", "I am working") must stand in the same sentence as a
+ * word only that job has (its employer, or its title when two jobs share an
+ * employer). When a sentence names two jobs it is read part by part, at its
+ * commas and at "then", "and", "before": "I was a nurse at Apollo, now a
+ * nurse at Aster" makes Aster current and Apollo not, whatever the model
+ * marked.
+ *
+ * A part that names two jobs, or a sentence that names none ("I am still
+ * there"), ties to neither. A missed "current" is the cheap error: the
+ * person ticks one box. A past job printed as "Present" is a false claim on
+ * a CV.
+ */
+export function currentRoles(
+  roles: ReadonlyArray<{ role: string; company: string }>,
+  source: Source,
+): boolean[] {
+  if (!mentionsCurrentJob(source)) return roles.map(() => false);
+  if (roles.length === 1) return [true];
+  const words = roles.map((r) => new Set(wordsOf(`${r.role} ${r.company}`).filter((w) => !JOINING_WORDS.has(w))));
+  const own = words.map((set, i) => [...set].filter((w) => !words.some((other, j) => j !== i && other.has(w))));
+  /** The jobs a piece of text names, when that piece says "current" at all. */
+  const namedIn = (part: string): number[] => {
+    if (!CURRENT_RE.test(part)) return [];
+    const said = readSource(part);
+    return roles.map((_, j) => j).filter((j) => own[j].some((w) => isOwnWord(w, said)));
+  };
+  const current = roles.map(() => false);
+  for (const sentence of source.text.split(SENTENCE_BREAK_RE)) {
+    const named = namedIn(sentence);
+    if (named.length === 1) current[named[0]] = true;
+    if (named.length < 2) continue;
+    for (const part of sentence.split(TURN_RE)) {
+      const inPart = namedIn(part);
+      if (inPart.length === 1) current[inPart[0]] = true;
+    }
+  }
+  return current;
+}
+
 /** The person mentions a driving licence at all. */
 const DRIVING_RE =
   /\b(?:driving|driver'?s?|(?:light|heavy)(?:\s+(?:motor\s+)?vehicle)?|motor\s?(?:cycle|bike)|lmv|hmv)\s+licen[cs]e\b|\blicen[cs]e\s+(?:to drive|for driving)\b/i;
@@ -271,25 +317,41 @@ const DRIVING_RE =
 export const isDrivingLicence = (text: string): boolean => DRIVING_RE.test(text);
 export const mentionsDrivingLicence = (source: Source): boolean => isDrivingLicence(source.text);
 
-/** The person talks about nationality at all. */
-const NATIONALITY_CUE_RE = /\b(?:nationality|national|citizen(?:ship)?|passport)\b/i;
+/**
+ * What may follow "Indian national" when it is about the person: the end of
+ * the statement, or a word that carries on about them. "Indian National
+ * Bank" is an employer.
+ */
+const AFTER_NATIONAL =
+  "(?=\\s*(?:$|[.,;:!?)\\n–—-]|(?:and|with|living|residing|based|born|by|currently|working|looking|seeking|holding|aged?|male|female|married|single|in|from|who|having|i|my)\\b))";
 
 /**
  * The person says the nationality about themselves ("I am Indian", "I'm from
- * Nepal", "Filipino national", "nationality: Indian"). A country that appears
- * for another reason is not a nationality: "12th pass from India" says where
- * the school was, and a draft that turned it into "Nationality: India" was
- * seen on the first real run (2026-12-08). Nationality is a fact an employer
- * checks against the passport, so a missed one is the cheap error: the UAE
- * Essentials step asks for it anyway.
+ * Nepal", "Filipino national", "nationality: Indian", "Indian passport
+ * holder", "citizen of Nepal"). A country that appears for another reason is
+ * not a nationality: "12th pass from India" says where the school was, and a
+ * draft that turned it into "Nationality: India" was seen on the first real
+ * run (2026-12-08). The word "national" somewhere else in the text is not
+ * one either ("Indian National Bank", "National Bank of Fujairah"): the cue
+ * has to stand beside the nationality itself. Nationality is a fact an
+ * employer checks against the passport, so a missed one is the cheap error:
+ * the UAE Essentials step asks for it anyway.
  */
 export function statesNationality(nationality: string, source: Source): boolean {
-  if (NATIONALITY_CUE_RE.test(source.text)) return true;
   const first = wordsOf(nationality)[0] ?? "";
   if (first.length < 3) return false;
   const stem = first.slice(0, Math.min(first.length, 5)).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const word = `${stem}[a-z]*`;
+  const gap = "[\\s:;,–—-]*";
   const said = new RegExp(
-    `\\b(?:i am|i'm|im|i m|am|i come|i came|coming)\\s+(?:an?\\s+)?(?:originally\\s+)?(?:from\\s+)?(?:the\\s+)?${stem}`,
+    [
+      `\\b(?:i am|i'm|im|i m|am|i come|i came|coming)\\s+(?:an?\\s+)?(?:originally\\s+)?(?:from\\s+)?(?:the\\s+)?${stem}`,
+      `\\bnationality\\b${gap}(?:is\\s+)?(?:an?\\s+)?${word}`,
+      `\\b${word}\\s+(?:citizen(?:ship)?|passport|nationality)\\b`,
+      `\\b${word}\\s+national\\b${AFTER_NATIONAL}`,
+      `\\b(?:citizen|national)\\s+of\\s+(?:the\\s+)?${word}`,
+      `\\b(?:passport|citizenship)\\b${gap}(?:is\\s+)?(?:from\\s+|of\\s+)?(?:the\\s+)?${word}`,
+    ].join("|"),
     "i",
   );
   return said.test(source.text);

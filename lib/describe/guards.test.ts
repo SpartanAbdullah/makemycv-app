@@ -9,6 +9,7 @@ import { strict as assert } from "node:assert";
 import {
   isOwnName,
   isOwnWord,
+  currentRoles,
   mentionsCurrentJob,
   mentionsDrivingLicence,
   proseProblem,
@@ -157,6 +158,46 @@ describe("small facts", () => {
     assert.equal(mentionsCurrentJob(readSource("worked in lulu 2018 to 2020 as sales boy")), false);
   });
 
+  test("with two jobs, 'current' belongs to the one the person ties it to", () => {
+    const apollo = { role: "Staff Nurse", company: "Apollo Hospital" };
+    const aster = { role: "Staff Nurse", company: "Aster Clinic" };
+    for (const typed of [
+      "I was a staff nurse at Apollo Hospital for 3 years, now a staff nurse at Aster Clinic in Dubai.",
+      "i worked 3 years in apollo hospital as staff nurse then now i am working in aster clinic dubai since 2021",
+      "Currently working at Aster Clinic as staff nurse and before I was 3 years in Apollo Hospital",
+      "Staff nurse, Aster Clinic, 2021 till date. Staff nurse, Apollo Hospital, 2017 to 2020.",
+    ]) {
+      assert.deepEqual(currentRoles([apollo, aster], readSource(typed)), [false, true], typed);
+      assert.deepEqual(currentRoles([aster, apollo], readSource(typed)), [true, false], typed);
+    }
+  });
+
+  test("two jobs at one employer are told apart by the title", () => {
+    const typed = "worked as cashier in lulu sharjah for 2 years, now working as supervisor in lulu";
+    const roles = [
+      { role: "Cashier", company: "Lulu" },
+      { role: "Supervisor", company: "Lulu" },
+    ];
+    assert.deepEqual(currentRoles(roles, readSource(typed)), [false, true]);
+  });
+
+  test("a statement that names two jobs, or none, makes neither current", () => {
+    const apollo = { role: "Nurse", company: "Apollo" };
+    const aster = { role: "Nurse", company: "Aster" };
+    const both = "since 2015 nurse at Apollo / Aster";
+    assert.deepEqual(currentRoles([apollo, aster], readSource(both)), [false, false]);
+    const none = "Nurse at Apollo 2015 to 2018. Nurse at Aster from 2019. I am still there.";
+    assert.deepEqual(currentRoles([apollo, aster], readSource(none)), [false, false]);
+    const past = "Nurse at Apollo 2015 to 2018. Nurse at Aster 2019 to 2022.";
+    assert.deepEqual(currentRoles([apollo, aster], readSource(past)), [false, false]);
+  });
+
+  test("one job in the draft: saying so anywhere is enough", () => {
+    const only = [{ role: "Delivery driver", company: "Sample Foods" }];
+    assert.deepEqual(currentRoles(only, readSource("delivery driver for sample foods. i am still there.")), [true]);
+    assert.deepEqual(currentRoles(only, readSource("delivery driver for sample foods 2019 to 2021")), [false]);
+  });
+
   test("a driving licence needs the person to mention one", () => {
     assert.equal(mentionsDrivingLicence(source), true);
     assert.equal(mentionsDrivingLicence(readSource("i have a trade licence and i drive")), false);
@@ -175,5 +216,28 @@ describe("small facts", () => {
     assert.equal(statesNationality("India", readSource("delivery driver in dubai. 12th pass from india.")), false);
     assert.equal(statesNationality("Indian", readSource("cook in an indian restaurant in deira")), false);
     assert.equal(statesNationality("Saudi", readSource("worked on projects in dubai and saudi")), false);
+  });
+
+  test("the word 'national' elsewhere in the text is not the person's nationality", () => {
+    for (const typed of [
+      "accountant at Indian National Bank in Mumbai for 4 years",
+      "teller at National Bank of Fujairah. studied in india.",
+      "worked for emirates national oil company, before that 2 years in an indian school",
+      "passport section clerk at the indian consulate",
+    ]) {
+      assert.equal(statesNationality("Indian", readSource(typed)), false, typed);
+      assert.equal(statesNationality("India", readSource(typed)), false, typed);
+    }
+    for (const typed of [
+      "Indian national with 6 years in sales",
+      "indian national, accountant at National Bank of Fujairah",
+      "my nationality is indian",
+      "Nationality - Indian",
+      "indian passport holder, on visit visa",
+      "citizen of India, working in Dubai",
+      "accountant, 6 years. indian citizen.",
+    ]) {
+      assert.equal(statesNationality("Indian", readSource(typed)), true, typed);
+    }
   });
 });

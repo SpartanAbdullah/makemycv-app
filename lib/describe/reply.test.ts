@@ -246,6 +246,27 @@ describe("what the model adds is dropped, never repaired", () => {
     assert.equal(draft(reply).parsed.experience?.[0].isCurrent, false);
   });
 
+  test("with two jobs, the past one is not current because the other is", () => {
+    // SOURCE says "i am working in carefour ... before that i was sales girl in lulu".
+    const swapped = {
+      ...HONEST,
+      experience: [
+        { ...HONEST.experience[0], endDate: "2024", isCurrent: false },
+        { ...HONEST.experience[1], endDate: "Present", isCurrent: true },
+      ],
+    };
+    const jobs = draft(readDescribeReply(message(swapped), SOURCE)).parsed.experience ?? [];
+    assert.equal(jobs[1].company, "Lulu");
+    assert.equal(jobs[1].isCurrent, false);
+    assert.equal(jobs[1].endDate, "");
+    assert.equal(jobs[0].isCurrent, false);
+
+    const honest = draft(readDescribeReply(message(HONEST), SOURCE)).parsed.experience ?? [];
+    assert.deepEqual(honest.map((j) => j.isCurrent), [true, false]);
+    assert.equal(honest[0].endDate, "");
+    assert.equal(honest[1].endDate, "2020");
+  });
+
   test("a driving licence, a visa or a nationality they did not mention", () => {
     const plain = "worked in lulu sharjah as sales girl 2018 to 2020, helped customers and arranged the shelves there";
     const reply = draft(
