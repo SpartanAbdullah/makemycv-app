@@ -1234,6 +1234,29 @@ body {
 }
 .tip-card-animate { animation: tip-enter 250ms ease both; }
 
+/* ─── Rating ask: faces and chips (2026-12-08, components/feedback) ─── */
+@keyframes rating-pop {
+  0%   { transform: scale(0.7); }
+  60%  { transform: scale(1.14); }
+  100% { transform: scale(1); }
+}
+.rating-pop { animation: rating-pop 320ms cubic-bezier(0.34, 1.56, 0.64, 1) both; }
+.rating-face { transition: transform 160ms ease, opacity 160ms ease; }
+.rating-face:not(:disabled):hover,
+.rating-face:not(:disabled):focus-visible { transform: translateY(-2px) scale(1.12); }
+.rating-face:not(:disabled):active { transform: scale(0.96); }
+.rating-chip { transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease, transform 140ms ease; }
+.rating-chip:active { transform: scale(0.97); }
+@media (prefers-reduced-motion: reduce) {
+  .rating-pop { animation: none; }
+  .rating-face,
+  .rating-chip { transition: none; }
+  .rating-face:not(:disabled):hover,
+  .rating-face:not(:disabled):focus-visible,
+  .rating-face:not(:disabled):active,
+  .rating-chip:active { transform: none; }
+}
+
 /* ─── Print rules — unchanged from v2 ────────────────────── */
 @media print {
   @page {
