@@ -6,6 +6,18 @@ considered done. This is the shared handoff record between Cowork, Claude Code a
 Format:
 
 ```
+## [2026-12-08 06:20] Template picker: every card shows ATS-Friendly or Design-led; "New" no longer hides it
+
+**Goal:** found on production on 8 Dec while building the templates video. A picker card drew ONE badge by priority (Recommended, then New, then the structural one), so the seven New templates showed only "New" and Classic only "Recommended". Five of the New ones are single-column (Harvard, Gulf Standard, Chronicle, Banner, Professional Photo) and two are sidebars (Onyx, Sandstone); the card did not say which, although the line above the grid points people to single-column layouts for online applications. The registry comment said New "never displaces the structural badge". On screen it did. **Not yet approved by the owner: this is a pull request for him to review.**
+**Files:**
+- created: `lib/templates/badges.ts` (+ test) - the badge types (moved out of `index.tsx` so a lib test can import them) and `pickerBadges()`, which returns the structural badge and at most one extra tag (Recommended, else New). The test also reads the registry and fails when a template has no structural badge, or two, or when "Recommended" is on anything but Classic.
+- edited: `components/templates/TemplateBadges.tsx` - `TemplateRibbon` draws the structural badge as the corner ribbon on every card (same ribbon, same colours as before) and the extra tag as a small flag on the top-left edge, in the colours the New and Recommended ribbons had.
+- edited: `components/builder/steps/ReviewStep.tsx` - one style line on the card (`containerType: "inline-size"`) so the flag can read the card's width.
+- edited: `lib/templates/index.tsx` - the types are re-exported from `./badges`; the comment above the registry now describes what is drawn. No badge renamed, none moved between templates.
+- edited: `components/builder/CustomizePanel.tsx` - removed a comment that said the font-size, line-height and section-spacing sliders were not shown yet. All four are in the panel.
+**Notes / risks / follow-up:** what changes on screen: Classic's corner ribbon now reads "ATS-Friendly" with "Recommended" as the flag (it read "Recommended"); the seven New cards read "ATS-Friendly" or "Design-led" in the corner with "New" as the flag (they read "New"); the other six cards are unchanged. The full-page preview already listed every badge and is untouched. The card's text for screen readers is unchanged (name and description; it never read the badges). No test asserted one badge per card, so none was changed. The site's templates page has the matching change in the site repo (there the structural badge was replaced by "Photo-first" on five cards). On a phone the card is about 150 to 165 px wide and "Recommended" would run into the corner ribbon, so the flag reads the card's width (`container-type: inline-size` on the card, a `cqw` unit in the flag's `top`) and sits lower by exactly the shortfall; on wider cards it stays 12 px from the top. Checked on a production build of this branch at 390, 360, 320 and 1280 px: 14 cards, each with its structural ribbon, 8 with a flag, the flag clear of the ribbon by 7 px or more, no sideways scroll. tsc clean, lint 11/11, all five suites pass (1074 unit tests, 8 of them new), `smoke:builder` passes with its axe pass on the Review step, `next build` passes.
+**Suggested commit:** fix(templates): picker cards show ATS-Friendly or Design-led on every template; New and Recommended sit beside it
+
 ## [2026-12-07 23:20] Pro accounts are switched on
 
 **Goal:** the owner's "Yes, switch it on" (7 Dec), finished. He signed in to the Supabase account that holds MakeMyCV's project so the tables could be made.

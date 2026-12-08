@@ -1051,11 +1051,14 @@ const TemplateCard = ({
      it must not live INSIDE a button. The card is a plain box; the select
      control is a transparent <button> stretched over it (zIndex 1) and the
      "open full preview" control sits above that (zIndex 3) as a sibling.
-     `inert` keeps the thumbnail's links out of the tab order. */
+     `inert` keeps the thumbnail's links out of the tab order.
+     `containerType` lets the badge flag in TemplateRibbon read the card's
+     width, so a long tag clears the corner ribbon on a narrow phone. */
   <div
     style={{
       position: "relative",
       overflow: "hidden",
+      containerType: "inline-size",
       padding: 8,
       borderRadius: 14,
       background: selected ? "var(--ff-accent-soft)" : "var(--ff-card)",
