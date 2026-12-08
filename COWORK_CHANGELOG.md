@@ -6,6 +6,14 @@ considered done. This is the shared handoff record between Cowork, Claude Code a
 Format:
 
 ```
+## [2026-12-08 06:40] "Describe yourself in your own words" is switched on
+
+**Goal:** the owner's "Yes, switch it on" (8 Dec), to the feature and to the privacy sentence proposed in the entry below.
+**Files:**
+- edited: `CLAUDE.md`, `lib/config/describeCv.ts` (comment), `DECISION_LOG.md` - the places that said "off" now say on, and what switching it off takes.
+**Notes / risks / follow-up:** released from its own branch (`describe-cv`, cut from `main`), not from `stagingmmc`: staging also holds the rating change of 05:44, which waits for a database migration under the owner's Supabase sign-in and must not go live before it. `main` is merged back into `stagingmmc` after the release. Done outside the repo, in this order: (1) `NEXT_PUBLIC_DESCRIBE_CV=1` in Vercel, production and preview, plain, with a comment; (2) this release, so production is rebuilt with the switch; (3) the privacy page on www in the same hour (its "AI features" paragraph names the feature). No GTM change: the feature reuses `cta_click`, `cv_import` and `cv_import_failed`. Read: `cv_import` with `file_type=description` against `cta_click` with `cta_id=describe_open`, and `cv_export` from people who started that way. Cost to watch: 2 spend units a draft on the shared daily budget, at most 5 drafts a day per IP.
+**Suggested commit:** docs: the plain-words intake is switched on
+
 ## [2026-12-08 06:00] Describe yourself in your own words: a draft CV from plain text (built, switched off)
 
 **Goal:** owner's request, "continue, build the plain-words intake" (phase 4 of the Pro plan: free text in, base CV out, through the existing review screen). A person with no CV types a few sentences about their work, in simple English, and gets a draft to check. Free, no sign-in. Everything is behind a new switch, `NEXT_PUBLIC_DESCRIBE_CV`, which is off: with it off the page draws nothing new and the new route answers 404.

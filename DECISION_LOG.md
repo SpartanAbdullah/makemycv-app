@@ -403,3 +403,6 @@ The owner's yes, and the privacy policy on www naming it (proposed sentence in `
 
 ### What it cannot do
 The checks see words, not meaning: a fact moved from one job to another, or a sentence made of the person's own words that says something different, passes. The review screen says the draft goes out under their name and asks them to read every line.
+
+### Switched on, 2026-12-08
+The owner said yes to the feature and to the privacy sentence the same morning. `NEXT_PUBLIC_DESCRIBE_CV=1` was set in Vercel, the app was released from a branch of its own (the staging branch held a rating change that was not ready to go live), and the privacy page on www went out in the same hour. Switching it off is the variable and the policy's sentence in one release; nothing is stored, so there is nothing to clear.

@@ -140,15 +140,16 @@ implementation detail.
   2026-12-07) the last line of the home page's pack card on www
   (`components/home/ApplyToJob.tsx`), which repeats the sentence.
   "Describe yourself in your own words" (2026-12-08, behind
-  `NEXT_PUBLIC_DESCRIBE_CV`, **built and OFF**) is the fourth, and the first
+  `NEXT_PUBLIC_DESCRIBE_CV`, ON in production since the same day on the
+  owner's yes) is the fourth, and the first
   that sends text the person typed rather than an excerpt of the CV: a
   description of up to 4,000 characters goes to `/api/describe` to be sorted
   into a draft CV. `stripContact()` in `lib/describe/shared.ts` removes email
   addresses, phone numbers and links in the browser and again on the server,
   so the model never sees them; nothing is stored or logged, and the typed
   text is held in component state only. `DESCRIBE_DISCLOSURE` in that file is
-  the sentence above the button. **Do not switch it on before the privacy
-  policy on www names it and the owner has said yes.** Places that change
+  the sentence above the button, and the policy on www names the feature
+  in its "AI features" paragraph. Places that change
   together: `stripContact()`, `DESCRIBE_DISCLOSURE`, the "AI features"
   paragraph of the policy on www, and this note.
 
@@ -614,8 +615,9 @@ npm run build
   the accounts flag and `SMOKE_ACCOUNTS=off npm run smoke:account`. The server must be fresh
   for each run: without KV the limiter allows 3 requests an hour per caller, so the check
   gives each browser its own `x-forwarded-for`. `SMOKE_SHOTS=<folder>` keeps pictures.
-- **Describe yourself in your own words (2026-12-08)**: `NEXT_PUBLIC_DESCRIBE_CV=1` (off
-  everywhere; not set in Vercel; `lib/config/describeCv.ts`). On, the Personal step shows
+- **Describe yourself in your own words (2026-12-08)**: `NEXT_PUBLIC_DESCRIBE_CV=1` (set in
+  Vercel for production and preview since 2026-12-08; off anywhere it is not set;
+  `lib/config/describeCv.ts`). On, the Personal step shows
   "No CV yet? Describe yourself in your own words" under the file import
   (`components/builder/DescribeDialog.tsx`, `hooks/useDescribeCv.ts`); the text goes to
   `/api/describe`, and the draft opens on the import review screen (`MappingReview`, with a
@@ -628,8 +630,10 @@ npm run build
   ("" means not stated): the API takes no lengths and limits "string or null" fields.
   English only in v1 (`isMostlyLatin`); other scripts are turned away with a sentence. No new
   event names: `cta_click` (`cta_id=describe_open`), and `cv_import` / `cv_import_failed`
-  with `file_type=description`. **Do not switch it on before the privacy policy on www names
-  it and the owner has said yes.** To check it in a browser: build with the flag, start
+  with `file_type=description`. **Switched on 2026-12-08**, after the two things it needed: the
+  owner's yes and the privacy policy on www naming it. The site cannot see this switch:
+  switching it off means removing the variable and the policy's sentence in one release.
+  Nothing is stored, so there is no data to clear first. To check it in a browser: build with the flag, start
   `next start -p 3221` with `.env.smoke.local` (the `app-wt-pro-accounts` launch entry),
   `npm run smoke:describe` (the route is mocked); then a build without the flag and
   `SMOKE_DESCRIBE=off npm run smoke:describe`. `scripts/describe-eval.mjs` runs seven made-up
