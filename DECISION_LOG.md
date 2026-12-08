@@ -382,3 +382,27 @@ An email address, when the person signed in, which notice they agreed to, and th
 
 ### Switched on, 2026-12-07 (late evening)
 The owner said yes to the wording and to the switch the same day. The tables were made in the production project (`makemycv`, EU), the four events were published in GTM, `NEXT_PUBLIC_PRO_ACCOUNTS=1` was set in Vercel, and the privacy policy on www went out in the same hour. Switching it off is more than removing the variable: that also takes "Delete account" away while the data is still stored. Either the five tables are emptied first (the owner's call) and the policy section goes in the same release, or the section stays and says that sign-in is paused and deletion is by email.
+
+---
+
+## 2026-12-08 — Describe yourself in plain words: the model sorts, the code decides, and it stays off until the policy names it
+
+### What was built
+The owner asked for the plain-words intake (phase 4 of the Pro plan). On the builder's first step, under the file import: "No CV yet? Describe yourself in your own words". The person types a few sentences; a draft opens on the import review screen they already know; nothing reaches the CV until they confirm. Behind `NEXT_PUBLIC_DESCRIBE_CV`, off.
+
+### Choices made while building (Claude's, for the owner to overrule)
+- **Free and with no sign-in.** The Pro concept lists it as free because it brings people in. It writes to the CV in the browser, so the rule of 6 Dec (Pro on the server, free in the browser) is not touched.
+- **The small model.** The task is sorting what a person typed, and every field is checked in code against their text, so the larger model has nothing to earn. About 0.0005 USD a draft.
+- **"Nothing is invented" is enforced in code, by dropping.** A name must be made of the person's own words; a sentence may not add a figure, a tool, a licence, a stronger claim or a name. A piece that fails is left out and counted, never repaired. A missing field costs the person ten seconds; an invented one can cost them the job.
+- **Contact details never go to the model.** Email addresses, phone numbers and links are taken out of the text in the browser and put straight into the contact fields.
+- **The reply is schema-checked by the API.** Without it about four real replies in ten were broken JSON.
+- **English only in the first version.** Other scripts are turned away with a sentence.
+
+### What switching it on needs
+The owner's yes, and the privacy policy on www naming it (proposed sentence in `COWORK_CHANGELOG.md`, entry of 2026-12-08). Then `NEXT_PUBLIC_DESCRIBE_CV=1` in Vercel, in the same release as the policy. No GTM change: it reuses `cta_click`, `cv_import` and `cv_import_failed`.
+
+### What it cannot do
+The checks see words, not meaning: a fact moved from one job to another, or a sentence made of the person's own words that says something different, passes. The review screen says the draft goes out under their name and asks them to read every line.
+
+### Switched on, 2026-12-08
+The owner said yes to the feature and to the privacy sentence the same morning. `NEXT_PUBLIC_DESCRIBE_CV=1` was set in Vercel, the app was released from a branch of its own (the staging branch held a rating change that was not ready to go live), and the privacy page on www went out in the same hour. Switching it off is the variable and the policy's sentence in one release; nothing is stored, so there is nothing to clear.

@@ -36,6 +36,13 @@ export const TAILOR_EFFORT = "low";
 // this value. A ceiling, not a charge.
 export const TAILOR_MAX_TOKENS = 4096;
 
+// Output ceiling of /api/describe (2026-12-08): a draft CV as one JSON
+// object, at most 8 jobs of 5 short bullets. It runs on CLAUDE_MODEL: the
+// task is sorting what a person typed, and every field is checked in code
+// against their text (lib/describe/reply.ts), so the larger model has
+// nothing to earn here. A ceiling, not a charge.
+export const DESCRIBE_MAX_TOKENS = 4096;
+
 // Upper bound on ONE Messages API call (2026-10-31, performance review).
 //
 // Before this, no route passed a signal to fetch(), so a stalled upstream
