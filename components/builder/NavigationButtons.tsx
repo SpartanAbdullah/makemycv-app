@@ -22,10 +22,13 @@ export const NavigationButtons = ({
    *  so onNext never double-fires). */
   nextType?: "button" | "submit";
 }) => (
+  // .cv-nav-row (globals.css) holds the gap, the wrapping and the tighter
+  // phone paddings: at 375px "Continue →" used to break onto two lines
+  // beside Back and Skip (detail sweep F15).
   <div
+    className="cv-nav-row"
     style={{
       display: "flex",
-      gap: 12,
       marginTop: 16,
       paddingTop: 14,
       borderTop: "1px solid var(--border-soft)",
@@ -58,7 +61,7 @@ export const NavigationButtons = ({
         onClick={onNext}
         disabled={disableNext}
         className="cv-btn-primary"
-        style={{ flex: 1 }}
+        style={{ flex: "1 1 auto" }}
       >
         {nextLabel}
       </button>

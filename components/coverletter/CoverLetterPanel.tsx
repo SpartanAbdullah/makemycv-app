@@ -337,7 +337,7 @@ export const CoverLetterPanel = () => {
               </button>
               <button type="button" className="cv-btn-primary" onClick={handleDocx} disabled={blocked || exporting} title={blocked ? PLACEHOLDER_HINT : undefined}>
                 <Icon name="download" size={14} />
-                {exporting ? "Preparing…" : "Download .docx"}
+                {exporting ? "Preparing…" : "Download as Word"}
               </button>
             </div>
             <p style={{ fontSize: 12, color: "var(--ff-faint)", lineHeight: 1.5 }}>

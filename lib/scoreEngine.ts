@@ -64,9 +64,12 @@ export type ScoreOptions = {
 // 65–69 band ended up "Strong CV" on Review and amber "Fair" in the TopBar
 // at the same time. Don't reintroduce a second table.
 
-/** Long-form labels for hero/summary surfaces. */
+/** Long-form labels for hero/summary surfaces. Each one starts with the
+ *  chip's word below, so one score never has two verdicts on one screen
+ *  (detail sweep F07: "Excellent" in the top bar, "Outstanding CV" on the
+ *  card). scoreEngine.test.ts pins this. */
 export const GRADE_LABELS: Record<ScoreGrade, string> = {
-  excellent: "Outstanding CV",
+  excellent: "Excellent CV",
   good: "Strong CV",
   "needs-work": "Almost there",
   poor: "Getting started",
@@ -78,7 +81,7 @@ export const GRADE_CHIP_LABELS: Record<ScoreGrade, string> = {
   excellent: "Excellent",
   good: "Strong",
   "needs-work": "Almost there",
-  poor: "Needs work",
+  poor: "Getting started",
 };
 
 // --- Derived stats (audit §4) ---

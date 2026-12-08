@@ -75,6 +75,7 @@ export const BuilderClient = () => {
         <SkillsStep
           onNext={() => goToStep(nextStep || "languages")}
           onBack={() => goToStep(prevStep || "education")}
+          onSkip={() => goToStep(nextStep || "languages")}
         />
       )}
       {stepId === "languages" && (

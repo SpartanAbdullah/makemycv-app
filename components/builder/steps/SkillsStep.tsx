@@ -145,9 +145,15 @@ const SECTION_LABEL: React.CSSProperties = {
 export const SkillsStep = ({
   onNext,
   onBack,
+  onSkip,
 }: {
   onNext: () => void;
   onBack: () => void;
+  /** Same escape Experience and Education have (detail sweep F09): Continue
+   *  needs one skill, and this was the only step after the first with no
+   *  way past it. The Review step and the export dialog still say a skill
+   *  is missing. */
+  onSkip?: () => void;
 }) => {
   const data = useCvStore((state) => state.data);
   const domain = useCvStore((state) => state.data.settings.domain);
@@ -1215,7 +1221,12 @@ export const SkillsStep = ({
         )}
       </section>
 
-      <NavigationButtons onBack={onBack} onNext={handleSubmit(onNext)} />
+      <NavigationButtons
+        onBack={onBack}
+        onNext={handleSubmit(onNext)}
+        showSkip={Boolean(onSkip)}
+        onSkip={onSkip}
+      />
 
       <AIResultsModal
         isOpen={aiModalOpen}

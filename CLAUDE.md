@@ -403,6 +403,20 @@ template whether the switch is on or not, and in the Word export.
 done**: the first build of this feature covered only the two templates the
 user named, and six more had the same gap.
 
+**The photo is one setting on two screens (2026-12-08).**
+`personal.showPhoto` and `settings.photoShape` are stored apart, and the
+print rule is unchanged: a photo, the switch on and a shape other than
+"hidden". The Design panel's Photo control and the Personal step's "Show
+photo on CV" switch both read `photoChoice()` and write
+`applyPhotoChoice()` / `applyPhotoShape()` (`lib/utils/photoSetting.ts`), so
+"Hidden" in one is the switch off in the other. A new photo control goes
+through those functions, never straight to one of the two fields. The
+Design panel draws the control only where it changes the page: a template
+on `TEMPLATES_WITH_FIXED_PHOTO_SHAPE` (Professional Photo, always round)
+gets Round / Hidden, a template that prints no photo gets one line saying
+so, and a CV with no photo gets nothing. `capabilities.test.ts` fails when a
+template that draws a photo neither reads the shape nor is on that list.
+
 `getEssentialChips()` returns a stable `key` (`visa` / `availability` /
 `licence` / `nationality`) beside the printed `label`. **Look a chip up by
 `key`, never by `label`** — the label is copy ("DL" became "Driving licence")
@@ -447,6 +461,31 @@ as a button (`featured` in `lib/exportNextSteps.ts`), and it takes every odd
 export: next, rating, next, email, next, follow. No price, "free" or "Pro" on
 it. The sentence above the row (karak / paid review) is a separate
 alternation — the exposure test depends on it; leave it alone.
+
+---
+
+## Builder fields and wording (detail sweep, 2026-12-08)
+
+- **The field filters in `lib/sanitize.ts` keep what people type on
+  purpose.** They exist to keep emoji, markup and stray symbols out of a CV.
+  Until 2026-12 they also removed brackets, `#`, `+`, `/` and the curly
+  apostrophe with no message ("Staff Nurse (ICU)" lost its brackets, "C# /
+  C++ Developer" became "C / C Developer"). A character joins a field's list
+  with a line in `sanitize.test.ts`; a field never removes silently what the
+  templates, the PDF and the Word file would print from an imported CV.
+- **One name for one thing.** The Word export is "Word" in everything a
+  person reads about it (never ".docx" or "DOCX"; those words stay for
+  import, where the file type is the point). On the Review step, where the
+  choice between the two files is made, one sentence says it is a plain,
+  editable layout that does not follow the template, and the message after
+  the download says it again; JD Match's Word button carries it as a tooltip. A score has one word: the Review card's label starts with the
+  top-bar chip's (`scoreEngine.test.ts`). The progress bar uses the page
+  headings' step names (`StepBeads.tsx`; the tiny labels fall back to the
+  name's first word where a segment is too narrow). The main button of every
+  step is "Continue →"; `smoke:builder` clicks it by that name.
+- **The Review step and the export dialog read one list**,
+  `getMissingItems()`: the amber box names the missing detail under its
+  step, never a whole section for one empty field.
 
 ---
 

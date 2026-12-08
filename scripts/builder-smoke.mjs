@@ -137,12 +137,12 @@ await page.getByLabel("Company").fill("Example LLC");
 await page.getByLabel("Start", { exact: true }).fill("Jan 2021");
 await page.locator('input[name="experience.0.isCurrent"]').check();
 await page.getByLabel("Achievement 1").fill("Reduced delivery lead time by 18% across 3 warehouses.");
-await continueOnce(page, /Continue to Education/, "education");
+await continueOnce(page, "Continue →", "education");
 
 await page.getByRole("textbox", { name: "Degree / Qualification" }).fill("BBA");
 await page.getByRole("textbox", { name: "School / University" }).fill("Example University");
 await page.getByLabel("Start year").fill("2012");
-await continueOnce(page, /Continue to Skills/, "skills");
+await continueOnce(page, "Continue →", "skills");
 
 const skillBox = page.getByLabel("Search skills, or describe what you do");
 await skillBox.fill("Fleet management");
@@ -184,10 +184,10 @@ await continueOnce(page, "Skip for now", "review");
 
 // Review: no amber warning for optional sections on a complete CV
 await page.waitForTimeout(500);
-const amberBox = page.locator("text=Missing sections").locator("..");
+const amberBox = page.locator("text=Still to fill in").locator("..");
 const amber = await amberBox.count();
-if (amber === 0) ok("review shows no MISSING SECTIONS box for a complete CV");
-else fail("review shows no MISSING SECTIONS box for a complete CV", (await amberBox.first().innerText()).replace(/\s+/g, " "));
+if (amber === 0) ok("review shows no STILL TO FILL IN box for a complete CV");
+else fail("review shows no STILL TO FILL IN box for a complete CV", (await amberBox.first().innerText()).replace(/\s+/g, " "));
 
 // PDF export produces a file
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "mmcv-smoke-"));
@@ -229,7 +229,7 @@ try {
 try {
   const [download] = await Promise.all([
     page.waitForEvent("download", { timeout: 45000 }),
-    page.getByRole("button", { name: "Export .docx" }).click(),
+    page.getByRole("button", { name: "Download as Word" }).click(),
   ]);
   const file = path.join(tmp, download.suggestedFilename());
   await download.saveAs(file);

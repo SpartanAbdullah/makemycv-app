@@ -435,7 +435,6 @@ export const EducationStep = ({
       <NavigationButtons
         onBack={onBack}
         onNext={handleSubmit(onNext, onInvalid)}
-        nextLabel="Continue to Skills"
         showSkip={Boolean(onSkip)}
         onSkip={onSkip}
       />

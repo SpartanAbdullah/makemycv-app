@@ -85,6 +85,26 @@ describe("template capabilities", () => {
     assert.equal(getTemplateCapabilities("professional-photo").printsPhoto, true);
   });
 
+  it("fixed-shape list matches the template sources", () => {
+    // A template that draws a photo either reads the user's shape or is on
+    // the fixed-shape list, where the Design panel offers no Round / Square.
+    for (const id of REGISTRY_IDS) {
+      const caps = getTemplateCapabilities(id);
+      if (!caps.printsPhoto) {
+        assert.equal(caps.photoShapeApplies, false, `${id} prints no photo`);
+        continue;
+      }
+      const readsShape = /photoRadius|photoShape/.test(templateCode(id));
+      assert.equal(
+        caps.photoShapeApplies,
+        readsShape,
+        `${id} ${readsShape ? "reads" : "does not read"} the photo shape`,
+      );
+    }
+    assert.equal(getTemplateCapabilities("professional-photo").photoShapeApplies, false);
+    assert.equal(getTemplateCapabilities("classic").photoShapeApplies, true);
+  });
+
   it("every template that draws a photo also obeys the user's switch", () => {
     // Professional Photo printed the photo with the switch off (audit T7).
     for (const id of REGISTRY_IDS) {
