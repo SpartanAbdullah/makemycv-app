@@ -362,8 +362,9 @@ Apply the same reasoning to any future per-skill visibility state.
 ## What each template prints (`lib/templates/capabilities.ts`)
 
 Not every template prints every field: Harvard and Professional draw no
-photo, four templates print no date of birth, and Classic, Modern and Harvard
-draw nothing in the accent colour. `capabilities.ts` is the one list. The
+photo, four templates print no date of birth, and Modern and Harvard draw
+nothing in the accent colour (Classic draws it only with Highlights on, see
+below). `capabilities.ts` is the one list. The
 Design panel reads it (swatches give way to one line where the colour has no
 effect) and `TemplateOmissionNote` reads it (one sentence in the Review step
 and the full-page preview, only when the user has that detail switched on).
@@ -371,6 +372,25 @@ and the full-page preview, only when the user has that detail switched on).
 starts or stops printing a field without the list changing — and when a
 template that draws a photo ignores the user's "Show photo on CV" switch
 (Professional Photo did until 2026-11).
+
+**Highlights (2026-12-08, `CvSettings.highlights`, off by default)** is a
+switch in the Design panel for the templates in `TEMPLATES_WITH_HIGHLIGHTS`
+(ATS Clean and Classic): skills print as boxes, and the personal-details
+labels and the section headings take the chosen colour. The words, their
+order and the layout do not change, so the PDF's text layer reads the same.
+It is opt-in on purpose: Classic is the default template and the stored
+colour defaults to teal, so a Classic that read the colour without the
+switch would turn every existing CV teal (`DECISION_LOG.md`, 2026-12-08).
+`lib/templates/highlights.ts` is the one place that decides whether it is on
+(`highlightsOn`) and which colours it uses (`resolveHighlights`); the
+preview and the PDF both read it. Whether the colour control is shown is
+`accentShows(templateId, settings)`, never `usesAccent` alone. A third
+template joins by going on the list, reading `highlightsOn(data.settings)`
+in its live template and once in its PDF layout, and gaining a
+`-highlights` PDF in `smoke:pdf`; the tests fail on any of the three
+missing. The bold labels on ATS Clean's personal-details line are not part
+of the switch: they print for everyone, in the Word export too.
+`/preview/<id>?persona=highlights` shows a template with the switch on.
 
 `getEssentialChips()` returns a stable `key` (`visa` / `availability` /
 `licence` / `nationality`) beside the printed `label`. **Look a chip up by

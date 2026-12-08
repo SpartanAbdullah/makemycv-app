@@ -14,7 +14,8 @@ import { isSkillsFirst } from "../data/sectionOrder";
 import { skillNames, splitSkills } from "../utils/skills";
 import { getEssentialChips } from "../utils/essentials";
 import { resolveTheme } from "./theme";
-import { SkillItems } from "./skillItems";
+import { SkillChips, SkillItems } from "./skillItems";
+import { highlightsOn, resolveHighlights } from "./highlights";
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -46,11 +47,14 @@ const SectionHeading = ({
   isFirst = false,
   spaceScale = 1,
   fontScale = 1,
+  color = "#111827",
 }: {
   children: string;
   isFirst?: boolean;
   spaceScale?: number;
   fontScale?: number;
+  /** Heading text and rule. Ink by default; the accent with Highlights on. */
+  color?: string;
 }) => (
   <div
     style={{
@@ -63,10 +67,10 @@ const SectionHeading = ({
         fontSize: `${11 * fontScale}px`,
         fontWeight: 700,
         letterSpacing: "0.1em",
-        color: "#111827",
+        color,
         textTransform: "uppercase" as const,
         paddingBottom: "3px",
-        borderBottom: "1.5px solid #111827",
+        borderBottom: `1.5px solid ${color}`,
         margin: 0,
       }}
     >
@@ -86,6 +90,11 @@ export const ATSCleanTemplate = ({
   const name = getFullName(data) || "Your Name";
   const headline = data.personal.headline?.trim() || "";
   const theme = resolveTheme(data.settings, "#111827");
+  // Highlights (opt-in, lib/templates/highlights.ts): skills as chips, and the
+  // personal-details labels and section headings in the accent colour. Off,
+  // the page is the plain black-and-rule layout it always was.
+  const highlights = highlightsOn(data.settings) ? resolveHighlights(theme) : null;
+  const headingColor = highlights?.ink ?? "#111827";
 
   // Contact line — no emoji, separated by middle dot. Links are clickable but
   // visually plain (inherit colour, no underline) so the ATS-safe look holds.
@@ -182,7 +191,20 @@ export const ATSCleanTemplate = ({
   // 2026-11-28 (backlog F3) each skill is its own item that wraps whole, with
   // a lighter "·" and half an em either side, so the line no longer reads as
   // one sentence; still real text in reading order. PDF twin: ATSCleanPDFLayout.
-  const renderSkillLine = (list: typeof data.skills) => (
+  // With Highlights on the same names print as chips instead (SkillChips).
+  const renderSkillLine = (list: typeof data.skills) =>
+    highlights ? (
+      <SkillChips
+        names={skillNames(list)}
+        colors={highlights}
+        style={{
+          fontSize: `${11 * theme.fontScale}px`,
+          color: "#1F2937",
+          lineHeight: 1.45 * theme.lineScale,
+          marginTop: "2px",
+        }}
+      />
+    ) : (
     <SkillItems
       names={skillNames(list)}
       separator="·"
@@ -193,7 +215,7 @@ export const ATSCleanTemplate = ({
         lineHeight: 1.55 * theme.lineScale,
       }}
     />
-  );
+    );
   const skillsSection = hasSkills ? (
     <>
       {generalSkills.length > 0 && (
@@ -202,6 +224,7 @@ export const ATSCleanTemplate = ({
             isFirst={firstSection === "skills"}
             spaceScale={theme.spaceScale}
             fontScale={theme.fontScale}
+            color={headingColor}
           >
             Skills
           </SectionHeading>
@@ -214,6 +237,7 @@ export const ATSCleanTemplate = ({
             isFirst={firstSection === "skills" && generalSkills.length === 0}
             spaceScale={theme.spaceScale}
             fontScale={theme.fontScale}
+            color={headingColor}
           >
             Technical Skills
           </SectionHeading>
@@ -306,9 +330,23 @@ export const ATSCleanTemplate = ({
                   marginTop: "2px",
                 }}
               >
-                {essentialChips
-                  .map((c) => `${c.label}: ${c.value}`)
-                  .join(" · ")}
+                {/* Bold labels so the line scans label by label (user
+                    feedback 2026-12-08; Classic already printed them bold).
+                    The text is unchanged: "Visa: … · Available: …". */}
+                {essentialChips.map((chip, i) => (
+                  <span key={chip.key}>
+                    {i > 0 ? " · " : ""}
+                    <span
+                      style={{
+                        fontWeight: 700,
+                        color: highlights?.ink ?? "#111827",
+                      }}
+                    >
+                      {chip.label}:
+                    </span>{" "}
+                    {chip.value}
+                  </span>
+                ))}
               </div>
             )}
           </div>
@@ -356,6 +394,7 @@ export const ATSCleanTemplate = ({
             isFirst={firstSection === "summary"}
             spaceScale={theme.spaceScale}
             fontScale={theme.fontScale}
+            color={headingColor}
           >
             Summary
           </SectionHeading>
@@ -381,6 +420,7 @@ export const ATSCleanTemplate = ({
             isFirst={firstSection === "experience"}
             spaceScale={theme.spaceScale}
             fontScale={theme.fontScale}
+            color={headingColor}
           >
             Experience
           </SectionHeading>
@@ -477,6 +517,7 @@ export const ATSCleanTemplate = ({
             isFirst={firstSection === "education"}
             spaceScale={theme.spaceScale}
             fontScale={theme.fontScale}
+            color={headingColor}
           >
             Education
           </SectionHeading>
@@ -569,6 +610,7 @@ export const ATSCleanTemplate = ({
             isFirst={firstSection === "languages"}
             spaceScale={theme.spaceScale}
             fontScale={theme.fontScale}
+            color={headingColor}
           >
             Languages
           </SectionHeading>
@@ -598,6 +640,7 @@ export const ATSCleanTemplate = ({
             isFirst={firstSection === "certifications"}
             spaceScale={theme.spaceScale}
             fontScale={theme.fontScale}
+            color={headingColor}
           >
             Certifications
           </SectionHeading>
@@ -627,6 +670,7 @@ export const ATSCleanTemplate = ({
             isFirst={firstSection === "projects"}
             spaceScale={theme.spaceScale}
             fontScale={theme.fontScale}
+            color={headingColor}
           >
             Projects
           </SectionHeading>

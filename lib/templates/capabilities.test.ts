@@ -4,9 +4,12 @@ import path from "node:path";
 import { describe, it } from "node:test";
 import type { CvData } from "../types/cv";
 import {
+  TEMPLATES_ACCENT_ONLY_WITH_HIGHLIGHTS,
+  TEMPLATES_WITH_HIGHLIGHTS,
   TEMPLATES_WITHOUT_ACCENT,
   TEMPLATES_WITHOUT_DATE_OF_BIRTH,
   TEMPLATES_WITHOUT_PHOTO,
+  accentShows,
   describeOmittedDetails,
   getOmittedDetails,
   getTemplateCapabilities,
@@ -43,6 +46,8 @@ describe("template capabilities", () => {
       ...TEMPLATES_WITHOUT_PHOTO,
       ...TEMPLATES_WITHOUT_DATE_OF_BIRTH,
       ...TEMPLATES_WITHOUT_ACCENT,
+      ...TEMPLATES_WITH_HIGHLIGHTS,
+      ...TEMPLATES_ACCENT_ONLY_WITH_HIGHLIGHTS,
     ]) {
       assert.ok(REGISTRY_IDS.includes(id), `"${id}" is not a template id`);
     }
@@ -96,12 +101,64 @@ describe("template capabilities", () => {
   it("accent list matches the template sources", () => {
     for (const id of REGISTRY_IDS) {
       // theme.accent, theme.accentText, a destructured `accent`, onAccent…
-      const uses = /accent/i.test(templateCode(id));
+      // … or the Highlights switch, which is drawn in the accent (Classic).
+      const code = templateCode(id);
+      const uses = /accent/i.test(code) || /highlightsOn[(]/.test(code);
       assert.equal(
         getTemplateCapabilities(id).usesAccent,
         uses,
         `${id}: the source ${uses ? "uses" : "does not use"} the accent colour`,
       );
+    }
+  });
+
+  // Highlights (2026-12-08). The switch is opt-in and only two templates
+  // draw it; these fail when a template starts or stops reading it without
+  // the list changing, or when one renderer reads it and the other does not.
+  it("highlights list matches the template sources", () => {
+    for (const id of REGISTRY_IDS) {
+      const reads = /\bhighlightsOn\(/.test(templateCode(id));
+      assert.equal(
+        getTemplateCapabilities(id).supportsHighlights,
+        reads,
+        `${id}: the source ${reads ? "reads" : "does not read"} the Highlights switch`,
+      );
+    }
+  });
+
+  it("the PDF reads the Highlights switch once per template that has it", () => {
+    const pdf = stripComments(read("components", "pdf", "CVDocument.tsx"));
+    const reads = pdf.match(/\bhighlightsOn\(data\.settings\)/g) ?? [];
+    assert.equal(reads.length, TEMPLATES_WITH_HIGHLIGHTS.length);
+    const smoke = read("scripts", "pdf-smoke.tsx");
+    const ids = smoke.match(/const HIGHLIGHT_IDS = \[([^\]]*)\]/)?.[1] ?? "";
+    assert.deepEqual(
+      [...ids.matchAll(/"([a-z-]+)"/g)].map((m) => m[1]).sort(),
+      [...TEMPLATES_WITH_HIGHLIGHTS].sort(),
+      "scripts/pdf-smoke.tsx HIGHLIGHT_IDS must list the same templates",
+    );
+  });
+
+  it("Highlights is opt-in: off unless the setting is exactly true", () => {
+    const hl = stripComments(read("lib", "templates", "highlights.ts"));
+    assert.match(hl, /settings\.highlights === true/);
+  });
+
+  it("the colour shows on Classic only with Highlights on", () => {
+    assert.equal(accentShows("classic", {}), false);
+    assert.equal(accentShows("classic", { highlights: false }), false);
+    assert.equal(accentShows("classic", { highlights: true }), true);
+    assert.equal(accentShows(undefined, {}), false);
+    // ATS Clean always draws its header rule in the colour.
+    assert.equal(accentShows("ats-clean", {}), true);
+    assert.equal(accentShows("executive", {}), true);
+    // Harvard and Modern never do, and have no switch to change that.
+    assert.equal(accentShows("harvard", { highlights: true }), false);
+    assert.equal(accentShows("modern", { highlights: true }), false);
+    for (const id of TEMPLATES_ACCENT_ONLY_WITH_HIGHLIGHTS) {
+      assert.ok(TEMPLATES_WITH_HIGHLIGHTS.includes(id), `${id} has no Highlights switch`);
+      // Every accent read in such a template must sit behind the switch.
+      assert.doesNotMatch(templateCode(id), /theme\.(accent|onAccent)/, `${id} reads the accent directly`);
     }
   });
 

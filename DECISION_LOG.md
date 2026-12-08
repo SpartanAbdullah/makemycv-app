@@ -406,3 +406,41 @@ The checks see words, not meaning: a fact moved from one job to another, or a se
 
 ### Switched on, 2026-12-08
 The owner said yes to the feature and to the privacy sentence the same morning. `NEXT_PUBLIC_DESCRIBE_CV=1` was set in Vercel, the app was released from a branch of its own (the staging branch held a rating change that was not ready to go live), and the privacy page on www went out in the same hour. Switching it off is the variable and the policy's sentence in one release; nothing is stored, so there is nothing to clear.
+
+---
+
+## 2026-12-08 — User feedback of 8 Dec: bold labels for everyone, "Highlights" as an opt-in switch
+
+### Context
+The user whose 26 Nov email led to F3 and F4 wrote again on 8 Dec 2026, with four PDFs (ATS Clean
+and Classic, before and a mock-up of after). Two requests: (1) on ATS Clean the personal-details
+labels ("Visa:", "Available:", "Driving licence:", "Nationality:") should be bold or coloured so the
+line scans; (2) ATS Clean and Classic should keep their structure but look more modern, like the
+design-led templates: skills in boxes, bold labels, subtle colour, and a colour the user can choose.
+The owner asked for both to be built the same day.
+
+### Decided
+1. **Bold labels on ATS Clean are for everyone.** Preview, PDF and (for every template) the Word
+   export. Classic already printed them bold. The text is unchanged, so nothing a parser reads moves.
+2. **The modern look is one opt-in switch, "Highlights", in the Design panel**, on ATS Clean and
+   Classic only (`settings.highlights`, `lib/templates/highlights.ts`). On: skills print as chips,
+   and the personal-details labels and section headings take the accent colour. Off, which is the
+   default and every CV saved before today, nothing changes.
+3. **Classic takes the user's colour only with Highlights on.** Its colour swatches appear with the
+   switch; off, the panel keeps the "fixed colours" line and now points to the switch.
+
+### Why opt-in and not a new default
+- Classic is the default template and ATS Clean the plainest one. Changing them in place would
+  restyle the CV of every person already using them, on their next download, without their say.
+- The stored accent defaults to teal (`#1e5b54`). If Classic simply started reading it, every Classic
+  CV would turn teal overnight.
+- ATS Clean's skills were chips in the preview until the 2026-10 template audit (defect 9) made both
+  renderers print a plain line, as the form a parser splits most reliably. That stays the default.
+  With chips the names are still real text in reading order, but there is no separator character
+  between them in the file; a person who wants the boxes chooses them.
+
+### Not done
+- The other five templates that print skills inline (Banner, Chronicle, Gulf Standard, Harvard,
+  Professional) have no switch: nobody asked, and each is two more render paths.
+- His mock-up also renamed "Certifications" to "Software". That is renamable sections (F1), still on
+  hold from 28 Nov; this is the second time the same user has reached for it.

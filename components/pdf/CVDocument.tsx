@@ -18,6 +18,12 @@ import type { CvData, PlanTier } from "../../lib/types/cv";
 import { formatLanguageLevel } from "../../lib/language";
 import { getEssentialChips } from "../../lib/utils/essentials";
 import { resolveTheme } from "../../lib/templates/theme";
+import {
+  HIGHLIGHT_CHIP,
+  highlightsOn,
+  resolveHighlights,
+  type HighlightColors,
+} from "../../lib/templates/highlights";
 import { hasRtlHeader } from "../../lib/templates/utils";
 import {
   bannerContactItems,
@@ -838,6 +844,46 @@ const PdfSkillItems = ({
   );
 };
 
+/* ─── Skills as chips: Highlights on ATS Clean and Classic ─── */
+/*
+ * The PDF twin of `SkillChips` in lib/templates/skillItems.tsx (user feedback
+ * 2026-12-08, lib/templates/highlights.ts): each skill in a rounded box, a
+ * pale tint of the accent with a slightly darker outline, drawn from the same
+ * HIGHLIGHT_CHIP geometry and colours as the preview. Opaque colours only
+ * (pdf-ops-check fails on alpha). The text layer reads the names in order
+ * with a space at each gap. An Arabic-first list flows right to left, like
+ * `PdfSkillItems`.
+ */
+const PdfHighlightSkillChips = ({
+  names,
+  colors,
+  text,
+  style,
+}: {
+  names: string[];
+  colors: HighlightColors;
+  /** Chip text: numeric fontSize, lineHeight, colour. */
+  text: { fontSize: number; lineHeight: number; color: string };
+  style?: Style;
+}) => (
+  <PdfChips
+    items={names.map((value) => ({ value }))}
+    v={{
+      ...text,
+      backgroundColor: colors.chipFill,
+      borderColor: colors.chipBorder,
+      borderRadius: pt(HIGHLIGHT_CHIP.radius),
+      paddingVertical: pt(HIGHLIGHT_CHIP.paddingY),
+      paddingHorizontal: pt(HIGHLIGHT_CHIP.paddingX),
+      gap: pt(HIGHLIGHT_CHIP.gap),
+    }}
+    style={{
+      ...(skillListDirection(names) === "rtl" ? { flexDirection: "row-reverse" } : {}),
+      ...style,
+    }}
+  />
+);
+
 /* ─── Ruled section heading (main columns) ───────────────── */
 /*
  * Executive, Exec Split and Corporate draw small uppercase letter-spaced
@@ -947,6 +993,9 @@ const ClassicPDFLayout = ({ data }: { data: CvData }) => {
    * and a 12.47pt page line box on every heading and row.
    */
   const theme = resolveTheme(data.settings, "#1e5b54");
+  // Highlights (opt-in; classic.tsx matches): skills as chips, labels and
+  // section headings in the accent colour. Off, fixed slate as before.
+  const highlights = highlightsOn(data.settings) ? resolveHighlights(theme) : null;
   const fonts = pdfFontPair(data.settings.fontFamily, pdfFontsReady());
   const s = buildStyles(theme, fonts);
   const fs = theme.fontScale;
@@ -971,7 +1020,12 @@ const ClassicPDFLayout = ({ data }: { data: CvData }) => {
     borderBottomColor: SLATE_200,
     paddingBottom: pt(4),
   };
-  const headingText: Style = { ...bold, fontSize: pt(12.5) * fs, lineHeight: rootLine, color: SLATE_800 };
+  const headingText: Style = {
+    ...bold,
+    fontSize: pt(12.5) * fs,
+    lineHeight: rootLine,
+    color: highlights?.ink ?? SLATE_800,
+  };
   const contentGap = pt(8);
   const heading = (label: string) => (
     <View style={headingWrap} minPresenceAhead={36}>
@@ -1013,32 +1067,38 @@ const ClassicPDFLayout = ({ data }: { data: CvData }) => {
   const { general: generalSkills, technical: technicalSkills } = splitSkills(
     data.skills,
   );
+  // Chips with Highlights on (text-[11px] slate-800, mt-2.5); otherwise each
+  // skill its own item with a light "·" between (backlog F3). classic.tsx matches.
+  const skillList = (list: typeof data.skills) =>
+    highlights ? (
+      <PdfHighlightSkillChips
+        names={skillNames(list)}
+        colors={highlights}
+        text={{ fontSize: pt(11) * fs, lineHeight: rootLine, color: SLATE_800 }}
+        style={{ marginTop: pt(10) }}
+      />
+    ) : (
+      <PdfSkillItems
+        names={skillNames(list)}
+        text={body}
+        separator="·"
+        separatorColor={SLATE_400}
+        style={{ marginTop: contentGap }}
+      />
+    );
   const skillsBlock =
     generalSkills.length > 0 || technicalSkills.length > 0 ? (
       <>
-        {/* Each skill its own item, light "·" between (backlog F3; classic.tsx matches). */}
         {generalSkills.length > 0 && (
           <View style={section}>
             {heading("Skills")}
-            <PdfSkillItems
-              names={skillNames(generalSkills)}
-              text={body}
-              separator="·"
-              separatorColor={SLATE_400}
-              style={{ marginTop: contentGap }}
-            />
+            {skillList(generalSkills)}
           </View>
         )}
         {technicalSkills.length > 0 && (
           <View style={section}>
             {heading("Technical Skills")}
-            <PdfSkillItems
-              names={skillNames(technicalSkills)}
-              text={body}
-              separator="·"
-              separatorColor={SLATE_400}
-              style={{ marginTop: contentGap }}
-            />
+            {skillList(technicalSkills)}
           </View>
         )}
       </>
@@ -1182,7 +1242,7 @@ const ClassicPDFLayout = ({ data }: { data: CvData }) => {
               >
                 {essentialChips.map((chip, i) => (
                   <Text key={chip.label}>
-                    <Text style={{ ...bold, color: SLATE_800 }}>{chip.label}:</Text>
+                    <Text style={{ ...bold, color: highlights?.ink ?? SLATE_800 }}>{chip.label}:</Text>
                     {` ${chip.value}`}
                     {i < essentialChips.length - 1 ? (
                       <Text style={{ color: SLATE_300 }}>{"  ·  "}</Text>
@@ -1872,9 +1932,6 @@ const ATSCleanPDFLayout = ({ data }: { data: CvData }) => {
     contactParts.push({ text: `DOB: ${data.personal.dateOfBirth.trim()}` });
 
   const essentialChips = getEssentialChips(data.personal);
-  const essentialsLine = essentialChips
-    .map((c) => `${c.label}: ${c.value}`)
-    .join(" · ");
 
   const hasSummary = Boolean(data.personal.summary?.trim());
   const experience = meaningfulExperience(data.experience);
@@ -1887,6 +1944,9 @@ const ATSCleanPDFLayout = ({ data }: { data: CvData }) => {
   const projects = meaningfulProjects(data.projects);
   const hasProjects = projects.length > 0;
   const theme = resolveTheme(data.settings, "#111827");
+  // Highlights (opt-in; ats-clean.tsx matches): skills as chips, labels and
+  // section headings in the accent colour. Off, black and rule as before.
+  const highlights = highlightsOn(data.settings) ? resolveHighlights(theme) : null;
   const fonts = pdfFontPair(data.settings.fontFamily, pdfFontsReady());
   const s = buildStyles(theme, fonts);
   const fs = theme.fontScale;
@@ -1958,10 +2018,10 @@ const ATSCleanPDFLayout = ({ data }: { data: CvData }) => {
     {
       fontSize: pt(11) * fs,
       lineHeight: rootLine,
-      color: ATS_INK,
+      color: highlights?.ink ?? ATS_INK,
       letterSpacing: 0.1 * pt(11) * fs,
       uppercase: true,
-      ruleColor: ATS_INK,
+      ruleColor: highlights?.ink ?? ATS_INK,
       ruleWidth: pt(1.5),
       paddingBottom: pt(3),
       marginBottom: pt(8),
@@ -1979,32 +2039,39 @@ const ATSCleanPDFLayout = ({ data }: { data: CvData }) => {
   const { general: generalSkills, technical: technicalSkills } = splitSkills(
     data.skills,
   );
+  // Plain text by default, in both renderers — the ATS-safer form (template
+  // audit 2026-10 defect 9); each skill its own item with a lighter "·" since
+  // backlog F3. Chips only when the user switches Highlights on (11px
+  // gray-800, 2px under the heading gap). ats-clean.tsx matches.
+  const skillList = (list: typeof data.skills) =>
+    highlights ? (
+      <PdfHighlightSkillChips
+        names={skillNames(list)}
+        colors={highlights}
+        text={{ fontSize: pt(11) * fs, lineHeight: 1.45 * ls, color: "#1F2937" }}
+        style={{ marginTop: pt(2) }}
+      />
+    ) : (
+      <PdfSkillItems
+        names={skillNames(list)}
+        text={body}
+        separator="·"
+        separatorColor={ATS_SEP}
+      />
+    );
   const skillsBlock =
     generalSkills.length > 0 || technicalSkills.length > 0 ? (
       <>
         {generalSkills.length > 0 && (
           <View>
             {heading("skills", "Skills")}
-            {/* Plain text, not chips, in both renderers — the ATS-safer form
-                (template audit 2026-10 defect 9); each skill its own item with
-                a lighter "·" since backlog F3; ats-clean.tsx matches. */}
-            <PdfSkillItems
-              names={skillNames(generalSkills)}
-              text={body}
-              separator="·"
-              separatorColor={ATS_SEP}
-            />
+            {skillList(generalSkills)}
           </View>
         )}
         {technicalSkills.length > 0 && (
           <View>
             {heading(generalSkills.length === 0 ? "skills" : "technical-skills", "Technical Skills")}
-            <PdfSkillItems
-              names={skillNames(technicalSkills)}
-              text={body}
-              separator="·"
-              separatorColor={ATS_SEP}
-            />
+            {skillList(technicalSkills)}
           </View>
         )}
       </>
@@ -2065,7 +2132,10 @@ const ATSCleanPDFLayout = ({ data }: { data: CvData }) => {
               ))}
             </View>
           )}
-          {essentialsLine && (
+          {essentialChips.length > 0 && (
+            // One wrapping run, as live: "Visa: … · Available: …" with the
+            // labels bold (user feedback 2026-12-08) and, with Highlights on,
+            // in the accent colour. The text layer is unchanged.
             <Text
               style={{
                 fontSize: pt(10) * fs,
@@ -2074,7 +2144,13 @@ const ATSCleanPDFLayout = ({ data }: { data: CvData }) => {
                 marginTop: pt(2),
               }}
             >
-              {essentialsLine}
+              {essentialChips.map((chip, i) => (
+                <Text key={chip.key}>
+                  {i > 0 ? " · " : ""}
+                  <Text style={{ ...bold, color: highlights?.ink ?? ATS_INK }}>{chip.label}:</Text>
+                  {` ${chip.value}`}
+                </Text>
+              ))}
             </Text>
           )}
         </View>

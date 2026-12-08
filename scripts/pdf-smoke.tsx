@@ -175,6 +175,10 @@ const TEMPLATE_IDS = [
 // scripts/pdf-ops-check.mjs asserts stays on ONE page.
 const PERSONA_IDS = ["chronicle", "harvard"];
 
+// The templates with the opt-in Highlights switch (TEMPLATES_WITH_HIGHLIGHTS
+// in lib/templates/capabilities.ts; capabilities.test.ts keeps the two lists equal).
+const HIGHLIGHT_IDS = ["ats-clean", "classic"];
+
 async function main() {
   // react-pdf turns rgba() into 8-digit hex that pdfkit misparses as solid
   // neon green (audit 2026-10): every colour handed to the PDF must be an
@@ -239,6 +243,22 @@ async function main() {
       await ReactPDF.renderToFile(doc as any, file);
       console.log(`rendered ${file}`);
     }
+  }
+  // Highlights (2026-12-08): the two templates that draw the opt-in switch
+  // render once more with it on (<id>-highlights.pdf), with a general and a
+  // technical skill group and a colour picked, so pdf-ops-check sees the
+  // chips, the accent labels and the accent headings.
+  for (const templateId of HIGHLIGHT_IDS) {
+    const data: CvData = {
+      ...fixture,
+      skills: fixture.skills.map((sk, i) => (i % 2 ? { ...sk, category: "technical" as const } : sk)),
+      settings: { ...fixture.settings, templateId, highlights: true, accentColor: "#1E40AF" },
+    };
+    const doc = createElement(CVDocument, { data, plan: "pro", templateId });
+    const file = join(outDir, `${templateId}-highlights.pdf`);
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    await ReactPDF.renderToFile(doc as any, file);
+    console.log(`rendered ${file}`);
   }
   for (const templateId of PERSONA_IDS) {
     const persona = previewProfiles[templateId];

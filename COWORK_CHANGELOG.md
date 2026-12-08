@@ -6,6 +6,22 @@ considered done. This is the shared handoff record between Cowork, Claude Code a
 Format:
 
 ```
+## [2026-12-08 08:55] Highlights on ATS Clean and Classic; bold labels on the personal-details line
+
+**Goal:** the second email from the user whose first one led to the skills release of 5 Dec. He asked for (1) the labels "Visa:", "Available:", "Driving licence:", "Nationality:" on ATS Clean in bold or in a colour, and (2) a more modern look for ATS Clean and Classic that keeps their structure: skills in boxes, labels in a colour, ideally a colour he can choose. The owner asked for it to be built and tested.
+**Files:**
+- new: `lib/templates/highlights.ts` — `highlightsOn(settings)` and `resolveHighlights(theme)` (label and heading ink, chip fill, chip border), read by the preview and the PDF so the two cannot drift. Opaque colours only, for the PDF.
+- edited: `lib/types/cv.ts` — `CvSettings.highlights?: boolean`. Undefined or false is the plain layout, so no saved CV changes.
+- edited: `lib/templates/ats-clean.tsx`, `components/pdf/CVDocument.tsx` (ATS Clean) — the personal-details labels are bold for everyone (same words, same order, same separators). With Highlights on: skills as boxes, labels, section headings and their rules in the chosen colour.
+- edited: `lib/templates/classic.tsx`, `components/pdf/CVDocument.tsx` (Classic) — with Highlights on: skills as boxes, labels and section headings in the chosen colour. Off, Classic is exactly as before.
+- edited: `lib/templates/skillItems.tsx` (`SkillChips`), `components/pdf/CVDocument.tsx` (`PdfHighlightSkillChips`) — the boxes, on the existing chip primitives; right-to-left lists keep their order.
+- edited: `lib/templates/capabilities.ts` — `TEMPLATES_WITH_HIGHLIGHTS` (ATS Clean, Classic), `TEMPLATES_ACCENT_ONLY_WITH_HIGHLIGHTS` (Classic), `accentShows(templateId, settings)`. Classic left `TEMPLATES_WITHOUT_ACCENT`.
+- edited: `components/builder/CustomizePanel.tsx` — a "Highlights" Off / On switch above Colours, drawn only for the two templates. On Classic the fixed-colours line now ends "Switch on Highlights to choose a colour." and the swatches appear when it is on.
+- edited: `lib/utils/docxExport.ts` — the Word export prints the same labels in bold (it printed them plain). Same text.
+- edited: `lib/templates/capabilities.test.ts` (4 new tests), `scripts/pdf-smoke.tsx` (two extra PDFs with the switch on), `scripts/builder-smoke.mjs` (switch on and off on Classic), `scripts/pdf-fidelity.mjs` and `lib/data/preview-profiles.ts` (persona `highlights`, `/preview/<id>?persona=highlights`), `DECISION_LOG.md`, `ROADMAP.md`, `CLAUDE.md`.
+**Notes / risks / follow-up:** opt-in on purpose. Classic is the default template and the stored colour defaults to teal, so reading the colour without a switch would have turned every Classic CV teal; and ATS Clean's plain skills line was a decision of the October template audit (defect 9), which stays the default. The boxes are still plain text in the PDF: the text layer reads the same words in the same order (fidelity run: text 100% on both templates). Checked: `tsc`, `npm test` (5 suites), lint at 11, `smoke:pdf`, `smoke:builder` against a production build, the fidelity triptychs for both templates with the switch on and off, and the PDF and Word files downloaded from the builder itself (pictures and files in the parent folder, `_cowork/highlights-2026-12-08/`). ATS Clean's preview and PDF differ by about 10% in vertical position with or without the switch; that was there before (baseline 10.51) and is not from this change. Not done: the "Software" heading in his mock-up is a renamed section, which is F1 on the on-hold list (second time the same user reaches for it); the Word export has one layout for every template and gets no boxes or colour. On `stagingmmc`, not on `main`: the release is the owner's call because it adds a design option he has not seen.
+**Suggested commit:** feat(templates): Highlights switch on ATS Clean and Classic; bold personal-details labels
+
 ## [2026-12-08 07:55] Describe yourself: links on every ending, Escape while drafting, and what a full list cuts off
 
 **Goal:** three more findings, from the review of PR #66, fixed before the feature goes live.
