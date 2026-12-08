@@ -97,8 +97,8 @@ const PLAN_KEYS = ["summary", "bullets", "skillOrder", "missing"] as const;
 /** Most entries read from one reply's `bullets`: every bullet of every role, twice over. */
 const MAX_BULLET_ENTRIES = TAILOR_LIMITS.roles * TAILOR_LIMITS.bullets * 2;
 
-/** The JSON object inside `text`, or null when there is none to read. */
-function parseObject(text: string): Record<string, unknown> | null {
+/** The JSON object inside `text`, or null when there is none to read. Shared with lib/describe/reply.ts. */
+export function parseObject(text: string): Record<string, unknown> | null {
   // The prompt forbids markdown, but a fenced block still turns up.
   const cleaned = text.replace(/```(?:json)?\s*/g, "").replace(/```/g, "").trim();
   const start = cleaned.indexOf("{");

@@ -75,10 +75,22 @@ import { recordCvExport, recordCvExportStarted } from "../../lib/exportRecord";
 import { CookieSettingsLink } from "../consent/CookieSettingsLink";
 import { SUPPORT_URL } from "../../lib/config/support";
 import { PRO_ACCOUNTS_ON } from "../../lib/config/proAccounts";
+import { DESCRIBE_CV_ON } from "../../lib/config/describeCv";
 type ImportContextValue = {
   /** Opens a PDF/DOCX picker; format is routed by file extension. */
   handleImport: () => void;
+  /** Opens "Describe yourself in your own words" (NEXT_PUBLIC_DESCRIBE_CV). */
+  handleDescribe: () => void;
 };
+
+// The description dialog loads on first use, like MappingReview.
+const DescribeDialog = dynamic(
+  () => import("./DescribeDialog").then((m) => m.DescribeDialog),
+  { ssr: false },
+);
+
+/** What the review screen calls a draft made from typed text: "Import from your description". */
+const DESCRIBE_SOURCE = "your description";
 
 const ImportContext = createContext<ImportContextValue | null>(null);
 
@@ -795,6 +807,11 @@ export const BuilderShell = ({
   const markSectionVisited = useUiStore((s) => s.markSectionVisited);
   const pushToast = useUiStore((s) => s.pushToast);
   const [importState, setImportState] = useState<ImportState>({ phase: "idle" });
+  // "Describe yourself in your own words". The typed text lives here, in
+  // memory only, so closing the dialog or cancelling the review to add a
+  // detail does not lose it. It is dropped once a draft is imported.
+  const [describeOpen, setDescribeOpen] = useState(false);
+  const [describeText, setDescribeText] = useState("");
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   // D10 (session 6): after SLOW_READ_HINT_MS on "Reading your PDF" the
   // overlay says it is still working. Keyed by the read's start time, so a
@@ -1292,6 +1309,19 @@ export const BuilderShell = ({
     });
   };
 
+  const handleDescribe = () => {
+    setErrorMsg(null);
+    track("cta_click", { cta_id: "describe_open", cta_location: "builder_personal" });
+    setDescribeOpen(true);
+  };
+
+  // The draft goes to the same review screen as a file import: nothing is
+  // written to the CV until the person confirms it there.
+  const handleDescribeDraft = (parsed: ParsedDocument) => {
+    setDescribeOpen(false);
+    setImportState({ phase: "review", source: DESCRIBE_SOURCE, parsed });
+  };
+
   const handleImportConfirm = (
     partial: Partial<CvData>,
     mode: "replace" | "merge",
@@ -1311,12 +1341,16 @@ export const BuilderShell = ({
     // comparison stays like-for-like, which is the only thing that matters.
     captureScoreBaseline();
     setImportState({ phase: "idle" });
+    // A draft that was imported has done its job: the typed text is let go.
+    if (importState.phase === "review" && importState.parsed.viaDescription) setDescribeText("");
     const n = countSectionsFilled(partial);
     // Confirmed imports only — a parse the user cancels in MappingReview
     // never mutated the CV. Counts, not content: never CV fields here.
     if (importState.phase === "review") {
       track("cv_import", {
-        file_type: importState.source.toLowerCase(),
+        file_type: importState.parsed.viaDescription
+          ? "description"
+          : importState.source.toLowerCase(),
         merge_mode: mode,
         sections_filled: n,
         ...(importState.parsed.viaOcr ? { import_path: "ocr" } : {}),
@@ -1353,7 +1387,7 @@ export const BuilderShell = ({
   const stepIsReview = stepId === "review";
 
   return (
-    <ImportContext.Provider value={{ handleImport }}>
+    <ImportContext.Provider value={{ handleImport, handleDescribe }}>
       <ScoreReportContext.Provider value={scoreReport}>
       <DownloadContext.Provider
         value={{ requestDownload: handleDownload, isDownloading }}
@@ -1813,7 +1847,27 @@ export const BuilderShell = ({
             source={importState.source}
             parsed={importState.parsed}
             onConfirm={handleImportConfirm}
-            onCancel={() => setImportState({ phase: "idle" })}
+            onCancel={() => {
+              // Cancelling a draft goes back to the text it was made from,
+              // so a missing detail can be added and the draft made again.
+              const backToText = Boolean(importState.parsed.viaDescription);
+              setImportState({ phase: "idle" });
+              if (backToText) setDescribeOpen(true);
+            }}
+          />
+        )}
+
+        {DESCRIBE_CV_ON && describeOpen && (
+          <DescribeDialog
+            text={describeText}
+            onText={setDescribeText}
+            onCancel={() => setDescribeOpen(false)}
+            onDraft={handleDescribeDraft}
+            onNothing={() =>
+              // Counted like a file with nothing usable in it. A reason from
+              // the closed set, never the text.
+              track("cv_import_failed", { file_type: "description", error_reason: "mapping_empty" })
+            }
           />
         )}
 

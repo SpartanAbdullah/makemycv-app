@@ -73,3 +73,6 @@ next-env.d.ts
 
 # Pictures kept by SMOKE_SHOTS (scripts/account-smoke.mjs)
 .smoke-shots/
+
+# describe eval output (scripts/describe-eval.mjs)
+/.describe-eval
