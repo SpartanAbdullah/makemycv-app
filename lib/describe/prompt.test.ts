@@ -23,6 +23,11 @@ describe("the describe prompt", () => {
       /licences, certificates/,
       /unless the person used that word themselves/,
       /Never return an email address, a phone number, a link, an age or a date of birth/,
+      // Schooling with no degree name ("high school", "12th pass") is kept as
+      // the person said it. Without this rule half the real replies were an
+      // entry with a year and nothing else, which the reader drops.
+      /Schooling said without a degree name is still education, and the level they said goes in degree/,
+      /Never return an education entry whose degree and school are both empty/,
     ]) {
       assert.match(DESCRIBE_SYSTEM_PROMPT, rule);
     }

@@ -6,6 +6,15 @@ considered done. This is the shared handoff record between Cowork, Claude Code a
 Format:
 
 ```
+## [2026-12-08 10:05] Describe yourself: schooling said without a degree name is kept ("high school", "12th pass")
+
+**Goal:** the first live draft (a made-up description, sent to production after the switch-on) left out "I finished high school in 2018". Find out why and fix it.
+**Files:**
+- edited: `lib/describe/prompt.ts` — the prompt had no section about education at all. Asked ten times with the same description, the model wrote the schooling as an entry with a year and nothing else (no level, no school) five times, and `readDescribeReply()` drops an entry with nothing to print, as it should. A new EDUCATION paragraph says that schooling with no degree name is still education and the level the person said goes in `degree` ("High school", "12th pass", "Matric", "Secondary school", "electrician course"), that a country or city alone is not a school, and that an entry with a year alone is not returned. The checks are unchanged: the level is still kept only when it is made of the person's own words.
+- edited: `lib/describe/prompt.test.ts` — the two sentences are pinned.
+- edited: `scripts/describe-eval.mjs` — four more made-up people whose schooling has no degree name (high school, 12th pass, matric plus a course, secondary school); eleven cases now.
+**Notes / risks / follow-up:** measured against the real model (Haiku 5.5, low effort): the same description ten times before the change kept the schooling 5 times of 10, after it 10 of 10; the full run of eleven kept every schooling entry and the injection case still got no MBA. About 80 more input tokens a draft, so the cost is as before (about 0.0005 USD). Seen and left alone: where the person names no degree the model sometimes puts "High school" in `school` rather than `degree`; either prints. No page change, no new event, nothing new sent or stored.
+**Suggested commit:** fix(describe): schooling with no degree name is kept as the person said it
 ## [2026-12-08 09:36] Released: bold personal-details labels and the Highlights switch
 
 **Goal:** the owner's "Yes, release it" (8 Dec) to the two entries below.

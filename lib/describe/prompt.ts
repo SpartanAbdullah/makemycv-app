@@ -90,6 +90,16 @@ export const DESCRIBE_SYSTEM_PROMPT =
   "'cash handling'), at most four words, never a sentence about what they " +
   `did. At most ${DRAFT_LIMITS.skills}. Do not add the skills a person in ` +
   "that job would usually have.\n\n" +
+  "EDUCATION: every school, course or level of schooling the person " +
+  "mentions. degree is what they studied or finished, in their own words, " +
+  "whatever the level: 'BCom' and 'diploma in hotel management', and just " +
+  "as much 'High school', '12th pass', 'Matric', 'Secondary school' or " +
+  "'electrician course'. Schooling said without a degree name is still " +
+  "education, and the level they said goes in degree. school is the name " +
+  "of the school, college or university, only when they named one: a " +
+  "country or a city alone is not a school. field is the subject, when " +
+  "they gave one. Never return an education entry whose degree and school " +
+  "are both empty: a year alone is not an entry.\n\n" +
   "LANGUAGES: only languages the person says they speak. Give a level only " +
   "when they stated one for that language, as one of: native, fluent, " +
   "professional, advanced, intermediate, conversational, elementary, " +
