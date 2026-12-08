@@ -378,6 +378,59 @@ try {
   await page.waitForTimeout(900);
   if (await page.getByTestId("colours-fixed-note").isVisible().catch(() => false)) ok("Classic: colour control replaced by the fixed-colours line");
   else fail("Classic: colour control replaced by the fixed-colours line");
+
+  // Highlights (2026-12-08): on Classic the switch is what brings the colour
+  // control back, and switching it off puts the plain layout and the line back.
+  const storedHighlights = () =>
+    page.evaluate(() => {
+      try {
+        return JSON.parse(localStorage.getItem("makemycv:data") ?? "{}")?.settings?.highlights === true;
+      } catch {
+        return null;
+      }
+    });
+  const highlights = page.getByTestId("highlights-control");
+  await highlights.getByRole("button", { name: "On", exact: true }).click();
+  await page.waitForTimeout(900);
+  if ((await storedHighlights()) === true && (await page.getByTestId("colours-fixed-note").count()) === 0) {
+    ok("Classic: Highlights on is saved and the colour swatches come back");
+  } else {
+    fail("Classic: Highlights on", `stored=${await storedHighlights()}, note still shown=${await page.getByTestId("colours-fixed-note").count()}`);
+  }
+  await highlights.getByRole("button", { name: "Off", exact: true }).click();
+  await page.waitForTimeout(900);
+  if ((await storedHighlights()) === false && (await page.getByTestId("colours-fixed-note").isVisible().catch(() => false))) {
+    ok("Classic: Highlights off puts the fixed-colours line back");
+  } else {
+    fail("Classic: Highlights off", `stored=${await storedHighlights()}`);
+  }
+
+  // Modern is the other template with fixed colours and the switch; Banner has
+  // the switch and always shows its swatches; Executive has no switch at all.
+  await page.goto(`${BASE}/builder?template=modern&step=review`, { waitUntil: "domcontentloaded" });
+  await page.waitForTimeout(900);
+  const modernNote = ((await page.getByTestId("colours-fixed-note").textContent().catch(() => "")) ?? "").trim();
+  if (/Switch on Highlights to choose a colour\.$/.test(modernNote) && (await highlights.count()) === 1) {
+    ok("Modern: fixed-colours line points at the Highlights switch");
+  } else {
+    fail("Modern: fixed-colours line points at the Highlights switch", `note="${modernNote}", switch=${await highlights.count()}`);
+  }
+  await page.goto(`${BASE}/builder?template=banner&step=review`, { waitUntil: "domcontentloaded" });
+  await page.waitForTimeout(900);
+  if ((await highlights.count()) === 1 && (await page.getByTestId("colours-fixed-note").count()) === 0) {
+    ok("Banner: Highlights switch beside the colour swatches");
+  } else {
+    fail("Banner: Highlights switch beside the colour swatches", `switch=${await highlights.count()}`);
+  }
+  await page.goto(`${BASE}/builder?template=executive&step=review`, { waitUntil: "domcontentloaded" });
+  await page.waitForTimeout(900);
+  if ((await highlights.count()) === 0) ok("Executive: no Highlights switch (it has boxes and colour by design)");
+  else fail("Executive: no Highlights switch");
+  // Leave Classic selected, as before these checks: the accessibility pass
+  // below reads the pages with the live preview on screen, and a template's
+  // own colours are not what it is there to judge.
+  await page.goto(`${BASE}/builder?template=classic&step=review`, { waitUntil: "domcontentloaded" });
+  await page.waitForTimeout(900);
 } catch (e) {
   fail("template deep link / template notices", String(e).slice(0, 200));
 }

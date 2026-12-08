@@ -1420,6 +1420,18 @@ function skillsMixProfile(base: CvData): CvData {
 }
 
 /**
+ * The skills-mix persona with the Highlights switch on (user feedback
+ * 2026-12-08): skills as chips, labels and headings in the accent colour, on
+ * ATS Clean and Classic; every other template ignores the switch and renders
+ * as `skills-mix`. Review tooling only: `/preview/<id>?persona=highlights`,
+ * `pdf-fidelity.mjs --persona=highlights`.
+ */
+function highlightsProfile(base: CvData): CvData {
+  const mixed = skillsMixProfile(base);
+  return { ...mixed, settings: { ...mixed.settings, highlights: true } };
+}
+
+/**
  * The profile for a persona id, or null when the id is unknown. `bilingual`
  * is the session-3 overlay above; the four `arabic-*` ids are the session-4
  * suite; `skills-mix` is the skills overlay above. Photos are dropped from the all-Arabic personas (no synthetic face
@@ -1446,6 +1458,8 @@ export function getPersonaProfile(templateId: string, persona: string): CvData |
       return urduNameProfile(base);
     case "skills-mix":
       return skillsMixProfile(base);
+    case "highlights":
+      return highlightsProfile(base);
     default:
       return null;
   }

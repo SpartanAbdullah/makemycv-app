@@ -15,7 +15,8 @@ import { skillNames, splitSkills } from "../utils/skills";
 import { mix } from "../utils/color";
 import { getFullName, bulletLiProps } from "./utils";
 import { resolveTheme } from "./theme";
-import { SkillItems } from "./skillItems";
+import { SkillChips, SkillItems } from "./skillItems";
+import { highlightsOn, resolveHighlights } from "./highlights";
 
 /**
  * "Chronicle" — the single-column reverse-chronological timeline (template
@@ -430,9 +431,14 @@ export const ChronicleTemplate = ({ data }: { data: CvData; plan?: PlanTier }) =
 
   // Each skill is its own item, split by the template's own light "|" (the
   // role | company separator) — backlog F3.
-  const skillLine = (skills: typeof generalSkills) => (
-    <SkillItems names={skillNames(skills)} separator="|" separatorColor={SLATE_400} style={bodyStyle} />
-  );
+  // Highlights (2026-12-08, opt-in): skills as boxes in a tint of the accent.
+  const highlights = highlightsOn(data.settings) ? resolveHighlights(theme) : null;
+  const skillLine = (skills: typeof generalSkills) =>
+    highlights ? (
+      <SkillChips names={skillNames(skills)} colors={highlights} style={{ ...bodyStyle, marginTop: "2px" }} />
+    ) : (
+      <SkillItems names={skillNames(skills)} separator="|" separatorColor={SLATE_400} style={bodyStyle} />
+    );
   // Sub-labels only when BOTH groups exist: a lone "General" over an untagged
   // list (every legacy CV) would be noise.
   const showSkillLabels = generalSkills.length > 0 && technicalSkills.length > 0;
@@ -536,7 +542,7 @@ export const ChronicleTemplate = ({ data }: { data: CvData; plan?: PlanTier }) =
                 {essentials.map((item, index) => (
                   <span key={item.label}>
                     {index > 0 ? " · " : ""}
-                    <span style={{ fontWeight: 700 }}>{item.label}:</span> {item.value}
+                    <span style={{ fontWeight: 700, ...(highlights ? { color: highlights.ink } : {}) }}>{item.label}:</span> {item.value}
                   </span>
                 ))}
               </div>

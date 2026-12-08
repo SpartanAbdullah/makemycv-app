@@ -104,13 +104,13 @@ export async function exportToDocx(data: CvData): Promise<void> {
   if (essentials.length) {
     children.push(
       new Paragraph({
-        children: [
-          new TextRun({
-            text: essentials.map((c) => `${c.label}: ${c.value}`).join("  ·  "),
-            size: 20,
-            color: "555555",
-          }),
-        ],
+        // Bold labels, as on the templates (user feedback 2026-12-08): the
+        // paragraph still reads "Visa: …  ·  Available: …" as one line.
+        children: essentials.flatMap((c, i) => [
+          ...(i > 0 ? [new TextRun({ text: "  ·  ", size: 20, color: "555555" })] : []),
+          new TextRun({ text: `${c.label}:`, size: 20, color: "333333", bold: true }),
+          new TextRun({ text: ` ${c.value}`, size: 20, color: "555555" }),
+        ]),
         spacing: { after: 40 },
       })
     );

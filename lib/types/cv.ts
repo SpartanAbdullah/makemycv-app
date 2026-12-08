@@ -139,6 +139,12 @@ export type CvSettings = {
   fontSize?: number;
   lineHeight?: number;
   sectionSpacing?: number;
+  // Highlights (user feedback 2026-12-08): on ATS Clean and Classic, skills
+  // print as chips and the labels and section headings take the accent colour.
+  // Opt-in: undefined / false is the plain layout, so no saved CV changes.
+  // Only the templates in TEMPLATES_WITH_HIGHLIGHTS (lib/templates/
+  // capabilities.ts) read it; the others ignore it.
+  highlights?: boolean;
   // Personalization (Phase 1): the job domain we tailor content for.
   // `domain` is inferred from the headline and confirmable via the chip;
   // `domainSource` records whether the value was inferred or user-chosen so

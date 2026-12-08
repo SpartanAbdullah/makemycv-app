@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useCvStore } from "../../lib/store/cvStore";
 import { getTemplateById } from "../../lib/templates";
-import { getTemplateCapabilities } from "../../lib/templates/capabilities";
+import { accentShows, getTemplateCapabilities, highlightsSummary } from "../../lib/templates/capabilities";
 import type { CvFontFamily, PhotoShape } from "../../lib/types/cv";
 import { onColor } from "../../lib/utils/color";
 import { Icon } from "./Icon";
@@ -40,6 +40,11 @@ const PHOTO_SHAPES: { label: string; value: PhotoShape }[] = [
   { label: "Round", value: "round" },
   { label: "Square", value: "square" },
   { label: "Hidden", value: "hidden" },
+];
+
+const HIGHLIGHT_OPTIONS: { label: string; value: "off" | "on" }[] = [
+  { label: "Off", value: "off" },
+  { label: "On", value: "on" },
 ];
 
 const SLIDER_GREEN = "var(--ff-accent)";
@@ -311,8 +316,13 @@ export const CustomizePanel = () => {
   // A colour picker whose choice never shows up is a dead control. Harvard
   // prints black only; Classic and Modern draw nothing in the accent colour
   // (product audit 2026-11, T6 — the control did nothing on the default
-  // template). The swatches give way to one line saying so.
-  const showColours = getTemplateCapabilities(settings.templateId).usesAccent;
+  // template). The swatches give way to one line saying so. Classic takes
+  // the colour only with Highlights on, so its swatches follow that switch.
+  const showColours = accentShows(settings.templateId, settings);
+  // Highlights (user feedback 2026-12-08): shown only on the templates that
+  // draw it (ATS Clean, Classic), never as a control that does nothing.
+  const supportsHighlights = getTemplateCapabilities(settings.templateId).supportsHighlights;
+  const highlightsOn = settings.highlights === true;
   const isCustomColor = !ACCENT_SWATCHES.some(
     (sw) => sw.hex.toLowerCase() === accentColor.toLowerCase(),
   );
@@ -435,6 +445,33 @@ export const CustomizePanel = () => {
           </span>
         </div>
       </Group>
+
+      {supportsHighlights ? (
+      <>
+      <Divider />
+
+      <Group label="Highlights">
+        <div data-testid="highlights-control">
+          <Segmented
+            options={HIGHLIGHT_OPTIONS}
+            value={highlightsOn ? "on" : "off"}
+            onChange={(v) => setSetting("highlights", v === "on")}
+          />
+        </div>
+        <p
+          style={{
+            margin: "8px 0 0",
+            fontFamily: "var(--font-body)",
+            fontSize: 12.5,
+            lineHeight: 1.45,
+            color: "var(--ff-muted)",
+          }}
+        >
+          {highlightsSummary(settings.templateId)} The layout and the text stay the same.
+        </p>
+      </Group>
+      </>
+      ) : null}
 
       {showColours ? (
       <>
@@ -577,7 +614,10 @@ export const CustomizePanel = () => {
           }}
         >
           The {getTemplateById(settings.templateId).name} template prints in
-          its own fixed colours. Pick another template to choose a colour.
+          its own fixed colours.{" "}
+          {supportsHighlights
+            ? "Switch on Highlights to choose a colour."
+            : "Pick another template to choose a colour."}
         </p>
       </Group>
       </>

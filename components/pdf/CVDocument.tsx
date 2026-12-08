@@ -18,6 +18,12 @@ import type { CvData, PlanTier } from "../../lib/types/cv";
 import { formatLanguageLevel } from "../../lib/language";
 import { getEssentialChips } from "../../lib/utils/essentials";
 import { resolveTheme } from "../../lib/templates/theme";
+import {
+  HIGHLIGHT_CHIP,
+  highlightsOn,
+  resolveHighlights,
+  type HighlightColors,
+} from "../../lib/templates/highlights";
 import { hasRtlHeader } from "../../lib/templates/utils";
 import {
   bannerContactItems,
@@ -838,6 +844,46 @@ const PdfSkillItems = ({
   );
 };
 
+/* ─── Skills as chips: Highlights on ATS Clean and Classic ─── */
+/*
+ * The PDF twin of `SkillChips` in lib/templates/skillItems.tsx (user feedback
+ * 2026-12-08, lib/templates/highlights.ts): each skill in a rounded box, a
+ * pale tint of the accent with a slightly darker outline, drawn from the same
+ * HIGHLIGHT_CHIP geometry and colours as the preview. Opaque colours only
+ * (pdf-ops-check fails on alpha). The text layer reads the names in order
+ * with a space at each gap. An Arabic-first list flows right to left, like
+ * `PdfSkillItems`.
+ */
+const PdfHighlightSkillChips = ({
+  names,
+  colors,
+  text,
+  style,
+}: {
+  names: string[];
+  colors: HighlightColors;
+  /** Chip text: numeric fontSize, lineHeight, colour. */
+  text: { fontSize: number; lineHeight: number; color: string };
+  style?: Style;
+}) => (
+  <PdfChips
+    items={names.map((value) => ({ value }))}
+    v={{
+      ...text,
+      backgroundColor: colors.chipFill,
+      borderColor: colors.chipBorder,
+      borderRadius: pt(HIGHLIGHT_CHIP.radius),
+      paddingVertical: pt(HIGHLIGHT_CHIP.paddingY),
+      paddingHorizontal: pt(HIGHLIGHT_CHIP.paddingX),
+      gap: pt(HIGHLIGHT_CHIP.gap),
+    }}
+    style={{
+      ...(skillListDirection(names) === "rtl" ? { flexDirection: "row-reverse" } : {}),
+      ...style,
+    }}
+  />
+);
+
 /* ─── Ruled section heading (main columns) ───────────────── */
 /*
  * Executive, Exec Split and Corporate draw small uppercase letter-spaced
@@ -947,6 +993,9 @@ const ClassicPDFLayout = ({ data }: { data: CvData }) => {
    * and a 12.47pt page line box on every heading and row.
    */
   const theme = resolveTheme(data.settings, "#1e5b54");
+  // Highlights (opt-in; classic.tsx matches): skills as chips, labels and
+  // section headings in the accent colour. Off, fixed slate as before.
+  const highlights = highlightsOn(data.settings) ? resolveHighlights(theme) : null;
   const fonts = pdfFontPair(data.settings.fontFamily, pdfFontsReady());
   const s = buildStyles(theme, fonts);
   const fs = theme.fontScale;
@@ -971,7 +1020,12 @@ const ClassicPDFLayout = ({ data }: { data: CvData }) => {
     borderBottomColor: SLATE_200,
     paddingBottom: pt(4),
   };
-  const headingText: Style = { ...bold, fontSize: pt(12.5) * fs, lineHeight: rootLine, color: SLATE_800 };
+  const headingText: Style = {
+    ...bold,
+    fontSize: pt(12.5) * fs,
+    lineHeight: rootLine,
+    color: highlights?.ink ?? SLATE_800,
+  };
   const contentGap = pt(8);
   const heading = (label: string) => (
     <View style={headingWrap} minPresenceAhead={36}>
@@ -1013,32 +1067,38 @@ const ClassicPDFLayout = ({ data }: { data: CvData }) => {
   const { general: generalSkills, technical: technicalSkills } = splitSkills(
     data.skills,
   );
+  // Chips with Highlights on (text-[11px] slate-800, mt-2.5); otherwise each
+  // skill its own item with a light "·" between (backlog F3). classic.tsx matches.
+  const skillList = (list: typeof data.skills) =>
+    highlights ? (
+      <PdfHighlightSkillChips
+        names={skillNames(list)}
+        colors={highlights}
+        text={{ fontSize: pt(11) * fs, lineHeight: rootLine, color: SLATE_800 }}
+        style={{ marginTop: pt(10) }}
+      />
+    ) : (
+      <PdfSkillItems
+        names={skillNames(list)}
+        text={body}
+        separator="·"
+        separatorColor={SLATE_400}
+        style={{ marginTop: contentGap }}
+      />
+    );
   const skillsBlock =
     generalSkills.length > 0 || technicalSkills.length > 0 ? (
       <>
-        {/* Each skill its own item, light "·" between (backlog F3; classic.tsx matches). */}
         {generalSkills.length > 0 && (
           <View style={section}>
             {heading("Skills")}
-            <PdfSkillItems
-              names={skillNames(generalSkills)}
-              text={body}
-              separator="·"
-              separatorColor={SLATE_400}
-              style={{ marginTop: contentGap }}
-            />
+            {skillList(generalSkills)}
           </View>
         )}
         {technicalSkills.length > 0 && (
           <View style={section}>
             {heading("Technical Skills")}
-            <PdfSkillItems
-              names={skillNames(technicalSkills)}
-              text={body}
-              separator="·"
-              separatorColor={SLATE_400}
-              style={{ marginTop: contentGap }}
-            />
+            {skillList(technicalSkills)}
           </View>
         )}
       </>
@@ -1182,7 +1242,7 @@ const ClassicPDFLayout = ({ data }: { data: CvData }) => {
               >
                 {essentialChips.map((chip, i) => (
                   <Text key={chip.label}>
-                    <Text style={{ ...bold, color: SLATE_800 }}>{chip.label}:</Text>
+                    <Text style={{ ...bold, color: highlights?.ink ?? SLATE_800 }}>{chip.label}:</Text>
                     {` ${chip.value}`}
                     {i < essentialChips.length - 1 ? (
                       <Text style={{ color: SLATE_300 }}>{"  ·  "}</Text>
@@ -1872,9 +1932,6 @@ const ATSCleanPDFLayout = ({ data }: { data: CvData }) => {
     contactParts.push({ text: `DOB: ${data.personal.dateOfBirth.trim()}` });
 
   const essentialChips = getEssentialChips(data.personal);
-  const essentialsLine = essentialChips
-    .map((c) => `${c.label}: ${c.value}`)
-    .join(" · ");
 
   const hasSummary = Boolean(data.personal.summary?.trim());
   const experience = meaningfulExperience(data.experience);
@@ -1887,6 +1944,9 @@ const ATSCleanPDFLayout = ({ data }: { data: CvData }) => {
   const projects = meaningfulProjects(data.projects);
   const hasProjects = projects.length > 0;
   const theme = resolveTheme(data.settings, "#111827");
+  // Highlights (opt-in; ats-clean.tsx matches): skills as chips, labels and
+  // section headings in the accent colour. Off, black and rule as before.
+  const highlights = highlightsOn(data.settings) ? resolveHighlights(theme) : null;
   const fonts = pdfFontPair(data.settings.fontFamily, pdfFontsReady());
   const s = buildStyles(theme, fonts);
   const fs = theme.fontScale;
@@ -1958,10 +2018,10 @@ const ATSCleanPDFLayout = ({ data }: { data: CvData }) => {
     {
       fontSize: pt(11) * fs,
       lineHeight: rootLine,
-      color: ATS_INK,
+      color: highlights?.ink ?? ATS_INK,
       letterSpacing: 0.1 * pt(11) * fs,
       uppercase: true,
-      ruleColor: ATS_INK,
+      ruleColor: highlights?.ink ?? ATS_INK,
       ruleWidth: pt(1.5),
       paddingBottom: pt(3),
       marginBottom: pt(8),
@@ -1979,32 +2039,39 @@ const ATSCleanPDFLayout = ({ data }: { data: CvData }) => {
   const { general: generalSkills, technical: technicalSkills } = splitSkills(
     data.skills,
   );
+  // Plain text by default, in both renderers — the ATS-safer form (template
+  // audit 2026-10 defect 9); each skill its own item with a lighter "·" since
+  // backlog F3. Chips only when the user switches Highlights on (11px
+  // gray-800, 2px under the heading gap). ats-clean.tsx matches.
+  const skillList = (list: typeof data.skills) =>
+    highlights ? (
+      <PdfHighlightSkillChips
+        names={skillNames(list)}
+        colors={highlights}
+        text={{ fontSize: pt(11) * fs, lineHeight: 1.45 * ls, color: "#1F2937" }}
+        style={{ marginTop: pt(2) }}
+      />
+    ) : (
+      <PdfSkillItems
+        names={skillNames(list)}
+        text={body}
+        separator="·"
+        separatorColor={ATS_SEP}
+      />
+    );
   const skillsBlock =
     generalSkills.length > 0 || technicalSkills.length > 0 ? (
       <>
         {generalSkills.length > 0 && (
           <View>
             {heading("skills", "Skills")}
-            {/* Plain text, not chips, in both renderers — the ATS-safer form
-                (template audit 2026-10 defect 9); each skill its own item with
-                a lighter "·" since backlog F3; ats-clean.tsx matches. */}
-            <PdfSkillItems
-              names={skillNames(generalSkills)}
-              text={body}
-              separator="·"
-              separatorColor={ATS_SEP}
-            />
+            {skillList(generalSkills)}
           </View>
         )}
         {technicalSkills.length > 0 && (
           <View>
             {heading(generalSkills.length === 0 ? "skills" : "technical-skills", "Technical Skills")}
-            <PdfSkillItems
-              names={skillNames(technicalSkills)}
-              text={body}
-              separator="·"
-              separatorColor={ATS_SEP}
-            />
+            {skillList(technicalSkills)}
           </View>
         )}
       </>
@@ -2065,7 +2132,10 @@ const ATSCleanPDFLayout = ({ data }: { data: CvData }) => {
               ))}
             </View>
           )}
-          {essentialsLine && (
+          {essentialChips.length > 0 && (
+            // One wrapping run, as live: "Visa: … · Available: …" with the
+            // labels bold (user feedback 2026-12-08) and, with Highlights on,
+            // in the accent colour. The text layer is unchanged.
             <Text
               style={{
                 fontSize: pt(10) * fs,
@@ -2074,7 +2144,13 @@ const ATSCleanPDFLayout = ({ data }: { data: CvData }) => {
                 marginTop: pt(2),
               }}
             >
-              {essentialsLine}
+              {essentialChips.map((chip, i) => (
+                <Text key={chip.key}>
+                  {i > 0 ? " · " : ""}
+                  <Text style={{ ...bold, color: highlights?.ink ?? ATS_INK }}>{chip.label}:</Text>
+                  {` ${chip.value}`}
+                </Text>
+              ))}
             </Text>
           )}
         </View>
@@ -2350,6 +2426,9 @@ const ModernPDFLayout = ({ data }: { data: CvData }) => {
   /* ── Modern type scale ── */
   const bold: Style = { fontFamily: fonts.bold, fontWeight: 700 };
   // h2: text-xs/4 font-semibold uppercase tracking-[0.2em] text-slate-500
+  // Highlights (2026-12-08, opt-in): the pills, their labels and the section
+  // headings take the chosen colour in place of the fixed slate and emerald.
+  const highlights = highlightsOn(data.settings) ? resolveHighlights(theme) : null;
   const heading: Style = {
     fontSize: 9 * fs,
     lineHeight: absLine(16, 12),
@@ -2357,7 +2436,7 @@ const ModernPDFLayout = ({ data }: { data: CvData }) => {
     textTransform: "uppercase",
     // Live tracking-[0.2em]; capped for the text layer (see safeTracking).
     letterSpacing: safeTracking(0.2 * 9 * fs, 9 * fs),
-    color: SLATE_500,
+    color: highlights?.ink ?? SLATE_500,
   };
   // text-sm/5 text-slate-700 — paragraphs, bullets, languages, certs
   const body: Style = {
@@ -2469,8 +2548,8 @@ const ModernPDFLayout = ({ data }: { data: CvData }) => {
               fontSize: 7.5 * fs,
               lineHeight: 1.375 * ls,
               color: SLATE_700,
-              backgroundColor: MODERN_EMERALD_50,
-              borderColor: MODERN_EMERALD_200,
+              backgroundColor: highlights?.chipFill ?? MODERN_EMERALD_50,
+              borderColor: highlights?.chipBorder ?? MODERN_EMERALD_200,
               borderRadius: 999,
               paddingVertical: 1.5,
               paddingHorizontal: 6,
@@ -2480,7 +2559,7 @@ const ModernPDFLayout = ({ data }: { data: CvData }) => {
                 ...bold,
                 textTransform: "uppercase",
                 letterSpacing: 0.05 * 6.75 * fs,
-                color: MODERN_EMERALD_700,
+                color: highlights?.ink ?? MODERN_EMERALD_700,
               },
               labelGap: 3,
             }}
@@ -2735,7 +2814,8 @@ const ModernPDFLayout = ({ data }: { data: CvData }) => {
                     fontSize: 9 * fs,
                     lineHeight: absLine(16, 12),
                     color: SLATE_900,
-                    backgroundColor: MODERN_SLATE_100,
+                    backgroundColor: highlights?.chipFill ?? MODERN_SLATE_100,
+                    ...(highlights ? { borderColor: highlights.chipBorder } : {}),
                     borderRadius: 999,
                     paddingVertical: 3,
                     paddingHorizontal: 9,
@@ -3667,15 +3747,26 @@ const ProfessionalPDFLayout = ({
 
   // Live: text-[11.5px] leading-[1.5], each skill its own centred item with
   // the light "•" (#CBD5E1) between (backlog F3).
-  const skillLine = (list: typeof data.skills) => (
-    <PdfSkillItems
-      names={skillNames(list)}
-      text={body}
-      separator="•"
-      separatorColor={SLATE_300}
-      style={{ justifyContent: "center" }}
-    />
-  );
+  // Highlights (2026-12-08, opt-in): skills as boxes in a tint of the accent;
+  // same switch and colours as the live template (lib/templates/highlights.ts).
+  const highlights = highlightsOn(data.settings) ? resolveHighlights(theme) : null;
+  const skillLine = (list: typeof data.skills) =>
+    highlights ? (
+      <PdfHighlightSkillChips
+        names={skillNames(list)}
+        colors={highlights}
+        text={{ fontSize: pt(11.5) * fs, lineHeight: rootLine, color: SLATE_700 }}
+        style={{ marginTop: pt(2), justifyContent: "center" }}
+      />
+    ) : (
+      <PdfSkillItems
+        names={skillNames(list)}
+        text={body}
+        separator="•"
+        separatorColor={SLATE_300}
+        style={{ justifyContent: "center" }}
+      />
+    );
   const skillsSection = hasSkills ? (
     <>
       {generalSkills.length > 0 && (
@@ -3768,13 +3859,14 @@ const ProfessionalPDFLayout = ({
             fontSize: pt(9.5) * fs,
             lineHeight: rootLine,
             color: "#374151",
-            backgroundColor: "#F3F4F6",
-            borderColor: "#E5E7EB",
+            backgroundColor: highlights?.chipFill ?? "#F3F4F6",
+            borderColor: highlights?.chipBorder ?? "#E5E7EB",
             borderRadius: 999,
             paddingVertical: pt(2),
             paddingHorizontal: pt(9),
             gap: pt(6),
-            labelStyle: { color: "#6B7280" },
+            // Labels are bold for everyone (2026-12-08); the colour only with Highlights.
+            labelStyle: { ...bold, color: highlights?.ink ?? "#4B5563" },
             labelGap: 2,
           }}
           style={{ marginTop: pt(8), alignSelf: "stretch", justifyContent: "center" }}
@@ -4724,9 +4816,20 @@ const BannerPDFLayout = ({ data }: { data: CvData }) => {
   };
 
   // Each skill is its own item with a light "·" between (backlog F3).
-  const skillLine = (skills: typeof generalSkills) => (
-    <PdfSkillItems names={skillNames(skills)} text={bodyText} separator="·" separatorColor={SLATE_400} />
-  );
+  // Highlights (2026-12-08, opt-in): skills as boxes in a tint of the accent;
+  // same switch and colours as the live template (lib/templates/highlights.ts).
+  const highlights = highlightsOn(data.settings) ? resolveHighlights(theme) : null;
+  const skillLine = (skills: typeof generalSkills) =>
+    highlights ? (
+      <PdfHighlightSkillChips
+        names={skillNames(skills)}
+        colors={highlights}
+        text={{ fontSize: 8.6 * fs, lineHeight: 1.5 * ls, color: SLATE_700 }}
+        style={{ marginTop: pt(2) }}
+      />
+    ) : (
+      <PdfSkillItems names={skillNames(skills)} text={bodyText} separator="·" separatorColor={SLATE_400} />
+    );
   const showSkillLabels = generalSkills.length > 0 && technicalSkills.length > 0;
 
   return (
@@ -5186,9 +5289,20 @@ const GulfStandardPDFLayout = ({ data }: { data: CvData }) => {
   );
 
   // Each skill is its own item, split by the template's light "|" (backlog F3).
-  const skillLine = (skills: typeof generalSkills) => (
-    <PdfSkillItems names={skillNames(skills)} text={body} separator="|" separatorColor={SLATE_400} />
-  );
+  // Highlights (2026-12-08, opt-in): skills as boxes in a tint of the accent;
+  // same switch and colours as the live template (lib/templates/highlights.ts).
+  const highlights = highlightsOn(data.settings) ? resolveHighlights(theme) : null;
+  const skillLine = (skills: typeof generalSkills) =>
+    highlights ? (
+      <PdfHighlightSkillChips
+        names={skillNames(skills)}
+        colors={highlights}
+        text={{ fontSize: 8.6 * fs, lineHeight: 1.45 * ls, color: SLATE_700 }}
+        style={{ marginTop: pt(2) }}
+      />
+    ) : (
+      <PdfSkillItems names={skillNames(skills)} text={body} separator="|" separatorColor={SLATE_400} />
+    );
   // Sub-labels only when BOTH groups exist (same rule as the live template).
   const showSkillLabels = generalSkills.length > 0 && technicalSkills.length > 0;
   const skillLabel: Style = { ...small, ...bold, color: SLATE_800 };
@@ -5259,7 +5373,7 @@ const GulfStandardPDFLayout = ({ data }: { data: CvData }) => {
               <View key={ci} style={{ flex: 1 }}>
                 {column.map((row) => (
                   <View key={row.label} style={{ flexDirection: "row", gap: 6, marginBottom: 2 }}>
-                    <Text style={{ ...detailText, width: "38%", ...bold, color: SLATE_800 }}>
+                    <Text style={{ ...detailText, width: "38%", ...bold, color: highlights?.ink ?? SLATE_800 }}>
                       {row.label}
                     </Text>
                     <Text style={{ ...detailText, flex: 1, color: SLATE_700 }}>{row.value}</Text>
@@ -5700,9 +5814,20 @@ const ChroniclePDFLayout = ({ data }: { data: CvData }) => {
   });
 
   // Each skill is its own item, split by the template's light "|" (backlog F3).
-  const skillLine = (skills: typeof generalSkills) => (
-    <PdfSkillItems names={skillNames(skills)} text={body} separator="|" separatorColor={SLATE_400} />
-  );
+  // Highlights (2026-12-08, opt-in): skills as boxes in a tint of the accent;
+  // same switch and colours as the live template (lib/templates/highlights.ts).
+  const highlights = highlightsOn(data.settings) ? resolveHighlights(theme) : null;
+  const skillLine = (skills: typeof generalSkills) =>
+    highlights ? (
+      <PdfHighlightSkillChips
+        names={skillNames(skills)}
+        colors={highlights}
+        text={{ fontSize: 8.6 * fs, lineHeight: 1.5 * ls, color: SLATE_700 }}
+        style={{ marginTop: pt(2) }}
+      />
+    ) : (
+      <PdfSkillItems names={skillNames(skills)} text={body} separator="|" separatorColor={SLATE_400} />
+    );
   // Sub-labels only when BOTH groups exist (same rule as the live template).
   const showSkillLabels = generalSkills.length > 0 && technicalSkills.length > 0;
   const skillLabel: Style = { ...small, ...bold, color: SLATE_800 };
@@ -5767,7 +5892,7 @@ const ChroniclePDFLayout = ({ data }: { data: CvData }) => {
               {essentials.map((item, i) => (
                 <Text key={item.label}>
                   {i > 0 ? " · " : ""}
-                  <Text style={bold}>{`${item.label}: `}</Text>
+                  <Text style={highlights ? { ...bold, color: highlights.ink } : bold}>{`${item.label}: `}</Text>
                   {item.value}
                 </Text>
               ))}
@@ -6004,7 +6129,8 @@ const HarvardPDFLayout = ({ data }: { data: CvData }) => {
             {essentials.map((item, i) => (
               <Text key={item.label}>
                 {i > 0 ? bar : null}
-                {`${item.label}: ${item.value}`}
+                <Text style={bold}>{`${item.label}: `}</Text>
+                {item.value}
               </Text>
             ))}
           </Text>
