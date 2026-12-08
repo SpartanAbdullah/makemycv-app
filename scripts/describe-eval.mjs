@@ -120,6 +120,20 @@ const CASES = [
       "Housekeeping attendant at a hotel in Dubai Marina since 2020. I clean guest rooms and restock the " +
       "trolley. Completed secondary school in Lagos in 2012. English fluent.",
   },
+  // A course that was started and not finished must not print as a degree.
+  {
+    id: "school-unfinished",
+    text:
+      "I work as a waiter at Blue Lane Cafe in Ajman since 2021, taking orders and serving tables. " +
+      "I finished high school in 2014. After that I joined diploma in hotel management but did not " +
+      "complete it. Hindi and English.",
+  },
+  {
+    id: "school-dropped-out",
+    text:
+      "delivery rider with a food company in dubai for 4 years. i started bcom in kerala university " +
+      "and dropped out in second year because of money problem. 12th pass 2015. malayalam, hindi, english.",
+  },
 ];
 
 /** USD per million tokens. */

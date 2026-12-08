@@ -28,6 +28,7 @@ describe("the describe prompt", () => {
       // entry with a year and nothing else, which the reader drops.
       /Schooling said without a degree name is still education, and the level they said goes in degree/,
       /Never return an education entry whose degree and school are both empty/,
+      /did not finish, left or failed is not listed as if they had it/,
     ]) {
       assert.match(DESCRIBE_SYSTEM_PROMPT, rule);
     }

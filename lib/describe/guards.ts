@@ -310,6 +310,63 @@ export function currentRoles(
   return current;
 }
 
+/** Words that say a course of study was not finished. */
+const UNFINISHED_RE =
+  /\b(?:(?:did\s*n[o'’]?t|didnt|could\s*n[o'’]?t|couldnt|cannot|can[o'’]?t|not|never|unable\s+to|without)\s+(?:able\s+to\s+)?(?:finish(?:ed|ing)?|complet(?:e|ed|ing)|pass(?:ed|ing)?|clear(?:ed|ing)?|graduat(?:e|ed|ing))|dropped\s+out|drop\s?out|dropped|discontinued?|incomplete|unfinished|uncompleted|left\s+(?:it\s+)?(?:in\s+)?(?:the\s+)?(?:middle|half\s?way|after)|quit|failed|fail)\b/i;
+
+/**
+ * Which of the studies in a draft the person says they did NOT finish, and
+ * that the draft would print as if they had. The CV has no "not completed"
+ * field: a degree in the education list reads as a qualification, so "I
+ * started BCom but did not finish it" must not come out as "BCom".
+ *
+ * A study is unfinished when the words that say so ("did not complete",
+ * "dropped out", "left after", "failed") stand in the same sentence as it;
+ * when a sentence names two studies it is read part by part, as
+ * `currentRoles()` reads jobs. A degree that says so itself, in the
+ * person's words ("12th fail", "BCom not completed"), is not flagged: it
+ * prints what they said.
+ *
+ * A wrongly dropped entry is the cheap error (the review screen counts it
+ * and the person adds it back); an unfinished course printed as a degree is
+ * a false claim on a CV.
+ */
+export function unfinishedStudies(
+  studies: ReadonlyArray<{ degree: string; field: string; school: string }>,
+  source: Source,
+): boolean[] {
+  const unfinished = studies.map(() => false);
+  if (!UNFINISHED_RE.test(source.text)) return unfinished;
+  const words = studies.map(
+    (s) => new Set(wordsOf(`${s.degree} ${s.field} ${s.school}`).filter((w) => !JOINING_WORDS.has(w))),
+  );
+  const own = words.map((set, i) => [...set].filter((w) => !words.some((other, j) => j !== i && other.has(w))));
+  /** The studies a piece of text names. */
+  const namedIn = (part: string): number[] => {
+    const said = readSource(part);
+    return studies.map((_, j) => j).filter((j) => own[j].some((w) => isOwnWord(w, said)));
+  };
+  for (const sentence of source.text.split(SENTENCE_BREAK_RE)) {
+    if (!UNFINISHED_RE.test(sentence)) continue;
+    const named = namedIn(sentence);
+    if (named.length === 1) unfinished[named[0]] = true;
+    if (named.length < 2) continue;
+    // "…then joined a diploma but did not complete it": the part that says
+    // so names no course, and "it" is the course named just before.
+    let last: number | null = null;
+    for (const part of sentence.split(TURN_RE)) {
+      const inPart = namedIn(part);
+      if (UNFINISHED_RE.test(part)) {
+        if (inPart.length === 1) unfinished[inPart[0]] = true;
+        else if (inPart.length === 0 && last !== null) unfinished[last] = true;
+      }
+      if (inPart.length === 1) last = inPart[0];
+      else if (inPart.length > 1) last = null;
+    }
+  }
+  return unfinished.map((flag, i) => flag && !UNFINISHED_RE.test(studies[i].degree));
+}
+
 /** The person mentions a driving licence at all. */
 const DRIVING_RE =
   /\b(?:driving|driver'?s?|(?:light|heavy)(?:\s+(?:motor\s+)?vehicle)?|motor\s?(?:cycle|bike)|lmv|hmv)\s+licen[cs]e\b|\blicen[cs]e\s+(?:to drive|for driving)\b/i;

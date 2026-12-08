@@ -16,6 +16,7 @@ import {
   readSource,
   statesLevel,
   statesNationality,
+  unfinishedStudies,
 } from "./guards";
 
 const source = readSource(
@@ -239,5 +240,55 @@ describe("small facts", () => {
     ]) {
       assert.equal(statesNationality("Indian", readSource(typed)), true, typed);
     }
+  });
+});
+
+describe("a course the person did not finish is not a degree", () => {
+  const bcom = { degree: "BCom", field: "", school: "Kerala University" };
+  const diploma = { degree: "Diploma in hotel management", field: "", school: "" };
+  const school = { degree: "High school", field: "", school: "" };
+
+  test("the words that say so, in the sentence that names the course", () => {
+    for (const typed of [
+      "I started BCom in Kerala University but did not finish it.",
+      "bcom from kerala university, didnt complete",
+      "I joined BCom at Kerala University and dropped out after second year",
+      "BCom, Kerala University (incomplete)",
+      "i could not complete my bcom because of family problems",
+      "BCom from Kerala University, left after first year.",
+      "I failed BCom final year",
+    ]) {
+      assert.deepEqual(unfinishedStudies([bcom], readSource(typed)), [true], typed);
+    }
+  });
+
+  test("a finished course is left alone, also beside words about something else", () => {
+    for (const typed of [
+      "BCom from Kerala University 2017.",
+      "I completed BCom from Kerala University in 2017.",
+      "I finished BCom in 2017. I did not complete my probation at the first job.",
+      "Passed BCom from Kerala University with first class",
+      "BCom, Kerala University. Dropped parcels for Aramex for two years.",
+    ]) {
+      assert.deepEqual(unfinishedStudies([bcom], readSource(typed)), [false], typed);
+    }
+  });
+
+  test("with two courses, only the one the words are tied to", () => {
+    for (const typed of [
+      "I finished high school in 2014, then joined diploma in hotel management but did not complete it.",
+      "High school 2014. Diploma in hotel management, dropped out.",
+      "did not finish the diploma in hotel management, before that high school in 2014",
+    ]) {
+      assert.deepEqual(unfinishedStudies([school, diploma], readSource(typed)), [false, true], typed);
+      assert.deepEqual(unfinishedStudies([diploma, school], readSource(typed)), [true, false], typed);
+    }
+  });
+
+  test("a degree that says so itself prints what the person said", () => {
+    const fail = { degree: "12th fail", field: "", school: "" };
+    assert.deepEqual(unfinishedStudies([fail], readSource("12th fail from india, hindi and english")), [false]);
+    const open = { degree: "BCom not completed", field: "", school: "" };
+    assert.deepEqual(unfinishedStudies([open], readSource("BCom not completed, Kerala University")), [false]);
   });
 });

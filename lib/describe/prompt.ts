@@ -99,7 +99,10 @@ export const DESCRIBE_SYSTEM_PROMPT =
   "of the school, college or university, only when they named one: a " +
   "country or a city alone is not a school. field is the subject, when " +
   "they gave one. Never return an education entry whose degree and school " +
-  "are both empty: a year alone is not an entry.\n\n" +
+  "are both empty: a year alone is not an entry. A course the person says " +
+  "they did not finish, left or failed is not listed as if they had it: " +
+  "either degree says so in their own words ('12th fail', 'BCom not " +
+  "completed') or the entry is left out.\n\n" +
   "LANGUAGES: only languages the person says they speak. Give a level only " +
   "when they stated one for that language, as one of: native, fluent, " +
   "professional, advanced, intermediate, conversational, elementary, " +
