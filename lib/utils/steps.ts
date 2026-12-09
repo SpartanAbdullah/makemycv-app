@@ -29,16 +29,19 @@ export const builderSteps: BuilderStep[] = [
   {
     id: "uaeEssentials",
     title: "UAE Essentials",
+    // The tip used to repeat the subtitle's sentence (detail sweep F20).
     subtitle:
-      "Visa status, notice period, and driving licence let UAE recruiters pre-screen in seconds. All optional, all valuable.",
-    atsTip:
-      "Visa status and notice period let UAE recruiters pre-screen in seconds.",
+      "Visa status, notice period, and driving licence let UAE recruiters pre-screen in seconds.",
+    atsTip: "All optional. Only the fields you fill in are printed on your CV.",
   },
   {
     id: "summary",
     title: "Professional Summary",
-    subtitle: "Write 2–3 lines about who you are and what you do best.",
-    atsTip: "Use 2-3 lines that align with the job posting keywords.",
+    // One length on this screen: the counter under the box (30–120 words).
+    // The subtitle and the tip each asked for "2–3 lines" as well, spelled
+    // two ways (detail sweep F20).
+    subtitle: "Write a short paragraph about who you are and what you do best.",
+    atsTip: "Use the keywords of the job posting where they fit.",
   },
   {
     id: "experience",

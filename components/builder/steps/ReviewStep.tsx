@@ -12,6 +12,7 @@ import Link from "next/link";
 import { track } from "../../../lib/analytics";
 import { builderSteps } from "../../../lib/utils/steps";
 import { getStepCompletion } from "../../../lib/utils/stepValidation";
+import { getMissingItems } from "../../../lib/validation/cvRequirements";
 import { useCvStore } from "../../../lib/store/cvStore";
 import { exportToDocx } from "../../../lib/utils/docxExport";
 import { downloadCV } from "../../../hooks/useDownloadCV";
@@ -96,6 +97,12 @@ function TemplateThumb({ children }: { children: ReactNode }) {
 
 
 /* ─── Review step ───────────────────────────────────────── */
+// Two buttons side by side (Word / Share, Download / Restore backup). On a
+// narrow phone they used to break their words onto two lines (detail sweep
+// F15); now the words stay on one line and the second button drops below.
+const PAIR_ROW: React.CSSProperties = { display: "flex", flexWrap: "wrap", gap: 8 };
+const PAIR_BUTTON: React.CSSProperties = { flex: "1 1 auto", whiteSpace: "nowrap" };
+
 export const ReviewStep = ({
   onBack,
   onJump,
@@ -252,9 +259,22 @@ export const ReviewStep = ({
   // Projects, so a CV scored "Strong" still carried an amber "MISSING SECTIONS"
   // box pointing at optional steps (audit F05). Optional empties are now a
   // neutral "you could also add" row, never a warning.
-  const missingRequired = builderSteps.filter(
-    (step) => step.id !== "review" && step.required && !getStepCompletion(step, data),
-  );
+  //
+  // The box names the missing DETAIL, not the whole section (detail sweep
+  // F21): with only an email and a school name empty it used to read "2
+  // sections recruiters expect are still empty: Personal Info, Education".
+  // getMissingItems() is the same list the export dialog shows, so the two
+  // can no longer disagree; it covers exactly the required sections.
+  const missingItems = useMemo(() => getMissingItems(data), [data]);
+  const missingBySection = useMemo(() => {
+    const groups: Array<{ id: (typeof missingItems)[number]["sectionId"]; title: string; labels: string[] }> = [];
+    for (const m of missingItems) {
+      const last = groups[groups.length - 1];
+      if (last && last.id === m.sectionId) last.labels.push(m.label);
+      else groups.push({ id: m.sectionId, title: m.sectionTitle, labels: [m.label] });
+    }
+    return groups;
+  }, [missingItems]);
   const optionalEmpty = builderSteps.filter(
     (step) => step.id !== "review" && !step.required && !getStepCompletion(step, data),
   );
@@ -289,7 +309,7 @@ export const ReviewStep = ({
                   two verdicts at once (2026-11-21). The score and its
                   thresholds are unchanged; only this greeting defers to the
                   required-section check. */}
-              {missingRequired.length > 0
+              {missingItems.length > 0
                 ? "Nearly there,"
                 : score.total >= 40
                   ? "Looking good,"
@@ -299,14 +319,14 @@ export const ReviewStep = ({
             </h1>
             <p className="cv-step-subtitle" style={{ maxWidth: 380 }}>
               Your CV scores {score.total}/100 on our UAE hiring rubric.{" "}
-              {missingRequired.length > 0
-                ? `${missingRequired.length === 1 ? "One section recruiters expect is" : `${missingRequired.length} sections recruiters expect are`} still empty. Fill ${missingRequired.length === 1 ? "it" : "them"} in before you download.`
+              {missingItems.length > 0
+                ? `${missingItems.length === 1 ? "One required detail is" : `${missingItems.length} required details are`} still missing. Fill ${missingItems.length === 1 ? "it" : "them"} in before you download.`
                 : "Take a final look, pick a template, and download."}
             </p>
           </div>
 
-          {/* Missing REQUIRED sections — the only amber surface here */}
-          {missingRequired.length > 0 && (
+          {/* Missing REQUIRED details — the only amber surface here */}
+          {missingItems.length > 0 && (
             <div
               style={{
                 borderRadius: 12,
@@ -325,22 +345,35 @@ export const ReviewStep = ({
                   fontFamily: "var(--font-body)",
                 }}
               >
-                Missing sections
+                Still to fill in
               </p>
-              <div
+              <ul
                 style={{
                   marginTop: 10,
                   display: "flex",
-                  flexWrap: "wrap",
+                  flexDirection: "column",
                   gap: 8,
+                  listStyle: "none",
+                  padding: 0,
                 }}
               >
-                {missingRequired.map((step) => (
-                  <button
-                    key={step.id}
-                    type="button"
-                    onClick={() => onJump(step.id)}
+                {missingBySection.map((group) => (
+                  <li
+                    key={group.id}
                     style={{
+                      display: "flex",
+                      flexWrap: "wrap",
+                      alignItems: "center",
+                      columnGap: 10,
+                      rowGap: 4,
+                    }}
+                  >
+                  <button
+                    type="button"
+                    onClick={() => onJump(group.id)}
+                    aria-label={`Go to ${group.title}`}
+                    style={{
+                      flexShrink: 0,
                       borderRadius: 999,
                       border: "1px solid #F7E2A3",
                       background: "white",
@@ -351,10 +384,21 @@ export const ReviewStep = ({
                       cursor: "pointer",
                     }}
                   >
-                    {step.title}
+                    {group.title}
                   </button>
+                  <span
+                    style={{
+                      fontSize: 12.5,
+                      lineHeight: 1.45,
+                      color: "var(--ff-ink)",
+                      minWidth: 0,
+                    }}
+                  >
+                    {group.labels.join(" · ")}
+                  </span>
+                  </li>
                 ))}
-              </div>
+              </ul>
             </div>
           )}
 
@@ -528,20 +572,20 @@ export const ReviewStep = ({
                 </>
               )}
             </button>
-            <div style={{ display: "flex", gap: 8 }}>
+            <div style={PAIR_ROW}>
               <button
                 type="button"
                 onClick={handleExportDocx}
                 className="cv-btn-secondary"
-                style={{ flex: 1 }}
+                style={PAIR_BUTTON}
               >
-                Export .docx
+                Download as Word
               </button>
               <button
                 type="button"
                 onClick={handleShareLink}
                 className="cv-btn-secondary"
-                style={{ flex: 1 }}
+                style={PAIR_BUTTON}
               >
                 {shareCopied ? "Link copied ✓" : "Share MakeMyCV"}
               </button>
@@ -554,7 +598,8 @@ export const ReviewStep = ({
                 marginTop: 4,
               }}
             >
-              PDF is best for applications. DOCX is editable.
+              PDF is best for applications. The Word file is a plain,
+              editable layout: it does not follow the template.
             </p>
             {/* Arabic disclosure (session 4, 2026-10-31): the PDF path shapes
                 Arabic itself and sets it in Vazirmatn as one run per line —
@@ -574,7 +619,7 @@ export const ReviewStep = ({
                 This CV contains Arabic. The PDF sets it in the same Arabic face
                 as the preview; a line that mixes Arabic and English prints
                 entirely in that face, and some applicant-tracking systems may
-                not match Arabic keywords from a PDF. The .docx export keeps the
+                not match Arabic keywords from a PDF. The Word file keeps the
                 text exactly as typed.
                 {/* E8.4 (session 6): the Arabic, Persian and Urdu letters the
                     shaper covers are rendered and checked; a letter it has no
@@ -654,12 +699,12 @@ export const ReviewStep = ({
                 backup file lets you restore it on another device, or if this
                 browser&rsquo;s data is cleared.
               </p>
-              <div style={{ display: "flex", gap: 8 }}>
+              <div style={PAIR_ROW}>
                 <button
                   type="button"
                   onClick={handleDownloadBackup}
                   className="cv-btn-secondary"
-                  style={{ flex: 1 }}
+                  style={PAIR_BUTTON}
                 >
                   Download backup
                 </button>
@@ -667,7 +712,7 @@ export const ReviewStep = ({
                   type="button"
                   onClick={() => restoreInputRef.current?.click()}
                   className="cv-btn-secondary"
-                  style={{ flex: 1 }}
+                  style={PAIR_BUTTON}
                 >
                   Restore backup
                 </button>

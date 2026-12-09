@@ -570,6 +570,17 @@ body {
    The top-bar/JD-header system (height: var(--topbar-control-h)) is a
    separate, already-unified family — don't apply tiers there. */
 .cv-btn--sm { padding: 10px 16px; }
+
+/* Back / Skip for now / Continue at the foot of a builder step
+   (components/builder/NavigationButtons.tsx). No button breaks its words:
+   on a phone the paddings tighten so the three still share one row, and on
+   a screen too narrow even for that Continue drops to a row of its own. */
+.cv-nav-row { gap: 12px; flex-wrap: wrap; }
+.cv-nav-row > button { white-space: nowrap; }
+@media (max-width: 479.98px) {
+  .cv-nav-row { gap: 8px; }
+  .cv-nav-row > button { padding-left: 14px; padding-right: 14px; }
+}
 .cv-btn--input-h { padding: 12px 22px; }
 .cv-btn--lg { padding: 15px 24px; font-size: 15px; }
 

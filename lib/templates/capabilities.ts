@@ -22,6 +22,13 @@ import type { CvData, CvSettings } from "../types/cv";
 /** Templates that never draw the photo, whatever the user's switch says. */
 export const TEMPLATES_WITHOUT_PHOTO: readonly string[] = ["harvard", "professional"];
 
+/**
+ * Templates that draw the photo in one fixed shape: Professional Photo is
+ * always round, so "Square" in the Design panel changed nothing there
+ * (detail sweep F25). The panel offers only show / hide on these.
+ */
+export const TEMPLATES_WITH_FIXED_PHOTO_SHAPE: readonly string[] = ["professional-photo"];
+
 /** Templates that never print the date of birth. */
 export const TEMPLATES_WITHOUT_DATE_OF_BIRTH: readonly string[] = [
   "harvard",
@@ -87,6 +94,8 @@ export const highlightsSummary = (templateId: string | undefined): string =>
 
 export type TemplateCapabilities = {
   printsPhoto: boolean;
+  /** The photo follows the user's Round / Square choice (false: no photo, or one fixed shape). */
+  photoShapeApplies: boolean;
   printsDateOfBirth: boolean;
   /** The template source draws something in the accent colour (possibly only with Highlights on). */
   usesAccent: boolean;
@@ -97,6 +106,8 @@ export const getTemplateCapabilities = (templateId: string | undefined): Templat
   const id = templateId ?? "classic";
   return {
     printsPhoto: !TEMPLATES_WITHOUT_PHOTO.includes(id),
+    photoShapeApplies:
+      !TEMPLATES_WITHOUT_PHOTO.includes(id) && !TEMPLATES_WITH_FIXED_PHOTO_SHAPE.includes(id),
     printsDateOfBirth: !TEMPLATES_WITHOUT_DATE_OF_BIRTH.includes(id),
     usesAccent: !TEMPLATES_WITHOUT_ACCENT.includes(id),
     supportsHighlights: TEMPLATES_WITH_HIGHLIGHTS.includes(id),

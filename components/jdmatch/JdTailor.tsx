@@ -170,8 +170,9 @@ export const JdTailor = ({
           style={{ opacity: downloading ? 0.6 : 1, cursor: downloading ? "wait" : "pointer" }}
           onClick={onDownloadDocx}
           disabled={downloading}
+          title="A plain, editable layout: it does not follow the template."
         >
-          Word (.docx)
+          Download as Word
         </button>
       </div>
 

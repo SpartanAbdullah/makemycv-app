@@ -4,17 +4,26 @@ import { useEffect, useState } from "react";
 import { useCvStore } from "../../lib/store/cvStore";
 import { getTemplateById } from "../../lib/templates";
 import { accentShows, getTemplateCapabilities, highlightsSummary } from "../../lib/templates/capabilities";
-import type { CvFontFamily, PhotoShape } from "../../lib/types/cv";
+import type { CvFontFamily, CvPersonal, PhotoShape } from "../../lib/types/cv";
 import { onColor } from "../../lib/utils/color";
+import { applyPhotoChoice, photoChoice, type PhotoChoice } from "../../lib/utils/photoSetting";
 import { Icon } from "./Icon";
 
 // Curated, professional accent palette. Ordered blues → greens → warm → neutral.
 // Every colour renders readably because the templates derive contrast-safe text
 // from the accent (lib/utils/color.ts) — so even the lighter "Sand" is safe.
+//
+// "Pine" is the colour every new CV starts with (DEFAULT_ACCENT below; the
+// store's default settings and lib/templates/theme.ts hold the same value).
+// It was not on this list (detail sweep F10), so a new CV had no swatch
+// ticked and the custom-colour field stood open with a link reading "Hide
+// custom colour". Twelve swatches also make two even rows of six.
+const DEFAULT_ACCENT = "#1e5b54";
 const ACCENT_SWATCHES: { label: string; hex: string }[] = [
   { label: "Midnight", hex: "#1E2A4A" },
   { label: "Royal", hex: "#1E40AF" },
   { label: "Slate", hex: "#334155" },
+  { label: "Pine", hex: "#1E5B54" },
   { label: "Teal", hex: "#0F766E" },
   { label: "Emerald", hex: "#047857" },
   { label: "Forest", hex: "#14532D" },
@@ -39,6 +48,13 @@ const FONT_FAMILIES: { label: string; value: CvFontFamily; sample: string }[] = 
 const PHOTO_SHAPES: { label: string; value: PhotoShape }[] = [
   { label: "Round", value: "round" },
   { label: "Square", value: "square" },
+  { label: "Hidden", value: "hidden" },
+];
+
+// For a template that draws the photo in one fixed shape (Professional
+// Photo: always round). "Square" changed nothing there (detail sweep F25).
+const PHOTO_FIXED_ROUND: { label: string; value: PhotoShape }[] = [
+  { label: "Round", value: "round" },
   { label: "Hidden", value: "hidden" },
 ];
 
@@ -152,9 +168,11 @@ const StepSlider = ({
   return (
     <div>
       <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+        {/* Named after their slider (detail sweep F11): four pairs of buttons
+            were all called "Decrease" and "Increase". */}
         <StepButton
           glyph="−"
-          ariaLabel="Decrease"
+          ariaLabel={`Decrease ${ariaLabel.toLowerCase()}`}
           disabled={value <= min}
           onClick={() => onChange(clamp(value - 1))}
         />
@@ -165,6 +183,10 @@ const StepSlider = ({
           aria-valuemin={min}
           aria-valuemax={max}
           aria-valuenow={clamp(value)}
+          // "3 of 5", and the end words where they apply ("1 of 5, narrow").
+          aria-valuetext={`${clamp(value)} of ${max}${
+            clamp(value) === min ? `, ${leftLabel}` : clamp(value) === max ? `, ${rightLabel}` : ""
+          }`}
           onClick={(e) => {
             const rect = e.currentTarget.getBoundingClientRect();
             const rel = Math.min(
@@ -235,7 +257,7 @@ const StepSlider = ({
         </div>
         <StepButton
           glyph="+"
-          ariaLabel="Increase"
+          ariaLabel={`Increase ${ariaLabel.toLowerCase()}`}
           disabled={value >= max}
           onClick={() => onChange(clamp(value + 1))}
         />
@@ -258,12 +280,18 @@ const Segmented = <T extends string | number>({
   options,
   value,
   onChange,
+  ariaLabel,
 }: {
   options: { label: string; value: T; sample?: string }[];
   value: T;
   onChange: (v: T) => void;
+  /** Names the group for a screen reader; each button says whether it is
+   *  the selected one (detail sweep F11: neither was said). */
+  ariaLabel: string;
 }) => (
   <div
+    role="group"
+    aria-label={ariaLabel}
     style={{
       display: "inline-flex",
       background: "var(--ff-paper)",
@@ -279,6 +307,7 @@ const Segmented = <T extends string | number>({
         <button
           key={String(opt.value)}
           type="button"
+          aria-pressed={active}
           onClick={() => onChange(opt.value)}
           style={{
             fontFamily: "var(--font-body)",
@@ -312,7 +341,7 @@ export const CustomizePanel = () => {
     updateSection("settings", { ...settings, [key]: value });
   };
 
-  const accentColor = settings.accentColor ?? "#1e5b54";
+  const accentColor = settings.accentColor ?? DEFAULT_ACCENT;
   // A colour picker whose choice never shows up is a dead control. Harvard
   // prints black only; Classic and Modern draw nothing in the accent colour
   // (product audit 2026-11, T6 — the control did nothing on the default
@@ -321,7 +350,32 @@ export const CustomizePanel = () => {
   const showColours = accentShows(settings.templateId, settings);
   // Highlights (user feedback 2026-12-08): shown only on the templates that
   // draw it (ATS Clean, Classic), never as a control that does nothing.
-  const supportsHighlights = getTemplateCapabilities(settings.templateId).supportsHighlights;
+  const caps = getTemplateCapabilities(settings.templateId);
+  const supportsHighlights = caps.supportsHighlights;
+
+  // Photo: ONE setting shared with the Personal step's "Show photo on CV"
+  // switch (lib/utils/photoSetting.ts, detail sweep F24). The control is
+  // drawn only where it can change the page (F25): not on a CV with no photo,
+  // and not on a template that prints none, where one line says so instead.
+  const hasPhoto = Boolean(data.personal.photo);
+  const photoNow = photoChoice({
+    showPhoto: data.personal.showPhoto,
+    photoShape: settings.photoShape,
+  });
+  const setPhoto = (choice: PhotoChoice) => {
+    const now = useCvStore.getState().data;
+    const next = applyPhotoChoice(
+      choice,
+      { showPhoto: now.personal.showPhoto, photoShape: now.settings.photoShape },
+      { keepShape: !caps.photoShapeApplies },
+    );
+    if (now.settings.photoShape !== next.photoShape) {
+      updateSection("settings", { ...now.settings, photoShape: next.photoShape });
+    }
+    if (Boolean(now.personal.showPhoto) !== next.showPhoto) {
+      updateSection("personal", { ...now.personal, showPhoto: next.showPhoto } as CvPersonal);
+    }
+  };
   const highlightsOn = settings.highlights === true;
   const isCustomColor = !ACCENT_SWATCHES.some(
     (sw) => sw.hex.toLowerCase() === accentColor.toLowerCase(),
@@ -387,13 +441,47 @@ export const CustomizePanel = () => {
         </div>
       </div>
 
-      <Group label="Photo">
-        <Segmented
-          options={PHOTO_SHAPES}
-          value={settings.photoShape ?? "round"}
-          onChange={(v) => setSetting("photoShape", v)}
-        />
-      </Group>
+      {hasPhoto && caps.printsPhoto ? (
+        <Group label="Photo">
+          <div data-testid="photo-control">
+            <Segmented
+              ariaLabel="Photo"
+              options={caps.photoShapeApplies ? PHOTO_SHAPES : PHOTO_FIXED_ROUND}
+              value={caps.photoShapeApplies || photoNow === "hidden" ? photoNow : "round"}
+              onChange={setPhoto}
+            />
+          </div>
+          {!caps.photoShapeApplies && (
+            <p
+              style={{
+                margin: "8px 0 0",
+                fontFamily: "var(--font-body)",
+                fontSize: 12.5,
+                lineHeight: 1.45,
+                color: "var(--ff-muted)",
+              }}
+            >
+              The {getTemplateById(settings.templateId).name} template draws the photo round.
+            </p>
+          )}
+        </Group>
+      ) : hasPhoto && photoNow !== "hidden" ? (
+        <Group label="Photo">
+          <p
+            data-testid="photo-fixed-note"
+            style={{
+              margin: 0,
+              fontFamily: "var(--font-body)",
+              fontSize: 12.5,
+              lineHeight: 1.45,
+              color: "var(--ff-muted)",
+            }}
+          >
+            The {getTemplateById(settings.templateId).name} template does not print a
+            photo. Pick another template to show yours.
+          </p>
+        </Group>
+      ) : null}
 
       <Group label="Font style">
         <div
@@ -453,6 +541,7 @@ export const CustomizePanel = () => {
       <Group label="Highlights">
         <div data-testid="highlights-control">
           <Segmented
+            ariaLabel="Highlights"
             options={HIGHLIGHT_OPTIONS}
             value={highlightsOn ? "on" : "off"}
             onChange={(v) => setSetting("highlights", v === "on")}
@@ -478,10 +567,13 @@ export const CustomizePanel = () => {
       <Divider />
 
       <Group label="Colours">
+        {/* Rows of six at most, so twelve swatches never leave one alone on
+            a row of its own (detail sweep F10). */}
         <div
           style={{
-            display: "flex",
-            flexWrap: "wrap",
+            display: "grid",
+            gridTemplateColumns: "repeat(auto-fill, 40px)",
+            maxWidth: 6 * 40 + 5 * 10,
             gap: 10,
             alignItems: "center",
           }}

@@ -117,11 +117,14 @@ export type ExportKind = "pdf" | "docx" | "json";
 const EXPORT_COPY: Record<ExportKind, { success: string; error: string }> = {
   pdf: {
     success: "Your PDF downloaded — check your Downloads folder.",
-    error: "Couldn't generate PDF. Try again or export as DOCX.",
+    error: "Couldn't make the PDF. Try again or download the Word file.",
   },
   docx: {
-    success: "Your Word file downloaded — check your Downloads folder.",
-    error: "Couldn't generate DOCX. Try again or export as PDF.",
+    // The Word file has one plain layout whatever template is chosen
+    // (detail sweep F01): say so when it lands, not only beside the button.
+    success:
+      "Your Word file is in your Downloads folder. It is a plain, editable layout, not the template's design.",
+    error: "Couldn't make the Word file. Try again or download the PDF.",
   },
   json: {
     success: "Backup saved — keep the .json file to restore this CV later.",
@@ -1127,7 +1130,8 @@ export const BuilderShell = ({
       } else {
         await downloadCV(cv, "pro", templateId);
       }
-      pushToast(EXPORT_COPY[kind].success, { tone: "success", duration: 4000 });
+      // The Word message is two sentences: give it time to be read.
+      pushToast(EXPORT_COPY[kind].success, { tone: "success", duration: kind === "docx" ? 7000 : 4000 });
 
       /* North-star metric (`cv_export`), recorded through lib/exportRecord.ts
          — the one function every download path calls (this gate for the

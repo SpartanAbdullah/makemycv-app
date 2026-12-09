@@ -403,6 +403,20 @@ template whether the switch is on or not, and in the Word export.
 done**: the first build of this feature covered only the two templates the
 user named, and six more had the same gap.
 
+**The photo is one setting on two screens (2026-12-08).**
+`personal.showPhoto` and `settings.photoShape` are stored apart, and the
+print rule is unchanged: a photo, the switch on and a shape other than
+"hidden". The Design panel's Photo control and the Personal step's "Show
+photo on CV" switch both read `photoChoice()` and write
+`applyPhotoChoice()` / `applyPhotoShape()` (`lib/utils/photoSetting.ts`), so
+"Hidden" in one is the switch off in the other. A new photo control goes
+through those functions, never straight to one of the two fields. The
+Design panel draws the control only where it changes the page: a template
+on `TEMPLATES_WITH_FIXED_PHOTO_SHAPE` (Professional Photo, always round)
+gets Round / Hidden, a template that prints no photo gets one line saying
+so, and a CV with no photo gets nothing. `capabilities.test.ts` fails when a
+template that draws a photo neither reads the shape nor is on that list.
+
 `getEssentialChips()` returns a stable `key` (`visa` / `availability` /
 `licence` / `nationality`) beside the printed `label`. **Look a chip up by
 `key`, never by `label`** — the label is copy ("DL" became "Driving licence")
@@ -447,6 +461,31 @@ as a button (`featured` in `lib/exportNextSteps.ts`), and it takes every odd
 export: next, rating, next, email, next, follow. No price, "free" or "Pro" on
 it. The sentence above the row (karak / paid review) is a separate
 alternation — the exposure test depends on it; leave it alone.
+
+---
+
+## Builder fields and wording (detail sweep, 2026-12-08)
+
+- **The field filters in `lib/sanitize.ts` keep what people type on
+  purpose.** They exist to keep emoji, markup and stray symbols out of a CV.
+  Until 2026-12 they also removed brackets, `#`, `+`, `/` and the curly
+  apostrophe with no message ("Staff Nurse (ICU)" lost its brackets, "C# /
+  C++ Developer" became "C / C Developer"). A character joins a field's list
+  with a line in `sanitize.test.ts`; a field never removes silently what the
+  templates, the PDF and the Word file would print from an imported CV.
+- **One name for one thing.** The Word export is "Word" in everything a
+  person reads about it (never ".docx" or "DOCX"; those words stay for
+  import, where the file type is the point). On the Review step, where the
+  choice between the two files is made, one sentence says it is a plain,
+  editable layout that does not follow the template, and the message after
+  the download says it again; JD Match's Word button carries it as a tooltip. A score has one word: the Review card's label starts with the
+  top-bar chip's (`scoreEngine.test.ts`). The progress bar uses the page
+  headings' step names (`StepBeads.tsx`; the tiny labels fall back to the
+  name's first word where a segment is too narrow). The main button of every
+  step is "Continue →"; `smoke:builder` clicks it by that name.
+- **The Review step and the export dialog read one list**,
+  `getMissingItems()`: the amber box names the missing detail under its
+  step, never a whole section for one empty field.
 
 ---
 
@@ -759,6 +798,44 @@ npm run build
   every template three times (fixture, tripled experience, density extremes)
   and `scripts/pdf-ops-check.mjs` fails on alpha colours or a missing band.
   Verify parity with pdf.js text extraction, not by eye.
+- **Where a PDF line or a PDF page may break (detail sweep, 2026-12-08).**
+  Three rules, each found as a fault on a real page.
+  *Lines.* react-pdf's hyphenator stays off; the callback is `wholeWords`
+  (`lib/pdf/lineBreaks.ts`). textkit asks it about the runs of spaces too and
+  draws a hyphen after any word that is followed by something other than
+  ONE space, so a row with a two-space separator printed "UAE •-" where it
+  wrapped; `wholeWords` answers spaces one at a time. A `<Text>` with its own
+  `hyphenationCallback` replaces the global one, so take it from that file
+  (`breakToFit` includes the space rule), never write one inline.
+  *Sidebars.* A contact line in a sidebar is a `SidebarLine`: a string wider
+  than the band may end a line after `.` `/` `-` `_` or before `@`, with no
+  hyphen drawn; anything that fits is left whole, and a string may run into
+  half the band's side padding (`slack`) before it is broken: an address 3pt
+  too wide reads better whole than cut in two. Do not step the font size
+  down by length again (the 6.2pt emails still ran out of the band). A bare
+  `<Link>` cannot carry the callback (react-pdf wraps it in a Text of its own
+  and drops the prop), which is why the link is a run inside the Text. The
+  sidebar name is sized by `sizeToFit()` in the PDF and in the preview
+  (Executive, Onyx, Sandstone) with the same numbers in px and pt: change
+  both. The widths are estimates per character class, measured with fontkit
+  on `public/fonts/pdf/*.ttf`; a new face needs its row in `WIDTHS`.
+  *Pages.* `minPresenceAhead` works only on a node that has a sibling before
+  it, so a heading that is the first thing in its section View needs a
+  `<KeepAnchor />` in front of it (`PdfHeading`, `SideLabel` and Classic's
+  `heading()` have one). A heading View is also `wrap={false}`, or its rule
+  can fall past the page end and leave the label behind. Where the first
+  block under a heading cannot break (a project, an education entry), write
+  `keepWithFirst(heading, list)`: no fixed `minPresenceAhead` is sure to be
+  taller than the block. A bullet row is `wrap={false}`, so a dot never
+  stays behind without its text. Two sections side by side in the main
+  column (Languages | Certifications on Classic and the Professionals) are a
+  `PairRow`: with a keep rule on each heading, one column went to the next
+  page while its neighbour stayed (`fidelity:pdf` caught it as a changed
+  section order), so the two headings are one unbreakable row.
+  `_cowork/detail-fixes-2026-12-08/sweep.cjs` (parent folder) renders one
+  long CV in 18 lengths per template and counts pages that end on a bare
+  heading or a bare dot: 0 of 252 is the bar (`FINE=1` adds lengths for the
+  pair row on those three templates: 0 of 216).
 - **Every PDF `<Text>` sets its own `lineHeight`.** react-pdf does not resolve a
   line box from the run's own size: a `<Text>` without `lineHeight` inherits the
   page's already-resolved 8.6 × 1.45 = 12.47pt box whatever its font size (a 20pt

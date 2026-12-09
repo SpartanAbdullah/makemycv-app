@@ -70,8 +70,9 @@ export const TemplatePreviewModal = ({
       aria-modal="true"
       aria-label={`${template.name} preview`}
       onClick={onClose}
-      // Padding lives in the scoped <style> below — it needs a media query
-      // (tighter gutters on phones) and inline styles can't carry one.
+      // The overlay itself has no padding: the header is a solid bar edge to
+      // edge and the page sits in a padded stage below it. Paddings live in
+      // the scoped <style> below (they need a media query for phones).
       className="ff-preview-overlay"
       style={{
         position: "fixed",
@@ -83,17 +84,22 @@ export const TemplatePreviewModal = ({
       }}
     >
       {/* Header bar — wraps at narrow widths so the fixed-width buttons drop
-          to a new line instead of crushing the template-name column. */}
+          to a new line instead of crushing the template-name column.
+          It is a SOLID bar (detail sweep F05): on the see-through backdrop
+          the template name, the ribbons and the "does not print" notice
+          were drawn on top of the builder's own logo, score and buttons. */}
       <div
         onClick={(e) => e.stopPropagation()}
+        className="ff-preview-head"
         style={{
           display: "flex",
           alignItems: "center",
           justifyContent: "space-between",
           flexWrap: "wrap",
           rowGap: 10,
-          marginBottom: 16,
+          columnGap: 16,
           color: "white",
+          background: "var(--ff-ink)",
           flexShrink: 0,
         }}
       >
@@ -183,7 +189,9 @@ export const TemplatePreviewModal = ({
         </div>
       </div>
 
-      {/* Page surface */}
+      {/* Page surface. The stage carries the padding so the scale maths
+          below still reads the free area from containerRef itself. */}
+      <div className="ff-preview-stage" style={{ flex: 1, minHeight: 0, display: "flex" }}>
       <div
         ref={containerRef}
         onClick={(e) => e.stopPropagation()}
@@ -210,12 +218,16 @@ export const TemplatePreviewModal = ({
           <Render data={data} />
         </div>
       </div>
+      </div>
 
       {/* Scoped style — keeps the responsive overlay padding close to the
           layout that uses it (same pattern as ReviewStep). */}
       <style>{`
-        .ff-preview-overlay {
-          padding: 32px 32px 16px;
+        .ff-preview-head {
+          padding: 16px 32px;
+        }
+        .ff-preview-stage {
+          padding: 16px 32px;
         }
         /* Dark-surface ghost buttons — hover/active parity with cv-top-btn.
            The :not(:disabled) guard keeps the "Selected" state inert. */
@@ -235,7 +247,8 @@ export const TemplatePreviewModal = ({
           transform: translateY(0.5px);
         }
         @media (max-width: 639.98px) {
-          .ff-preview-overlay { padding: 20px 16px 12px; }
+          .ff-preview-head { padding: 12px 16px; }
+          .ff-preview-stage { padding: 12px 16px; }
         }
       `}</style>
     </div>

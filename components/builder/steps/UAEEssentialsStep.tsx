@@ -17,8 +17,8 @@ import { Icon } from "../Icon";
 import {
   sanitizeLocation,
   sanitizeLocationLive,
-  sanitizeName,
-  sanitizeNameLive,
+  sanitizeNationality,
+  sanitizeNationalityLive,
   sanitizeURL,
   validateLinkedIn,
   validateURL,
@@ -306,11 +306,11 @@ export const UAEEssentialsStep = ({
               spellCheck={false}
               {...register("nationality")}
               onChange={(e) => {
-                e.target.value = sanitizeNameLive(e.target.value);
+                e.target.value = sanitizeNationalityLive(e.target.value);
                 register("nationality").onChange(e);
               }}
               onBlur={(e) => {
-                e.target.value = sanitizeName(e.target.value);
+                e.target.value = sanitizeNationality(e.target.value);
                 register("nationality").onChange(e);
                 register("nationality").onBlur(e);
               }}

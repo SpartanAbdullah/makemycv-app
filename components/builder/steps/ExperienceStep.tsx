@@ -9,7 +9,7 @@ import { useUiStore } from "../../../lib/store/uiStore";
 import { Field } from "../../forms/Field";
 import { AutoGrowTextarea } from "../../forms/AutoGrowTextarea";
 import { useBlurFeedback } from "../../forms/useBlurFeedback";
-import { fieldValidators } from "../../../lib/validation/cvRequirements";
+import { fieldValidators, isBlankExperience } from "../../../lib/validation/cvRequirements";
 import { NavigationButtons } from "../NavigationButtons";
 import { StepHeader } from "../StepHeader";
 import { Icon } from "../Icon";
@@ -279,6 +279,10 @@ export const ExperienceStep = ({
     update(index, { ...currentItem, bullets: next.length ? next : [""] });
   };
 
+  // "Is there a job on this CV?" for the helper line at the top. A card the
+  // user has not typed in (the one a new CV starts with) is not a job.
+  const hasRealRole = experience.some((role) => !isBlankExperience(role));
+
   const handleAddRole = () => {
     append(createEmptyItems.experience());
     setOpenIndex(fields.length);
@@ -311,19 +315,24 @@ export const ExperienceStep = ({
       {/* Fresh-grad reassurance — a core UAE audience arrives with no work
           history and reads "your work history" as a wall. Skipping is a
           first-class path; say so before they hit required-field errors on
-          a role they never had. */}
-      <p
-        style={{
-          margin: "-10px 0 0",
-          fontSize: 13,
-          lineHeight: 1.5,
-          color: "var(--ff-muted)",
-        }}
-      >
-        No work experience yet? Internships and part-time roles count — or
-        use <strong style={{ fontWeight: 600 }}>Skip for now</strong> below:
-        a graduate CV leads with education, skills and projects instead.
-      </p>
+          a role they never had. ONE line, and only while the CV has no role
+          (detail sweep F18): it used to be said twice, top and foot, in
+          slightly different words, also to a CV with four jobs. */}
+      {!hasRealRole && (
+        <p
+          style={{
+            margin: "-10px 0 0",
+            fontSize: 13,
+            lineHeight: 1.5,
+            color: "var(--ff-muted)",
+          }}
+        >
+          No work experience yet? Internships, part-time roles, volunteer work
+          and university projects all count: add them as roles. Or use{" "}
+          <strong style={{ fontWeight: 600 }}>Skip for now</strong> below: a
+          graduate CV leads with education, skills and projects instead.
+        </p>
+      )}
 
       {/* AI bullet suggestions — first (most recent) role */}
       <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end" }}>
@@ -625,7 +634,7 @@ export const ExperienceStep = ({
 
                   <div className="cv-tip-box" style={{ marginBottom: 10 }}>
                     Start each line with an action verb and quantify the impact
-                    (% , AED, headcount, project count).
+                    (%, AED, headcount, project count).
                   </div>
 
                   {/* Bullets list */}
@@ -776,13 +785,15 @@ export const ExperienceStep = ({
                   </div>
 
                   {/* Add / Generate buttons */}
-                  <div style={{ marginTop: 12, display: "flex", gap: 8 }}>
+                  {/* Wraps instead of breaking the words inside a button on a
+                      phone (detail sweep F15). */}
+                  <div style={{ marginTop: 12, display: "flex", flexWrap: "wrap", gap: 8 }}>
                     <button
                       type="button"
                       onClick={() => addBullet(index)}
                       className="cv-btn-ghost"
                       disabled={filledBullets >= MAX_BULLETS}
-                      style={{ width: "auto" }}
+                      style={{ width: "auto", whiteSpace: "nowrap" }}
                     >
                       <Icon name="plus" size={14} />
                       Add bullet
@@ -792,12 +803,15 @@ export const ExperienceStep = ({
                       onClick={() => handleGenerateBullets(index)}
                       disabled={aiLoading && aiActiveIndex === index}
                       className="cv-btn-accent-outline"
-                      style={{ flex: 1 }}
+                      style={{ flex: "1 1 auto", whiteSpace: "nowrap" }}
                     >
                       <Icon name="sparkle" size={13} />
+                      {/* One name for the one action (detail sweep F19): this
+                          read "Generate more with AI" even where AI had
+                          written nothing yet. */}
                       {aiLoading && aiActiveIndex === index
                         ? "Generating…"
-                        : "Generate more with AI"}
+                        : "Suggest bullets with AI"}
                     </button>
                   </div>
 
@@ -865,22 +879,11 @@ export const ExperienceStep = ({
 
       {/* Fresh-grad escape (audit UX-2): this used to be the only content
           step with no skip — a graduate with no formal experience hit a
-          hard validation wall with zero guidance. */}
-      <p
-        style={{
-          fontSize: 12.5,
-          lineHeight: 1.55,
-          color: "var(--ff-muted)",
-        }}
-      >
-        No formal work experience yet? Internships, volunteer work, and
-        university projects all count — add them as roles. Or skip for now
-        and come back later.
-      </p>
+          hard validation wall with zero guidance. The sentence that says so
+          is at the top of the step. */}
       <NavigationButtons
         onBack={onBack}
         onNext={handleSubmit(onNext, openFirstErroredEntry)}
-        nextLabel="Continue to Education"
         showSkip={Boolean(onSkip)}
         onSkip={onSkip}
       />
