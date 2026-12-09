@@ -28,7 +28,7 @@ Source of truth for shipped features, active work, and backlog. Update on every 
 
 ## 🟢 Next up
 
-- [ ] Builder detail sweep (owner's request, 8 Dec 2026): go through every builder step, every template in preview, PDF and Word, and the Design panel with a set of realistic CVs, and list the small things a careful user would notice (a label that should be bold, a control that does nothing, two outputs that disagree). Findings go in one list with a picture each; fixes are batched. Tracker row 22 in the parent folder's `docs/growth-roadmap-2026-11/TRACKER.md`.
+- [ ] Builder detail sweep (owner's request, 8 Dec 2026): go through every builder step, every template in preview, PDF and Word, and the Design panel with a set of realistic CVs, and list the small things a careful user would notice (a label that should be bold, a control that does nothing, two outputs that disagree). Findings go in one list with a picture each; fixes are batched. **First batch released 9 Dec 2026 (PR #69): the ten fix-first items, 20 of the 71 findings.** The other 51 findings and the questions for the owner are open. Tracker row 22 in the parent folder's `docs/growth-roadmap-2026-11/TRACKER.md`.
 - [ ] Mobile builder polish pass
 - [ ] DOCX support for the ATS Checker (still PDF-only — the builder exports DOCX, the checker cannot read it)
 - [ ] Original / MakeMyCV template switcher inside the ATS Checker report page
@@ -77,6 +77,10 @@ paid-test checkpoint — and ask the owner first.
 ---
 
 ## ✅ Shipped
+
+### 2026-12 — Detail sweep, first batch (tracker item 22; PR #69, released 9 Dec 2026)
+- [x] 2026-12-09 — Builder: the name-like fields keep brackets, #, +, / and & as typed; the Word export has one name ("Word") and says it is a plain layout that does not follow the template; the full-page preview has its own header; the Review step names the empty detail instead of a missing section; the photo is one setting on two screens; the Design panel's controls are named for screen readers; one wording pass (one word per score, one name per step, "Continue →" on every step, Skills can be skipped).
+- [x] 2026-12-09 — PDF: no stray hyphen on the Professional PDFs; a long name, email or link wraps inside the sidebar at full size on Executive, Onyx, Sandstone and Corporate; no page ends on a bare section heading or a bare bullet dot, on all 14 templates.
 
 ### 2026-12 — Highlights and bold labels (user feedback of 8 Dec 2026; PR #67, released 8 Dec 2026)
 - [x] 2026-12-08 — The personal-details labels (Visa, Available, Driving licence, Nationality) print in bold on ATS Clean, preview and PDF, and in the Word export.

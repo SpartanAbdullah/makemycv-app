@@ -815,9 +815,13 @@ npm run build
   down by length again (the 6.2pt emails still ran out of the band). A bare
   `<Link>` cannot carry the callback (react-pdf wraps it in a Text of its own
   and drops the prop), which is why the link is a run inside the Text. The
-  sidebar name is sized by `sizeToFit()` in the PDF and in the preview
-  (Executive, Onyx, Sandstone) with the same numbers in px and pt: change
-  both. The widths are estimates per character class, measured with fontkit
+  sidebar name is sized by `sizeToFit()` in the PDF and by `fitNameCss()` in
+  the preview (Executive, Onyx, Sandstone) with the same numbers in px and
+  pt: change both. Never put `overflow-wrap: break-word` on the name
+  unconditionally: CSS knows no slack, and it cut "Krishnamurth" / "y" in
+  Executive's preview where the PDF printed the word whole (seen on
+  production right after the release of 9 Dec). `fitNameCss()` allows the
+  cut only where the PDF cuts too. The widths are estimates per character class, measured with fontkit
   on `public/fonts/pdf/*.ttf`; a new face needs its row in `WIDTHS`.
   *Pages.* `minPresenceAhead` works only on a node that has a sibling before
   it, so a heading that is the first thing in its section View needs a
