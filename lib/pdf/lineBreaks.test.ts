@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { breakToFit, separatorPieces, sizeToFit, textWidthEm, wholeWords } from "./lineBreaks";
+import { breakToFit, fitNameCss, separatorPieces, sizeToFit, textWidthEm, wholeWords } from "./lineBreaks";
 
 test("a run of spaces is answered one space at a time, a word whole", () => {
   assert.deepEqual(wholeWords("  "), [" ", " "]);
@@ -99,4 +99,21 @@ test("a name keeps its size unless one word is wider than the column", () => {
   assert.ok(textWidthEm("Balasubramanian", "sans", true) * long <= 120.01);
   // Never below the floor.
   assert.equal(sizeToFit("W".repeat(40), o), 16.5 * 0.7);
+});
+
+test("the preview cuts a name mid-word only where the PDF does", () => {
+  // Executive's band in px. "Krishnamurthy" is about 1px over 160: inside the
+  // slack, so it is printed whole (break-word cut it "Krishnamurth" / "y").
+  const o = { width: 160, size: 22, bold: true, slack: 10 };
+  assert.deepEqual(fitNameCss("Rajesh Venkataraman Subramaniam-Krishnamurthy", o), {
+    fontSize: "22px",
+    overflowWrap: "normal",
+  });
+  assert.deepEqual(fitNameCss("Priya Nair", o), { fontSize: "22px", overflowWrap: "normal" });
+  // Set smaller to the column: fits, so still no cut.
+  const smaller = fitNameCss("Balasubramanian", o);
+  assert.equal(smaller.overflowWrap, "normal");
+  assert.ok(parseFloat(smaller.fontSize) < 22);
+  // Still too wide at the floor size: cut, as breakToFit cuts it in the PDF.
+  assert.deepEqual(fitNameCss("W".repeat(40), o), { fontSize: `${22 * 0.7}px`, overflowWrap: "break-word" });
 });

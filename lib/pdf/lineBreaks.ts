@@ -185,3 +185,28 @@ export function sizeToFit(text: string, o: FitOptions, floor = 0.7): number {
   if (widest <= o.width + (o.slack ?? 0)) return o.size;
   return o.size * Math.max(floor, o.width / widest);
 }
+
+/**
+ * The same rule for the preview, as CSS (numbers in px): the size from
+ * `sizeToFit`, and whether a word may be cut mid-word. CSS
+ * `overflow-wrap: break-word` knows no slack: set on every name, it cut
+ * "Krishnamurth" / "y" in a 160px band where the PDF prints the word whole
+ * (1px over, inside the slack). So a word is cut only when it is still wider
+ * than the column and its slack at the floor size, which is when the PDF
+ * cuts it too.
+ */
+export function fitNameCss(
+  text: string,
+  o: FitOptions,
+  floor = 0.7,
+): { fontSize: string; overflowWrap: "normal" | "break-word" } {
+  const size = sizeToFit(text, o, floor);
+  const at = { ...o, size, tracking: o.tracking === undefined ? undefined : (o.tracking * size) / o.size };
+  let tooWide = false;
+  for (const word of text.split(/\s+/)) {
+    for (const piece of separatorPieces(word)) {
+      if (widthPt(piece, at) > at.width + (at.slack ?? 0)) tooWide = true;
+    }
+  }
+  return { fontSize: `${size}px`, overflowWrap: tooWide ? "break-word" : "normal" };
+}

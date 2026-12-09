@@ -6,6 +6,22 @@ considered done. This is the shared handoff record between Cowork, Claude Code a
 Format:
 
 ```
+## [2026-12-09 12:00] Preview: a long surname is no longer cut mid-word in the sidebar (found on production after the release below)
+
+**Goal:** fix a fault the group 2 commit (4af2d7a) put into the preview, seen on app.makemycv.ae in the check after the release: on Executive, "Subramaniam-Krishnamurthy" printed as "Subramaniam-" / "Krishnamurth" / "y" in the preview, while the PDF prints "Krishnamurthy" whole.
+**Files:**
+- edited: `lib/pdf/lineBreaks.ts` (+ test) — new `fitNameCss()`: the preview's size for a sidebar name (from `sizeToFit`, as before) and whether a word may be cut mid-word. 4af2d7a had put `overflow-wrap: break-word` on the name for every CV. CSS knows no slack: "Krishnamurthy" is about 1px wider than Executive's 160px column, so the browser cut its last letter off, where the PDF (and the preview before 4af2d7a) lets it run 1px into the padding. Now a word is cut only when it is still wider than the column and its slack at the smallest size, which is when the PDF cuts it too.
+- edited: `lib/templates/executive.tsx`, `onyx.tsx`, `sandstone.tsx` — the name's style comes from `fitNameCss()`.
+- edited: `CLAUDE.md` — the rule, in "Where a PDF line or a PDF page may break".
+**Notes / risks / follow-up:** preview only; no PDF and no Word file changes. Who sees the fault on production until this is released: a CV on Executive, Onyx or Sandstone whose name has one word a few pixels wider than the sidebar's text column (on the test name, Executive only); their download is right. Why the checks missed it: the fidelity personas have short names, and the long-name pictures were made from the PDF. Checked: a production build with the long name on the three templates, surname on one line on each (`_cowork/detail-fixes-2026-12-08/name-check.mjs` in the parent folder; the same script against production shows two lines on Executive); typecheck, `npm test` (1,198 unit tests), lint at 11, `smoke:pdf`, `smoke:builder`, `fidelity:pdf` with no cell regressed. On `stagingmmc`, **not on `main`**: it waits for the owner's yes like any release.
+**Suggested commit:** fix(preview): a sidebar name is cut mid-word only where the PDF cuts it
+## [2026-12-09 11:40] Released: the detail sweep's fix-first ten (PR #69, main d6134b3)
+
+**Goal:** the owner's "Yes, release both" (9 Dec) to the two entries below.
+**Files:**
+- edited: `ROADMAP.md`, this file. No code.
+**Notes / risks / follow-up:** PR #69 from `stagingmmc` (4af2d7a), merged as main d6134b3 on 9 Dec at 11:33 (+04). The checks had passed on the push and passed again on the PR's own run before the merge. Checked on app.makemycv.ae in a fresh browser once the deploy was ready, with analytics blocked, nothing downloaded and no rating tapped: the main button reads "Continue →", the progress bar says "Personal Info", a headline typed as "Staff Nurse (ICU) - Level 2 / C# & C++" keeps every character, and the Review step shows "Download as Word", the sentence about the plain layout, no ".docx" and the box "Still to fill in" with "Personal Info: Email is still empty". **Not exercised on production:** a PDF download (it would count as an export), so the three PDF fixes stand on the checks of the same commit: the local production build, the stress sweep (0 of 252) and CI's PDF smoke. Found in that check: the preview cuts a long surname mid-word on Executive (entry above; fixed on `stagingmmc`, not released). No environment variable, analytics event, migration or site change went with the release.
+**Suggested commit:** docs: the detail sweep's fix-first ten are released
 ## [2026-12-08 14:55] Detail sweep, group 2: three fixes that change a PDF (F43, F35 + F50, F39)
 
 **Goal:** items 5, 6 and 7 of the "Fix first" list of the builder detail sweep (`docs/builder-detail-sweep-2026-12/FINDINGS.md` in the parent folder, tracker row 22): the ones that change how a downloaded PDF looks. Each finding was rendered again on `stagingmmc` e69956a before it was touched; all three still held, and F39 turned out wider than written (nine templates, Classic among them, not six). Staging only: **these change existing CVs, so they wait for the owner's yes.** Before and after pictures: `docs/builder-detail-sweep-2026-12/fixes/` in the parent folder.
