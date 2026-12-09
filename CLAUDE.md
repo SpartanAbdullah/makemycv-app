@@ -819,8 +819,8 @@ npm run build
   the preview (Executive, Onyx, Sandstone) with the same numbers in px and
   pt: change both. Never put `overflow-wrap: break-word` on the name
   unconditionally: CSS knows no slack, and it cut "Krishnamurth" / "y" in
-  Executive's preview where the PDF printed the word whole (seen on
-  production right after the release of 9 Dec). `fitNameCss()` allows the
+  Executive's preview where the PDF printed the word whole (on production
+  for part of 9 Dec, between PR #69 and PR #70). `fitNameCss()` allows the
   cut only where the PDF cuts too. The widths are estimates per character class, measured with fontkit
   on `public/fonts/pdf/*.ttf`; a new face needs its row in `WIDTHS`.
   *Pages.* `minPresenceAhead` works only on a node that has a sibling before

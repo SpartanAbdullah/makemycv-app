@@ -6,7 +6,14 @@ considered done. This is the shared handoff record between Cowork, Claude Code a
 Format:
 
 ```
-## [2026-12-09 12:00] Preview: a long surname is no longer cut mid-word in the sidebar (found on production after the release below)
+## [2026-12-09 11:55] Released: the preview no longer cuts a long sidebar name mid-word (PR #70, main 3efb7a4)
+
+**Goal:** the owner's "Yes, release it" (9 Dec) to the entry below.
+**Files:**
+- edited: this file, `CLAUDE.md` (one sentence). No code.
+**Notes / risks / follow-up:** PR #70 from `stagingmmc` (c4b7b26), merged as main 3efb7a4 on 9 Dec at 11:49 (+04). The checks had passed on the push and passed again on the PR's own run before the merge. Checked on app.makemycv.ae once the deploy was ready, in a fresh browser with analytics blocked, nothing downloaded and no rating tapped (`_cowork/detail-fixes-2026-12-08/name-check.mjs` in the parent folder): with the name "Rajesh Venkataraman Subramaniam-Krishnamurthy" the surname's second half is on one line in the preview on Executive, Onyx and Sandstone; before this release the same check showed it on two lines on Executive. The fault was on production from 11:33 to 11:49 on 9 Dec, in the preview only. Nothing is left on `stagingmmc` that is not on `main` except this record.
+**Suggested commit:** docs: the sidebar-name preview fix is released
+## [2026-12-09 11:45] Preview: a long surname is no longer cut mid-word in the sidebar (found on production after the release below)
 
 **Goal:** fix a fault the group 2 commit (4af2d7a) put into the preview, seen on app.makemycv.ae in the check after the release: on Executive, "Subramaniam-Krishnamurthy" printed as "Subramaniam-" / "Krishnamurth" / "y" in the preview, while the PDF prints "Krishnamurthy" whole.
 **Files:**
