@@ -20,7 +20,7 @@ import { downloadCvBackup } from "../../../lib/utils/download";
 import { containsArabic, unjoinedArabicLetters } from "../../../lib/pdf/arabicText";
 import { readCvBackup } from "../../../lib/utils/localStorage";
 import { settingsForTemplate, templates, type TemplateBadge } from "../../../lib/templates";
-import { TemplateTag } from "../../templates/TemplateBadges";
+import { TEMPLATE_TAG_CSS, TemplateTag } from "../../templates/TemplateBadges";
 import { TemplateOmissionNote } from "../../templates/TemplateOmissionNote";
 import {
   computeScore,
@@ -970,6 +970,7 @@ export const ReviewStep = ({
         @media (min-width: 880px) and (max-width: 1499px) {
           .ff-templates-grid { grid-template-columns: 1fr 1fr 1fr; }
         }
+        ${TEMPLATE_TAG_CSS}
       `}</style>
     </div>
   );
@@ -1107,12 +1108,15 @@ const TemplateCard = ({
      `inert` keeps the thumbnail's links out of the tab order.
 
      Nothing on the card is drawn over anything else (detail sweep F12,
-     2026-12-10): the badge has a row of its own above the thumbnail, and
-     the description stops short of the preview button. */
+     2026-12-10): the badges have a row of their own above the thumbnail, and
+     the description stops short of the preview button.
+     `containerType` lets that row read the card's width, so the two badges
+     stack on a narrow phone card (TEMPLATE_TAG_CSS). */
   <div
     style={{
       position: "relative",
       overflow: "hidden",
+      containerType: "inline-size",
       padding: 8,
       borderRadius: 14,
       background: selected ? "var(--ff-accent-soft)" : "var(--ff-card)",

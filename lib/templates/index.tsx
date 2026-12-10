@@ -14,17 +14,11 @@ import { OnyxTemplate } from "./onyx";
 import { ProfessionalPhotoTemplate, ProfessionalTemplate } from "./professional";
 import { SandstoneTemplate } from "./sandstone";
 
-/**
- * Badge tones drive both meaning and color in the template picker:
- *  - "recommended": filled accent, highest emphasis — the safe default we
- *    steer the indecisive majority toward (only ONE template should carry it).
- *  - "ats": green, reassures the #1 user fear ("will a bot reject my CV?").
- *    Only honest for genuinely single-column, parseable layouts.
- *  - "neutral": quiet grey for design-led (two-column) templates.
- *  - "new": blue "New" ribbon for freshly-added templates (cvtoolspro-style).
- */
-export type TemplateBadgeTone = "recommended" | "ats" | "neutral" | "new";
-export type TemplateBadge = { label: string; tone: TemplateBadgeTone };
+// Badge types and what a picker card draws live in ./badges (plain .ts, so
+// lib tests can import them).
+import type { TemplateBadge } from "./badges";
+
+export type { TemplateBadge, TemplateBadgeTone } from "./badges";
 
 export type TemplateDefinition = {
   id: string;
@@ -415,8 +409,11 @@ export const templates: TemplateDefinition[] = [
      2026-10 defect 26): an in-flow photo does not change reading order, and
      ATS Clean / Gulf Standard / Banner already show one while keeping the
      badge, so Professional Photo carries ATS-Friendly like Professional. The
-     "New" ribbon is additive — the picker shows one badge by priority, so New
-     never displaces the structural badge. */
+     "New" tag is additive: a picker card draws the structural badge first
+     and "New" (or "Recommended") as a second tag after it, in a row above
+     the thumbnail (`pickerBadges` in ./badges), so New never displaces the
+     structural badge. Until 2026-12 the card drew one badge by priority and it did.
+     `badges.test.ts` fails when a template has no structural badge. */
   {
     id: "classic",
     name: "Classic",
