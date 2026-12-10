@@ -858,6 +858,11 @@ describe("grade thresholds map to the ScoreChip tiers", () => {
     for (const g of grades as ScoreGrade[]) {
       assert.ok(GRADE_LABELS[g].length > 0);
       assert.ok(GRADE_CHIP_LABELS[g].length > 0);
+      // One score, one word: the card's label starts with the chip's.
+      assert.ok(
+        GRADE_LABELS[g].startsWith(GRADE_CHIP_LABELS[g]),
+        `${g}: "${GRADE_LABELS[g]}" does not start with "${GRADE_CHIP_LABELS[g]}"`,
+      );
     }
   });
 });

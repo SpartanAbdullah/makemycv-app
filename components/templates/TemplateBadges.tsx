@@ -73,109 +73,89 @@ export const TemplateBadges = ({
   );
 };
 
-// ── Picker cards: corner ribbon + flag ───────────────────────────────────
-// cvtoolspro-style diagonal ribbon across the card's top-right corner. It
-// carries the STRUCTURAL badge (ATS-Friendly or Design-led) on every card,
-// because that is what a visitor is choosing between. "Recommended" and
-// "New" are drawn as a small flag on the top-left edge. Until 2026-12 the
-// card showed a single badge by priority, and New or Recommended hid the
-// structural one on eight of the fourteen cards.
-// The parent card must be `position: relative; overflow: hidden`, and
-// `container-type: inline-size` so the flag can measure the card (below).
-const RIBBON_TONE: Record<TemplateBadge["tone"], { bg: string; fg: string }> = {
-  recommended: { bg: "var(--ff-accent)", fg: "#ffffff" },
-  ats: { bg: "var(--ff-accent)", fg: "#ffffff" },
-  neutral: { bg: "#64748B", fg: "#ffffff" },
-  new: { bg: "#2563EB", fg: "#ffffff" },
-};
+// ── Tag row (grid cards) ───────────────────────────────────────────────────
+// The card draws its badges as pills in a row of their own above the
+// thumbnail: the STRUCTURAL badge (ATS-Friendly or Design-led) on every card,
+// because that is what a visitor is choosing between, and one extra tag
+// (Recommended, else New) after it. See `pickerBadges`.
+//
+// Two rules meet here, and both hold:
+//  - Until 2026-12 the card showed a single badge by priority, and New or
+//    Recommended hid the structural one on eight of the fourteen cards.
+//  - Until 2026-12-10 the badge was a diagonal ribbon across the card's
+//    top-right corner, which lay over the thumbnail exactly where most
+//    templates print the photo (detail sweep F12). A badge on a card may
+//    never be drawn on top of the thumbnail.
+//
+// On a wide card the two pills sit side by side. On a narrow one (a phone's
+// two-up grid) they cannot: "ATS-Friendly" and "Recommended" together are
+// wider than the card. There the row is two pills tall on EVERY card, the
+// extra tag under the structural one, so the thumbnails still line up across
+// a grid row. The switch is a container query on the card, which must be
+// `container-type: inline-size`; the rule lives in `TEMPLATE_TAG_CSS` and the
+// picker prints it once.
 
-const RIBBON_TEXT = {
-  fontFamily: "var(--font-body)",
-  fontSize: 9.5,
-  fontWeight: 700,
-  letterSpacing: "0.06em",
-  textTransform: "uppercase",
-} as const;
+/** The height of one pill, and of the row on a wide card. */
+export const TEMPLATE_TAG_ROW_HEIGHT = 20;
+const TAG_GAP = 4;
+/** Below this card content width the two pills stack. The widest pair
+    ("ATS-Friendly" + "Recommended") measures about 190px side by side. */
+export const TEMPLATE_TAG_STACK_BELOW = 200;
 
-/* The diagonal band meets the card's top edge 81px in from the right corner
-   and runs away from the flag by one pixel for every pixel further down. On a
-   phone the card is about 150 to 165px wide, where "Recommended" (about 100px)
-   would run into the band at the usual 12px from the top, so the flag moves
-   down by exactly the shortfall and stays at 12px wherever there is room.
-   The width is an estimate (0.82em a letter at this weight and tracking, plus
-   the padding). `100cqw` is the card's CONTENT width, so the card's own 8px
-   padding and 2px border on each side are added back. Without a container
-   the unit falls back to the viewport's width and the flag stays at 12px. */
-const RIBBON_REACH = 81;
-const FLAG_GAP = 6;
-const CARD_INSET = 20;
-const flagTop = (label: string) =>
-  `max(12px, calc(${(label.length * 0.82).toFixed(2)}em + 15px + ${
-    FLAG_GAP + RIBBON_REACH - CARD_INSET
-  }px - 100cqw))`;
+export const TEMPLATE_TAG_CSS = `
+  .ff-template-tags {
+    height: ${TEMPLATE_TAG_ROW_HEIGHT}px;
+    margin-bottom: 6px;
+    padding: 0 2px;
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: ${TAG_GAP}px;
+  }
+  @container (max-width: ${TEMPLATE_TAG_STACK_BELOW - 1}px) {
+    .ff-template-tags {
+      height: ${TEMPLATE_TAG_ROW_HEIGHT * 2 + TAG_GAP}px;
+      flex-direction: column;
+      align-items: flex-start;
+      justify-content: flex-start;
+    }
+  }
+`;
 
-export const TemplateRibbon = ({ badges }: { badges?: TemplateBadge[] }) => {
+export const TemplateTag = ({ badges }: { badges?: TemplateBadge[] }) => {
   const { structural, highlight } = pickerBadges(badges);
-  if (!structural && !highlight) return null;
   // A template with no structural badge (none today; badges.test.ts guards
-  // it) keeps the old look: its one tag in the corner.
-  const corner = structural ?? highlight;
-  const flag = structural ? highlight : undefined;
+  // it) still shows its one tag.
+  const tags = [structural, highlight].filter(
+    (b): b is TemplateBadge => Boolean(b),
+  );
   return (
-    <>
-      {corner && (
-        <div
-          style={{
-            position: "absolute",
-            top: 0,
-            right: 0,
-            width: 104,
-            height: 104,
-            overflow: "hidden",
-            pointerEvents: "none",
-            zIndex: 3,
-          }}
-        >
-          <span
-            style={{
-              position: "absolute",
-              top: 18,
-              right: -34,
-              width: 140,
-              transform: "rotate(45deg)",
-              textAlign: "center",
-              background: RIBBON_TONE[corner.tone].bg,
-              color: RIBBON_TONE[corner.tone].fg,
-              ...RIBBON_TEXT,
-              padding: "4px 0",
-              boxShadow: "0 1px 4px rgba(15,23,42,0.28)",
-            }}
-          >
-            {corner.label}
-          </span>
-        </div>
-      )}
-      {flag && (
+    <div data-template-tag aria-hidden="true" className="ff-template-tags">
+      {tags.map((b) => (
         <span
+          key={b.label}
+          data-tone={b.tone}
           style={{
-            position: "absolute",
-            top: flagTop(flag.label),
-            left: 0,
-            zIndex: 3,
-            pointerEvents: "none",
-            background: RIBBON_TONE[flag.tone].bg,
-            color: RIBBON_TONE[flag.tone].fg,
-            ...RIBBON_TEXT,
-            lineHeight: 1.5,
-            padding: "3px 8px 3px 7px",
-            borderRadius: "0 999px 999px 0",
+            flex: "none",
+            boxSizing: "border-box",
+            height: TEMPLATE_TAG_ROW_HEIGHT,
+            display: "inline-flex",
+            alignItems: "center",
+            fontFamily: "var(--font-body)",
+            fontSize: 9,
+            lineHeight: 1,
+            padding: "0 8px",
+            borderRadius: 999,
+            fontWeight: 700,
+            letterSpacing: "0.08em",
+            textTransform: "uppercase",
             whiteSpace: "nowrap",
-            boxShadow: "0 1px 4px rgba(15,23,42,0.28)",
+            ...BADGE_TONE_STYLE[b.tone],
           }}
         >
-          {flag.label}
+          {b.label}
         </span>
-      )}
-    </>
+      ))}
+    </div>
   );
 };

@@ -20,6 +20,7 @@ import {
   sanitizeJobTitleLive,
 } from "../../../lib/sanitize";
 import type { CvEducation } from "../../../lib/types/cv";
+import { END_BEFORE_START_HINT, endsBeforeStart } from "../../../lib/utils/dateOrder";
 import { Icon } from "../Icon";
 import { CardIconBtn } from "./shared";
 
@@ -354,7 +355,11 @@ export const EducationStep = ({
                             }}
                           />
                         </Field>
-                        <Field label="End year">
+                        {/* Same rule as a job's dates (lib/utils/dateOrder.ts). */}
+                        <Field
+                          label="End year"
+                          notice={endsBeforeStart(startDate, endDate) ? END_BEFORE_START_HINT : undefined}
+                        >
                           <input className="cv-input" placeholder="e.g. 2022" {...register(`education.${index}.endDate`)} />
                         </Field>
                         <Field label="Notes">
@@ -435,7 +440,6 @@ export const EducationStep = ({
       <NavigationButtons
         onBack={onBack}
         onNext={handleSubmit(onNext, onInvalid)}
-        nextLabel="Continue to Skills"
         showSkip={Boolean(onSkip)}
         onSkip={onSkip}
       />

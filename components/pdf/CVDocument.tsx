@@ -13,11 +13,17 @@ import {
 import { Link, Text } from "./ArabicText";
 import { ARABIC_NAME_LINE_HEIGHT, containsArabic, firstStrongDirection } from "../../lib/pdf/arabicText";
 import type { Style } from "@react-pdf/types";
-import type { ReactNode } from "react";
+import { isValidElement, type ReactNode } from "react";
 import type { CvData, PlanTier } from "../../lib/types/cv";
 import { formatLanguageLevel } from "../../lib/language";
 import { getEssentialChips } from "../../lib/utils/essentials";
 import { resolveTheme } from "../../lib/templates/theme";
+import {
+  HIGHLIGHT_CHIP,
+  highlightsOn,
+  resolveHighlights,
+  type HighlightColors,
+} from "../../lib/templates/highlights";
 import { hasRtlHeader } from "../../lib/templates/utils";
 import {
   bannerContactItems,
@@ -41,6 +47,7 @@ import {
 import { isSkillsFirst } from "../../lib/data/sectionOrder";
 import { skillGroups, skillListDirection, skillNames, splitSkills } from "../../lib/utils/skills";
 import { PDF_FAMILY, pdfFontPair, pdfFontsReady, type PdfFontPair } from "../../lib/pdf/fonts";
+import { breakToFit, sizeToFit, wholeWords, type PdfFace } from "../../lib/pdf/lineBreaks";
 // Gulf Standard shares its Personal Details rows and degree de-dup rule with
 // the live template so both renderers print identical label/value pairs.
 import {
@@ -78,7 +85,54 @@ import {
 } from "../../lib/templates/harvard";
 
 // Disable react-pdf's default en-US hyphenator — it inserted real "-" glyphs into names/emails, corrupting ATS text extraction.
-Font.registerHyphenationCallback((word) => [word]);
+// `wholeWords` keeps every word whole and answers a run of spaces one space
+// at a time: textkit drew a hyphen nobody typed where a row with a two-space
+// separator wrapped ("UAE •-", detail sweep F43; lib/pdf/lineBreaks.ts).
+Font.registerHyphenationCallback(wholeWords);
+
+/** The face the width estimates in lib/pdf/lineBreaks.ts should use. */
+const pdfFace = (data: CvData): PdfFace =>
+  pdfFontsReady() ? (data.settings.fontFamily ?? "sans") : "sans";
+
+/**
+ * One line of a sidebar's contact list (detail sweep F35). A long email or
+ * link wraps inside the band, at a separator and with no hyphen added,
+ * instead of being set in tiny type and still running out of it. The link is
+ * a run inside the Text: react-pdf wraps a bare Link in a Text of its own
+ * and drops the Link's hyphenationCallback on the way.
+ */
+const SidebarLine = ({
+  text,
+  href,
+  style,
+  linkStyle,
+  width,
+  slack,
+  face,
+}: {
+  text: string;
+  href?: string;
+  style: Style;
+  linkStyle?: Style;
+  /** Inner width of the sidebar in points. */
+  width: number;
+  /** Half the sidebar's side padding: how far past the column a string may run. */
+  slack: number;
+  face: PdfFace;
+}) => {
+  const size = typeof style.fontSize === "number" ? style.fontSize : 7.5;
+  return (
+    <Text style={style} hyphenationCallback={breakToFit({ width, size, face, slack })}>
+      {href ? (
+        <Link src={href} style={{ color: style.color, textDecoration: "none", ...linkStyle }}>
+          {text}
+        </Link>
+      ) : (
+        text
+      )}
+    </Text>
+  );
+};
 
 /* ─── Helpers ─────────────────────────────────────────────── */
 
@@ -445,7 +499,7 @@ const BulletList = ({
   return (
     <View style={{ ...s.bulletList, ...styles?.list }}>
       {items.map((bullet, bi) => (
-        <View key={bi} style={{ ...s.bulletItem, ...styles?.item, ...(styles?.gap && bi > 0 ? { marginTop: styles.gap } : {}), ...bulletRowDir(bullet, listPad) }}>
+        <View key={bi} wrap={false} style={{ ...s.bulletItem, ...styles?.item, ...(styles?.gap && bi > 0 ? { marginTop: styles.gap } : {}), ...bulletRowDir(bullet, listPad) }}>
           <Text style={{ ...s.bulletDot, ...styles?.dot, ...bulletDotDir(bullet) }}>•</Text>
           <Text style={{ ...s.bulletText, ...styles?.text }}>{bullet}</Text>
         </View>
@@ -838,6 +892,46 @@ const PdfSkillItems = ({
   );
 };
 
+/* ─── Skills as chips: Highlights on ATS Clean and Classic ─── */
+/*
+ * The PDF twin of `SkillChips` in lib/templates/skillItems.tsx (user feedback
+ * 2026-12-08, lib/templates/highlights.ts): each skill in a rounded box, a
+ * pale tint of the accent with a slightly darker outline, drawn from the same
+ * HIGHLIGHT_CHIP geometry and colours as the preview. Opaque colours only
+ * (pdf-ops-check fails on alpha). The text layer reads the names in order
+ * with a space at each gap. An Arabic-first list flows right to left, like
+ * `PdfSkillItems`.
+ */
+const PdfHighlightSkillChips = ({
+  names,
+  colors,
+  text,
+  style,
+}: {
+  names: string[];
+  colors: HighlightColors;
+  /** Chip text: numeric fontSize, lineHeight, colour. */
+  text: { fontSize: number; lineHeight: number; color: string };
+  style?: Style;
+}) => (
+  <PdfChips
+    items={names.map((value) => ({ value }))}
+    v={{
+      ...text,
+      backgroundColor: colors.chipFill,
+      borderColor: colors.chipBorder,
+      borderRadius: pt(HIGHLIGHT_CHIP.radius),
+      paddingVertical: pt(HIGHLIGHT_CHIP.paddingY),
+      paddingHorizontal: pt(HIGHLIGHT_CHIP.paddingX),
+      gap: pt(HIGHLIGHT_CHIP.gap),
+    }}
+    style={{
+      ...(skillListDirection(names) === "rtl" ? { flexDirection: "row-reverse" } : {}),
+      ...style,
+    }}
+  />
+);
+
 /* ─── Ruled section heading (main columns) ───────────────── */
 /*
  * Executive, Exec Split and Corporate draw small uppercase letter-spaced
@@ -890,6 +984,26 @@ type HeadingVariant = {
   marginTop: number;
 };
 
+/**
+ * How much of a section has to follow its heading on the same page (detail
+ * sweep F39): about five lines. With less room than that the heading goes to
+ * the next page with its section instead of ending the page alone. A heading
+ * also carries wrap={false}: its rule could otherwise fall past the page end
+ * and leave the label behind on its own.
+ */
+const KEEP_AHEAD = 60;
+/** The same for a sidebar label, whose items are single short lines. */
+const SIDE_KEEP_AHEAD = 30;
+
+/**
+ * The sibling a heading needs for `minPresenceAhead` to work. react-pdf moves
+ * a node to the next page only when something stands before it in the same
+ * parent ("breaking improves presence"), and a heading is the first thing in
+ * its section, so the rule was silently ignored and a page could end on a
+ * bare heading. An empty View has no height and draws nothing.
+ */
+const KeepAnchor = () => <View />;
+
 const PdfHeading = ({
   children,
   v,
@@ -899,32 +1013,117 @@ const PdfHeading = ({
   v: HeadingVariant;
   fonts: PdfFontPair;
 }) => (
-  <View
-    style={{
-      marginTop: v.marginTop,
-      marginBottom: v.marginBottom,
-      paddingBottom: v.paddingBottom,
-      ...(v.ruleColor
-        ? { borderBottomWidth: v.ruleWidth ?? 0.75, borderBottomColor: v.ruleColor }
-        : {}),
-    }}
-  >
-    <Text
+  <>
+    <KeepAnchor />
+    <View
+      wrap={false}
+      minPresenceAhead={KEEP_AHEAD}
       style={{
-        fontSize: v.fontSize,
-        fontFamily: fonts.bold,
-        fontWeight: 700,
-        color: v.color,
-        letterSpacing: safeTracking(v.letterSpacing, v.fontSize),
-        ...(v.lineHeight !== undefined ? { lineHeight: v.lineHeight } : {}),
-        ...(v.uppercase ? { textTransform: "uppercase" } : {}),
-        ...(v.textAlign ? { textAlign: v.textAlign } : {}),
+        marginTop: v.marginTop,
+        marginBottom: v.marginBottom,
+        paddingBottom: v.paddingBottom,
+        ...(v.ruleColor
+          ? { borderBottomWidth: v.ruleWidth ?? 0.75, borderBottomColor: v.ruleColor }
+          : {}),
       }}
     >
+      <Text
+        style={{
+          fontSize: v.fontSize,
+          fontFamily: fonts.bold,
+          fontWeight: 700,
+          color: v.color,
+          letterSpacing: safeTracking(v.letterSpacing, v.fontSize),
+          ...(v.lineHeight !== undefined ? { lineHeight: v.lineHeight } : {}),
+          ...(v.uppercase ? { textTransform: "uppercase" } : {}),
+          ...(v.textAlign ? { textAlign: v.textAlign } : {}),
+        }}
+      >
+        {children}
+      </Text>
+    </View>
+  </>
+);
+
+/** A sidebar label that stays with the first line under it (F39). */
+const SideLabel = ({ style, children }: { style: Style; children: string }) => (
+  <>
+    <KeepAnchor />
+    <Text style={style} minPresenceAhead={SIDE_KEEP_AHEAD}>
       {children}
     </Text>
-  </View>
+  </>
 );
+
+/**
+ * Two sections side by side in the main column (Languages | Certifications
+ * on Classic and the Professionals). Each heading has its own keep rule, so
+ * at a page end one column could go to the next page while its neighbour
+ * stayed. The two headings are one unbreakable row that stays with what is
+ * under it; the bodies follow in a second row with the same widths, so
+ * nothing moves when the pair fits.
+ */
+const PairRow = ({
+  gap,
+  style,
+  columns,
+}: {
+  gap: number;
+  style?: Style;
+  columns: (false | { head: ReactNode; body: ReactNode })[];
+}) => {
+  const shown = columns.filter((c): c is { head: ReactNode; body: ReactNode } => Boolean(c));
+  return (
+    <View style={style}>
+      <KeepAnchor />
+      <View style={{ flexDirection: "row", gap }} wrap={false} minPresenceAhead={KEEP_AHEAD}>
+        {shown.map((c, i) => (
+          <View key={i} style={{ flex: 1 }}>
+            {c.head}
+          </View>
+        ))}
+      </View>
+      <View style={{ flexDirection: "row", gap }}>
+        {shown.map((c, i) => (
+          <View key={i} style={{ flex: 1 }}>
+            {c.body}
+          </View>
+        ))}
+      </View>
+    </View>
+  );
+};
+
+/**
+ * A heading and the list under it (F39). When the first block of the list
+ * cannot break (a project, an education entry), no amount of
+ * `minPresenceAhead` on the heading is sure to be enough: the block may be
+ * taller. Heading and first block then go in one unbreakable group, in the
+ * same order with the same margins, so nothing moves when they fit.
+ */
+const keepWithFirst = (head: ReactNode, blocks: ReactNode[]): ReactNode => {
+  const [first, ...rest] = blocks;
+  const unbreakable =
+    isValidElement<{ wrap?: boolean }>(first) &&
+    (first.props.wrap === false || first.type === EducationEntry);
+  if (!unbreakable) {
+    return (
+      <>
+        {head}
+        {blocks}
+      </>
+    );
+  }
+  return (
+    <>
+      <View wrap={false}>
+        {head}
+        {first}
+      </View>
+      {rest}
+    </>
+  );
+};
 
 /* ═══════════════════════════════════════════════════════════
    CLASSIC PDF LAYOUT
@@ -947,6 +1146,9 @@ const ClassicPDFLayout = ({ data }: { data: CvData }) => {
    * and a 12.47pt page line box on every heading and row.
    */
   const theme = resolveTheme(data.settings, "#1e5b54");
+  // Highlights (opt-in; classic.tsx matches): skills as chips, labels and
+  // section headings in the accent colour. Off, fixed slate as before.
+  const highlights = highlightsOn(data.settings) ? resolveHighlights(theme) : null;
   const fonts = pdfFontPair(data.settings.fontFamily, pdfFontsReady());
   const s = buildStyles(theme, fonts);
   const fs = theme.fontScale;
@@ -971,12 +1173,20 @@ const ClassicPDFLayout = ({ data }: { data: CvData }) => {
     borderBottomColor: SLATE_200,
     paddingBottom: pt(4),
   };
-  const headingText: Style = { ...bold, fontSize: pt(12.5) * fs, lineHeight: rootLine, color: SLATE_800 };
+  const headingText: Style = {
+    ...bold,
+    fontSize: pt(12.5) * fs,
+    lineHeight: rootLine,
+    color: highlights?.ink ?? SLATE_800,
+  };
   const contentGap = pt(8);
   const heading = (label: string) => (
-    <View style={headingWrap} minPresenceAhead={36}>
-      <Text style={headingText}>{label}</Text>
-    </View>
+    <>
+      <KeepAnchor />
+      <View style={headingWrap} wrap={false} minPresenceAhead={KEEP_AHEAD}>
+        <Text style={headingText}>{label}</Text>
+      </View>
+    </>
   );
   /** list-disc pl-4 space-y-1: text 16px in, the disc in that gutter in slate-400, 4px between items. */
   const bulletStyles = (marginTop: number): BulletStyles => ({
@@ -1013,32 +1223,38 @@ const ClassicPDFLayout = ({ data }: { data: CvData }) => {
   const { general: generalSkills, technical: technicalSkills } = splitSkills(
     data.skills,
   );
+  // Chips with Highlights on (text-[11px] slate-800, mt-2.5); otherwise each
+  // skill its own item with a light "·" between (backlog F3). classic.tsx matches.
+  const skillList = (list: typeof data.skills) =>
+    highlights ? (
+      <PdfHighlightSkillChips
+        names={skillNames(list)}
+        colors={highlights}
+        text={{ fontSize: pt(11) * fs, lineHeight: rootLine, color: SLATE_800 }}
+        style={{ marginTop: pt(10) }}
+      />
+    ) : (
+      <PdfSkillItems
+        names={skillNames(list)}
+        text={body}
+        separator="·"
+        separatorColor={SLATE_400}
+        style={{ marginTop: contentGap }}
+      />
+    );
   const skillsBlock =
     generalSkills.length > 0 || technicalSkills.length > 0 ? (
       <>
-        {/* Each skill its own item, light "·" between (backlog F3; classic.tsx matches). */}
         {generalSkills.length > 0 && (
           <View style={section}>
             {heading("Skills")}
-            <PdfSkillItems
-              names={skillNames(generalSkills)}
-              text={body}
-              separator="·"
-              separatorColor={SLATE_400}
-              style={{ marginTop: contentGap }}
-            />
+            {skillList(generalSkills)}
           </View>
         )}
         {technicalSkills.length > 0 && (
           <View style={section}>
             {heading("Technical Skills")}
-            <PdfSkillItems
-              names={skillNames(technicalSkills)}
-              text={body}
-              separator="·"
-              separatorColor={SLATE_400}
-              style={{ marginTop: contentGap }}
-            />
+            {skillList(technicalSkills)}
           </View>
         )}
       </>
@@ -1182,7 +1398,7 @@ const ClassicPDFLayout = ({ data }: { data: CvData }) => {
               >
                 {essentialChips.map((chip, i) => (
                   <Text key={chip.label}>
-                    <Text style={{ ...bold, color: SLATE_800 }}>{chip.label}:</Text>
+                    <Text style={{ ...bold, color: highlights?.ink ?? SLATE_800 }}>{chip.label}:</Text>
                     {` ${chip.value}`}
                     {i < essentialChips.length - 1 ? (
                       <Text style={{ color: SLATE_300 }}>{"  ·  "}</Text>
@@ -1280,10 +1496,13 @@ const ClassicPDFLayout = ({ data }: { data: CvData }) => {
 
       {/* ── Languages & Certifications: grid gap-6 md:grid-cols-2 ── */}
       {(hasLanguages || hasCertifications) && (
-        <View style={{ ...section, flexDirection: "row", gap: pt(24) }}>
-          {hasLanguages && (
-            <View style={{ flex: 1 }}>
-              {heading("Languages")}
+        <PairRow
+          gap={pt(24)}
+          style={section}
+          columns={[
+            hasLanguages && {
+              head: heading("Languages"),
+              body: (
               <Text style={{ ...body, marginTop: contentGap }}>
                 {data.languages.map((lang, i, arr) => (
                   <Text key={lang.id}>
@@ -1295,12 +1514,12 @@ const ClassicPDFLayout = ({ data }: { data: CvData }) => {
                   </Text>
                 ))}
               </Text>
-            </View>
-          )}
-          {hasCertifications && (
-            <View style={{ flex: 1 }}>
-              {heading("Certifications")}
-              {/* mt-2 space-y-2 */}
+              ),
+            },
+            hasCertifications && {
+              head: heading("Certifications"),
+              // mt-2 space-y-2
+              body: (
               <View style={{ marginTop: contentGap }}>
                 {data.certifications.map((cert, i) => (
                   <Text key={cert.id} style={{ ...body, marginTop: i > 0 ? pt(8) : 0 }}>
@@ -1312,16 +1531,17 @@ const ClassicPDFLayout = ({ data }: { data: CvData }) => {
                   </Text>
                 ))}
               </View>
-            </View>
-          )}
-        </View>
+              ),
+            },
+          ]}
+        />
       )}
 
       {/* ── Projects: heading, first title mt-2, later projects mt-3, bullets flush under the title ── */}
       {hasProjects && (
         <View style={section}>
-          {heading("Projects")}
-          {projects.map((project, i) => {
+          {keepWithFirst(heading("Projects"),
+          projects.map((project, i) => {
             const showLink = shouldShowProjectLink(project.link);
             return (
               <View key={project.id} style={{ marginTop: i === 0 ? contentGap : pt(12) }} wrap={false}>
@@ -1346,7 +1566,7 @@ const ClassicPDFLayout = ({ data }: { data: CvData }) => {
                 <BulletList bullets={project.bullets ?? []} s={s} styles={bulletStyles(0)} />
               </View>
             );
-          })}
+          }))}
         </View>
       )}
     </View>
@@ -1434,18 +1654,17 @@ const ExecutivePDFLayout = ({ data }: { data: CvData }) => {
   );
 
   // Build sidebar contact lines — plain text label prefixes (no emoji — unreliable in react-pdf)
+  // A long email or link wraps inside the band (SidebarLine); until 2026-12
+  // it was set in 6.2pt type and still ran out over the main column (F35).
   const sidebarContacts: Array<{
     text: string;
     href?: string;
-    fontSize?: number;
   }> = [];
   if (data.personal.email?.trim()) {
     const email = data.personal.email.trim();
     sidebarContacts.push({
       text: `Email: ${email}`,
       href: `mailto:${email}`,
-      // Long emails must stay one unbroken string (ATS) — shrink to fit the narrow column.
-      fontSize: email.length > 26 ? 6.2 * theme.fontScale : undefined,
     });
   }
   if (data.personal.phone?.trim())
@@ -1475,8 +1694,20 @@ const ExecutivePDFLayout = ({ data }: { data: CvData }) => {
   // executive.tsx sidebar: 22px bold stacked name, 12px headline, a 15%-ink
   // rule with 16px above/below; 9px bold uppercase labels, each section
   // 20px*sp below the previous one (the first sits right under the rule).
+  // The band is 150pt with 15pt of padding each side. A double-barrelled
+  // surname breaks after its hyphen, as it does in the preview, and one word
+  // wider than the column is set a little smaller rather than cut off (F50).
+  const SIDE_INNER = 150 - 2 * 15;
+  const face = pdfFace(data);
+  const SIDE_SLACK = 15 / 2;
+  const nameFit = { width: SIDE_INNER, size: pt(22) * fs, face, bold: true, slack: SIDE_SLACK };
+  const nameSize = sizeToFit(
+    `${data.personal.firstName ?? ""} ${data.personal.lastName ?? ""}`,
+    nameFit,
+  );
+  const nameBreaks = breakToFit({ ...nameFit, size: nameSize });
   const execName: Style = {
-    fontSize: pt(22) * fs,
+    fontSize: nameSize,
     fontFamily: fonts.bold, fontWeight: 700,
     color: onAccent,
     lineHeight: 1.15 * theme.lineScale,
@@ -1576,10 +1807,10 @@ const ExecutivePDFLayout = ({ data }: { data: CvData }) => {
           {data.personal.firstName?.trim() || data.personal.lastName?.trim() ? (
             <>
               {data.personal.firstName?.trim() ? (
-                <Text style={execName}>{data.personal.firstName.trim()}</Text>
+                <Text style={execName} hyphenationCallback={nameBreaks}>{data.personal.firstName.trim()}</Text>
               ) : null}
               {data.personal.lastName?.trim() ? (
-                <Text style={execName}>{data.personal.lastName.trim()}</Text>
+                <Text style={execName} hyphenationCallback={nameBreaks}>{data.personal.lastName.trim()}</Text>
               ) : null}
             </>
           ) : (
@@ -1602,46 +1833,32 @@ const ExecutivePDFLayout = ({ data }: { data: CvData }) => {
         {/* Contact */}
         {sidebarContacts.length > 0 && (
           <View>
-            <Text style={sideLabel("contact")}>Contact</Text>
+            <SideLabel style={sideLabel("contact")}>Contact</SideLabel>
             {/* live: 10px × 1.6 rows in a 4px-gap column, no trailing margin */}
-            {sidebarContacts.map((item, i) =>
-              item.href ? (
-                <Link
-                  key={i}
-                  src={item.href}
-                  style={{
-                    ...s.execContactItem,
-                    color: onAccentMuted,
-                    textDecoration: "underline",
-                    marginBottom: 0,
-                    marginTop: i > 0 ? pt(4) : 0,
-                    ...(item.fontSize ? { fontSize: item.fontSize } : {}),
-                  }}
-                >
-                  {item.text}
-                </Link>
-              ) : (
-                <Text
-                  key={i}
-                  style={{
-                    ...s.execContactItem,
-                    color: onAccentMuted,
-                    marginBottom: 0,
-                    marginTop: i > 0 ? pt(4) : 0,
-                    ...(item.fontSize ? { fontSize: item.fontSize } : {}),
-                  }}
-                >
-                  {item.text}
-                </Text>
-              ),
-            )}
+            {sidebarContacts.map((item, i) => (
+              <SidebarLine
+                key={i}
+                text={item.text}
+                href={item.href}
+                width={SIDE_INNER}
+                slack={SIDE_SLACK}
+                face={face}
+                style={{
+                  ...s.execContactItem,
+                  color: onAccentMuted,
+                  marginBottom: 0,
+                  marginTop: i > 0 ? pt(4) : 0,
+                }}
+                linkStyle={{ textDecoration: "underline" }}
+              />
+            ))}
           </View>
         )}
 
         {/* Personal: 10px × 1.5 rows, 4px apart, "Label:" bold at 0.04em */}
         {essentialChips.length > 0 && (
           <View>
-            <Text style={sideLabel("personal")}>Personal</Text>
+            <SideLabel style={sideLabel("personal")}>Personal</SideLabel>
             {essentialChips.map((chip, i) => (
               <Text
                 key={chip.label}
@@ -1672,7 +1889,7 @@ const ExecutivePDFLayout = ({ data }: { data: CvData }) => {
         {hasSkills &&
           skillGroups(data.skills).map((group) => (
             <View key={group.key}>
-              <Text style={sideLabel(group.key)}>{group.title}</Text>
+              <SideLabel style={sideLabel(group.key)}>{group.title}</SideLabel>
               {group.skills.map((skill, i) => (
                 <Text
                   key={skill.id}
@@ -1688,7 +1905,7 @@ const ExecutivePDFLayout = ({ data }: { data: CvData }) => {
         {/* Languages: 10px × 1.7 rows, 2px apart */}
         {hasLanguages && (
           <View>
-            <Text style={sideLabel("languages")}>Languages</Text>
+            <SideLabel style={sideLabel("languages")}>Languages</SideLabel>
             {data.languages.map((lang, i) => (
               <Text
                 key={lang.id}
@@ -1708,7 +1925,7 @@ const ExecutivePDFLayout = ({ data }: { data: CvData }) => {
         {/* Certifications: 10px bold name over a 9px issuer line, both × 1.4, entries 6px apart */}
         {hasCertifications && (
           <View>
-            <Text style={sideLabel("certifications")}>Certifications</Text>
+            <SideLabel style={sideLabel("certifications")}>Certifications</SideLabel>
             {data.certifications.map((cert, i) => (
               <View key={cert.id} style={{ marginTop: i > 0 ? pt(6) : 0 }}>
                 <Text
@@ -1775,10 +1992,10 @@ const ExecutivePDFLayout = ({ data }: { data: CvData }) => {
         {/* Education */}
         {hasEducation && (
           <View>
-            <PdfHeading fonts={fonts} v={mainHeading("education")}>Education</PdfHeading>
-            {education.map((edu, i) => (
+            {keepWithFirst(<PdfHeading fonts={fonts} v={mainHeading("education")}>Education</PdfHeading>,
+            education.map((edu, i) => (
               <EducationEntry key={edu.id} edu={edu} v={eduVariant} index={i} />
-            ))}
+            )))}
           </View>
         )}
 
@@ -1872,9 +2089,6 @@ const ATSCleanPDFLayout = ({ data }: { data: CvData }) => {
     contactParts.push({ text: `DOB: ${data.personal.dateOfBirth.trim()}` });
 
   const essentialChips = getEssentialChips(data.personal);
-  const essentialsLine = essentialChips
-    .map((c) => `${c.label}: ${c.value}`)
-    .join(" · ");
 
   const hasSummary = Boolean(data.personal.summary?.trim());
   const experience = meaningfulExperience(data.experience);
@@ -1887,6 +2101,9 @@ const ATSCleanPDFLayout = ({ data }: { data: CvData }) => {
   const projects = meaningfulProjects(data.projects);
   const hasProjects = projects.length > 0;
   const theme = resolveTheme(data.settings, "#111827");
+  // Highlights (opt-in; ats-clean.tsx matches): skills as chips, labels and
+  // section headings in the accent colour. Off, black and rule as before.
+  const highlights = highlightsOn(data.settings) ? resolveHighlights(theme) : null;
   const fonts = pdfFontPair(data.settings.fontFamily, pdfFontsReady());
   const s = buildStyles(theme, fonts);
   const fs = theme.fontScale;
@@ -1958,10 +2175,10 @@ const ATSCleanPDFLayout = ({ data }: { data: CvData }) => {
     {
       fontSize: pt(11) * fs,
       lineHeight: rootLine,
-      color: ATS_INK,
+      color: highlights?.ink ?? ATS_INK,
       letterSpacing: 0.1 * pt(11) * fs,
       uppercase: true,
-      ruleColor: ATS_INK,
+      ruleColor: highlights?.ink ?? ATS_INK,
       ruleWidth: pt(1.5),
       paddingBottom: pt(3),
       marginBottom: pt(8),
@@ -1979,32 +2196,39 @@ const ATSCleanPDFLayout = ({ data }: { data: CvData }) => {
   const { general: generalSkills, technical: technicalSkills } = splitSkills(
     data.skills,
   );
+  // Plain text by default, in both renderers — the ATS-safer form (template
+  // audit 2026-10 defect 9); each skill its own item with a lighter "·" since
+  // backlog F3. Chips only when the user switches Highlights on (11px
+  // gray-800, 2px under the heading gap). ats-clean.tsx matches.
+  const skillList = (list: typeof data.skills) =>
+    highlights ? (
+      <PdfHighlightSkillChips
+        names={skillNames(list)}
+        colors={highlights}
+        text={{ fontSize: pt(11) * fs, lineHeight: 1.45 * ls, color: "#1F2937" }}
+        style={{ marginTop: pt(2) }}
+      />
+    ) : (
+      <PdfSkillItems
+        names={skillNames(list)}
+        text={body}
+        separator="·"
+        separatorColor={ATS_SEP}
+      />
+    );
   const skillsBlock =
     generalSkills.length > 0 || technicalSkills.length > 0 ? (
       <>
         {generalSkills.length > 0 && (
           <View>
             {heading("skills", "Skills")}
-            {/* Plain text, not chips, in both renderers — the ATS-safer form
-                (template audit 2026-10 defect 9); each skill its own item with
-                a lighter "·" since backlog F3; ats-clean.tsx matches. */}
-            <PdfSkillItems
-              names={skillNames(generalSkills)}
-              text={body}
-              separator="·"
-              separatorColor={ATS_SEP}
-            />
+            {skillList(generalSkills)}
           </View>
         )}
         {technicalSkills.length > 0 && (
           <View>
             {heading(generalSkills.length === 0 ? "skills" : "technical-skills", "Technical Skills")}
-            <PdfSkillItems
-              names={skillNames(technicalSkills)}
-              text={body}
-              separator="·"
-              separatorColor={ATS_SEP}
-            />
+            {skillList(technicalSkills)}
           </View>
         )}
       </>
@@ -2065,7 +2289,10 @@ const ATSCleanPDFLayout = ({ data }: { data: CvData }) => {
               ))}
             </View>
           )}
-          {essentialsLine && (
+          {essentialChips.length > 0 && (
+            // One wrapping run, as live: "Visa: … · Available: …" with the
+            // labels bold (user feedback 2026-12-08) and, with Highlights on,
+            // in the accent colour. The text layer is unchanged.
             <Text
               style={{
                 fontSize: pt(10) * fs,
@@ -2074,7 +2301,13 @@ const ATSCleanPDFLayout = ({ data }: { data: CvData }) => {
                 marginTop: pt(2),
               }}
             >
-              {essentialsLine}
+              {essentialChips.map((chip, i) => (
+                <Text key={chip.key}>
+                  {i > 0 ? " · " : ""}
+                  <Text style={{ ...bold, color: highlights?.ink ?? ATS_INK }}>{chip.label}:</Text>
+                  {` ${chip.value}`}
+                </Text>
+              ))}
             </Text>
           )}
         </View>
@@ -2128,10 +2361,10 @@ const ATSCleanPDFLayout = ({ data }: { data: CvData }) => {
       {/* ── Education ── */}
       {hasEducation && (
         <View>
-          {heading("education", "Education")}
-          {education.map((edu, i) => (
+          {keepWithFirst(heading("education", "Education"),
+          education.map((edu, i) => (
             <EducationEntry key={edu.id} edu={edu} v={eduVariant} index={i} />
-          ))}
+          )))}
         </View>
       )}
 
@@ -2171,8 +2404,8 @@ const ATSCleanPDFLayout = ({ data }: { data: CvData }) => {
       {/* ── Projects ── */}
       {hasProjects && (
         <View>
-          {heading("projects", "Projects")}
-          {projects.map((project, i) => {
+          {keepWithFirst(heading("projects", "Projects"),
+          projects.map((project, i) => {
             const showLink = shouldShowProjectLink(project.link);
             return (
               <View key={project.id} style={{ marginTop: i > 0 ? pt(10) : 0 }} wrap={false}>
@@ -2208,7 +2441,7 @@ const ATSCleanPDFLayout = ({ data }: { data: CvData }) => {
                 />
               </View>
             );
-          })}
+          }))}
         </View>
       )}
     </View>
@@ -2261,7 +2494,7 @@ const ModernBullets = ({
   return (
     <View style={{ marginTop, paddingLeft: 6 }}>
       {bullets.map((bullet, i) => (
-        <View key={i} style={{ flexDirection: "row", ...bulletRowDir(bullet, 6) }}>
+        <View key={i} wrap={false} style={{ flexDirection: "row", ...bulletRowDir(bullet, 6) }}>
           <Text style={{ ...style, width: 9, ...bulletDotDir(bullet) }}>•</Text>
           <Text style={{ ...style, flex: 1 }}>{bullet}</Text>
         </View>
@@ -2273,7 +2506,7 @@ const ModernBullets = ({
 /** h2 with the live `avoid-orphan` intent: never leave a heading alone at the
  *  foot of a page — break before it unless ~36pt of its section follows. */
 const ModernHeading = ({ children, style }: { children: string; style: Style }) => (
-  <Text style={style} minPresenceAhead={36}>
+  <Text style={style} minPresenceAhead={KEEP_AHEAD}>
     {children}
   </Text>
 );
@@ -2350,6 +2583,9 @@ const ModernPDFLayout = ({ data }: { data: CvData }) => {
   /* ── Modern type scale ── */
   const bold: Style = { fontFamily: fonts.bold, fontWeight: 700 };
   // h2: text-xs/4 font-semibold uppercase tracking-[0.2em] text-slate-500
+  // Highlights (2026-12-08, opt-in): the pills, their labels and the section
+  // headings take the chosen colour in place of the fixed slate and emerald.
+  const highlights = highlightsOn(data.settings) ? resolveHighlights(theme) : null;
   const heading: Style = {
     fontSize: 9 * fs,
     lineHeight: absLine(16, 12),
@@ -2357,7 +2593,7 @@ const ModernPDFLayout = ({ data }: { data: CvData }) => {
     textTransform: "uppercase",
     // Live tracking-[0.2em]; capped for the text layer (see safeTracking).
     letterSpacing: safeTracking(0.2 * 9 * fs, 9 * fs),
-    color: SLATE_500,
+    color: highlights?.ink ?? SLATE_500,
   };
   // text-sm/5 text-slate-700 — paragraphs, bullets, languages, certs
   const body: Style = {
@@ -2469,8 +2705,8 @@ const ModernPDFLayout = ({ data }: { data: CvData }) => {
               fontSize: 7.5 * fs,
               lineHeight: 1.375 * ls,
               color: SLATE_700,
-              backgroundColor: MODERN_EMERALD_50,
-              borderColor: MODERN_EMERALD_200,
+              backgroundColor: highlights?.chipFill ?? MODERN_EMERALD_50,
+              borderColor: highlights?.chipBorder ?? MODERN_EMERALD_200,
               borderRadius: 999,
               paddingVertical: 1.5,
               paddingHorizontal: 6,
@@ -2480,7 +2716,7 @@ const ModernPDFLayout = ({ data }: { data: CvData }) => {
                 ...bold,
                 textTransform: "uppercase",
                 letterSpacing: 0.05 * 6.75 * fs,
-                color: MODERN_EMERALD_700,
+                color: highlights?.ink ?? MODERN_EMERALD_700,
               },
               labelGap: 3,
             }}
@@ -2735,7 +2971,8 @@ const ModernPDFLayout = ({ data }: { data: CvData }) => {
                     fontSize: 9 * fs,
                     lineHeight: absLine(16, 12),
                     color: SLATE_900,
-                    backgroundColor: MODERN_SLATE_100,
+                    backgroundColor: highlights?.chipFill ?? MODERN_SLATE_100,
+                    ...(highlights ? { borderColor: highlights.chipBorder } : {}),
                     borderRadius: 999,
                     paddingVertical: 3,
                     paddingHorizontal: 9,
@@ -2990,17 +3227,17 @@ const ExecSplitPDFLayout = ({ data }: { data: CvData }) => {
 
           {hasEducation && (
             <View>
-              <PdfHeading fonts={fonts} v={heading}>Education</PdfHeading>
-              {education.map((edu, i) => (
+              {keepWithFirst(<PdfHeading fonts={fonts} v={heading}>Education</PdfHeading>,
+              education.map((edu, i) => (
                 <EducationEntry key={edu.id} edu={edu} v={eduVariant} index={i} />
-              ))}
+              )))}
             </View>
           )}
 
           {hasProjects && (
             <View>
-              <PdfHeading fonts={fonts} v={heading}>Projects</PdfHeading>
-              {projects.map((project) => {
+              {keepWithFirst(<PdfHeading fonts={fonts} v={heading}>Projects</PdfHeading>,
+              projects.map((project) => {
                 const showLink = shouldShowProjectLink(project.link);
                 return (
                   <View key={project.id} style={s.entryBlock} wrap={false}>
@@ -3025,7 +3262,7 @@ const ExecSplitPDFLayout = ({ data }: { data: CvData }) => {
                     <BulletList bullets={project.bullets ?? []} s={s} />
                   </View>
                 );
-              })}
+              }))}
             </View>
           )}
         </View>
@@ -3134,11 +3371,12 @@ const CorpSidebarPDFLayout = ({ data }: { data: CvData }) => {
   const projects = meaningfulProjects(data.projects);
   const hasProjects = projects.length > 0;
 
+  // A long email or link wraps inside the band (SidebarLine); until 2026-12
+  // it was set in 6.2pt type and still ran off the paper edge (F35).
   const sidebarContacts: Array<{
     label: string;
     value: string;
     href?: string;
-    fontSize?: number;
   }> = [];
   if (data.personal.email?.trim()) {
     const email = data.personal.email.trim();
@@ -3146,8 +3384,6 @@ const CorpSidebarPDFLayout = ({ data }: { data: CvData }) => {
       label: "Email",
       value: email,
       href: `mailto:${email}`,
-      // Long emails must stay one unbroken string (ATS) — shrink to fit the narrow column.
-      fontSize: email.length > 26 ? 6.2 : undefined,
     });
   }
   if (data.personal.phone?.trim())
@@ -3316,17 +3552,17 @@ const CorpSidebarPDFLayout = ({ data }: { data: CvData }) => {
 
         {hasEducation && (
           <View>
-            <PdfHeading fonts={fonts} v={mainHeading("education")}>Education</PdfHeading>
-            {education.map((edu, i) => (
+            {keepWithFirst(<PdfHeading fonts={fonts} v={mainHeading("education")}>Education</PdfHeading>,
+            education.map((edu, i) => (
               <EducationEntry key={edu.id} edu={edu} v={eduVariant} index={i} />
-            ))}
+            )))}
           </View>
         )}
 
         {hasProjects && (
           <View>
-            <PdfHeading fonts={fonts} v={mainHeading("projects")}>Projects</PdfHeading>
-            {projects.map((project) => {
+            {keepWithFirst(<PdfHeading fonts={fonts} v={mainHeading("projects")}>Projects</PdfHeading>,
+            projects.map((project) => {
               const showLink = shouldShowProjectLink(project.link);
               return (
                 <View key={project.id} style={s.entryBlock} wrap={false}>
@@ -3351,7 +3587,7 @@ const CorpSidebarPDFLayout = ({ data }: { data: CvData }) => {
                   <BulletList bullets={project.bullets ?? []} s={s} />
                 </View>
               );
-            })}
+            }))}
           </View>
         )}
       </View>
@@ -3397,7 +3633,7 @@ const CorpSidebarPDFLayout = ({ data }: { data: CvData }) => {
         {/* Contact */}
         {sidebarContacts.length > 0 && (
           <View>
-            <Text style={sideLabel("contact")}>Contact</Text>
+            <SideLabel style={sideLabel("contact")}>Contact</SideLabel>
             {sidebarContacts.map((item, i) => (
               <View key={i} style={{ marginBottom: 3 }}>
                 <Text
@@ -3412,31 +3648,21 @@ const CorpSidebarPDFLayout = ({ data }: { data: CvData }) => {
                 >
                   {item.label.toUpperCase()}
                 </Text>
-                {item.href ? (
-                  <Link
-                    src={item.href}
-                    style={{
-                      ...s.execContactItem,
-                      // Theme ink, not the base style's #CBD5E1: on light
-                      // accents (Sand) the hardcoded grey vanished (audit).
-                      color: onAccentMuted,
-                      fontSize: (item.fontSize ?? 7.5) * theme.fontScale,
-                      textDecoration: "underline",
-                    }}
-                  >
-                    {item.value}
-                  </Link>
-                ) : (
-                  <Text
-                    style={{
-                      ...s.execContactItem,
-                      color: onAccentMuted,
-                      fontSize: (item.fontSize ?? 7.5) * theme.fontScale,
-                    }}
-                  >
-                    {item.value}
-                  </Text>
-                )}
+                <SidebarLine
+                  text={item.value}
+                  href={item.href}
+                  width={SIDEBAR_WIDTH - 2 * pt(20)}
+                  slack={pt(20) / 2}
+                  face={pdfFace(data)}
+                  style={{
+                    ...s.execContactItem,
+                    // Theme ink, not the base style's #CBD5E1: on light
+                    // accents (Sand) the hardcoded grey vanished (audit).
+                    color: onAccentMuted,
+                    fontSize: 7.5 * theme.fontScale,
+                  }}
+                  linkStyle={{ textDecoration: "underline" }}
+                />
               </View>
             ))}
           </View>
@@ -3445,7 +3671,7 @@ const CorpSidebarPDFLayout = ({ data }: { data: CvData }) => {
         {/* Personal */}
         {essentialChips.length > 0 && (
           <View>
-            <Text style={sideLabel("personal")}>Personal</Text>
+            <SideLabel style={sideLabel("personal")}>Personal</SideLabel>
             {essentialChips.map((chip) => (
               <View key={chip.label} style={{ marginBottom: 3 }}>
                 <Text
@@ -3472,7 +3698,7 @@ const CorpSidebarPDFLayout = ({ data }: { data: CvData }) => {
         {hasSkills &&
           skillGroups(data.skills).map((group) => (
             <View key={group.key}>
-              <Text style={sideLabel(group.key)}>{group.title}</Text>
+              <SideLabel style={sideLabel(group.key)}>{group.title}</SideLabel>
               <PdfChips
                 items={group.skills.map((sk) => ({ value: sk.name }))}
                 v={{
@@ -3492,7 +3718,7 @@ const CorpSidebarPDFLayout = ({ data }: { data: CvData }) => {
         {/* Languages */}
         {hasLanguages && (
           <View>
-            <Text style={sideLabel("languages")}>Languages</Text>
+            <SideLabel style={sideLabel("languages")}>Languages</SideLabel>
             {data.languages.map((lang) => (
               <Text key={lang.id} style={{ ...s.execSkillItem, color: onAccentMuted }}>
                 <Text style={{ fontFamily: fonts.bold, fontWeight: 700 }}>
@@ -3509,7 +3735,7 @@ const CorpSidebarPDFLayout = ({ data }: { data: CvData }) => {
         {/* Certifications */}
         {hasCertifications && (
           <View>
-            <Text style={sideLabel("certifications")}>Certifications</Text>
+            <SideLabel style={sideLabel("certifications")}>Certifications</SideLabel>
             {data.certifications.map((cert) => (
               <View key={cert.id} style={{ marginBottom: 4 }}>
                 <Text
@@ -3667,15 +3893,26 @@ const ProfessionalPDFLayout = ({
 
   // Live: text-[11.5px] leading-[1.5], each skill its own centred item with
   // the light "•" (#CBD5E1) between (backlog F3).
-  const skillLine = (list: typeof data.skills) => (
-    <PdfSkillItems
-      names={skillNames(list)}
-      text={body}
-      separator="•"
-      separatorColor={SLATE_300}
-      style={{ justifyContent: "center" }}
-    />
-  );
+  // Highlights (2026-12-08, opt-in): skills as boxes in a tint of the accent;
+  // same switch and colours as the live template (lib/templates/highlights.ts).
+  const highlights = highlightsOn(data.settings) ? resolveHighlights(theme) : null;
+  const skillLine = (list: typeof data.skills) =>
+    highlights ? (
+      <PdfHighlightSkillChips
+        names={skillNames(list)}
+        colors={highlights}
+        text={{ fontSize: pt(11.5) * fs, lineHeight: rootLine, color: SLATE_700 }}
+        style={{ marginTop: pt(2), justifyContent: "center" }}
+      />
+    ) : (
+      <PdfSkillItems
+        names={skillNames(list)}
+        text={body}
+        separator="•"
+        separatorColor={SLATE_300}
+        style={{ justifyContent: "center" }}
+      />
+    );
   const skillsSection = hasSkills ? (
     <>
       {generalSkills.length > 0 && (
@@ -3768,13 +4005,14 @@ const ProfessionalPDFLayout = ({
             fontSize: pt(9.5) * fs,
             lineHeight: rootLine,
             color: "#374151",
-            backgroundColor: "#F3F4F6",
-            borderColor: "#E5E7EB",
+            backgroundColor: highlights?.chipFill ?? "#F3F4F6",
+            borderColor: highlights?.chipBorder ?? "#E5E7EB",
             borderRadius: 999,
             paddingVertical: pt(2),
             paddingHorizontal: pt(9),
             gap: pt(6),
-            labelStyle: { color: "#6B7280" },
+            // Labels are bold for everyone (2026-12-08); the colour only with Highlights.
+            labelStyle: { ...bold, color: highlights?.ink ?? "#4B5563" },
             labelGap: 2,
           }}
           style={{ marginTop: pt(8), alignSelf: "stretch", justifyContent: "center" }}
@@ -3823,10 +4061,10 @@ const ProfessionalPDFLayout = ({
 
       {hasEducation && (
         <View>
-          {heading("Education")}
-          {education.map((edu, i) => (
+          {keepWithFirst(heading("Education"),
+          education.map((edu, i) => (
             <EducationEntry key={edu.id} edu={edu} v={eduVariant} index={i} />
-          ))}
+          )))}
         </View>
       )}
 
@@ -3835,10 +4073,12 @@ const ProfessionalPDFLayout = ({
       {(hasLanguages || hasCertifications) && (
         // Live: a two-column grid with a 24px gap and NO margin of its own —
         // each column's heading carries the section gap.
-        <View style={{ flexDirection: "row", gap: pt(24) }}>
-          {hasLanguages && (
-            <View style={{ flex: 1 }}>
-              {heading("Languages")}
+        <PairRow
+          gap={pt(24)}
+          columns={[
+            hasLanguages && {
+              head: heading("Languages"),
+              body: (
               <Text style={{ ...body, textAlign: "center" }}>
                 {data.languages.map((lang, i) => (
                   <Text key={lang.id}>
@@ -3848,12 +4088,11 @@ const ProfessionalPDFLayout = ({
                   </Text>
                 ))}
               </Text>
-            </View>
-          )}
-          {hasCertifications && (
-            <View style={{ flex: 1 }}>
-              {heading("Certifications")}
-              {data.certifications.map((cert, i) => (
+              ),
+            },
+            hasCertifications && {
+              head: heading("Certifications"),
+              body: data.certifications.map((cert, i) => (
                 <Text
                   key={cert.id}
                   style={{ fontSize: pt(11) * fs, lineHeight: 1.45 * ls, color: SLATE_700, textAlign: "center", marginTop: i > 0 ? pt(4) : 0 }}
@@ -3864,16 +4103,16 @@ const ProfessionalPDFLayout = ({
                     {cert.date?.trim() ? ` | ${cert.date.trim()}` : ""}
                   </Text>
                 </Text>
-              ))}
-            </View>
-          )}
-        </View>
+              )),
+            },
+          ]}
+        />
       )}
 
       {hasProjects && (
         <View>
-          {heading("Projects")}
-          {projects.map((project, i) => (
+          {keepWithFirst(heading("Projects"),
+          projects.map((project, i) => (
             <View key={project.id} style={{ marginTop: i > 0 ? pt(8) : 0 }} wrap={false}>
               <Text style={{ ...bold, fontSize: pt(12) * fs, lineHeight: rootLine, color: SLATE_800 }}>
                 {project.name?.trim() || "Project"}
@@ -3889,7 +4128,7 @@ const ProfessionalPDFLayout = ({
               </Text>
               <BulletList bullets={project.bullets ?? []} s={s} styles={bulletStyles} />
             </View>
-          ))}
+          )))}
         </View>
       )}
     </View>
@@ -3951,29 +4190,25 @@ const OnyxPDFLayout = ({ data }: { data: CvData }) => {
   );
   const essentialChips = getEssentialChips(data.personal);
 
-  const contactItems: Array<{ text: string; href?: string; fontSize?: number }> = [];
+  // A long email or link wraps inside the band at a separator (SidebarLine).
+  // Until 2026-12 the size was stepped down by length instead (6.4pt, then
+  // 5.8pt), which was hard to read and still ran out of the band (F35).
+  const contactItems: Array<{ text: string; href?: string }> = [];
   if (data.personal.email?.trim()) {
     const email = data.personal.email.trim();
-    contactItems.push({ text: email, href: `mailto:${email}`, fontSize: email.length > 24 ? 6.4 * fs : undefined });
+    contactItems.push({ text: email, href: `mailto:${email}` });
   }
   if (data.personal.phone?.trim())
     contactItems.push({ text: data.personal.phone.trim(), href: `tel:${data.personal.phone.trim()}` });
   if (data.personal.location?.trim())
     contactItems.push({ text: data.personal.location.trim() });
-  // A long single-token URL cannot wrap (hyphenation is off; textkit breaks
-  // only on spaces) and ran out of the band into the main column (audit
-  // 2026-10), so step the size down by length the way the email line does.
-  const urlSize = (text: string) => {
-    const base = text.length > 44 ? 5.8 : text.length > 34 ? 6.4 : undefined;
-    return base === undefined ? undefined : base * theme.fontScale;
-  };
   if (data.personal.linkedin?.trim()) {
     const text = shortenDisplayUrl(data.personal.linkedin);
-    contactItems.push({ text, href: normalizeHref(data.personal.linkedin), fontSize: urlSize(text) });
+    contactItems.push({ text, href: normalizeHref(data.personal.linkedin) });
   }
   if (data.personal.website?.trim()) {
     const text = shortenDisplayUrl(data.personal.website);
-    contactItems.push({ text, href: normalizeHref(data.personal.website), fontSize: urlSize(text) });
+    contactItems.push({ text, href: normalizeHref(data.personal.website) });
   }
 
   // onyx.tsx SideLabel: 9px bold uppercase, 7px below; each sidebar section
@@ -4020,6 +4255,14 @@ const OnyxPDFLayout = ({ data }: { data: CvData }) => {
     firstMain,
   );
   const SIDEBAR_WIDTH = pt(220); // live onyx.tsx: 220px (PDF_FIDELITY.md rank 3)
+  // Inner width of the band (22px of padding each side). One word of the
+  // name wider than it is set a little smaller rather than run out (F50).
+  const SIDE_INNER = SIDEBAR_WIDTH - 2 * pt(22);
+  const face = pdfFace(data);
+  const nameBase = pt(21) * theme.fontScale;
+  const SIDE_SLACK = pt(22) / 2;
+  const nameFit = { width: SIDE_INNER, size: nameBase, face, bold: true, tracking: 0.02 * nameBase, slack: SIDE_SLACK };
+  const nameSize = sizeToFit(`${firstName} ${lastName}`, nameFit);
 
   return (
     <>
@@ -4066,7 +4309,10 @@ const OnyxPDFLayout = ({ data }: { data: CvData }) => {
           </View>
         ) : null}
 
-        <Text style={{ fontSize: pt(21) * theme.fontScale, fontFamily: fonts.bold, fontWeight: 700, color: onAccent, textAlign: "center", lineHeight: 1.15 * theme.lineScale, letterSpacing: safeTracking(0.02 * pt(21) * theme.fontScale, pt(21) * theme.fontScale) }}>
+        <Text
+          style={{ fontSize: nameSize, fontFamily: fonts.bold, fontWeight: 700, color: onAccent, textAlign: "center", lineHeight: 1.15 * theme.lineScale, letterSpacing: safeTracking(0.02 * nameSize, nameSize) }}
+          hyphenationCallback={breakToFit({ ...nameFit, size: nameSize, tracking: 0.02 * nameSize })}
+        >
           {firstName} {lastName}
         </Text>
         {headline ? (
@@ -4089,7 +4335,7 @@ const OnyxPDFLayout = ({ data }: { data: CvData }) => {
 
         {hasSummary && (
           <View style={sideSection}>
-            <Text style={sideLabel}>ABOUT ME</Text>
+            <SideLabel style={sideLabel}>ABOUT ME</SideLabel>
             <Text style={{ ...sideText, lineHeight: 1.6 * ls }}>
               {data.personal.summary?.trim()}
             </Text>
@@ -4098,28 +4344,25 @@ const OnyxPDFLayout = ({ data }: { data: CvData }) => {
 
         {contactItems.length > 0 && (
           <View style={sideSection}>
-            <Text style={sideLabel}>CONTACT</Text>
-            {contactItems.map((item, i) =>
-              item.href ? (
-                <Link
-                  key={i}
-                  src={item.href}
-                  style={{ ...sideText, marginTop: i > 0 ? pt(4) : 0, textDecoration: "none", ...(item.fontSize ? { fontSize: item.fontSize } : {}) }}
-                >
-                  {item.text}
-                </Link>
-              ) : (
-                <Text key={i} style={{ ...sideText, marginTop: i > 0 ? pt(4) : 0 }}>
-                  {item.text}
-                </Text>
-              ),
-            )}
+            <SideLabel style={sideLabel}>CONTACT</SideLabel>
+            {contactItems.map((item, i) => (
+              <SidebarLine
+                key={i}
+                text={item.text}
+                href={item.href}
+                width={SIDE_INNER}
+                slack={SIDE_SLACK}
+                face={face}
+                style={{ ...sideText, marginTop: i > 0 ? pt(4) : 0 }}
+                linkStyle={{ textDecoration: "none" }}
+              />
+            ))}
           </View>
         )}
 
         {hasLanguages && (
           <View style={sideSection}>
-            <Text style={sideLabel}>LANGUAGES</Text>
+            <SideLabel style={sideLabel}>LANGUAGES</SideLabel>
             {data.languages.map((lang, i) => (
               <Text key={lang.id} style={{ ...sideText, marginTop: i > 0 ? pt(3) : 0 }}>
                 <Text style={{ fontFamily: fonts.bold, fontWeight: 700, color: onAccent }}>{lang.name}</Text>
@@ -4131,7 +4374,7 @@ const OnyxPDFLayout = ({ data }: { data: CvData }) => {
 
         {essentialChips.length > 0 && (
           <View>
-            <Text style={sideLabel}>DETAILS</Text>
+            <SideLabel style={sideLabel}>DETAILS</SideLabel>
             {essentialChips.map((chip, i) => (
               <Text key={chip.label} style={{ ...sideText, lineHeight: 1.45 * ls, marginTop: i > 0 ? pt(4) : 0 }}>
                 {/* Live: the label is bold in the band's full text colour. */}
@@ -4157,10 +4400,10 @@ const OnyxPDFLayout = ({ data }: { data: CvData }) => {
 
         {hasEducation && (
           <View>
-            <PdfHeading fonts={fonts} v={mainHeading("education")}>Education</PdfHeading>
-            {education.map((edu, i) => (
+            {keepWithFirst(<PdfHeading fonts={fonts} v={mainHeading("education")}>Education</PdfHeading>,
+            education.map((edu, i) => (
               <EducationEntry key={edu.id} edu={edu} v={eduVariant} index={i} />
-            ))}
+            )))}
           </View>
         )}
 
@@ -4203,8 +4446,8 @@ const OnyxPDFLayout = ({ data }: { data: CvData }) => {
 
         {hasProjects && (
           <View>
-            <PdfHeading fonts={fonts} v={mainHeading("projects")}>Projects</PdfHeading>
-            {projects.map((project, i) => (
+            {keepWithFirst(<PdfHeading fonts={fonts} v={mainHeading("projects")}>Projects</PdfHeading>,
+            projects.map((project, i) => (
               <View key={project.id} style={{ marginTop: i > 0 ? pt(10) : 0 }} wrap={false}>
                 <Text style={{ fontSize: pt(11.5) * fs, lineHeight: LH_NORMAL, fontFamily: fonts.bold, fontWeight: 700, color: "#111827" }}>
                   {project.name?.trim() || "Project"}
@@ -4235,7 +4478,7 @@ const OnyxPDFLayout = ({ data }: { data: CvData }) => {
                   }}
                 />
               </View>
-            ))}
+            )))}
           </View>
         )}
       </View>
@@ -4305,26 +4548,24 @@ const SandstonePDFLayout = ({ data }: { data: CvData }) => {
       : null,
   ].filter(Boolean) as Array<{ label: string; value: string }>;
 
-  const contactItems: Array<{ text: string; href?: string; fontSize?: number }> = [];
+  // A long email or link wraps inside the band at a separator (SidebarLine);
+  // until 2026-12 the size was stepped down by length instead (F35).
+  const contactItems: Array<{ text: string; href?: string }> = [];
   if (data.personal.email?.trim()) {
     const email = data.personal.email.trim();
-    contactItems.push({ text: email, href: `mailto:${email}`, fontSize: email.length > 26 ? 6.4 : undefined });
+    contactItems.push({ text: email, href: `mailto:${email}` });
   }
   if (data.personal.phone?.trim())
     contactItems.push({ text: data.personal.phone.trim(), href: `tel:${data.personal.phone.trim()}` });
   if (data.personal.location?.trim())
     contactItems.push({ text: data.personal.location.trim() });
-  // Same length-step as the email line: a long single-token URL cannot wrap
-  // and ran out of the 180pt band into the main column (audit 2026-10).
-  // Unscaled here; the renderer multiplies by fontScale.
-  const urlSize = (text: string) => (text.length > 44 ? 5.8 : text.length > 34 ? 6.4 : undefined);
   if (data.personal.linkedin?.trim()) {
     const text = shortenDisplayUrl(data.personal.linkedin);
-    contactItems.push({ text, href: normalizeHref(data.personal.linkedin), fontSize: urlSize(text) });
+    contactItems.push({ text, href: normalizeHref(data.personal.linkedin) });
   }
   if (data.personal.website?.trim()) {
     const text = shortenDisplayUrl(data.personal.website);
-    contactItems.push({ text, href: normalizeHref(data.personal.website), fontSize: urlSize(text) });
+    contactItems.push({ text, href: normalizeHref(data.personal.website) });
   }
 
   const SIDE_TEXT = onAccent;
@@ -4371,6 +4612,13 @@ const SandstonePDFLayout = ({ data }: { data: CvData }) => {
     firstMain,
   );
   const SIDEBAR_WIDTH = pt(230); // live sandstone.tsx: 230px (PDF_FIDELITY.md rank 3)
+  // Inner width of the band (22px of padding each side). One word of the
+  // name wider than it is set a little smaller rather than run out (F50).
+  const SIDE_INNER = SIDEBAR_WIDTH - 2 * pt(22);
+  const face = pdfFace(data);
+  const SIDE_SLACK = pt(22) / 2;
+  const nameFit = { width: SIDE_INNER, size: pt(20) * theme.fontScale, face, bold: true, slack: SIDE_SLACK };
+  const nameSize = sizeToFit(`${firstName} ${lastName}`, nameFit);
 
   return (
     <>
@@ -4417,7 +4665,10 @@ const SandstonePDFLayout = ({ data }: { data: CvData }) => {
           </View>
         ) : null}
 
-        <Text style={{ fontSize: pt(20) * theme.fontScale, fontFamily: fonts.bold, fontWeight: 700, color: onAccent, textAlign: "center", lineHeight: 1.2 * theme.lineScale }}>
+        <Text
+          style={{ fontSize: nameSize, fontFamily: fonts.bold, fontWeight: 700, color: onAccent, textAlign: "center", lineHeight: 1.2 * theme.lineScale }}
+          hyphenationCallback={breakToFit({ ...nameFit, size: nameSize })}
+        >
           {firstName} {lastName}
         </Text>
         {headline ? (
@@ -4441,7 +4692,7 @@ const SandstonePDFLayout = ({ data }: { data: CvData }) => {
 
         {personalDetails.length > 0 && (
           <View style={sideSection}>
-            <Text style={sideLabel}>PERSONAL DETAILS</Text>
+            <SideLabel style={sideLabel}>PERSONAL DETAILS</SideLabel>
             {personalDetails.map((d, i) => (
               <View key={d.label} style={{ marginTop: i > 0 ? pt(6) : 0 }}>
                 <Text style={{ fontSize: pt(8.5) * fs, lineHeight: 1.4 * ls, fontFamily: fonts.bold, fontWeight: 700, color: SIDE_MUTED, letterSpacing: 0.04 * pt(8.5) * fs }}>
@@ -4455,28 +4706,25 @@ const SandstonePDFLayout = ({ data }: { data: CvData }) => {
 
         {contactItems.length > 0 && (
           <View style={sideSection}>
-            <Text style={sideLabel}>CONTACT</Text>
-            {contactItems.map((item, i) =>
-              item.href ? (
-                <Link
-                  key={i}
-                  src={item.href}
-                  style={{ fontSize: (item.fontSize ?? pt(10)) * fs, color: SIDE_MUTED, lineHeight: 1.5 * ls, marginTop: i > 0 ? pt(4) : 0, textDecoration: "none" }}
-                >
-                  {item.text}
-                </Link>
-              ) : (
-                <Text key={i} style={{ fontSize: pt(10) * fs, color: SIDE_MUTED, lineHeight: 1.5 * ls, marginTop: i > 0 ? pt(4) : 0 }}>
-                  {item.text}
-                </Text>
-              ),
-            )}
+            <SideLabel style={sideLabel}>CONTACT</SideLabel>
+            {contactItems.map((item, i) => (
+              <SidebarLine
+                key={i}
+                text={item.text}
+                href={item.href}
+                width={SIDE_INNER}
+                slack={SIDE_SLACK}
+                face={face}
+                style={{ fontSize: pt(10) * fs, color: SIDE_MUTED, lineHeight: 1.5 * ls, marginTop: i > 0 ? pt(4) : 0 }}
+                linkStyle={{ textDecoration: "none" }}
+              />
+            ))}
           </View>
         )}
 
         {hasLanguages && (
           <View>
-            <Text style={sideLabel}>LANGUAGES</Text>
+            <SideLabel style={sideLabel}>LANGUAGES</SideLabel>
             {data.languages.map((lang, i) => (
               <Text key={lang.id} style={{ fontSize: pt(10) * fs, color: SIDE_MUTED, lineHeight: 1.5 * ls, marginTop: i > 0 ? pt(3) : 0 }}>
                 <Text style={{ fontFamily: fonts.bold, fontWeight: 700, color: SIDE_TEXT }}>{lang.name}</Text>
@@ -4508,10 +4756,10 @@ const SandstonePDFLayout = ({ data }: { data: CvData }) => {
 
         {hasEducation && (
           <View>
-            <PdfHeading fonts={fonts} v={mainHeading("education")}>Education</PdfHeading>
-            {education.map((edu, i) => (
+            {keepWithFirst(<PdfHeading fonts={fonts} v={mainHeading("education")}>Education</PdfHeading>,
+            education.map((edu, i) => (
               <EducationEntry key={edu.id} edu={edu} v={eduVariant} index={i} />
-            ))}
+            )))}
           </View>
         )}
 
@@ -4554,8 +4802,8 @@ const SandstonePDFLayout = ({ data }: { data: CvData }) => {
 
         {hasProjects && (
           <View>
-            <PdfHeading fonts={fonts} v={mainHeading("projects")}>Projects</PdfHeading>
-            {projects.map((project, i) => (
+            {keepWithFirst(<PdfHeading fonts={fonts} v={mainHeading("projects")}>Projects</PdfHeading>,
+            projects.map((project, i) => (
               <View key={project.id} style={{ marginTop: i > 0 ? pt(10) : 0 }} wrap={false}>
                 <Text style={{ fontSize: pt(11.5) * fs, lineHeight: LH_NORMAL, fontFamily: fonts.bold, fontWeight: 700, color: "#292524" }}>
                   {project.name?.trim() || "Project"}
@@ -4586,7 +4834,7 @@ const SandstonePDFLayout = ({ data }: { data: CvData }) => {
                   }}
                 />
               </View>
-            ))}
+            )))}
           </View>
         )}
       </View>
@@ -4673,10 +4921,20 @@ const BannerPDFLayout = ({ data }: { data: CvData }) => {
   };
 
   // First visible section has no top gap; every later one gets 16pt × spaceScale.
-  let sectionIndex = 0;
+  // Worked out from the sections that print, in their order on the page (it
+  // was a counter bumped by each call, which only works while every heading
+  // is called in a fixed place).
+  const firstHeading = [
+    hasSummary && "Profile",
+    hasExperience && "Work Experience",
+    hasSkills && "Skills",
+    hasLanguages && "Languages",
+    hasCertifications && "Certifications",
+    hasEducation && "Education",
+    hasProjects && "Projects",
+  ].find(Boolean);
   const heading = (label: string) => {
-    const isFirst = sectionIndex === 0;
-    sectionIndex += 1;
+    const isFirst = label === firstHeading;
     return (
       <View
         style={{
@@ -4687,6 +4945,7 @@ const BannerPDFLayout = ({ data }: { data: CvData }) => {
         }}
         // Keep the heading with its first entry: education/project entries
         // are unbreakable (~50pt), so 40pt still left orphan headings.
+        wrap={false}
         minPresenceAhead={60}
       >
         <Text
@@ -4714,7 +4973,7 @@ const BannerPDFLayout = ({ data }: { data: CvData }) => {
     return (
       <View style={{ marginTop: 3, paddingLeft: 10 }}>
         {list.map((bullet, i) => (
-          <View key={i} style={{ flexDirection: "row", marginBottom: 2, ...bulletRowDir(bullet, Math.max(0, pt(16) - 10)) }}>
+          <View key={i} wrap={false} style={{ flexDirection: "row", marginBottom: 2, ...bulletRowDir(bullet, Math.max(0, pt(16) - 10)) }}>
             <Text style={{ ...bodyText, width: 10, color: SLATE_400, ...bulletDotDir(bullet) }}>•</Text>
             <Text style={{ ...bodyText, flex: 1 }}>{bullet}</Text>
           </View>
@@ -4724,9 +4983,20 @@ const BannerPDFLayout = ({ data }: { data: CvData }) => {
   };
 
   // Each skill is its own item with a light "·" between (backlog F3).
-  const skillLine = (skills: typeof generalSkills) => (
-    <PdfSkillItems names={skillNames(skills)} text={bodyText} separator="·" separatorColor={SLATE_400} />
-  );
+  // Highlights (2026-12-08, opt-in): skills as boxes in a tint of the accent;
+  // same switch and colours as the live template (lib/templates/highlights.ts).
+  const highlights = highlightsOn(data.settings) ? resolveHighlights(theme) : null;
+  const skillLine = (skills: typeof generalSkills) =>
+    highlights ? (
+      <PdfHighlightSkillChips
+        names={skillNames(skills)}
+        colors={highlights}
+        text={{ fontSize: 8.6 * fs, lineHeight: 1.5 * ls, color: SLATE_700 }}
+        style={{ marginTop: pt(2) }}
+      />
+    ) : (
+      <PdfSkillItems names={skillNames(skills)} text={bodyText} separator="·" separatorColor={SLATE_400} />
+    );
   const showSkillLabels = generalSkills.length > 0 && technicalSkills.length > 0;
 
   return (
@@ -4961,8 +5231,8 @@ const BannerPDFLayout = ({ data }: { data: CvData }) => {
 
         {hasEducation && (
           <>
-            {heading("Education")}
-            {education.map((edu, idx) => {
+            {keepWithFirst(heading("Education"),
+            education.map((edu, idx) => {
               const school = edu.school?.trim();
               const notes = edu.notes?.trim();
               const attestingBody = edu.attestingBody?.trim();
@@ -5008,14 +5278,14 @@ const BannerPDFLayout = ({ data }: { data: CvData }) => {
                   ) : null}
                 </View>
               );
-            })}
+            }))}
           </>
         )}
 
         {hasProjects && (
           <>
-            {heading("Projects")}
-            {projects.map((project, idx) => {
+            {keepWithFirst(heading("Projects"),
+            projects.map((project, idx) => {
               const showLink = shouldShowProjectLink(project.link);
               return (
                 <View
@@ -5035,7 +5305,7 @@ const BannerPDFLayout = ({ data }: { data: CvData }) => {
                   {bullets(project.bullets ?? [])}
                 </View>
               );
-            })}
+            }))}
           </>
         )}
       </View>
@@ -5162,6 +5432,7 @@ const GulfStandardPDFLayout = ({ data }: { data: CvData }) => {
   // while its first (unwrappable) entry opened page 2.
   const heading = (id: string, label: string) => (
     <View
+      wrap={false}
       minPresenceAhead={64}
       style={{
         marginTop: firstSection === id ? 0 : 16 * sp,
@@ -5186,9 +5457,20 @@ const GulfStandardPDFLayout = ({ data }: { data: CvData }) => {
   );
 
   // Each skill is its own item, split by the template's light "|" (backlog F3).
-  const skillLine = (skills: typeof generalSkills) => (
-    <PdfSkillItems names={skillNames(skills)} text={body} separator="|" separatorColor={SLATE_400} />
-  );
+  // Highlights (2026-12-08, opt-in): skills as boxes in a tint of the accent;
+  // same switch and colours as the live template (lib/templates/highlights.ts).
+  const highlights = highlightsOn(data.settings) ? resolveHighlights(theme) : null;
+  const skillLine = (skills: typeof generalSkills) =>
+    highlights ? (
+      <PdfHighlightSkillChips
+        names={skillNames(skills)}
+        colors={highlights}
+        text={{ fontSize: 8.6 * fs, lineHeight: 1.45 * ls, color: SLATE_700 }}
+        style={{ marginTop: pt(2) }}
+      />
+    ) : (
+      <PdfSkillItems names={skillNames(skills)} text={body} separator="|" separatorColor={SLATE_400} />
+    );
   // Sub-labels only when BOTH groups exist (same rule as the live template).
   const showSkillLabels = generalSkills.length > 0 && technicalSkills.length > 0;
   const skillLabel: Style = { ...small, ...bold, color: SLATE_800 };
@@ -5259,7 +5541,7 @@ const GulfStandardPDFLayout = ({ data }: { data: CvData }) => {
               <View key={ci} style={{ flex: 1 }}>
                 {column.map((row) => (
                   <View key={row.label} style={{ flexDirection: "row", gap: 6, marginBottom: 2 }}>
-                    <Text style={{ ...detailText, width: "38%", ...bold, color: SLATE_800 }}>
+                    <Text style={{ ...detailText, width: "38%", ...bold, color: highlights?.ink ?? SLATE_800 }}>
                       {row.label}
                     </Text>
                     <Text style={{ ...detailText, flex: 1, color: SLATE_700 }}>{row.value}</Text>
@@ -5336,8 +5618,8 @@ const GulfStandardPDFLayout = ({ data }: { data: CvData }) => {
       {/* ── Education ── */}
       {hasEducation ? (
         <>
-          {heading("education", "EDUCATION")}
-          {education.map((edu, i) => {
+          {keepWithFirst(heading("education", "EDUCATION"),
+          education.map((edu, i) => {
             const school = edu.school?.trim() || "";
             const notes = edu.notes?.trim() || "";
             const attestingBody = edu.attestingBody?.trim() || "";
@@ -5364,7 +5646,7 @@ const GulfStandardPDFLayout = ({ data }: { data: CvData }) => {
                 ) : null}
               </View>
             );
-          })}
+          }))}
         </>
       ) : null}
 
@@ -5393,8 +5675,8 @@ const GulfStandardPDFLayout = ({ data }: { data: CvData }) => {
       {/* ── Projects ── */}
       {hasProjects ? (
         <>
-          {heading("projects", "PROJECTS")}
-          {projects.map((project, i) => {
+          {keepWithFirst(heading("projects", "PROJECTS"),
+          projects.map((project, i) => {
             const link = project.link?.trim() || "";
             const showLink = shouldShowProjectLink(link);
             return (
@@ -5417,7 +5699,7 @@ const GulfStandardPDFLayout = ({ data }: { data: CvData }) => {
                 <BulletList bullets={project.bullets ?? []} s={bulletStyles} />
               </View>
             );
-          })}
+          }))}
         </>
       ) : null}
     </View>
@@ -5537,6 +5819,7 @@ const ChroniclePDFLayout = ({ data }: { data: CvData }) => {
   // entry's title row and a bullet or two.
   const heading = (id: string, label: string) => (
     <View
+      wrap={false}
       minPresenceAhead={60}
       style={{ marginTop: firstSection === id ? 0 : 16 * sp, marginBottom: 6 }}
     >
@@ -5563,7 +5846,7 @@ const ChroniclePDFLayout = ({ data }: { data: CvData }) => {
     return (
       <View style={{ marginTop: 2, paddingLeft: 10 }}>
         {list.map((bullet, i) => (
-          <View key={i} style={{ flexDirection: "row", marginBottom: 1.5, ...bulletRowDir(bullet, Math.max(0, pt(14) * fs - 10)) }}>
+          <View key={i} wrap={false} style={{ flexDirection: "row", marginBottom: 1.5, ...bulletRowDir(bullet, Math.max(0, pt(14) * fs - 10)) }}>
             <Text style={{ ...body, width: 10, color: SLATE_400, ...bulletDotDir(bullet) }}>•</Text>
             <Text style={{ ...body, flex: 1 }}>{bullet}</Text>
           </View>
@@ -5700,9 +5983,20 @@ const ChroniclePDFLayout = ({ data }: { data: CvData }) => {
   });
 
   // Each skill is its own item, split by the template's light "|" (backlog F3).
-  const skillLine = (skills: typeof generalSkills) => (
-    <PdfSkillItems names={skillNames(skills)} text={body} separator="|" separatorColor={SLATE_400} />
-  );
+  // Highlights (2026-12-08, opt-in): skills as boxes in a tint of the accent;
+  // same switch and colours as the live template (lib/templates/highlights.ts).
+  const highlights = highlightsOn(data.settings) ? resolveHighlights(theme) : null;
+  const skillLine = (skills: typeof generalSkills) =>
+    highlights ? (
+      <PdfHighlightSkillChips
+        names={skillNames(skills)}
+        colors={highlights}
+        text={{ fontSize: 8.6 * fs, lineHeight: 1.5 * ls, color: SLATE_700 }}
+        style={{ marginTop: pt(2) }}
+      />
+    ) : (
+      <PdfSkillItems names={skillNames(skills)} text={body} separator="|" separatorColor={SLATE_400} />
+    );
   // Sub-labels only when BOTH groups exist (same rule as the live template).
   const showSkillLabels = generalSkills.length > 0 && technicalSkills.length > 0;
   const skillLabel: Style = { ...small, ...bold, color: SLATE_800 };
@@ -5767,7 +6061,7 @@ const ChroniclePDFLayout = ({ data }: { data: CvData }) => {
               {essentials.map((item, i) => (
                 <Text key={item.label}>
                   {i > 0 ? " · " : ""}
-                  <Text style={bold}>{`${item.label}: `}</Text>
+                  <Text style={highlights ? { ...bold, color: highlights.ink } : bold}>{`${item.label}: `}</Text>
                   {item.value}
                 </Text>
               ))}
@@ -5809,15 +6103,15 @@ const ChroniclePDFLayout = ({ data }: { data: CvData }) => {
 
       {hasEducation ? (
         <>
-          {heading("education", "Education")}
-          {timeline(educationEntries)}
+          {keepWithFirst(heading("education", "Education"),
+          timeline(educationEntries))}
         </>
       ) : null}
 
       {hasProjects ? (
         <>
-          {heading("projects", "Projects")}
-          {timeline(projectEntries)}
+          {keepWithFirst(heading("projects", "Projects"),
+          timeline(projectEntries))}
         </>
       ) : null}
 
@@ -5944,6 +6238,7 @@ const HarvardPDFLayout = ({ data }: { data: CvData }) => {
 
   const heading = (id: string, label: string) => (
     <View
+      wrap={false}
       minPresenceAhead={56}
       style={{
         marginTop: firstSection === id ? 0 : 10 * sp,
@@ -5965,7 +6260,7 @@ const HarvardPDFLayout = ({ data }: { data: CvData }) => {
     return (
       <View style={{ marginTop: 1.5, paddingLeft: 12 }}>
         {list.map((bullet, i) => (
-          <View key={i} style={{ flexDirection: "row", marginBottom: 0.75, ...bulletRowDir(bullet, Math.max(0, pt(16) * fs - 9)) }}>
+          <View key={i} wrap={false} style={{ flexDirection: "row", marginBottom: 0.75, ...bulletRowDir(bullet, Math.max(0, pt(16) * fs - 9)) }}>
             <Text style={{ ...body, width: 9, ...bulletDotDir(bullet) }}>•</Text>
             <Text style={{ ...body, flex: 1 }}>{bullet}</Text>
           </View>
@@ -6004,7 +6299,8 @@ const HarvardPDFLayout = ({ data }: { data: CvData }) => {
             {essentials.map((item, i) => (
               <Text key={item.label}>
                 {i > 0 ? bar : null}
-                {`${item.label}: ${item.value}`}
+                <Text style={bold}>{`${item.label}: `}</Text>
+                {item.value}
               </Text>
             ))}
           </Text>
@@ -6021,8 +6317,8 @@ const HarvardPDFLayout = ({ data }: { data: CvData }) => {
 
       {hasEducation ? (
         <>
-          {heading("education", "EDUCATION")}
-          {education.map((edu, i) => {
+          {keepWithFirst(heading("education", "EDUCATION"),
+          education.map((edu, i) => {
             const school = edu.school?.trim() || "";
             const notes = edu.notes?.trim() || "";
             const attestingBody = edu.attestingBody?.trim() || "";
@@ -6039,7 +6335,7 @@ const HarvardPDFLayout = ({ data }: { data: CvData }) => {
                 ) : null}
               </View>
             );
-          })}
+          }))}
         </>
       ) : null}
 
@@ -6081,8 +6377,8 @@ const HarvardPDFLayout = ({ data }: { data: CvData }) => {
 
       {hasProjects ? (
         <>
-          {heading("projects", "PROJECTS")}
-          {projects.map((project, i) => {
+          {keepWithFirst(heading("projects", "PROJECTS"),
+          projects.map((project, i) => {
             const link = project.link?.trim() || "";
             return (
               <View key={project.id} style={{ marginBottom: i < projects.length - 1 ? 5 : 0 }} wrap={false}>
@@ -6095,7 +6391,7 @@ const HarvardPDFLayout = ({ data }: { data: CvData }) => {
                 {bullets(project.bullets ?? [])}
               </View>
             );
-          })}
+          }))}
         </>
       ) : null}
 

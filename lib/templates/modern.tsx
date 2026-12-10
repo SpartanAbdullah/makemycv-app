@@ -12,6 +12,7 @@ import { getFullName, bulletLiProps } from "./utils";
 import { getEssentialChips } from "../utils/essentials";
 import { skillGroups } from "../utils/skills";
 import { resolveTheme } from "./theme";
+import { highlightsOn, resolveHighlights } from "./highlights";
 
 export const ModernTemplate = ({
   data,
@@ -21,6 +22,14 @@ export const ModernTemplate = ({
 }) => {
   const name = getFullName(data) || "Your Name";
   const theme = resolveTheme(data.settings, "#1e5b54");
+  // Highlights (2026-12-08, opt-in): Modern prints in fixed slate and emerald;
+  // with the switch on, the pills, their labels and the section headings take
+  // the colour the user picked instead. Off, nothing here changes.
+  const highlights = highlightsOn(data.settings) ? resolveHighlights(theme) : null;
+  const headingStyle = highlights ? { color: highlights.ink } : undefined;
+  const pillStyle = highlights
+    ? { backgroundColor: highlights.chipFill, borderColor: highlights.chipBorder }
+    : undefined;
   const m = theme.marginScale;
   const projects = meaningfulProjects(data.projects);
   const experience = meaningfulExperience(data.experience);
@@ -136,8 +145,12 @@ export const ModernTemplate = ({
                   <span
                     key={chip.label}
                     className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[calc(10px*var(--fs))] leading-[calc(1.375*var(--lh))] text-slate-700"
+                    style={pillStyle}
                   >
-                    <span className="font-semibold uppercase tracking-wider text-emerald-700 text-[calc(9px*var(--fs))]">
+                    <span
+                      className="font-semibold uppercase tracking-wider text-emerald-700 text-[calc(9px*var(--fs))]"
+                      style={headingStyle}
+                    >
                       {chip.label}
                     </span>
                     <span>{chip.value}</span>
@@ -180,7 +193,7 @@ export const ModernTemplate = ({
         <div className="space-y-[calc(1.5rem*var(--sp))]">
           {data.personal.summary && (
             <section>
-              <h2 className="text-[calc(0.75rem*var(--fs))] leading-[calc(1rem*var(--lh))] font-semibold uppercase tracking-[0.2em] text-slate-500">
+              <h2 className="text-[calc(0.75rem*var(--fs))] leading-[calc(1rem*var(--lh))] font-semibold uppercase tracking-[0.2em] text-slate-500" style={headingStyle}>
                 Profile
               </h2>
               <p className="mt-2 text-[calc(0.875rem*var(--fs))] leading-[calc(1.25rem*var(--lh))] text-slate-700">
@@ -191,7 +204,7 @@ export const ModernTemplate = ({
 
           {experience.length > 0 && (
             <section>
-              <h2 className="text-[calc(0.75rem*var(--fs))] leading-[calc(1rem*var(--lh))] font-semibold uppercase tracking-[0.2em] text-slate-500">
+              <h2 className="text-[calc(0.75rem*var(--fs))] leading-[calc(1rem*var(--lh))] font-semibold uppercase tracking-[0.2em] text-slate-500" style={headingStyle}>
                 Experience
               </h2>
               <div className="mt-3 space-y-4">
@@ -231,7 +244,7 @@ export const ModernTemplate = ({
 
           {data.languages.length > 0 && (
             <section>
-              <h2 className="text-[calc(0.75rem*var(--fs))] leading-[calc(1rem*var(--lh))] font-semibold uppercase tracking-[0.2em] text-slate-500">
+              <h2 className="text-[calc(0.75rem*var(--fs))] leading-[calc(1rem*var(--lh))] font-semibold uppercase tracking-[0.2em] text-slate-500" style={headingStyle}>
                 Languages
               </h2>
               <ul className="mt-3 space-y-2 text-[calc(0.875rem*var(--fs))] leading-[calc(1.25rem*var(--lh))] text-slate-700">
@@ -249,7 +262,7 @@ export const ModernTemplate = ({
 
           {data.certifications.length > 0 && (
             <section>
-              <h2 className="text-[calc(0.75rem*var(--fs))] leading-[calc(1rem*var(--lh))] font-semibold uppercase tracking-[0.2em] text-slate-500">
+              <h2 className="text-[calc(0.75rem*var(--fs))] leading-[calc(1rem*var(--lh))] font-semibold uppercase tracking-[0.2em] text-slate-500" style={headingStyle}>
                 Certifications
               </h2>
               <ul className="mt-3 space-y-2 text-[calc(0.875rem*var(--fs))] leading-[calc(1.25rem*var(--lh))] text-slate-700">
@@ -295,7 +308,7 @@ export const ModernTemplate = ({
                   return (
                     <div key={project.id}>
                       <div className="keep-with-next">
-                        <h2 className="avoid-orphan text-[calc(0.75rem*var(--fs))] leading-[calc(1rem*var(--lh))] font-semibold uppercase tracking-[0.2em] text-slate-500">
+                        <h2 className="avoid-orphan text-[calc(0.75rem*var(--fs))] leading-[calc(1rem*var(--lh))] font-semibold uppercase tracking-[0.2em] text-slate-500" style={headingStyle}>
                           Projects
                         </h2>
                         {titleRow}
@@ -343,7 +356,7 @@ export const ModernTemplate = ({
         <aside className="space-y-[calc(1.5rem*var(--sp))]" style={{ width: "200px", flexShrink: 0 }}>
           {education.length > 0 && (
             <section>
-              <h2 className="text-[calc(0.75rem*var(--fs))] leading-[calc(1rem*var(--lh))] font-semibold uppercase tracking-[0.2em] text-slate-500">
+              <h2 className="text-[calc(0.75rem*var(--fs))] leading-[calc(1rem*var(--lh))] font-semibold uppercase tracking-[0.2em] text-slate-500" style={headingStyle}>
                 Education
               </h2>
               <div className="mt-3 space-y-3">
@@ -372,7 +385,7 @@ export const ModernTemplate = ({
           {/* Skills, then Technical Skills under their own heading (backlog F4) */}
           {skillGroups(data.skills).map((group) => (
             <section key={group.key}>
-              <h2 className="text-[calc(0.75rem*var(--fs))] leading-[calc(1rem*var(--lh))] font-semibold uppercase tracking-[0.2em] text-slate-500">
+              <h2 className="text-[calc(0.75rem*var(--fs))] leading-[calc(1rem*var(--lh))] font-semibold uppercase tracking-[0.2em] text-slate-500" style={headingStyle}>
                 {group.title}
               </h2>
               <div className="mt-3 flex flex-wrap gap-2 text-[calc(0.75rem*var(--fs))] leading-[calc(1rem*var(--lh))]">
@@ -380,6 +393,7 @@ export const ModernTemplate = ({
                   <span
                     key={skill.id}
                     className="rounded-full bg-slate-100 px-3 py-1"
+                    style={highlights ? { backgroundColor: highlights.chipFill, border: `1px solid ${highlights.chipBorder}` } : undefined}
                   >
                     {skill.name}
                   </span>

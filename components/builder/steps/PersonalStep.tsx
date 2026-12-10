@@ -9,6 +9,7 @@ import { PhotoUpload } from "../PhotoUpload";
 import { TodaysTipCard } from "../TodaysTipCard";
 import { Icon } from "../Icon";
 import { useImport } from "../BuilderShell";
+import { DESCRIBE_CV_ON } from "../../../lib/config/describeCv";
 import { StepHeader } from "../StepHeader";
 import { NavigationButtons } from "../NavigationButtons";
 import { DomainChip } from "../DomainChip";
@@ -29,6 +30,12 @@ import {
   sanitizeLocationLive,
 } from "../../../lib/sanitize";
 import type { CvPersonal, PhotoShape } from "../../../lib/types/cv";
+import {
+  applyPhotoChoice,
+  applyPhotoShape,
+  photoChoice,
+  storedPhotoShape,
+} from "../../../lib/utils/photoSetting";
 
 const ICON_INPUT_PAD = 40;
 
@@ -88,8 +95,7 @@ export const PersonalStep = ({ onNext }: { onNext: () => void }) => {
     (state) => state.data.settings.photoShape ?? "round",
   );
   const updateSection = useCvStore((state) => state.updateSection);
-  const settings = useCvStore((state) => state.data.settings);
-  const { handleImport } = useImport();
+  const { handleImport, handleDescribe } = useImport();
   // "Upload your CV" arrival from www (`/builder?import=1`, 2026-11). A file
   // picker cannot be opened without the user's own click, so the page does the
   // next best thing: the import control takes focus and is drawn as the
@@ -122,8 +128,27 @@ export const PersonalStep = ({ onNext }: { onNext: () => void }) => {
   // Blur-time validity feedback for the required fields (guided feedback).
   const { fieldState, blurField, changeField } = useBlurFeedback();
 
+  // The switch and the shape are ONE setting shared with the Design panel's
+  // Photo control (lib/utils/photoSetting.ts, detail sweep F24). Each screen
+  // used to write its own half, so "Hidden" there left this switch on with
+  // neither shape selected, and switching it on here did nothing.
+  const writePhotoSetting = (next: { showPhoto: boolean; photoShape: "round" | "square" }) => {
+    const now = useCvStore.getState().data;
+    if (now.settings.photoShape !== next.photoShape) {
+      updateSection("settings", { ...now.settings, photoShape: next.photoShape });
+    }
+    if (Boolean(now.personal.showPhoto) !== next.showPhoto) {
+      updateSection("personal", { ...now.personal, showPhoto: next.showPhoto } as CvPersonal);
+    }
+  };
+  const storedPhoto = () => {
+    const now = useCvStore.getState().data;
+    return { showPhoto: now.personal.showPhoto, photoShape: now.settings.photoShape };
+  };
+
   const setPhotoShape = (shape: PhotoShape) => {
-    updateSection("settings", { ...settings, photoShape: shape });
+    if (shape === "hidden") return; // this step offers Round and Square only
+    writePhotoSetting(applyPhotoShape(shape, storedPhoto()));
   };
 
   const handlePhotoChange = (base64: string | undefined) => {
@@ -132,8 +157,10 @@ export const PersonalStep = ({ onNext }: { onNext: () => void }) => {
   };
 
   const handleToggleChange = (show: boolean) => {
-    const current = useCvStore.getState().data.personal;
-    updateSection("personal", { ...current, showPhoto: show } as CvPersonal);
+    const stored = storedPhoto();
+    writePhotoSetting(
+      applyPhotoChoice(show ? storedPhotoShape(stored.photoShape) : "hidden", stored),
+    );
   };
 
   // Infer the job domain from the headline (Phase 1 personalization). Runs on
@@ -270,6 +297,29 @@ export const PersonalStep = ({ onNext }: { onNext: () => void }) => {
         >
           Your file is read in this browser — it is never uploaded.
         </p>
+        {/* No CV file to import: say it in plain words instead (2026-12-08,
+            behind NEXT_PUBLIC_DESCRIBE_CV). Unlike the file above, the text
+            IS sent to our AI provider; the dialog says so above its button. */}
+        {DESCRIBE_CV_ON && (
+          <div style={{ marginTop: 10 }} data-testid="describe-entry">
+            <ImportButton
+              icon="edit"
+              label="No CV yet? Describe yourself in your own words"
+              onClick={() => handleDescribe()}
+            />
+            <p
+              style={{
+                marginTop: 6,
+                fontSize: 11.5,
+                color: "var(--ff-faint)",
+                textAlign: "center",
+                lineHeight: 1.5,
+              }}
+            >
+              Type a few sentences and get a draft to check. Uses AI.
+            </p>
+          </div>
+        )}
       </div>
 
       {/* OR divider */}
@@ -537,8 +587,8 @@ export const PersonalStep = ({ onNext }: { onNext: () => void }) => {
         >
           <PhotoUpload
             photo={personal.photo}
-            showPhoto={personal.showPhoto}
-            photoShape={photoShape}
+            showPhoto={photoChoice({ showPhoto: personal.showPhoto, photoShape }) !== "hidden"}
+            photoShape={storedPhotoShape(photoShape)}
             onPhotoChange={handlePhotoChange}
             onToggleChange={handleToggleChange}
             onShapeChange={setPhotoShape}
@@ -577,7 +627,7 @@ const ImportButton = ({
   invited = false,
   buttonRef,
 }: {
-  icon: "upload" | "linkedin";
+  icon: "upload" | "linkedin" | "edit";
   label: string;
   onClick: () => void;
   /** The visitor arrived asking to upload a CV: draw this as the first action. */

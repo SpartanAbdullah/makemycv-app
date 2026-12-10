@@ -13,13 +13,19 @@ import { formatLanguageLevel } from "../language";
 import { getFullName, bulletLiProps, hasRtlHeader } from "./utils";
 import { getEssentialChips } from "../utils/essentials";
 import { resolveTheme } from "./theme";
-import { SkillItems } from "./skillItems";
+import { SkillChips, SkillItems } from "./skillItems";
+import { highlightsOn, resolveHighlights } from "./highlights";
 
 export const ClassicTemplate = ({ data }: { data: CvData; plan?: PlanTier }) => {
   const name = getFullName(data) || "Your Name";
   const headline = data.personal.headline?.trim();
   const theme = resolveTheme(data.settings, "#1e5b54");
   const m = theme.marginScale;
+  // Highlights (opt-in, lib/templates/highlights.ts): skills as chips, and the
+  // personal-details labels and section headings in the accent colour. Off,
+  // Classic prints in its fixed slate and reads no accent at all.
+  const highlights = highlightsOn(data.settings) ? resolveHighlights(theme) : null;
+  const headingStyle = highlights ? { color: highlights.ink } : undefined;
   const photoVisible = theme.photoVisible;
   const photoShown = Boolean(data.personal.photo && data.personal.showPhoto && photoVisible);
   const hasSummary = Boolean(data.personal.summary);
@@ -48,21 +54,30 @@ export const ClassicTemplate = ({ data }: { data: CvData; plan?: PlanTier }) => 
   );
   // Each skill is its own item with a light slate-400 "·" between, instead of
   // one comma-joined line that read like a sentence (backlog F3).
-  const skillLine = (list: typeof data.skills) => (
-    <SkillItems
-      names={skillNames(list)}
-      separator="·"
-      separatorColor="#94A3B8"
-      className={bodyClass}
-      style={{ marginTop: "0.5rem" }}
-    />
-  );
+  // With Highlights on the same names print as chips instead (SkillChips).
+  const skillLine = (list: typeof data.skills) =>
+    highlights ? (
+      <SkillChips
+        names={skillNames(list)}
+        colors={highlights}
+        className="text-[calc(11px*var(--fs))] leading-[calc(1.45*var(--lh))] text-slate-800"
+        style={{ marginTop: "0.625rem" }}
+      />
+    ) : (
+      <SkillItems
+        names={skillNames(list)}
+        separator="·"
+        separatorColor="#94A3B8"
+        className={bodyClass}
+        style={{ marginTop: "0.5rem" }}
+      />
+    );
   const skillsSection = hasSkills ? (
     <>
       {generalSkills.length > 0 && (
         <section className={sectionClass}>
           <div className={headingWrapClass}>
-            <h2 className={headingClass}>Skills</h2>
+            <h2 className={headingClass} style={headingStyle}>Skills</h2>
           </div>
           {skillLine(generalSkills)}
         </section>
@@ -70,7 +85,7 @@ export const ClassicTemplate = ({ data }: { data: CvData; plan?: PlanTier }) => 
       {technicalSkills.length > 0 && (
         <section className={sectionClass}>
           <div className={headingWrapClass}>
-            <h2 className={headingClass}>Technical Skills</h2>
+            <h2 className={headingClass} style={headingStyle}>Technical Skills</h2>
           </div>
           {skillLine(technicalSkills)}
         </section>
@@ -227,7 +242,12 @@ export const ClassicTemplate = ({ data }: { data: CvData; plan?: PlanTier }) => 
                 <div className="mt-1.5 text-[calc(10px*var(--fs))] leading-[calc(1.375*var(--lh))] text-slate-600">
                   {essentialChips.map((chip, idx) => (
                     <span key={chip.label}>
-                      <span className="font-semibold text-slate-800">{chip.label}:</span>{" "}
+                      <span
+                        className="font-semibold text-slate-800"
+                        style={highlights ? { color: highlights.ink } : undefined}
+                      >
+                        {chip.label}:
+                      </span>{" "}
                       <span>{chip.value}</span>
                       {idx < essentialChips.length - 1 ? (
                         <span className="text-slate-300 mx-1.5">·</span>
@@ -273,7 +293,7 @@ export const ClassicTemplate = ({ data }: { data: CvData; plan?: PlanTier }) => 
         {hasSummary && (
           <section className={sectionClass}>
             <div className={headingWrapClass}>
-              <h2 className={headingClass}>Summary</h2>
+              <h2 className={headingClass} style={headingStyle}>Summary</h2>
             </div>
             <p className={`mt-2 ${bodyClass}`}>{data.personal.summary?.trim()}</p>
           </section>
@@ -284,7 +304,7 @@ export const ClassicTemplate = ({ data }: { data: CvData; plan?: PlanTier }) => 
         {hasExperience && (
           <section className={sectionClass}>
             <div className={headingWrapClass}>
-              <h2 className={headingClass}>Experience</h2>
+              <h2 className={headingClass} style={headingStyle}>Experience</h2>
             </div>
             <div className="mt-2 space-y-3">
               {experience.map((role) => (
@@ -318,7 +338,7 @@ export const ClassicTemplate = ({ data }: { data: CvData; plan?: PlanTier }) => 
         {hasEducation && (
           <section className={sectionClass}>
             <div className={headingWrapClass}>
-              <h2 className={headingClass}>Education</h2>
+              <h2 className={headingClass} style={headingStyle}>Education</h2>
             </div>
             <div className="mt-2 space-y-3">
               {education.map((edu) => (
@@ -359,7 +379,7 @@ export const ClassicTemplate = ({ data }: { data: CvData; plan?: PlanTier }) => 
             {hasLanguages && (
               <div>
                 <div className={headingWrapClass}>
-                  <h2 className={headingClass}>Languages</h2>
+                  <h2 className={headingClass} style={headingStyle}>Languages</h2>
                 </div>
                 <p className={`mt-2 ${bodyClass}`}>
                   {data.languages.map((lang, index) => (
@@ -375,7 +395,7 @@ export const ClassicTemplate = ({ data }: { data: CvData; plan?: PlanTier }) => 
             {hasCertifications && (
               <div>
                 <div className={headingWrapClass}>
-                  <h2 className={headingClass}>Certifications</h2>
+                  <h2 className={headingClass} style={headingStyle}>Certifications</h2>
                 </div>
                 <div className="mt-2 space-y-2 text-slate-700">
                   {data.certifications.map((cert) => (
@@ -423,7 +443,7 @@ export const ClassicTemplate = ({ data }: { data: CvData; plan?: PlanTier }) => 
                   <div key={project.id}>
                     <div className="keep-with-next">
                       <div className={headingWrapClass}>
-                        <h2 className={headingClass}>Projects</h2>
+                        <h2 className={headingClass} style={headingStyle}>Projects</h2>
                       </div>
                       {titleRow}
                       {firstBullet && (

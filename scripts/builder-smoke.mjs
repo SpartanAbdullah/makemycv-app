@@ -137,12 +137,12 @@ await page.getByLabel("Company").fill("Example LLC");
 await page.getByLabel("Start", { exact: true }).fill("Jan 2021");
 await page.locator('input[name="experience.0.isCurrent"]').check();
 await page.getByLabel("Achievement 1").fill("Reduced delivery lead time by 18% across 3 warehouses.");
-await continueOnce(page, /Continue to Education/, "education");
+await continueOnce(page, "Continue →", "education");
 
 await page.getByRole("textbox", { name: "Degree / Qualification" }).fill("BBA");
 await page.getByRole("textbox", { name: "School / University" }).fill("Example University");
 await page.getByLabel("Start year").fill("2012");
-await continueOnce(page, /Continue to Skills/, "skills");
+await continueOnce(page, "Continue →", "skills");
 
 const skillBox = page.getByLabel("Search skills, or describe what you do");
 await skillBox.fill("Fleet management");
@@ -184,10 +184,10 @@ await continueOnce(page, "Skip for now", "review");
 
 // Review: no amber warning for optional sections on a complete CV
 await page.waitForTimeout(500);
-const amberBox = page.locator("text=Missing sections").locator("..");
+const amberBox = page.locator("text=Still to fill in").locator("..");
 const amber = await amberBox.count();
-if (amber === 0) ok("review shows no MISSING SECTIONS box for a complete CV");
-else fail("review shows no MISSING SECTIONS box for a complete CV", (await amberBox.first().innerText()).replace(/\s+/g, " "));
+if (amber === 0) ok("review shows no STILL TO FILL IN box for a complete CV");
+else fail("review shows no STILL TO FILL IN box for a complete CV", (await amberBox.first().innerText()).replace(/\s+/g, " "));
 
 // PDF export produces a file
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "mmcv-smoke-"));
@@ -229,7 +229,7 @@ try {
 try {
   const [download] = await Promise.all([
     page.waitForEvent("download", { timeout: 45000 }),
-    page.getByRole("button", { name: "Export .docx" }).click(),
+    page.getByRole("button", { name: "Download as Word" }).click(),
   ]);
   const file = path.join(tmp, download.suggestedFilename());
   await download.saveAs(file);
@@ -378,6 +378,59 @@ try {
   await page.waitForTimeout(900);
   if (await page.getByTestId("colours-fixed-note").isVisible().catch(() => false)) ok("Classic: colour control replaced by the fixed-colours line");
   else fail("Classic: colour control replaced by the fixed-colours line");
+
+  // Highlights (2026-12-08): on Classic the switch is what brings the colour
+  // control back, and switching it off puts the plain layout and the line back.
+  const storedHighlights = () =>
+    page.evaluate(() => {
+      try {
+        return JSON.parse(localStorage.getItem("makemycv:data") ?? "{}")?.settings?.highlights === true;
+      } catch {
+        return null;
+      }
+    });
+  const highlights = page.getByTestId("highlights-control");
+  await highlights.getByRole("button", { name: "On", exact: true }).click();
+  await page.waitForTimeout(900);
+  if ((await storedHighlights()) === true && (await page.getByTestId("colours-fixed-note").count()) === 0) {
+    ok("Classic: Highlights on is saved and the colour swatches come back");
+  } else {
+    fail("Classic: Highlights on", `stored=${await storedHighlights()}, note still shown=${await page.getByTestId("colours-fixed-note").count()}`);
+  }
+  await highlights.getByRole("button", { name: "Off", exact: true }).click();
+  await page.waitForTimeout(900);
+  if ((await storedHighlights()) === false && (await page.getByTestId("colours-fixed-note").isVisible().catch(() => false))) {
+    ok("Classic: Highlights off puts the fixed-colours line back");
+  } else {
+    fail("Classic: Highlights off", `stored=${await storedHighlights()}`);
+  }
+
+  // Modern is the other template with fixed colours and the switch; Banner has
+  // the switch and always shows its swatches; Executive has no switch at all.
+  await page.goto(`${BASE}/builder?template=modern&step=review`, { waitUntil: "domcontentloaded" });
+  await page.waitForTimeout(900);
+  const modernNote = ((await page.getByTestId("colours-fixed-note").textContent().catch(() => "")) ?? "").trim();
+  if (/Switch on Highlights to choose a colour\.$/.test(modernNote) && (await highlights.count()) === 1) {
+    ok("Modern: fixed-colours line points at the Highlights switch");
+  } else {
+    fail("Modern: fixed-colours line points at the Highlights switch", `note="${modernNote}", switch=${await highlights.count()}`);
+  }
+  await page.goto(`${BASE}/builder?template=banner&step=review`, { waitUntil: "domcontentloaded" });
+  await page.waitForTimeout(900);
+  if ((await highlights.count()) === 1 && (await page.getByTestId("colours-fixed-note").count()) === 0) {
+    ok("Banner: Highlights switch beside the colour swatches");
+  } else {
+    fail("Banner: Highlights switch beside the colour swatches", `switch=${await highlights.count()}`);
+  }
+  await page.goto(`${BASE}/builder?template=executive&step=review`, { waitUntil: "domcontentloaded" });
+  await page.waitForTimeout(900);
+  if ((await highlights.count()) === 0) ok("Executive: no Highlights switch (it has boxes and colour by design)");
+  else fail("Executive: no Highlights switch");
+  // Leave Classic selected, as before these checks: the accessibility pass
+  // below reads the pages with the live preview on screen, and a template's
+  // own colours are not what it is there to judge.
+  await page.goto(`${BASE}/builder?template=classic&step=review`, { waitUntil: "domcontentloaded" });
+  await page.waitForTimeout(900);
 } catch (e) {
   fail("template deep link / template notices", String(e).slice(0, 200));
 }

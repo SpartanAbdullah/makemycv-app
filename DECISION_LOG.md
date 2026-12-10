@@ -382,3 +382,79 @@ An email address, when the person signed in, which notice they agreed to, and th
 
 ### Switched on, 2026-12-07 (late evening)
 The owner said yes to the wording and to the switch the same day. The tables were made in the production project (`makemycv`, EU), the four events were published in GTM, `NEXT_PUBLIC_PRO_ACCOUNTS=1` was set in Vercel, and the privacy policy on www went out in the same hour. Switching it off is more than removing the variable: that also takes "Delete account" away while the data is still stored. Either the five tables are emptied first (the owner's call) and the policy section goes in the same release, or the section stays and says that sign-in is paused and deletion is by email.
+
+---
+
+## 2026-12-08 — Describe yourself in plain words: the model sorts, the code decides, and it stays off until the policy names it
+
+### What was built
+The owner asked for the plain-words intake (phase 4 of the Pro plan). On the builder's first step, under the file import: "No CV yet? Describe yourself in your own words". The person types a few sentences; a draft opens on the import review screen they already know; nothing reaches the CV until they confirm. Behind `NEXT_PUBLIC_DESCRIBE_CV`, off.
+
+### Choices made while building (Claude's, for the owner to overrule)
+- **Free and with no sign-in.** The Pro concept lists it as free because it brings people in. It writes to the CV in the browser, so the rule of 6 Dec (Pro on the server, free in the browser) is not touched.
+- **The small model.** The task is sorting what a person typed, and every field is checked in code against their text, so the larger model has nothing to earn. About 0.0005 USD a draft.
+- **"Nothing is invented" is enforced in code, by dropping.** A name must be made of the person's own words; a sentence may not add a figure, a tool, a licence, a stronger claim or a name. A piece that fails is left out and counted, never repaired. A missing field costs the person ten seconds; an invented one can cost them the job.
+- **Contact details never go to the model.** Email addresses, phone numbers and links are taken out of the text in the browser and put straight into the contact fields.
+- **The reply is schema-checked by the API.** Without it about four real replies in ten were broken JSON.
+- **English only in the first version.** Other scripts are turned away with a sentence.
+
+### What switching it on needs
+The owner's yes, and the privacy policy on www naming it (proposed sentence in `COWORK_CHANGELOG.md`, entry of 2026-12-08). Then `NEXT_PUBLIC_DESCRIBE_CV=1` in Vercel, in the same release as the policy. No GTM change: it reuses `cta_click`, `cv_import` and `cv_import_failed`.
+
+### What it cannot do
+The checks see words, not meaning: a fact moved from one job to another, or a sentence made of the person's own words that says something different, passes. The review screen says the draft goes out under their name and asks them to read every line.
+
+### Switched on, 2026-12-08
+The owner said yes to the feature and to the privacy sentence the same morning. `NEXT_PUBLIC_DESCRIBE_CV=1` was set in Vercel, the app was released from a branch of its own (the staging branch held a rating change that was not ready to go live), and the privacy page on www went out in the same hour. Switching it off is the variable and the policy's sentence in one release; nothing is stored, so there is nothing to clear.
+
+---
+
+## 2026-12-08 — User feedback of 8 Dec: bold labels for everyone, "Highlights" as an opt-in switch
+
+### Context
+The user whose 26 Nov email led to F3 and F4 wrote again on 8 Dec 2026, with four PDFs (ATS Clean
+and Classic, before and a mock-up of after). Two requests: (1) on ATS Clean the personal-details
+labels ("Visa:", "Available:", "Driving licence:", "Nationality:") should be bold or coloured so the
+line scans; (2) ATS Clean and Classic should keep their structure but look more modern, like the
+design-led templates: skills in boxes, bold labels, subtle colour, and a colour the user can choose.
+The owner asked for both to be built the same day.
+
+### Decided
+1. **Bold labels on ATS Clean are for everyone.** Preview, PDF and (for every template) the Word
+   export. Classic already printed them bold. The text is unchanged, so nothing a parser reads moves.
+2. **The modern look is one opt-in switch, "Highlights", in the Design panel**, on ATS Clean and
+   Classic only (`settings.highlights`, `lib/templates/highlights.ts`). On: skills print as chips,
+   and the personal-details labels and section headings take the accent colour. Off, which is the
+   default and every CV saved before today, nothing changes.
+3. **Classic takes the user's colour only with Highlights on.** Its colour swatches appear with the
+   switch; off, the panel keeps the "fixed colours" line and now points to the switch.
+
+### Why opt-in and not a new default
+- Classic is the default template and ATS Clean the plainest one. Changing them in place would
+  restyle the CV of every person already using them, on their next download, without their say.
+- The stored accent defaults to teal (`#1e5b54`). If Classic simply started reading it, every Classic
+  CV would turn teal overnight.
+- ATS Clean's skills were chips in the preview until the 2026-10 template audit (defect 9) made both
+  renderers print a plain line, as the form a parser splits most reliably. That stays the default.
+  With chips the names are still real text in reading order, but there is no separator character
+  between them in the file; a person who wants the boxes chooses them.
+
+### Not done
+- The other five templates that print skills inline (Banner, Chronicle, Gulf Standard, Harvard,
+  Professional) have no switch: nobody asked, and each is two more render paths.
+- His mock-up also renamed "Certifications" to "Software". That is renamable sections (F1), still on
+  hold from 28 Nov; this is the second time the same user has reached for it.
+
+## 2026-12-08 (later) — The user's direction is applied across the templates
+
+**Context.** The first build of the day answered the user's email literally: ATS Clean and Classic. The owner's response: "he just pointed us into a direction, doesn't mean that we should only do what he said, we should explore it across our templates."
+
+**Decided.**
+1. The personal-details labels are emphasised on every template. Harvard and the two Professionals were the ones that printed them plain or lighter than the value; they are bold now, for everyone.
+2. Every template whose skills print as a line of text offers the Highlights switch: Banner, Chronicle, Gulf Standard, Professional and Professional Photo joined ATS Clean and Classic.
+3. Every template except Harvard lets the user choose a colour. Modern was the last one with fixed colours; it takes the colour through the same switch, so no existing Modern CV changes.
+4. Harvard gets the bold labels only. Its plainness is the format people pick it for.
+5. Executive, Executive Split, Corporate, Onyx and Sandstone are unchanged: they already do all three by design.
+
+**The rule this leaves behind.** When a user asks for something on one template, the answer is checked against all 14 before it is called done: put them side by side with the same CV and read them for the thing that was asked.
+

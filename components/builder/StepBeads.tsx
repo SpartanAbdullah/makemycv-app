@@ -13,8 +13,12 @@ type Props = {
   rightSlot?: React.ReactNode;
 };
 
+// One name per step (detail sweep F08): the bar says what the page heading
+// says. "Contact" here against "Personal Info" on the page read as two
+// different steps. Where the heading has a describing word in front
+// ("Professional Summary", "Work Experience") the bar keeps the noun.
 const STEP_LABELS: Record<string, string> = {
-  personal: "Contact",
+  personal: "Personal Info",
   uaeEssentials: "UAE Essentials",
   summary: "Summary",
   experience: "Experience",
@@ -26,10 +30,17 @@ const STEP_LABELS: Record<string, string> = {
   review: "Review",
 };
 
-// Shorter labels for the tiny under-bar row so 10 fit without truncating.
-const SHORT_LABELS: Record<string, string> = {
-  uaeEssentials: "UAE Ess.",
-  certifications: "Certs",
+// The tiny under-bar row has a tenth of the bar per label (54 to 92px), and
+// three names do not always fit. Each of those is printed in full when its
+// segment is at least `fits` px wide (a container query in the <style>
+// below; the widths are the names measured at 10px, weight 800, plus a
+// little air) and as `short` otherwise. The short form is the first word of
+// the name, never another word and never a dotted abbreviation; "Certs" is
+// the one exception, because "Certifications" is a single word.
+const SHORT_LABELS: Record<string, { short: string; fits: 66 | 70 | 74 }> = {
+  personal: { short: "Personal", fits: 66 },
+  uaeEssentials: { short: "UAE", fits: 74 },
+  certifications: { short: "Certs", fits: 70 },
 };
 
 const stateText = (status: StepStatus | undefined, isActive: boolean) =>
@@ -112,12 +123,12 @@ export const StepBeads = ({ steps, statuses, currentId, onStepClick, rightSlot }
           const status = statuses[step.id];
           const isActive = step.id === currentId;
           const label = STEP_LABELS[step.id] ?? step.title;
-          const shortLabel = SHORT_LABELS[step.id] ?? label;
+          const shortLabel = SHORT_LABELS[step.id];
           return (
             <button
               key={step.id}
               type="button"
-              className="cv-step-seg"
+              className={shortLabel ? `cv-step-seg cv-step-seg-fits-${shortLabel.fits}` : "cv-step-seg"}
               onClick={() => onStepClick(step.id)}
               // Roving tabindex (audit F06): the bar is ONE tab stop — the
               // current step — and Left/Right/Home/End move between beads.
@@ -190,7 +201,14 @@ export const StepBeads = ({ steps, statuses, currentId, onStepClick, rightSlot }
                   textOverflow: "ellipsis",
                 }}
               >
-                {shortLabel}
+                {shortLabel ? (
+                  <>
+                    <span className="cv-step-seg-full">{label}</span>
+                    <span className="cv-step-seg-short">{shortLabel.short}</span>
+                  </>
+                ) : (
+                  label
+                )}
               </span>
             </button>
           );
@@ -199,6 +217,21 @@ export const StepBeads = ({ steps, statuses, currentId, onStepClick, rightSlot }
 
       <style>{`
         .cv-step-seg:hover .cv-step-seg-bar { filter: brightness(0.92); }
+        /* Full name when the segment has room for it, first word otherwise. */
+        .cv-step-seg { container-type: inline-size; }
+        .cv-step-seg-full { display: none; }
+        @container (min-width: 66px) {
+          .cv-step-seg-fits-66 .cv-step-seg-full { display: inline; }
+          .cv-step-seg-fits-66 .cv-step-seg-short { display: none; }
+        }
+        @container (min-width: 70px) {
+          .cv-step-seg-fits-70 .cv-step-seg-full { display: inline; }
+          .cv-step-seg-fits-70 .cv-step-seg-short { display: none; }
+        }
+        @container (min-width: 74px) {
+          .cv-step-seg-fits-74 .cv-step-seg-full { display: inline; }
+          .cv-step-seg-fits-74 .cv-step-seg-short { display: none; }
+        }
         .cv-step-seg:focus-visible {
           outline: 2px solid var(--ff-accent);
           outline-offset: 3px;

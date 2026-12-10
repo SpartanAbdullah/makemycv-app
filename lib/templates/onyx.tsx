@@ -13,6 +13,7 @@ import { getEssentialChips } from "../utils/essentials";
 import { skillGroups } from "../utils/skills";
 import { resolveTheme } from "./theme";
 import { bulletLiProps } from "./utils";
+import { fitNameCss } from "../pdf/lineBreaks";
 
 /**
  * "Onyx" — charcoal left sidebar with a prominent circular photo, inspired by
@@ -197,7 +198,10 @@ export const OnyxTemplate = ({
 
         <div
           style={{
-            fontSize: `${21 * theme.fontScale}px`,
+            // The band is 220px with 22px of padding. One word wider than
+            // that is set a little smaller, as the PDF sets it (F50), and is
+            // cut mid-word only where the PDF cuts it.
+            ...fitNameCss(`${firstName} ${lastName}`, { width: 176, size: 21 * theme.fontScale, face: data.settings.fontFamily ?? "sans", bold: true, tracking: 0.02 * 21 * theme.fontScale, slack: 11 }),
             fontWeight: 700,
             lineHeight: 1.15 * theme.lineScale,
             color: onAccent,

@@ -329,7 +329,7 @@ export const MappingReview = ({ source, parsed, onConfirm, onCancel }: Props) =>
         {/* Header */}
         <div className="flex items-start justify-between border-b border-slate-100 px-6 py-4">
           <div className="min-w-0">
-            <p className="text-xs uppercase tracking-widest text-slate-400">
+            <p className="text-xs uppercase tracking-widest text-slate-500">
               Import from {source}
             </p>
             <h2 className="mt-0.5 font-display text-xl font-semibold text-slate-900">
@@ -353,6 +353,34 @@ export const MappingReview = ({ source, parsed, onConfirm, onCancel }: Props) =>
                 </strong>{" "}
                 Check every field against your CV, especially your email
                 address and phone number: a dot or a digit can be misread.
+              </p>
+            )}
+            {/* Drafted from text the person typed (2026-12-08, lib/describe):
+                the wording of the bullets and the summary is ours, the facts
+                are theirs. Say so, and say when pieces were left out because
+                they could not be matched to what was typed. */}
+            {parsed.viaDescription && (
+              <p
+                className="mt-2 text-sm text-slate-600"
+                data-testid="import-description-review-note"
+              >
+                <strong style={{ color: "var(--ff-ink)" }}>
+                  This is a draft made from what you typed.
+                </strong>{" "}
+                Read every line and correct anything that is not exactly true
+                before you add it: it goes out under your name.
+                {parsed.viaDescription.dropped > 0 &&
+                  ` We left out ${parsed.viaDescription.dropped} ${
+                    parsed.viaDescription.dropped === 1 ? "item" : "items"
+                  } we could not match to your own words. Empty fields are for you to fill in.`}
+                {(parsed.viaDescription.cut ?? 0) > 0 &&
+                  ` A draft holds a limited number of jobs, bullet points and skills: ${
+                    parsed.viaDescription.cut
+                  } more ${
+                    parsed.viaDescription.cut === 1 ? "was" : "were"
+                  } left out for length. Add ${
+                    parsed.viaDescription.cut === 1 ? "it" : "them"
+                  } yourself if you need ${parsed.viaDescription.cut === 1 ? "it" : "them"}.`}
               </p>
             )}
             {/* D7a (session 6): the PDF adapter reads MAX_PDF_PAGES pages; say
@@ -388,7 +416,7 @@ export const MappingReview = ({ source, parsed, onConfirm, onCancel }: Props) =>
               </p>
             )}
             {sectionCount > 0 && (
-              <p className="mt-2 text-xs text-slate-400">
+              <p className="mt-2 text-xs text-slate-500">
                 {uaeFound.length > 0 ? (
                   <>
                     UAE details found: {uaeFound.join(" · ")}. Anything we
@@ -598,6 +626,7 @@ export const MappingReview = ({ source, parsed, onConfirm, onCancel }: Props) =>
                         {p.bullets.map((b, bi) => (
                           <input
                             key={bi}
+                            aria-label={`Project detail ${bi + 1}`}
                             className="w-full rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm text-slate-800 focus:border-slate-400 focus:outline-none"
                             value={b}
                             dir={getDir(b)}
@@ -929,6 +958,7 @@ const ExperienceCard = ({
           {exp.bullets.map((b, i) => (
             <div key={i} className="flex items-start gap-2">
               <input
+                aria-label={`Achievement ${i + 1}`}
                 className="flex-1 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm text-slate-800 focus:border-slate-400 focus:outline-none"
                 value={b}
                 dir={getDir(b)}

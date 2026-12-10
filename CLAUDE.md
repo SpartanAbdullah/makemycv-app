@@ -72,7 +72,8 @@ This app (app.makemycv.ae): `/builder` (the CV builder, entry
 `app/api/` (`ai-improve`, `jd-match`, `cover-letter`, `linkedin-message`,
 `resume-checker`, `coupons`, `health`, the feedback trio `rating`,
 `ratings/summary`, `subscribe`, and `account/*` for Pro accounts, which
-answer 404 unless `NEXT_PUBLIC_PRO_ACCOUNTS=1`), rate-limited and
+answer 404 unless `NEXT_PUBLIC_PRO_ACCOUNTS=1`, and `describe`, which
+answers 404 unless `NEXT_PUBLIC_DESCRIBE_CV=1`), rate-limited and
 spend-capped through `lib/server/`. Everything CV-shaped stays client-side (see privacy below) —
 the cover letter and the LinkedIn message are the two disclosed exceptions,
 and each sends an excerpt, not the CV.
@@ -138,6 +139,27 @@ implementation detail.
   "AI features" paragraph of the privacy policy on www, and (since
   2026-12-07) the last line of the home page's pack card on www
   (`components/home/ApplyToJob.tsx`), which repeats the sentence.
+  "Describe yourself in your own words" (2026-12-08, behind
+  `NEXT_PUBLIC_DESCRIBE_CV`, ON in production since the same day on the
+  owner's yes) is the fourth, and the first
+  that sends text the person typed rather than an excerpt of the CV: a
+  description of up to 4,000 characters goes to `/api/describe` to be sorted
+  into a draft CV. `stripContact()` in `lib/describe/shared.ts` removes email
+  addresses, phone numbers and links in the browser and again on the server,
+  so the model never sees them; nothing is stored or logged, and the typed
+  text is held in component state only. A link includes an address typed
+  bare, on any ending ("sana.com", "sana.me", "sana.co.uk"): the promise is
+  "links are removed", so an address that is not on the short list of names
+  written like one (`NAMES_LIKE_ADDRESSES`: ASP.NET, Booking.com) is
+  removed, even when it was an employer. A new name goes on that list with
+  a test. The known gap, on purpose: an ending that is also an everyday
+  word ("lulu.in 2019", "emaar.site engineer", `WORD_ENDINGS`) is far more
+  often a full stop with no space after it, so there an address is removed
+  only when it has a path or three parts. "sana.in" on its own is sent. `DESCRIBE_DISCLOSURE` in that file is
+  the sentence above the button, and the policy on www names the feature
+  in its "AI features" paragraph. Places that change
+  together: `stripContact()`, `DESCRIBE_DISCLOSURE`, the "AI features"
+  paragraph of the policy on www, and this note.
 
 - **Pro accounts (2026-12-07, behind `NEXT_PUBLIC_PRO_ACCOUNTS`, ON in
   production) are the first feature that STORES CV content on our server**, not just sends it.
@@ -340,8 +362,9 @@ Apply the same reasoning to any future per-skill visibility state.
 ## What each template prints (`lib/templates/capabilities.ts`)
 
 Not every template prints every field: Harvard and Professional draw no
-photo, four templates print no date of birth, and Classic, Modern and Harvard
-draw nothing in the accent colour. `capabilities.ts` is the one list. The
+photo, four templates print no date of birth, and Harvard draws nothing in
+the accent colour (Classic and Modern draw it only with Highlights on, see
+below). `capabilities.ts` is the one list. The
 Design panel reads it (swatches give way to one line where the colour has no
 effect) and `TemplateOmissionNote` reads it (one sentence in the Review step
 and the full-page preview, only when the user has that detail switched on).
@@ -349,6 +372,50 @@ and the full-page preview, only when the user has that detail switched on).
 starts or stops printing a field without the list changing — and when a
 template that draws a photo ignores the user's "Show photo on CV" switch
 (Professional Photo did until 2026-11).
+
+**Highlights (2026-12-08, `CvSettings.highlights`, off by default)** is a
+switch in the Design panel for the eight templates in
+`TEMPLATES_WITH_HIGHLIGHTS`: the ones whose skills print as a line of text
+(ATS Clean, Classic, Banner, Chronicle, Gulf Standard, Professional,
+Professional Photo) and Modern, whose colours were fixed. On, skills print
+as boxes in a tint of the chosen colour and the personal-details labels take
+the colour; on ATS Clean, Classic and Modern the section headings do too.
+`highlightsSummary(templateId)` is the sentence under the switch and says
+which of these applies. The words, their order and the layout do not change,
+so the PDF's text layer reads the same. It is opt-in on purpose: Classic is
+the default template and the stored colour defaults to teal, so a Classic
+that read the colour without the switch would turn every existing CV teal
+(`DECISION_LOG.md`, 2026-12-08). The five templates without the switch
+(Executive, Executive Split, Corporate, Onyx, Sandstone) already have boxes
+and colour by design; Harvard stays plain on purpose.
+`lib/templates/highlights.ts` is the one place that decides whether it is on
+(`highlightsOn`) and which colours it uses (`resolveHighlights`); the
+preview and the PDF both read it. Whether the colour control is shown is
+`accentShows(templateId, settings)`, never `usesAccent` alone (Classic and
+Modern show it only with the switch on). A template joins by going on the
+list, reading `highlightsOn(data.settings)` in its live template and once in
+its PDF layout (the two Professionals share one), getting a sentence in
+`HIGHLIGHTS_SUMMARY` and a `-highlights` PDF in `smoke:pdf`; the tests fail
+on any of these missing. The personal-details labels are bold on every
+template whether the switch is on or not, and in the Word export.
+`/preview/<id>?persona=highlights` shows a template with the switch on.
+**A request made about one template is checked against all 14 before it is
+done**: the first build of this feature covered only the two templates the
+user named, and six more had the same gap.
+
+**The photo is one setting on two screens (2026-12-08).**
+`personal.showPhoto` and `settings.photoShape` are stored apart, and the
+print rule is unchanged: a photo, the switch on and a shape other than
+"hidden". The Design panel's Photo control and the Personal step's "Show
+photo on CV" switch both read `photoChoice()` and write
+`applyPhotoChoice()` / `applyPhotoShape()` (`lib/utils/photoSetting.ts`), so
+"Hidden" in one is the switch off in the other. A new photo control goes
+through those functions, never straight to one of the two fields. The
+Design panel draws the control only where it changes the page: a template
+on `TEMPLATES_WITH_FIXED_PHOTO_SHAPE` (Professional Photo, always round)
+gets Round / Hidden, a template that prints no photo gets one line saying
+so, and a CV with no photo gets nothing. `capabilities.test.ts` fails when a
+template that draws a photo neither reads the shape nor is on that list.
 
 `getEssentialChips()` returns a stable `key` (`visa` / `availability` /
 `licence` / `nationality`) beside the printed `label`. **Look a chip up by
@@ -394,6 +461,62 @@ as a button (`featured` in `lib/exportNextSteps.ts`), and it takes every odd
 export: next, rating, next, email, next, follow. No price, "free" or "Pro" on
 it. The sentence above the row (karak / paid review) is a separate
 alternation — the exposure test depends on it; leave it alone.
+
+---
+
+## Builder fields and wording (detail sweep, 2026-12-08)
+
+- **The field filters in `lib/sanitize.ts` keep what people type on
+  purpose.** They exist to keep emoji, markup and stray symbols out of a CV.
+  Until 2026-12 they also removed brackets, `#`, `+`, `/` and the curly
+  apostrophe with no message ("Staff Nurse (ICU)" lost its brackets, "C# /
+  C++ Developer" became "C / C Developer"). A character joins a field's list
+  with a line in `sanitize.test.ts`; a field never removes silently what the
+  templates, the PDF and the Word file would print from an imported CV.
+- **One name for one thing.** The Word export is "Word" in everything a
+  person reads about it (never ".docx" or "DOCX"; those words stay for
+  import, where the file type is the point). On the Review step, where the
+  choice between the two files is made, one sentence says it is a plain,
+  editable layout that does not follow the template, and the message after
+  the download says it again; JD Match's Word button carries it as a tooltip. A score has one word: the Review card's label starts with the
+  top-bar chip's (`scoreEngine.test.ts`). The progress bar uses the page
+  headings' step names (`StepBeads.tsx`; the tiny labels fall back to the
+  name's first word where a segment is too narrow). The main button of every
+  step is "Continue →"; `smoke:builder` clicks it by that name.
+- **The Review step and the export dialog read one list**,
+  `getMissingItems()`: the amber box names the missing detail under its
+  step, never a whole section for one empty field.
+- **Dates are free text and print as typed; one thing is said about them**
+  (2026-12-10). An end that is certainly before its start ("Mar 2023" to
+  "Jan 2021") gets one amber line under "End" on the Experience and
+  Education steps: `endsBeforeStart()` in `lib/utils/dateOrder.ts`. It says
+  so only when both dates can be read and no reading of them is in order: a
+  year alone covers the whole year, and "Present", "soon" or "Summer 2019"
+  are never compared. Nothing is blocked or corrected. The line is `Field`'s
+  `notice` prop (amber, `aria-describedby`, no red border, no
+  `aria-invalid`), and it follows the two values as they are typed, never
+  blur (see `smoke:builder` below). A new format goes into
+  `readMonthSpan()` with a line in `dateOrder.test.ts`.
+- **Nothing on the Review step is drawn on top of something else**
+  (2026-12-10). A template card's badge is a pill in a row of its own above
+  the thumbnail (`TemplateTag`), never a ribbon across it: the ribbon lay
+  over the corner where most templates print the photo. The description
+  stops short of the preview button. After a download, the builder's
+  confirmation is said inside the support card (`confirmation` on
+  `DownloadSupportCard`), not in a toast: the toast landed on the Review
+  step's buttons and template cards. The toast is kept for a backup (no
+  card) and for a download that ends while a dialog is still open over the
+  card (the full-page preview closes itself first).
+  The card opens in the header stack, above the form, so the form used to
+  drop by the card's height: the Download button just pressed moved 131px
+  on a laptop and left the screen on a phone. `BuilderShell.tsx` ("The
+  button just pressed stays where it is") notes which control asked for the
+  export, and when the card opens it scrolls the form, and on a laptop the
+  Review step's pinned left column, by what that control moved, before the
+  paint; closing the card gives it back. If the control cannot be brought
+  back exactly, nothing is scrolled. A download from the top bar or from a
+  dialog has no control in the form, and the page drops as before. Anything
+  new that opens above the form after a press inside it needs the same.
 
 ---
 
@@ -447,6 +570,32 @@ These are product invariants, repeatedly re-derived; do not relax them casually.
   `lib/tailor/prompt.ts` says the same thing so the model does not spend its
   changes on rewrites that will be thrown away. What the checks cannot see is
   a change of meaning that uses none of those words.
+- **A draft made from a description holds only what the person typed**
+  (`lib/describe/reply.ts`, `lib/describe/guards.ts`, 2026-12-08). The model
+  sorts; the code decides what is kept. Every name (employer, job title,
+  school, degree, skill, language, place, visa status, date) must be made of
+  the person's own words, spelling and capitals aside. Every bullet and the
+  summary pass the tailoring checks (no new figure, tool, licence or stronger
+  claim), carry no capitalised name the person did not type and are mostly
+  their own words. A language level is kept only when stated beside that
+  language, a driving licence only when one is mentioned. "Current job" is
+  kept only for the job the text ties it to (`currentRoles()`): with two
+  jobs in the draft, "now" or "since" has to stand in the same sentence, or
+  the same part of it, as a word only that job has. A nationality is kept
+  only when the person says it about themselves, with the cue beside it
+  ("12th pass from India" is not one, nor is "Indian National Bank"). A
+  missed "current" or nationality is the cheap error: the person ticks a
+  box. A course the person says they did not finish (`unfinishedStudies()`)
+  is left out unless its own name says so in their words ("12th fail"): the
+  CV has no "not completed" field and a degree in the list reads as held.
+  What a full list cuts off (more jobs, bullets or skills than a draft
+  holds) is counted apart, as `cut`, and the review says so in its own
+  sentence: nothing was wrong with those. What fails is dropped,
+  never repaired, and the review screen says how many items were left out.
+  What the checks cannot see: a fact moved from one job to another, and a
+  change of meaning made of the person's own words. That is why the draft
+  goes through the import review screen and is never written to the CV
+  directly.
 - The AI rewrite endpoint is **refuse-capable** — an empty result is an honest
   decline and must surface as one, not as an error or a silent no-op.
   `/api/ai-improve` reads each reply with `readImproveReply()`
@@ -519,10 +668,16 @@ npm run build
   `rating_view { surface }` (the question came into view, once per tab and
   screen), `rating_submit { stars, surface }`, `rating_reasons { surface,
   stars, changes }` (on Done; `changes` is how many reasons), `rating_quote
-  { surface, consent }`. To check it in a browser: `mock-feedback-backend`
-  and `app-wt-reviews` in the parent folder's `.claude/launch.json`, built
-  with `NEXT_PUBLIC_FEEDBACK=1`; without KV the limiter allows 3 requests an
-  hour per caller, so restart the app between ratings.
+  { surface, consent }`. All four are on the `CE - feedback & engagement
+  events` trigger since GTM version 13 (2026-12-08), which also added
+  `DLV - changes` to that tag: no tag sent `changes` before, so the pack's
+  `changes` counts still do not reach GA4. Released to production the same
+  day (PR #65, with site PR #56). To check it in a browser: start
+  `mock-feedback-backend` (the parent folder's `.claude/launch.json`; a
+  stand-in for PostgREST on :4545), build with `NEXT_PUBLIC_FEEDBACK=1`, and
+  run `next start` with an env file whose `SUPABASE_URL` is the mock (**never**
+  the real `.env.local`); without KV the limiter allows 3 requests an hour
+  per caller, so restart the app between ratings.
 - **Job Hunt Pass interest question (2026-12-05)**: `NEXT_PUBLIC_PASS_INTEREST=1` shows
   two questions under the JD Match results (`components/jdmatch/PassInterestPrompt.tsx`,
   `lib/passInterest.ts`). It measures interest in an idea that is not built: it must keep
@@ -610,6 +765,32 @@ npm run build
   the accounts flag and `SMOKE_ACCOUNTS=off npm run smoke:account`. The server must be fresh
   for each run: without KV the limiter allows 3 requests an hour per caller, so the check
   gives each browser its own `x-forwarded-for`. `SMOKE_SHOTS=<folder>` keeps pictures.
+- **Describe yourself in your own words (2026-12-08)**: `NEXT_PUBLIC_DESCRIBE_CV=1` (set in
+  Vercel for production and preview since 2026-12-08; off anywhere it is not set;
+  `lib/config/describeCv.ts`). On, the Personal step shows
+  "No CV yet? Describe yourself in your own words" under the file import
+  (`components/builder/DescribeDialog.tsx`, `hooks/useDescribeCv.ts`); the text goes to
+  `/api/describe`, and the draft opens on the import review screen (`MappingReview`, with a
+  note that it is a draft and how many items were left out) and reaches the CV only through
+  `handleImportConfirm`. Off, no button is drawn and the route answers 404. It is free and
+  needs no sign-in. The route runs on `CLAUDE_MODEL` at low effort, 2 spend units a call, 5
+  drafts a day and 2 a minute per IP (`mmcv_describe_*`), and **sends a JSON schema
+  (`DESCRIBE_SCHEMA` in `lib/describe/prompt.ts`) as `output_config.format`**: without it 5
+  of 12 real replies were JSON that did not parse. The schema has plain string fields only
+  ("" means not stated): the API takes no lengths and limits "string or null" fields.
+  English only in v1 (`isMostlyLatin`); other scripts are turned away with a sentence. No new
+  event names: `cta_click` (`cta_id=describe_open`), and `cv_import` / `cv_import_failed`
+  with `file_type=description`. **Switched on 2026-12-08**, after the two things it needed: the
+  owner's yes and the privacy policy on www naming it. The site cannot see this switch:
+  switching it off means removing the variable and the policy's sentence in one release.
+  Nothing is stored, so there is no data to clear first. To check it in a browser: build with the flag, start
+  `next start -p 3221` with `.env.smoke.local` (the `app-wt-pro-accounts` launch entry),
+  `npm run smoke:describe` (the route is mocked); then a build without the flag and
+  `SMOKE_DESCRIBE=off npm run smoke:describe`. `scripts/describe-eval.mjs` runs seven made-up
+  descriptions against the real model (about 0.0005 USD and 2 to 3 seconds a draft) and shows
+  what the model wrote beside what the checks kept: run it after any change to the prompt or
+  the checks. A mocked route proves the page, not the model: the broken-JSON fault was only
+  found by a real call.
 - **Scanned-PDF import (2026-11-21)**: `NEXT_PUBLIC_OCR_IMPORT=1` makes the
   builder import read a PDF with no text layer by OCR in the browser
   (`lib/importers/ocr.ts`, `ocrBrowser.ts`); off, a scan fails with
@@ -648,6 +829,48 @@ npm run build
   every template three times (fixture, tripled experience, density extremes)
   and `scripts/pdf-ops-check.mjs` fails on alpha colours or a missing band.
   Verify parity with pdf.js text extraction, not by eye.
+- **Where a PDF line or a PDF page may break (detail sweep, 2026-12-08).**
+  Three rules, each found as a fault on a real page.
+  *Lines.* react-pdf's hyphenator stays off; the callback is `wholeWords`
+  (`lib/pdf/lineBreaks.ts`). textkit asks it about the runs of spaces too and
+  draws a hyphen after any word that is followed by something other than
+  ONE space, so a row with a two-space separator printed "UAE •-" where it
+  wrapped; `wholeWords` answers spaces one at a time. A `<Text>` with its own
+  `hyphenationCallback` replaces the global one, so take it from that file
+  (`breakToFit` includes the space rule), never write one inline.
+  *Sidebars.* A contact line in a sidebar is a `SidebarLine`: a string wider
+  than the band may end a line after `.` `/` `-` `_` or before `@`, with no
+  hyphen drawn; anything that fits is left whole, and a string may run into
+  half the band's side padding (`slack`) before it is broken: an address 3pt
+  too wide reads better whole than cut in two. Do not step the font size
+  down by length again (the 6.2pt emails still ran out of the band). A bare
+  `<Link>` cannot carry the callback (react-pdf wraps it in a Text of its own
+  and drops the prop), which is why the link is a run inside the Text. The
+  sidebar name is sized by `sizeToFit()` in the PDF and by `fitNameCss()` in
+  the preview (Executive, Onyx, Sandstone) with the same numbers in px and
+  pt: change both. Never put `overflow-wrap: break-word` on the name
+  unconditionally: CSS knows no slack, and it cut "Krishnamurth" / "y" in
+  Executive's preview where the PDF printed the word whole (on production
+  for part of 9 Dec, between PR #69 and PR #70). `fitNameCss()` allows the
+  cut only where the PDF cuts too. The widths are estimates per character class, measured with fontkit
+  on `public/fonts/pdf/*.ttf`; a new face needs its row in `WIDTHS`.
+  *Pages.* `minPresenceAhead` works only on a node that has a sibling before
+  it, so a heading that is the first thing in its section View needs a
+  `<KeepAnchor />` in front of it (`PdfHeading`, `SideLabel` and Classic's
+  `heading()` have one). A heading View is also `wrap={false}`, or its rule
+  can fall past the page end and leave the label behind. Where the first
+  block under a heading cannot break (a project, an education entry), write
+  `keepWithFirst(heading, list)`: no fixed `minPresenceAhead` is sure to be
+  taller than the block. A bullet row is `wrap={false}`, so a dot never
+  stays behind without its text. Two sections side by side in the main
+  column (Languages | Certifications on Classic and the Professionals) are a
+  `PairRow`: with a keep rule on each heading, one column went to the next
+  page while its neighbour stayed (`fidelity:pdf` caught it as a changed
+  section order), so the two headings are one unbreakable row.
+  `_cowork/detail-fixes-2026-12-08/sweep.cjs` (parent folder) renders one
+  long CV in 18 lengths per template and counts pages that end on a bare
+  heading or a bare dot: 0 of 252 is the bar (`FINE=1` adds lengths for the
+  pair row on those three templates: 0 of 216).
 - **Every PDF `<Text>` sets its own `lineHeight`.** react-pdf does not resolve a
   line box from the run's own size: a `<Text>` without `lineHeight` inherits the
   page's already-resolved 8.6 × 1.45 = 12.47pt box whatever its font size (a 20pt

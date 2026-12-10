@@ -9,7 +9,8 @@ import { educationTitle, meaningfulEducation } from "../utils/education";
 import { skillNames, splitSkills } from "../utils/skills";
 import { getEssentialChips } from "../utils/essentials";
 import { resolveTheme } from "./theme";
-import { SkillItems } from "./skillItems";
+import { SkillChips, SkillItems } from "./skillItems";
+import { highlightsOn, resolveHighlights } from "./highlights";
 import { ARABIC_NAME_LINE_HEIGHT, containsArabic } from "../pdf/arabicText";
 
 /**
@@ -301,9 +302,14 @@ export const GulfStandardTemplate = ({
 
   // Each skill is its own item, split by the template's own light "|" (the
   // role | company separator) — backlog F3.
-  const skillLine = (skills: typeof generalSkills) => (
-    <SkillItems names={skillNames(skills)} separator="|" separatorColor={SLATE_400} style={bodyStyle} />
-  );
+  // Highlights (2026-12-08, opt-in): skills as boxes in a tint of the accent.
+  const highlights = highlightsOn(data.settings) ? resolveHighlights(theme) : null;
+  const skillLine = (skills: typeof generalSkills) =>
+    highlights ? (
+      <SkillChips names={skillNames(skills)} colors={highlights} style={{ ...bodyStyle, marginTop: "2px" }} />
+    ) : (
+      <SkillItems names={skillNames(skills)} separator="|" separatorColor={SLATE_400} style={bodyStyle} />
+    );
   // Sub-labels only when BOTH groups exist: a lone "General" over an untagged
   // list (every legacy CV) would be noise.
   const showSkillLabels = generalSkills.length > 0 && technicalSkills.length > 0;
@@ -463,7 +469,7 @@ export const GulfStandardTemplate = ({
                           fontSize: `${11 * fs}px`,
                           lineHeight: 1.45 * ls,
                           fontWeight: 700,
-                          color: SLATE_800,
+                          color: highlights?.ink ?? SLATE_800,
                         }}
                       >
                         {row.label}

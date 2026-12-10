@@ -393,7 +393,7 @@ export const HarvardTemplate = ({ data }: { data: CvData; plan?: PlanTier }) => 
               {essentials.map((item, index) => (
                 <span key={item.label}>
                   {index > 0 ? bar : null}
-                  {item.label}: {item.value}
+                  <span style={{ fontWeight: 700 }}>{item.label}:</span> {item.value}
                 </span>
               ))}
             </div>

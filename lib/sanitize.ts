@@ -5,17 +5,46 @@
 //                             spaces so the user can type naturally.
 //   sanitizeXxx(value)      — runs on blur / submit; full clean (trim + collapse
 //                             consecutive whitespace + strip invalid chars).
+//
+// What a field keeps (detail sweep 2026-12, F04). These filters exist to keep
+// stray symbols, emoji and markup out of a CV, not to edit what a person
+// means. Until 2026-12 they also removed characters people type on purpose,
+// with no message: "Staff Nurse (ICU)" lost its brackets, "C# / C++ Developer"
+// its # and +, "B.Sc. (Hons)" its brackets, "Filipino/Canadian (dual)" its
+// slash, and a name typed on a phone lost its apostrophe (phones type the
+// curly one). Every name-like field now keeps the punctuation people use in
+// it; a character joins a list below with a line in sanitize.test.ts. A file
+// imported into the builder never went through these filters, so the
+// templates, the PDF and the Word file already print all of these characters.
+
+const tidy = (value: string) => value.replace(/\s{2,}/g, " ").trim();
+/**
+ * Remove what `notAllowed` matches. \p{M} is in every list so that names in
+ * Devanagari, Thai or vowelled Arabic keep their marks; the variation
+ * selectors an emoji leaves behind are marks too, so they go first.
+ */
+const strip = (value: string, notAllowed: RegExp) =>
+  value.replace(/[\uFE00-\uFE0F]/g, "").replace(notAllowed, "");
 
 export function sanitizeEmail(value: string): string {
   return value.replace(/\s/g, "").toLowerCase();
 }
 export const sanitizeEmailLive = sanitizeEmail;
 
+/** A person's name: "Al-Mansoori", "O’Brien", "Maria (Mary)", "Smith, RN", "John 3rd". */
 export function sanitizeNameLive(value: string): string {
-  return value.replace(/[^\p{L}\s\-'.]/gu, "");
+  return strip(value, /[^\p{L}\p{M}\d\s\-'’.,()]/gu);
 }
 export function sanitizeName(value: string): string {
-  return sanitizeNameLive(value).replace(/\s{2,}/g, " ").trim();
+  return tidy(sanitizeNameLive(value));
+}
+
+/** Nationality: "Filipino/Canadian (dual)", "Trinidad & Tobago". No digits. */
+export function sanitizeNationalityLive(value: string): string {
+  return strip(value, /[^\p{L}\p{M}\s\-'’.,()/&]/gu);
+}
+export function sanitizeNationality(value: string): string {
+  return tidy(sanitizeNationalityLive(value));
 }
 
 export function sanitizePhoneLive(value: string): string {
@@ -25,25 +54,31 @@ export function sanitizePhone(value: string): string {
   return sanitizePhoneLive(value).trim();
 }
 
+/**
+ * Job title, headline, degree, field of study: "Staff Nurse (ICU) - Level 2",
+ * "C# / C++ Developer", "B.Sc. (Hons)", "Accountant | ACCA", "Master’s: Finance".
+ */
 export function sanitizeJobTitleLive(value: string): string {
-  return value.replace(/[^\p{L}\d\s\-,&./]/gu, "");
+  return strip(value, /[^\p{L}\p{M}\d\s\-'’.,()&/#+:|–—]/gu);
 }
 export function sanitizeJobTitle(value: string): string {
-  return sanitizeJobTitleLive(value).replace(/\s{2,}/g, " ").trim();
+  return tidy(sanitizeJobTitleLive(value));
 }
 
+/** Employer or school: "A/S Care+ Group #2", "Yahoo!", "Moody’s". */
 export function sanitizeCompanyNameLive(value: string): string {
-  return value.replace(/[^\p{L}\d\s\-,.&()']/gu, "");
+  return strip(value, /[^\p{L}\p{M}\d\s\-'’.,()&/#+:|–—!]/gu);
 }
 export function sanitizeCompanyName(value: string): string {
-  return sanitizeCompanyNameLive(value).replace(/\s{2,}/g, " ").trim();
+  return tidy(sanitizeCompanyNameLive(value));
 }
 
+/** City, country: "Ras Al Khaimah (RAK)", "Dubai / Abu Dhabi", "Xi’an". */
 export function sanitizeLocationLive(value: string): string {
-  return value.replace(/[^\p{L}\d\s,\-.]/gu, "");
+  return strip(value, /[^\p{L}\p{M}\d\s\-'’.,()/&]/gu);
 }
 export function sanitizeLocation(value: string): string {
-  return sanitizeLocationLive(value).replace(/\s{2,}/g, " ").trim();
+  return tidy(sanitizeLocationLive(value));
 }
 
 export function sanitizeURL(value: string): string {
@@ -91,11 +126,12 @@ export function sanitizeGrade(value: string): string {
 }
 export const sanitizeGradeLive = sanitizeGrade;
 
+/** A language: "Arabic (Gulf)", "Hindi/Urdu". No digits. */
 export function sanitizeLanguageNameLive(value: string): string {
-  return value.replace(/[^\p{L}\s\-]/gu, "");
+  return strip(value, /[^\p{L}\p{M}\s\-'’.,()/&]/gu);
 }
 export function sanitizeLanguageName(value: string): string {
-  return sanitizeLanguageNameLive(value).replace(/\s{2,}/g, " ").trim();
+  return tidy(sanitizeLanguageNameLive(value));
 }
 
 // ─── VALIDATORS (return error string or null) ───

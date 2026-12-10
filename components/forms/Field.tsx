@@ -62,6 +62,15 @@ type Props = {
    */
   filledTint?: boolean;
   /**
+   * A caution that is not an error (detail sweep F14): one amber line under
+   * the control, tied to it with aria-describedby. Nothing is blocked, the
+   * border stays as it is and aria-invalid is not set; an `error` or an
+   * invalid `feedback` takes its place. Drive it from the field's VALUE,
+   * never from blur: a line that appears when a field loses focus moves the
+   * Continue button during the person's own click (audit F01).
+   */
+  notice?: string;
+  /**
    * Associate the label with a control when `children` is NOT a single
    * element (e.g. input + a chip below it). Field can only auto-assign an id
    * to a single child; with several children the label was silently
@@ -96,6 +105,7 @@ export const Field = ({
   leftIcon,
   feedback,
   filledTint = true,
+  notice,
   htmlFor,
   children,
 }: Props) => {
@@ -180,6 +190,10 @@ export const Field = ({
       }
     : undefined;
 
+  const helperError = error ?? (feedback?.state === "invalid" ? feedback.message : undefined);
+  const shownNotice = helperError ? undefined : notice;
+  const noticeId = `${fieldId}-notice`;
+
   // react-hooks/refs below is a FALSE POSITIVE, verified rather than assumed.
   // The rule fires because tintProps carries a `ref` into cloneElement and it
   // cannot tell whether a ref VALUE is read during render. It is not: the
@@ -196,11 +210,10 @@ export const Field = ({
           ? `${single.props.className ?? ""} ${stateClass}`.trim()
           : single.props.className,
         "aria-invalid": showInvalid || undefined,
+        ...(shownNotice ? { "aria-describedby": noticeId } : {}),
         ...tintProps,
       })
     : children;
-
-  const helperError = error ?? (feedback?.state === "invalid" ? feedback.message : undefined);
 
   return (
   <div className="cv-field" style={{ display: "flex", flexDirection: "column", gap: 0 }}>
@@ -308,7 +321,7 @@ export const Field = ({
     ) : (
       content
     )}
-    {hint && !helperError && (
+    {hint && !helperError && !shownNotice && (
       <span
         style={{
           fontSize: 12,
@@ -328,6 +341,19 @@ export const Field = ({
         }}
       >
         {helperError}
+      </span>
+    )}
+    {shownNotice && (
+      <span
+        id={noticeId}
+        data-field-notice
+        style={{
+          fontSize: 12,
+          color: "var(--ff-warn)",
+          marginTop: 6,
+        }}
+      >
+        {shownNotice}
       </span>
     )}
   </div>

@@ -5,6 +5,7 @@ import {
   useContext,
   useDeferredValue,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -75,10 +76,22 @@ import { recordCvExport, recordCvExportStarted } from "../../lib/exportRecord";
 import { CookieSettingsLink } from "../consent/CookieSettingsLink";
 import { SUPPORT_URL } from "../../lib/config/support";
 import { PRO_ACCOUNTS_ON } from "../../lib/config/proAccounts";
+import { DESCRIBE_CV_ON } from "../../lib/config/describeCv";
 type ImportContextValue = {
   /** Opens a PDF/DOCX picker; format is routed by file extension. */
   handleImport: () => void;
+  /** Opens "Describe yourself in your own words" (NEXT_PUBLIC_DESCRIBE_CV). */
+  handleDescribe: () => void;
 };
+
+// The description dialog loads on first use, like MappingReview.
+const DescribeDialog = dynamic(
+  () => import("./DescribeDialog").then((m) => m.DescribeDialog),
+  { ssr: false },
+);
+
+/** What the review screen calls a draft made from typed text: "Import from your description". */
+const DESCRIBE_SOURCE = "your description";
 
 const ImportContext = createContext<ImportContextValue | null>(null);
 
@@ -105,11 +118,14 @@ export type ExportKind = "pdf" | "docx" | "json";
 const EXPORT_COPY: Record<ExportKind, { success: string; error: string }> = {
   pdf: {
     success: "Your PDF downloaded — check your Downloads folder.",
-    error: "Couldn't generate PDF. Try again or export as DOCX.",
+    error: "Couldn't make the PDF. Try again or download the Word file.",
   },
   docx: {
-    success: "Your Word file downloaded — check your Downloads folder.",
-    error: "Couldn't generate DOCX. Try again or export as PDF.",
+    // The Word file has one plain layout whatever template is chosen
+    // (detail sweep F01): say so when it lands, not only beside the button.
+    success:
+      "Your Word file is in your Downloads folder. It is a plain, editable layout, not the template's design.",
+    error: "Couldn't make the Word file. Try again or download the PDF.",
   },
   json: {
     success: "Backup saved — keep the .json file to restore this CV later.",
@@ -795,6 +811,11 @@ export const BuilderShell = ({
   const markSectionVisited = useUiStore((s) => s.markSectionVisited);
   const pushToast = useUiStore((s) => s.pushToast);
   const [importState, setImportState] = useState<ImportState>({ phase: "idle" });
+  // "Describe yourself in your own words". The typed text lives here, in
+  // memory only, so closing the dialog or cancelling the review to add a
+  // detail does not lose it. It is dropped once a draft is imported.
+  const [describeOpen, setDescribeOpen] = useState(false);
+  const [describeText, setDescribeText] = useState("");
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   // D10 (session 6): after SLOW_READ_HINT_MS on "Reading your PDF" the
   // overlay says it is still working. Keyed by the read's start time, so a
@@ -813,6 +834,9 @@ export const BuilderShell = ({
   const [supportCardOpen, setSupportCardOpen] = useState(false);
   const [supportAsk, setSupportAsk] = useState<ExportAsk>("next");
   const [supportSentence, setSupportSentence] = useState<ExportSentence>("karak");
+  // What the card says about the file that was just made ("Your PDF
+  // downloaded…"). The card carries it; see runDownload for why.
+  const [supportConfirmation, setSupportConfirmation] = useState<string | undefined>(undefined);
   const [downloadGuardOpen, setDownloadGuardOpen] = useState(false);
 
   // Mobile-only Edit | Preview view switch. Defaults to "edit" on every load,
@@ -860,11 +884,86 @@ export const BuilderShell = ({
     const main = mainRef.current;
     if (!main) return;
     main.scrollTo({ top: 0 });
+    // A new step starts at its top: nothing is owed back to the old one.
+    heldStillRef.current = [];
     const heading = main.querySelector("h1");
     if (heading instanceof HTMLElement && heading.tabIndex === -1) {
       heading.focus({ preventScroll: true });
     }
   }, [stepId]);
+
+  // ---- The button just pressed stays where it is (detail sweep F13) ----
+  // The support card opens in the header stack, above the scrolling form, so
+  // the form's box gets shorter from the top and everything in it drops by
+  // the card's height. On the Review step that is the Download button the
+  // person has just pressed: 131px on a laptop, 205px on a phone, where it
+  // left the screen. So when the card opens after a download that was
+  // started inside the form, the form is scrolled by what the button moved,
+  // before the browser paints: the button stays under the pointer and the
+  // card takes the strip at the top of the view instead. On a laptop the
+  // Review step's left column is pinned and scrolls on its own, so that
+  // column is scrolled for what is left. If the button cannot be brought
+  // back exactly, nothing is scrolled and the page drops as it used to: a
+  // half-kept page is worse than a moved one. Closing the card gives the
+  // same amounts back. A download from the top bar, or from a dialog, has
+  // no button in the form to keep, and nothing is scrolled.
+  const lastPressRef = useRef<Element | null>(null);
+  useEffect(() => {
+    // Pointer AND key: Safari does not focus a button on click, so
+    // document.activeElement would not name it.
+    const note = (e: Event) => {
+      if (e.target instanceof Element) lastPressRef.current = e.target;
+    };
+    document.addEventListener("pointerdown", note, true);
+    document.addEventListener("keydown", note, true);
+    return () => {
+      document.removeEventListener("pointerdown", note, true);
+      document.removeEventListener("keydown", note, true);
+    };
+  }, []);
+  /** The control that asked for the export (set in handleDownload). */
+  const exportPressRef = useRef<Element | null>(null);
+  /** That control and where it sat just before the card opened. */
+  const keepStillRef = useRef<{ el: Element; top: number } | null>(null);
+  /** What was scrolled to keep it there: given back when the card closes. */
+  const heldStillRef = useRef<{ el: HTMLElement; by: number }[]>([]);
+  useLayoutEffect(() => {
+    if (!supportCardOpen) {
+      for (const { el, by } of heldStillRef.current) {
+        if (el.isConnected) el.scrollTop -= by;
+      }
+      heldStillRef.current = [];
+      return;
+    }
+    const keep = keepStillRef.current;
+    keepStillRef.current = null;
+    const main = mainRef.current;
+    if (!keep || !main || !keep.el.isConnected) return;
+    const moved = () => keep.el.getBoundingClientRect().top - keep.top;
+    const done: { el: HTMLElement; by: number }[] = [];
+    const scroll = (el: HTMLElement, by: number) => {
+      const before = el.scrollTop;
+      el.scrollTop = before + by;
+      done.push({ el, by: el.scrollTop - before });
+    };
+    if (Math.abs(moved()) >= 1) scroll(main, moved());
+    if (Math.abs(moved()) >= 1) {
+      for (let p = keep.el.parentElement; p && p !== main; p = p.parentElement) {
+        if (
+          p.scrollHeight > p.clientHeight + 1 &&
+          /auto|scroll/.test(getComputedStyle(p).overflowY)
+        ) {
+          scroll(p, moved());
+          break;
+        }
+      }
+    }
+    if (Math.abs(moved()) >= 2) {
+      for (const { el, by } of done) el.scrollTop -= by;
+      return;
+    }
+    heldStillRef.current = done;
+  }, [supportCardOpen]);
 
   // Funnel analytics. builder_step is furthest-reached: each step fires at
   // most once per session. Keyed on stepId, NOT onStepChange — the step is
@@ -1110,7 +1209,18 @@ export const BuilderShell = ({
       } else {
         await downloadCV(cv, "pro", templateId);
       }
-      pushToast(EXPORT_COPY[kind].success, { tone: "success", duration: 4000 });
+      // Where "it downloaded" is said (detail sweep F13). A CV download
+      // opens the support card in the header stack, and the card says it,
+      // in flow. The toast said it too and landed on the Review step's own
+      // buttons and template cards. Two cases keep the toast: a backup,
+      // which opens no card, and a download that ends while a dialog is
+      // still open over the card. (The full-page preview closes itself when
+      // its Download is pressed, so the card is what the person sees.)
+      const cardIsCovered = document.querySelector('[aria-modal="true"]') !== null;
+      if (kind === "json" || cardIsCovered) {
+        // The Word message is two sentences: give it time to be read.
+        pushToast(EXPORT_COPY[kind].success, { tone: "success", duration: kind === "docx" ? 7000 : 4000 });
+      }
 
       /* North-star metric (`cv_export`), recorded through lib/exportRecord.ts
          — the one function every download path calls (this gate for the
@@ -1130,6 +1240,14 @@ export const BuilderShell = ({
         const { ask, sentence } = recordCvExport(kind, templateId, canAskAfterExport);
         setSupportSentence(sentence);
         setSupportAsk(ask);
+        setSupportConfirmation(EXPORT_COPY[kind].success);
+        // Where the pressed button sits now, for the layout effect above.
+        const pressed = exportPressRef.current;
+        const main = mainRef.current;
+        keepStillRef.current =
+          pressed && main && pressed.isConnected && main.contains(pressed)
+            ? { el: pressed, top: pressed.getBoundingClientRect().top }
+            : null;
         setSupportCardOpen(true);
       }
     } catch {
@@ -1157,6 +1275,9 @@ export const BuilderShell = ({
     // by a ready-made bullet or summary starter — those are printed as they
     // stand, so the user is told before the file exists (audit 2026-11 A1).
     const cv = useCvStore.getState().data;
+    // Remembered here, not in runDownload: "Export anyway" in the gate
+    // dialog is pressed later, and the button to keep still is this one.
+    exportPressRef.current = lastPressRef.current;
     if (
       kind !== "json" &&
       (getMissingItems(cv).length > 0 || getUnfilledBlanks(cv).length > 0)
@@ -1292,6 +1413,19 @@ export const BuilderShell = ({
     });
   };
 
+  const handleDescribe = () => {
+    setErrorMsg(null);
+    track("cta_click", { cta_id: "describe_open", cta_location: "builder_personal" });
+    setDescribeOpen(true);
+  };
+
+  // The draft goes to the same review screen as a file import: nothing is
+  // written to the CV until the person confirms it there.
+  const handleDescribeDraft = (parsed: ParsedDocument) => {
+    setDescribeOpen(false);
+    setImportState({ phase: "review", source: DESCRIBE_SOURCE, parsed });
+  };
+
   const handleImportConfirm = (
     partial: Partial<CvData>,
     mode: "replace" | "merge",
@@ -1311,12 +1445,16 @@ export const BuilderShell = ({
     // comparison stays like-for-like, which is the only thing that matters.
     captureScoreBaseline();
     setImportState({ phase: "idle" });
+    // A draft that was imported has done its job: the typed text is let go.
+    if (importState.phase === "review" && importState.parsed.viaDescription) setDescribeText("");
     const n = countSectionsFilled(partial);
     // Confirmed imports only — a parse the user cancels in MappingReview
     // never mutated the CV. Counts, not content: never CV fields here.
     if (importState.phase === "review") {
       track("cv_import", {
-        file_type: importState.source.toLowerCase(),
+        file_type: importState.parsed.viaDescription
+          ? "description"
+          : importState.source.toLowerCase(),
         merge_mode: mode,
         sections_filled: n,
         ...(importState.parsed.viaOcr ? { import_path: "ocr" } : {}),
@@ -1353,7 +1491,7 @@ export const BuilderShell = ({
   const stepIsReview = stepId === "review";
 
   return (
-    <ImportContext.Provider value={{ handleImport }}>
+    <ImportContext.Provider value={{ handleImport, handleDescribe }}>
       <ScoreReportContext.Provider value={scoreReport}>
       <DownloadContext.Provider
         value={{ requestDownload: handleDownload, isDownloading }}
@@ -1518,12 +1656,14 @@ export const BuilderShell = ({
         )}
 
         {/* Post-export support ask. Sits here, with the other full-width
-            flexShrink:0 strips, so it pushes content down instead of
-            covering anything — the Download button is in the TopBar above. */}
+            flexShrink:0 strips, so it covers nothing. It says the file
+            downloaded, and the form below is held still while it opens
+            (see "The button just pressed stays where it is" above). */}
         <DownloadSupportCard
           open={supportCardOpen}
           ask={supportAsk}
           sentence={supportSentence}
+          confirmation={supportConfirmation}
           onDismiss={() => setSupportCardOpen(false)}
         />
 
@@ -1813,7 +1953,27 @@ export const BuilderShell = ({
             source={importState.source}
             parsed={importState.parsed}
             onConfirm={handleImportConfirm}
-            onCancel={() => setImportState({ phase: "idle" })}
+            onCancel={() => {
+              // Cancelling a draft goes back to the text it was made from,
+              // so a missing detail can be added and the draft made again.
+              const backToText = Boolean(importState.parsed.viaDescription);
+              setImportState({ phase: "idle" });
+              if (backToText) setDescribeOpen(true);
+            }}
+          />
+        )}
+
+        {DESCRIBE_CV_ON && describeOpen && (
+          <DescribeDialog
+            text={describeText}
+            onText={setDescribeText}
+            onCancel={() => setDescribeOpen(false)}
+            onDraft={handleDescribeDraft}
+            onNothing={() =>
+              // Counted like a file with nothing usable in it. A reason from
+              // the closed set, never the text.
+              track("cv_import_failed", { file_type: "description", error_reason: "mapping_empty" })
+            }
           />
         )}
 

@@ -14,7 +14,8 @@ import { isSkillsFirst } from "../data/sectionOrder";
 import { skillNames, splitSkills } from "../utils/skills";
 import { getEssentialChips } from "../utils/essentials";
 import { resolveTheme } from "./theme";
-import { SkillItems } from "./skillItems";
+import { SkillChips, SkillItems } from "./skillItems";
+import { highlightsOn, resolveHighlights } from "./highlights";
 
 /**
  * "Professional" — centered single-column template inspired by the Enhancv /
@@ -153,15 +154,26 @@ const ProfessionalBase = ({
   // Each skill is its own centred item, split by the template's own light
   // "•" (#CBD5E1, as between the contact items), instead of one joined line that
   // could break a skill across lines (backlog F3).
-  const skillLine = (list: typeof data.skills) => (
-    <SkillItems
-      names={skillNames(list)}
-      separator="•"
-      separatorColor="#CBD5E1"
-      className="text-[calc(11.5px*var(--fs))] leading-[calc(1.5*var(--lh))] text-slate-700"
-      centered
-    />
-  );
+  // Highlights (2026-12-08, opt-in): skills as boxes in a tint of the accent.
+  const highlights = highlightsOn(data.settings) ? resolveHighlights(theme) : null;
+  const skillLine = (list: typeof data.skills) =>
+    highlights ? (
+      <SkillChips
+        names={skillNames(list)}
+        colors={highlights}
+        className="text-[calc(11.5px*var(--fs))] leading-[calc(1.5*var(--lh))] text-slate-700"
+        style={{ marginTop: "2px" }}
+        centered
+      />
+    ) : (
+      <SkillItems
+        names={skillNames(list)}
+        separator="•"
+        separatorColor="#CBD5E1"
+        className="text-[calc(11.5px*var(--fs))] leading-[calc(1.5*var(--lh))] text-slate-700"
+        centered
+      />
+    );
   const skillsSection = hasSkills ? (
     <>
       {generalSkills.length > 0 && (
@@ -274,13 +286,13 @@ const ProfessionalBase = ({
                 style={{
                   fontSize: `${9.5 * theme.fontScale}px`,
                   color: "#374151",
-                  background: "#F3F4F6",
-                  border: "1px solid #E5E7EB",
+                  background: highlights?.chipFill ?? "#F3F4F6",
+                  border: `1px solid ${highlights?.chipBorder ?? "#E5E7EB"}`,
                   borderRadius: "999px",
                   padding: "2px 9px",
                 }}
               >
-                <span style={{ color: "#6B7280" }}>{chip.label}: </span>
+                <span style={{ color: highlights?.ink ?? "#4B5563", fontWeight: 700 }}>{chip.label}: </span>
                 {chip.value}
               </span>
             ))}

@@ -409,10 +409,10 @@ export const templates: TemplateDefinition[] = [
      2026-10 defect 26): an in-flow photo does not change reading order, and
      ATS Clean / Gulf Standard / Banner already show one while keeping the
      badge, so Professional Photo carries ATS-Friendly like Professional. The
-     "New" tag is additive: a picker card draws the structural badge as its
-     corner ribbon and "New" (or "Recommended") as a second tag beside it
-     (`pickerBadges` in ./badges), so New never displaces the structural
-     badge. Until 2026-12 the card drew one badge by priority and it did.
+     "New" tag is additive: a picker card draws the structural badge first
+     and "New" (or "Recommended") as a second tag after it, in a row above
+     the thumbnail (`pickerBadges` in ./badges), so New never displaces the
+     structural badge. Until 2026-12 the card drew one badge by priority and it did.
      `badges.test.ts` fails when a template has no structural badge. */
   {
     id: "classic",
