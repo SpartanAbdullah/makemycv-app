@@ -486,6 +486,37 @@ alternation — the exposure test depends on it; leave it alone.
 - **The Review step and the export dialog read one list**,
   `getMissingItems()`: the amber box names the missing detail under its
   step, never a whole section for one empty field.
+- **Dates are free text and print as typed; one thing is said about them**
+  (2026-12-10). An end that is certainly before its start ("Mar 2023" to
+  "Jan 2021") gets one amber line under "End" on the Experience and
+  Education steps: `endsBeforeStart()` in `lib/utils/dateOrder.ts`. It says
+  so only when both dates can be read and no reading of them is in order: a
+  year alone covers the whole year, and "Present", "soon" or "Summer 2019"
+  are never compared. Nothing is blocked or corrected. The line is `Field`'s
+  `notice` prop (amber, `aria-describedby`, no red border, no
+  `aria-invalid`), and it follows the two values as they are typed, never
+  blur (see `smoke:builder` below). A new format goes into
+  `readMonthSpan()` with a line in `dateOrder.test.ts`.
+- **Nothing on the Review step is drawn on top of something else**
+  (2026-12-10). A template card's badge is a pill in a row of its own above
+  the thumbnail (`TemplateTag`), never a ribbon across it: the ribbon lay
+  over the corner where most templates print the photo. The description
+  stops short of the preview button. After a download, the builder's
+  confirmation is said inside the support card (`confirmation` on
+  `DownloadSupportCard`), not in a toast: the toast landed on the Review
+  step's buttons and template cards. The toast is kept for a backup (no
+  card) and for a download that ends while a dialog is still open over the
+  card (the full-page preview closes itself first).
+  The card opens in the header stack, above the form, so the form used to
+  drop by the card's height: the Download button just pressed moved 131px
+  on a laptop and left the screen on a phone. `BuilderShell.tsx` ("The
+  button just pressed stays where it is") notes which control asked for the
+  export, and when the card opens it scrolls the form, and on a laptop the
+  Review step's pinned left column, by what that control moved, before the
+  paint; closing the card gives it back. If the control cannot be brought
+  back exactly, nothing is scrolled. A download from the top bar or from a
+  dialog has no control in the form, and the page drops as before. Anything
+  new that opens above the form after a press inside it needs the same.
 
 ---
 
@@ -819,8 +850,8 @@ npm run build
   the preview (Executive, Onyx, Sandstone) with the same numbers in px and
   pt: change both. Never put `overflow-wrap: break-word` on the name
   unconditionally: CSS knows no slack, and it cut "Krishnamurth" / "y" in
-  Executive's preview where the PDF printed the word whole (seen on
-  production right after the release of 9 Dec). `fitNameCss()` allows the
+  Executive's preview where the PDF printed the word whole (on production
+  for part of 9 Dec, between PR #69 and PR #70). `fitNameCss()` allows the
   cut only where the PDF cuts too. The widths are estimates per character class, measured with fontkit
   on `public/fonts/pdf/*.ttf`; a new face needs its row in `WIDTHS`.
   *Pages.* `minPresenceAhead` works only on a node that has a sibling before

@@ -20,7 +20,7 @@ import { downloadCvBackup } from "../../../lib/utils/download";
 import { containsArabic, unjoinedArabicLetters } from "../../../lib/pdf/arabicText";
 import { readCvBackup } from "../../../lib/utils/localStorage";
 import { settingsForTemplate, templates, type TemplateBadge } from "../../../lib/templates";
-import { TemplateRibbon } from "../../templates/TemplateBadges";
+import { TemplateTag } from "../../templates/TemplateBadges";
 import { TemplateOmissionNote } from "../../templates/TemplateOmissionNote";
 import {
   computeScore,
@@ -1074,6 +1074,10 @@ const StatRow = ({ label, value }: { label: string; value: string }) => (
   </div>
 );
 
+/* The preview button is 28px wide and 12px from the card's edge; the card's
+   own padding is 8px. 28 + 12 - 8, plus 6px of air. */
+const PREVIEW_BUTTON_ROOM = 38;
+
 const TemplateCard = ({
   name,
   description,
@@ -1096,7 +1100,11 @@ const TemplateCard = ({
      it must not live INSIDE a button. The card is a plain box; the select
      control is a transparent <button> stretched over it (zIndex 1) and the
      "open full preview" control sits above that (zIndex 3) as a sibling.
-     `inert` keeps the thumbnail's links out of the tab order. */
+     `inert` keeps the thumbnail's links out of the tab order.
+
+     Nothing on the card is drawn over anything else (detail sweep F12,
+     2026-12-10): the badge has a row of its own above the thumbnail, and
+     the description stops short of the preview button. */
   <div
     style={{
       position: "relative",
@@ -1111,7 +1119,7 @@ const TemplateCard = ({
         "background var(--transition-base), border-color var(--transition-base)",
     }}
   >
-    <TemplateRibbon badges={badges} />
+    <TemplateTag badges={badges} />
     <div inert aria-hidden="true">{children}</div>
     <div
       aria-hidden="true"
@@ -1167,6 +1175,9 @@ const TemplateCard = ({
         color: "var(--ff-faint)",
         marginTop: 4,
         padding: "0 4px",
+        // The preview button sits in this corner: the text ends before it
+        // instead of running underneath.
+        paddingRight: onPreview ? PREVIEW_BUTTON_ROOM : 4,
         lineHeight: 1.4,
         display: "-webkit-box",
         WebkitLineClamp: 2,
