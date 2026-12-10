@@ -34,11 +34,6 @@ const ACCENT_SWATCHES: { label: string; hex: string }[] = [
   { label: "Sand", hex: "#C9A96A" },
 ];
 
-// Font-size / line-height / section-spacing sliders are the next pass — they
-// need every template (preview + PDF) to consume the scale before the control
-// can go live, so they are intentionally NOT shown here yet (no dead sliders).
-// Page Margins is wired (theme.marginScale → content padding).
-
 const FONT_FAMILIES: { label: string; value: CvFontFamily; sample: string }[] = [
   { label: "Sans", value: "sans", sample: "Inter" },
   { label: "Display", value: "display", sample: "Bricolage" },
