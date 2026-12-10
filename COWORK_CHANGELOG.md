@@ -6,6 +6,16 @@ considered done. This is the shared handoff record between Cowork, Claude Code a
 Format:
 
 ```
+## [2026-12-11 03:47] Released: the detail sweep's third batch of six (PR #74, main 5004757)
+
+**Goal:** the owner's "Yes, release it" (11 Dec). PR #74 (`stagingmmc` a6979a8 into `main`) merged as 5004757 on 11 Dec 2026 at 03:43 (+04), after its own CI run passed on a6979a8. It carried F16 (part), F34, F37, F53, F63 and F66 (entry below) and the docs commit ea04282. No PDF and no Word file changes.
+**Files:**
+- edited: `COWORK_CHANGELOG.md`, `ROADMAP.md` — the release recorded. No code.
+**Notes / risks / follow-up:**
+- **Live check, app.makemycv.ae, after Vercel reported success on 5004757** (`BASE=https://app.makemycv.ae node shots.mjs live` in `_cowork/detail-fixes-2026-12-11b`, parent folder; analytics hosts blocked, no download, no rating, no AI call): the six measure as on the staging build. F16: no field under the pill at 375px or 1100px. F53: a driver gets no "commonly asked for" list, the field chooser, and eight general strengths. F63: the sentence under ATS Clean's colours. F34: 0 mid-word breaks on all 14 templates. F37: Languages full width on Classic. F66: Harvard's contact line in order.
+- Open after this: 32 findings, the rest of F14, F16, F55 and F62, and 13 questions for the owner (11 to 13 are new: headings on screen, the Share button, docking the phone pill). Everything left changes a PDF or a Word file or is an L item.
+**Suggested commit:** docs: the detail sweep's third batch is released
+
 ## [2026-12-11 03:32] Detail sweep, third batch: six more findings that change no exported CV (F16, F34, F37, F53, F63, F66)
 
 **Goal:** the owner's "Yes, build the next batch" (11 Dec). The six open S and M findings of the builder detail sweep that change no PDF and no Word file (`docs/builder-detail-sweep-2026-12/FINDINGS.md` in the parent folder, tracker row 22). Each was reproduced on `stagingmmc` ea04282 before it was touched (`_cowork/detail-fixes-2026-12-11b/shots.mjs before`, parent folder); all six held. Three are in the builder's own screens; three make the on-screen preview show what the PDF already prints. Staging only. Before and after pictures: `docs/builder-detail-sweep-2026-12/fixes/batch3-builder.png` and `batch3-preview.png` in the parent folder.
