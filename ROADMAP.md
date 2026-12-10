@@ -28,7 +28,7 @@ Source of truth for shipped features, active work, and backlog. Update on every 
 
 ## 🟢 Next up
 
-- [ ] Builder detail sweep (owner's request, 8 Dec 2026): go through every builder step, every template in preview, PDF and Word, and the Design panel with a set of realistic CVs, and list the small things a careful user would notice (a label that should be bold, a control that does nothing, two outputs that disagree). Findings go in one list with a picture each; fixes are batched. **First batch released 9 Dec 2026 (PR #69): the ten fix-first items, 20 of the 71 findings.** The other 51 findings and the questions for the owner are open. Tracker row 22 in the parent folder's `docs/growth-roadmap-2026-11/TRACKER.md`.
+- [ ] Builder detail sweep (owner's request, 8 Dec 2026): go through every builder step, every template in preview, PDF and Word, and the Design panel with a set of realistic CVs, and list the small things a careful user would notice (a label that should be bold, a control that does nothing, two outputs that disagree). Findings go in one list with a picture each; fixes are batched. **First batch released 9 Dec 2026 (PR #69): the ten fix-first items, 20 of the 71 findings.** Next three on `stagingmmc` since 10 Dec, not released: a hint for an end date before the start (part of F14), and two overlaps on the Review step (F12, F13). The other 48 findings, the rest of F14 and the questions for the owner are open. Tracker row 22 in the parent folder's `docs/growth-roadmap-2026-11/TRACKER.md`.
 - [ ] Mobile builder polish pass
 - [ ] DOCX support for the ATS Checker (still PDF-only — the builder exports DOCX, the checker cannot read it)
 - [ ] Original / MakeMyCV template switcher inside the ATS Checker report page

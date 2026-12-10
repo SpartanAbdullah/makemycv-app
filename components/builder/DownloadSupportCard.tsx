@@ -67,6 +67,12 @@ type Props = {
   open: boolean;
   ask: ExportAsk;
   sentence: ExportSentence;
+  /**
+   * "Your PDF downloaded…": said here, ahead of the sentence, by a surface
+   * that has no other in-flow place for it (the builder). JD Match prints
+   * its own line under its buttons and passes none.
+   */
+  confirmation?: string;
   onDismiss: () => void;
   /** The "next step" row's links. Defaults to the builder's pair. */
   nextLinks?: NextStepLink[];
@@ -157,12 +163,13 @@ const GLYPHS: Record<(typeof FOLLOW_PROFILES)[number]["id"], React.ReactNode> = 
 
 /* Only ever rendered once the release gate is open. Same length budget as the
    karak line. `human_review_view` is the exposure count for the Day 30 gate. */
-const ServiceLine = () => {
+const ServiceLine = ({ lead }: { lead?: React.ReactNode }) => {
   useEffect(() => {
     trackOncePerSession("mmcv_hr_view_pe", "human_review_view", { surface: "post_export" });
   }, []);
   return (
     <p className="min-w-0">
+      {lead}
       Want a person to read it too?{" "}
       <a
         href={`${HUMAN_REVIEW_URL}?from=pe`}
@@ -219,6 +226,7 @@ export const DownloadSupportCard = ({
   open,
   ask,
   sentence,
+  confirmation,
   onDismiss,
   nextLinks = BUILDER_NEXT_LINKS,
   nextLabel = "Applying for a job with it?",
@@ -229,6 +237,15 @@ export const DownloadSupportCard = ({
   const cvEmail = useCvStore((s) => s.data.personal.email);
   if (!open) return null;
 
+  // The confirmation leads the sentence in the same paragraph: on a laptop
+  // the card is no taller for it. The card is role="status", so a screen
+  // reader hears it where it used to hear the toast.
+  const lead = confirmation ? (
+    <span data-download-confirmation className="font-semibold">
+      {confirmation}{" "}
+    </span>
+  ) : null;
+
   return (
     <div
       role="status"
@@ -236,16 +253,17 @@ export const DownloadSupportCard = ({
       className="flex shrink-0 flex-col gap-2 border-b border-[var(--ff-accent-ring)] bg-[var(--ff-accent-soft)] px-4 py-2.5 text-sm leading-snug text-[var(--ff-accent-dark)] sm:px-6"
     >
       <div className="flex items-center justify-between gap-3">
-      {/* Copy length is load-bearing, not cosmetic. Measured in a production
-          build: this wraps to two lines (59.3px total, inside the 64px budget)
-          at 320, 360 and 375px. An earlier draft opened with "Downloaded." and
-          spilled to three lines (78.6px) at 320 and 360 — both real Android
-          widths. Re-measure before lengthening it. The success toast already
-          confirms the download, so the prefix was redundant anyway. */}
+      {/* The 64px budget this line once had (two lines at 320px) belonged to
+          a card that pushed the page down by its height. Since 2026-12-10
+          the button just pressed no longer moves when the card opens (see
+          BuilderShell) and the confirmation is said here instead of in a
+          toast that landed on the Review step's buttons (detail sweep F13).
+          Still: keep it short, the card takes the top of a phone's screen. */}
       {sentence === "service" ? (
-        <ServiceLine />
+        <ServiceLine lead={lead} />
       ) : (
       <p className="min-w-0">
+        {lead}
         The builder stays free — if it helped,{" "}
         <a
           href={KOFI_URL}
@@ -270,9 +288,7 @@ export const DownloadSupportCard = ({
         ✕
       </button>
       </div>
-      {/* The one row for this export. The 64px budget above applies to the
-          karak line only; this row pushes content down in-flow, it never
-          covers anything. */}
+      {/* The one row for this export, in flow: it never covers anything. */}
       {ask === "next" ? (
         <NextStepRow links={nextLinks} label={nextLabel} />
       ) : ask === "follow" ? (

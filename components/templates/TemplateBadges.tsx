@@ -72,17 +72,13 @@ export const TemplateBadges = ({
   );
 };
 
-// ── Corner ribbon (grid cards) ────────────────────────────────────────────
-// cvtoolspro-style diagonal ribbon across the card's top-right corner. Shows a
-// SINGLE badge (highest priority) so the card reads cleanly like the reference.
-// The parent card must be `position: relative; overflow: hidden`.
-const RIBBON_TONE: Record<TemplateBadge["tone"], { bg: string; fg: string }> = {
-  recommended: { bg: "var(--ff-accent)", fg: "#ffffff" },
-  ats: { bg: "var(--ff-accent)", fg: "#ffffff" },
-  neutral: { bg: "#64748B", fg: "#ffffff" },
-  new: { bg: "#2563EB", fg: "#ffffff" },
-};
-
+// ── One tag (grid cards) ───────────────────────────────────────────────────
+// The card shows a SINGLE badge, the highest in TONE_PRIORITY, as a pill in a
+// row of its own above the thumbnail. Until 2026-12-10 it was a diagonal
+// ribbon across the card's top-right corner, which lay over the thumbnail
+// exactly where most templates print the photo (detail sweep F12): the one
+// thing a person choosing a template with a photo looks for was the one thing
+// hidden. A badge on a card may never be drawn on top of the thumbnail.
 const TONE_PRIORITY: TemplateBadge["tone"][] = [
   "recommended",
   "new",
@@ -90,46 +86,45 @@ const TONE_PRIORITY: TemplateBadge["tone"][] = [
   "neutral",
 ];
 
-export const TemplateRibbon = ({ badges }: { badges?: TemplateBadge[] }) => {
-  if (!badges || badges.length === 0) return null;
+/** The height the tag row takes, so a card without a badge lines up too. */
+export const TEMPLATE_TAG_ROW_HEIGHT = 20;
+
+export const TemplateTag = ({ badges }: { badges?: TemplateBadge[] }) => {
   const top =
-    TONE_PRIORITY.map((t) => badges.find((b) => b.tone === t)).find(Boolean) ??
-    badges[0];
-  const { bg, fg } = RIBBON_TONE[top.tone];
+    badges && badges.length > 0
+      ? (TONE_PRIORITY.map((t) => badges.find((b) => b.tone === t)).find(Boolean) ??
+        badges[0])
+      : null;
   return (
     <div
+      data-template-tag
+      aria-hidden="true"
       style={{
-        position: "absolute",
-        top: 0,
-        right: 0,
-        width: 104,
-        height: 104,
-        overflow: "hidden",
-        pointerEvents: "none",
-        zIndex: 3,
+        height: TEMPLATE_TAG_ROW_HEIGHT,
+        marginBottom: 6,
+        padding: "0 2px",
+        display: "flex",
+        alignItems: "center",
       }}
     >
-      <span
-        style={{
-          position: "absolute",
-          top: 18,
-          right: -34,
-          width: 140,
-          transform: "rotate(45deg)",
-          textAlign: "center",
-          background: bg,
-          color: fg,
-          fontFamily: "var(--font-body)",
-          fontSize: 9.5,
-          fontWeight: 700,
-          letterSpacing: "0.06em",
-          textTransform: "uppercase",
-          padding: "4px 0",
-          boxShadow: "0 1px 4px rgba(15,23,42,0.28)",
-        }}
-      >
-        {top.label}
-      </span>
+      {top && (
+        <span
+          style={{
+            fontFamily: "var(--font-body)",
+            fontSize: 9,
+            lineHeight: 1,
+            padding: "4px 8px",
+            borderRadius: 999,
+            fontWeight: 700,
+            letterSpacing: "0.08em",
+            textTransform: "uppercase",
+            whiteSpace: "nowrap",
+            ...BADGE_TONE_STYLE[top.tone],
+          }}
+        >
+          {top.label}
+        </span>
+      )}
     </div>
   );
 };

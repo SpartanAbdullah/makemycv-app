@@ -34,6 +34,7 @@ import {
   sanitizePlainText,
 } from "../../../lib/sanitize";
 import type { CvExperience } from "../../../lib/types/cv";
+import { END_BEFORE_START_HINT, endsBeforeStart } from "../../../lib/utils/dateOrder";
 
 type ExperienceForm = { experience: CvExperience[] };
 
@@ -547,7 +548,18 @@ export const ExperienceStep = ({
                         }}
                       />
                     </Field>
-                    <Field label="End">
+                    {/* The dates are free text and print as typed. The one
+                        thing said about them is an end that is certainly
+                        before the start (lib/utils/dateOrder.ts). It follows
+                        the two values as they are typed, never blur. */}
+                    <Field
+                      label="End"
+                      notice={
+                        !isCurrent && endsBeforeStart(startDate, endDate)
+                          ? END_BEFORE_START_HINT
+                          : undefined
+                      }
+                    >
                       <input
                         className="cv-input"
                         placeholder={isCurrent ? "Present" : "e.g. Mar 2026"}
