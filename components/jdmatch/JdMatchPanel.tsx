@@ -64,6 +64,12 @@ import {
   type PackItem,
 } from "../../lib/tailor/staged";
 import { track } from "../../lib/analytics";
+import {
+  trackFix,
+  trackFixBatch,
+  trackJdMatchCompleted,
+  type FixType,
+} from "../../lib/analyticsEvents";
 import { SavedApplications, type ApplicationExportState } from "./SavedApplications";
 import { useSavedApplications } from "../../hooks/useSavedApplications";
 import {
@@ -86,6 +92,21 @@ import {
 } from "../../lib/account/store";
 import { usePackPrice } from "../../hooks/usePackPrice";
 import { ProcessSteps } from "../ui/ProcessSteps";
+
+/** A staged change as one of the fixed fix kinds (lib/analyticsEvents.ts). */
+const fixTypeOf = (change: PendingChange): FixType => {
+  switch (change.kind) {
+    case "skill":
+    case "cert":
+      return "keyword_gap";
+    case "bullet":
+      return "weak_bullet";
+    case "summary":
+      return "weak_summary";
+    default:
+      return "other";
+  }
+};
 
 // isCvEmpty (lib/utils/cvContent.ts): a visitor who landed on /jd-match before
 // building or importing has nothing to match a job against, so we guide them
@@ -288,6 +309,17 @@ export const JdMatchPanel = () => {
     if (requirements) setJdTarget(requirements);
   }, [requirements, setJdTarget]);
 
+  // jd_match_completed: once per analysis, when the first score for it
+  // exists. The band only ("low" … "strong"), never the number, and nothing
+  // of the ad or the CV. `result` also changes as fixes are staged; the ref
+  // keeps those from counting as new analyses.
+  const reportedRequirements = useRef<typeof requirements>(null);
+  useEffect(() => {
+    if (!requirements || !result || reportedRequirements.current === requirements) return;
+    reportedRequirements.current = requirements;
+    trackJdMatchCompleted(result.terms.length > 0 ? "scored" : "no_requirements", result.band);
+  }, [requirements, result]);
+
   // Heatmap of the analysed JD (terms located in the text). Recomputes with the
   // result, so spans flip green as fixes stage.
   const heatmap = useMemo(
@@ -407,8 +439,10 @@ export const JdMatchPanel = () => {
     setSavedCount(null);
     setPendingChanges((prev) => (prev.some((c) => c.id === item.id) ? prev : [...prev, item.change]));
   };
-  const skipPackItem = (item: PackItem) =>
+  const skipPackItem = (item: PackItem) => {
+    trackFix("fix_skipped", fixTypeOf(item.change), "jd_match");
     setPendingChanges((prev) => prev.filter((c) => c.id !== item.id));
+  };
 
   // Called by everything that saves the staged list. Counts what the user
   // kept of the plan and moves the card on to "Your application pack".
@@ -487,6 +521,7 @@ export const JdMatchPanel = () => {
 
   const stageAdd = (category: JdCategory, term: string) => {
     const isCert = category === "certifications";
+    trackFix("fix_started", "keyword_gap", "jd_match");
     setSavedCount(null);
     setShowChanges(true); // a just-applied fix should always be visible
     setPendingChanges((prev) => [
@@ -532,6 +567,7 @@ export const JdMatchPanel = () => {
   // Open the bullet weaver AND bring it into view — the guided flow should never
   // leave the next action off-screen (founder feedback: no auto-scroll today).
   const openWeave = (category: JdCategory, term: string) => {
+    trackFix("fix_started", "weak_bullet", "jd_match");
     setWeave({ category, term });
     setMobileView("work");
     setScrollIntent("weaver");
@@ -673,6 +709,7 @@ export const JdMatchPanel = () => {
   const acceptAll = () => {
     if (!hasPending) return;
     const n = pendingChanges.length;
+    trackFixBatch("fix_accepted", "jd_match", pendingChanges.map(fixTypeOf));
     notePackAccepted();
     setData(workingCv); // commit → autosaves → the builder/PDF reflect it
     setPendingChanges([]);
@@ -682,6 +719,7 @@ export const JdMatchPanel = () => {
   };
 
   const discardAll = () => {
+    trackFixBatch("fix_skipped", "jd_match", pendingChanges.map(fixTypeOf));
     if (pack.phase === "plan") {
       packRun.current += 1;
       tailorPlan.clear();

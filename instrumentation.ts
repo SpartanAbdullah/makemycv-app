@@ -19,6 +19,7 @@
 // what does get sent stays in the EU.
 
 import * as Sentry from "@sentry/nextjs";
+import { scrubIds } from "./lib/pageLocation";
 
 const dsn = process.env.NEXT_PUBLIC_SENTRY_DSN;
 
@@ -36,7 +37,13 @@ function scrub(event: Sentry.ErrorEvent): Sentry.ErrorEvent {
     delete event.request.data;
     delete event.request.cookies;
     delete event.request.query_string;
+    // A checker report's id opens someone's CV text for 24 hours, and it is
+    // part of the page address and of two API paths (analytics audit
+    // 2026-12). The route is enough to debug with.
+    if (typeof event.request.url === "string") event.request.url = scrubIds(event.request.url);
     if (event.request.headers) {
+      const referer = event.request.headers["referer"];
+      if (typeof referer === "string") event.request.headers["referer"] = scrubIds(referer);
       // Keep nothing that identifies the person or authorises anything.
       delete event.request.headers["authorization"];
       delete event.request.headers["cookie"];
@@ -45,6 +52,7 @@ function scrub(event: Sentry.ErrorEvent): Sentry.ErrorEvent {
     }
   }
   delete event.user;
+  if (typeof event.transaction === "string") event.transaction = scrubIds(event.transaction);
   return event;
 }
 

@@ -1,12 +1,20 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import type { AIError, AIImproveType } from "../hooks/useAIImprove";
 import { useBodyScrollLock } from "../hooks/useBodyScrollLock";
 import { ModalCloseButton } from "./ui/ModalCloseButton";
 import { hasPlaceholder } from "../lib/ai/placeholders";
 import { describeRetryAfter } from "../lib/ai/improveOutcome";
 import { PlaceholderText, PLACEHOLDER_HINT } from "./ai/PlaceholderText";
+import { trackFix, type FixType } from "../lib/analyticsEvents";
+
+/** The fix kind each sort of suggestion is counted as (lib/analyticsEvents.ts). */
+const FIX_OF: Record<AIImproveType, FixType> = {
+  bullets: "weak_bullet",
+  skills: "missing_skill",
+  summary: "weak_summary",
+};
 
 type Props = {
   isOpen: boolean;
@@ -277,14 +285,39 @@ function SummaryView({
 
 export function AIResultsModal({
   isOpen,
-  onClose,
+  onClose: closeModal,
   type,
   results,
   isLoading,
   error,
-  onApply,
+  onApply: applyResults,
   onRetry,
 }: Props) {
+  // Fix events for the builder's AI suggestions (analytics audit 2026-12).
+  // Counts only: which kind of fix, and whether the suggestions were opened,
+  // taken as offered, taken after an edit, or closed without taking any.
+  // The text never leaves this component.
+  const settled = useRef(false);
+  useEffect(() => {
+    if (!isOpen) return;
+    settled.current = false;
+    trackFix("fix_started", FIX_OF[type], "builder");
+  }, [isOpen, type]);
+  const suggestionsShown = results.length > 0 && !isLoading && !error;
+  const onClose = useCallback(() => {
+    if (suggestionsShown && !settled.current) {
+      settled.current = true;
+      trackFix("fix_skipped", FIX_OF[type], "builder");
+    }
+    closeModal();
+  }, [closeModal, suggestionsShown, type]);
+  const onApply = (selected: string[]) => {
+    settled.current = true;
+    const offered = new Set(results.map((r) => r.trim()));
+    const edited = selected.some((t) => !offered.has(t.trim()));
+    trackFix(edited ? "fix_edited" : "fix_accepted", FIX_OF[type], "builder", selected.length);
+    applyResults(selected);
+  };
   const handleBackdrop = useCallback(
     (e: React.MouseEvent) => {
       if (e.target === e.currentTarget) onClose();

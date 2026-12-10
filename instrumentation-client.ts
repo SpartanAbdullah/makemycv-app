@@ -9,6 +9,7 @@
 // state. Two extra guards below that the server config does not need.
 
 import * as Sentry from "@sentry/nextjs";
+import { scrubIds } from "@/lib/pageLocation";
 
 const dsn = process.env.NEXT_PUBLIC_SENTRY_DSN;
 
@@ -37,7 +38,11 @@ if (dsn) {
         delete event.request.data;
         delete event.request.cookies;
         delete event.request.query_string;
+        // A checker report's address holds the id that opens someone's CV
+        // text for 24 hours (analytics audit 2026-12). The route is enough.
+        if (typeof event.request.url === "string") event.request.url = scrubIds(event.request.url);
       }
+      if (typeof event.transaction === "string") event.transaction = scrubIds(event.transaction);
       return event;
     },
 
@@ -47,7 +52,15 @@ if (dsn) {
       if (breadcrumb.category === "console") return null;
       // Keep fetch/xhr breadcrumbs (URL + status are genuinely useful for
       // debugging the AI routes) but never their bodies.
-      if (breadcrumb.data) delete breadcrumb.data.body;
+      if (breadcrumb.data) {
+        delete breadcrumb.data.body;
+        // Navigation (from / to) and fetch (url) breadcrumbs carry addresses:
+        // same rule as beforeSend, the report id is taken out.
+        for (const key of ["url", "from", "to"] as const) {
+          const value = breadcrumb.data[key];
+          if (typeof value === "string") breadcrumb.data[key] = scrubIds(value);
+        }
+      }
       return breadcrumb;
     },
   });

@@ -2,13 +2,18 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { trackReportCarried } from "@/lib/analyticsEvents";
 
-export default function FixInBuilderButton({ reportId }: { reportId: string }) {
+export default function FixInBuilderButton({ reportId, total }: { reportId: string; total: number }) {
   const router = useRouter();
   const [loading, setLoading] = useState(false);
 
   const handleClick = async () => {
     setLoading(true);
+    // The hand-off from report to builder, with the score as a band. The id
+    // stays in the address only: lib/pageLocation.ts keeps `importedFrom`
+    // out of everything analytics is sent.
+    trackReportCarried(total);
     router.push(`/builder?importedFrom=${reportId}`);
   };
 

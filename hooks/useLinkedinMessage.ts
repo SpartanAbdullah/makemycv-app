@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useState } from "react";
+import { countAiCall } from "../lib/aiFetch";
 import type { LinkedinMessageRequest } from "../lib/linkedinMessage/payload";
 
 // Same error shape as useCoverLetter, plus REFUSED: the model declined
@@ -39,11 +40,11 @@ export function useLinkedinMessage() {
     setIsLoading(true);
     setError(null);
     try {
-      const res = await fetch("/api/linkedin-message", {
+      const res = await countAiCall("linkedin_message", fetch("/api/linkedin-message", {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify(req),
-      });
+      }));
       const data = (await res.json().catch(() => null)) as
         | { message?: string; outcome?: string; error?: string; supportUrl?: string; retryAfter?: number }
         | null;

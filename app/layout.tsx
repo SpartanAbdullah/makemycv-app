@@ -8,9 +8,11 @@ import {
   jetbrainsMono,
   outfit,
 } from "./fonts/app";
-import { Analytics } from "@vercel/analytics/next";
+import { CleanVercelAnalytics } from "@/components/analytics/CleanVercelAnalytics";
+import { RouteTracker } from "@/components/analytics/RouteTracker";
 import { SITE_NAME } from "@/lib/seo/schema";
 import { CONSENT_DEFAULT_SCRIPT } from "@/lib/consent";
+import { PAGE_LOCATION_SCRIPT } from "@/lib/pageLocation";
 import { ConsentBanner } from "@/components/consent/ConsentBanner";
 
 /* GTM container ID — the SAME container the marketing site loads (GA4 audit,
@@ -146,6 +148,8 @@ export default function RootLayout({
             to emit a second, thinner Organization on the same @id, which is
             the entity split that work exists to prevent. Pages here reference
             those nodes by @id instead — see lib/seo/schema.ts. */}
+        {/* Ahead of {children} on purpose: see the note in RouteTracker. */}
+        {GTM_ID && <RouteTracker />}
         {children}
         {/* Analytics (2026-08-02, audit A-W8-003 / A-W4-017 / A-W5-036).
             app.makemycv.ae previously ran NO analytics of any kind, so not one
@@ -162,8 +166,10 @@ export default function RootLayout({
             event limit, and GA4 and PageSpeed cover what it reported.
 
             Vercel Analytics sends no CV content: it reports route and referrer
-            only. */}
-        <Analytics />
+            only. Since 2026-12-11 the address goes through cleanPageUrl() first
+            (CleanVercelAnalytics): a checker report id is the key to a CV's
+            text and was part of the address it reported. */}
+        <CleanVercelAnalytics />
         {/* Google Tag Manager (2026-08-10, GA4 audit). This host appeared in ZERO
             hostname rows across 28 days of GA4 data — the actual product was
             entirely unmeasured while the marketing site was fully tagged.
@@ -191,6 +197,16 @@ export default function RootLayout({
         {GTM_ID && (
           <Script id="consent-default" strategy="beforeInteractive">
             {CONSENT_DEFAULT_SCRIPT}
+          </Script>
+        )}
+        {/* The address analytics may see (2026-12-11, lib/pageLocation.ts): the
+            checker report id and any unknown query string are taken out HERE,
+            before GTM loads, and GTM sends this value as page_location on
+            every hit. It must stay ahead of the GTM script, like the consent
+            default. */}
+        {GTM_ID && (
+          <Script id="page-location" strategy="beforeInteractive">
+            {PAGE_LOCATION_SCRIPT}
           </Script>
         )}
         {GTM_ID && <ConsentBanner />}

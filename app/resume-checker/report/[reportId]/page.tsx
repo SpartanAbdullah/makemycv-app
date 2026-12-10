@@ -8,6 +8,7 @@ import FixInBuilderButton from "@/components/resume-checker/FixInBuilderButton";
 import HumanReviewLine from "@/components/resume-checker/HumanReviewLine";
 import PostReportTipJar from "@/components/resume-checker/PostReportTipJar";
 import ReportAtsTextPreview from "@/components/resume-checker/ReportAtsTextPreview";
+import ReportViewed from "@/components/resume-checker/ReportViewed";
 import { RatingStrip } from "@/components/feedback/RatingStrip";
 import { Logo } from "@/components/Logo";
 import { SUPPORT_URL } from "@/lib/config/support";
@@ -87,6 +88,9 @@ export default async function ReportPage({
 
   return (
     <main className="min-h-screen bg-paper-2 pb-24 lg:pb-16">
+      {/* ats_report_viewed, with the score as a band. Only for a report
+          that exists: the "not found or expired" page above returns first. */}
+      <ReportViewed reportId={reportId} total={score.total} />
       {/* Sticky top bar */}
       <header className="sticky top-0 z-40 border-b border-line bg-paper/85 backdrop-blur">
         <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-4 px-6">
@@ -169,7 +173,7 @@ export default async function ReportPage({
 
       {/* Mobile sticky Fix CTA (hidden on lg+ where sidebar is visible) */}
       <div className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-paper/95 p-3 backdrop-blur lg:hidden">
-        <FixInBuilderButton reportId={reportId} />
+        <FixInBuilderButton reportId={reportId} total={score.total} />
       </div>
 
       {/* Tip jar — opens when the reader reaches the end of the report (or

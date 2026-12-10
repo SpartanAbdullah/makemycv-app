@@ -1,10 +1,19 @@
 "use client";
 
 import { useState, useCallback } from "react";
+import { countAiCall } from "../lib/aiFetch";
+import type { AiHelper } from "../lib/analyticsEvents";
 import type { RoleFamily } from "../lib/data/roleFamily";
 import { NOTHING_TO_SUGGEST, nothingToSuggestMessage } from "../lib/ai/improveOutcome";
 
 export type AIImproveType = "bullets" | "skills" | "summary";
+
+/** The helper name each kind of request is counted under (ai_helper_used). */
+const IMPROVE_HELPER: Record<AIImproveType, AiHelper> = {
+  bullets: "improve_bullets",
+  skills: "suggest_skills",
+  summary: "improve_summary",
+};
 
 export type AIImprovePayload = {
   type: AIImproveType;
@@ -41,11 +50,11 @@ export function useAIImprove() {
     setResults([]);
 
     try {
-      const res = await fetch("/api/ai-improve", {
+      const res = await countAiCall(IMPROVE_HELPER[payload.type], fetch("/api/ai-improve", {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify(payload),
-      });
+      }));
 
       const data = (await res.json().catch(() => null)) as
         | {

@@ -14,6 +14,14 @@ import {
 } from "@/lib/importers/importErrors";
 import AtsTextPreview from "./AtsTextPreview";
 import {
+  trackCheckerStart,
+  trackUploadFailed,
+  trackUploadStarted,
+  trackUploadSucceeded,
+  uploadErrorReason,
+  uploadFileType,
+} from "@/lib/analyticsEvents";
+import {
   saveExtractionPreview,
   type ExtractionKind,
 } from "@/lib/resumeChecker/extractionPreview";
@@ -60,6 +68,13 @@ export default function UploadDropzone() {
 
   const isBusy = phase !== "idle" && phase !== "error";
 
+  // The checker funnel's first step (analytics audit 2026-12: this screen
+  // fired nothing, so nobody could say how many people saw it and never
+  // chose a file). Once per tab.
+  useEffect(() => {
+    trackCheckerStart();
+  }, []);
+
   // Phase animation timers (visual progress, not tied to server)
   useEffect(() => {
     if (phase !== "reading") return;
@@ -96,8 +111,13 @@ export default function UploadDropzone() {
 
   const submit = useCallback(
     async (file: File) => {
+      // Upload events carry the file's TYPE and, on failure, one reason from
+      // a closed list (lib/analyticsEvents.ts). Never the file's name.
+      const fileType = uploadFileType(importFileType(file.name));
+      trackUploadStarted(fileType);
       const validationErr = validate(file);
       if (validationErr) {
+        trackUploadFailed(fileType, uploadErrorReason(gateImportFile(file)?.kind ?? "mime_mismatch"));
         setError(validationErr);
         setPhase("error");
         return;
@@ -126,6 +146,7 @@ export default function UploadDropzone() {
         // The generic reason's copy points at the builder form, so the
         // checker keeps its own wording for that one.
         const e = toImportParseError(err);
+        trackUploadFailed(fileType, uploadErrorReason(e.kind));
         setError(
           e.kind !== "parse_exception"
             ? e.message
@@ -143,6 +164,7 @@ export default function UploadDropzone() {
       setExtracted(preview);
 
       if (rawText.trim().length < MIN_TEXT_LENGTH) {
+        trackUploadFailed(fileType, isDocx ? "empty_text" : "no_text_layer");
         setError(isDocx ? IMPORT_ERROR_COPY.empty_text : IMPORT_ERROR_COPY.no_text_layer);
         setPhase("error");
         return;
@@ -162,6 +184,7 @@ export default function UploadDropzone() {
             | { error?: string }
             | null;
           const msg = payload?.error ?? "We couldn't process this CV.";
+          trackUploadFailed(fileType, res.status === 429 ? "rate_limited" : "server_error");
           setError(msg);
           setPhase("error");
           return;
@@ -169,6 +192,7 @@ export default function UploadDropzone() {
 
         const payload = (await res.json()) as { reportId?: string };
         if (!payload.reportId) {
+          trackUploadFailed(fileType, "no_report_id");
           setError("Parser returned no report id. Please try again.");
           setPhase("error");
           return;
@@ -177,8 +201,10 @@ export default function UploadDropzone() {
         // Carry the same text to the report page (this tab only) so the
         // panel can sit next to the findings. Nothing is sent anywhere.
         saveExtractionPreview({ ...preview, reportId: payload.reportId });
+        trackUploadSucceeded(fileType);
         router.push(`/resume-checker/report/${payload.reportId}`);
       } catch {
+        trackUploadFailed(fileType, "network");
         setError("Network error. Check your connection and try again.");
         setPhase("error");
       }

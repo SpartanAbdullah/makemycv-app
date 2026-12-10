@@ -5,6 +5,12 @@
 // One place for the model ID so the next model bump is a one-line change
 // rather than a hunt across routes.
 //
+// The call itself is made in ./anthropicCall.ts (`callAnthropic`, since
+// 2026-12-11), which every route goes through so that each call is noted in
+// the anonymous cost log. This file keeps no imports: the reply parsers and
+// their unit tests read it. A model changed here needs its price in
+// lib/config/aiPricing.ts.
+//
 // Claude Haiku 5.5 (2026-10-10 migration from claude-haiku-4-5-20251001):
 // - Adaptive thinking is ON by default, so a response can START with a
 //   `thinking` block (empty text, signature only). Reading `content[0].text`

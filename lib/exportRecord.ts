@@ -26,6 +26,15 @@ import {
 
 export type CvExportFormat = "pdf" | "docx";
 
+/** `export_count_bucket` on cv_export: which export this is for this browser. */
+export type ExportCountBucket = "1" | "2" | "3_5" | "6_plus";
+
+export function exportCountBucket(exportNumber: number): ExportCountBucket {
+  if (!(exportNumber >= 2)) return "1";
+  if (exportNumber === 2) return "2";
+  return exportNumber <= 5 ? "3_5" : "6_plus";
+}
+
 /**
  * Attempt counter for the export funnel: cv_export_started → cv_export. The
  * gap between the two is the render-failure rate. Call it before rendering.
@@ -50,8 +59,16 @@ export function recordCvExport(
   templateId: string,
   canAsk: (ask: AnswerableAsk) => boolean,
 ): { ask: ExportAsk; sentence: ExportSentence } {
-  track("cv_export", { format, template: templateId });
+  // The count is this browser's own (mmcv_export_asks, the counter the
+  // post-download card already keeps): no account, no id. It goes out as a
+  // bucket so repeat exporting can be read without one (analytics audit
+  // 2026-12). Without storage every export reads as the first.
   const exportNumber = nextExportNumber();
+  track("cv_export", {
+    format,
+    template: templateId,
+    export_count_bucket: exportCountBucket(exportNumber),
+  });
   return {
     ask: resolveExportAsk(exportNumber, canAsk, APPLICATION_PACK_ON),
     sentence: sentenceForExport(exportNumber, HUMAN_REVIEW_ON),

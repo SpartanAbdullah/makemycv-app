@@ -63,6 +63,8 @@ import { downloadCV } from "../../hooks/useDownloadCV";
 import { SegmentedViewToggle } from "../ui/SegmentedViewToggle";
 import { exportToDocx } from "../../lib/utils/docxExport";
 import { track, trackOncePerSession } from "../../lib/analytics";
+import { trackBuilderStart, trackFix } from "../../lib/analyticsEvents";
+import { captureArrival, resolveEntryPath } from "../../lib/entryPath";
 import { downloadCvBackup } from "../../lib/utils/download";
 import { hasUserEnteredData } from "../../lib/utils/cvContent";
 import { computeScore } from "../../lib/scoreEngine";
@@ -1023,16 +1025,24 @@ export const BuilderShell = ({
   // Zustand hands back a new `data` object only on a genuine store update,
   // so reference inequality against the first post-hydration value is an
   // O(1) "something changed" test — nothing is serialised per keystroke.
+  //
+  // entry_path (analytics audit 2026-12): how this tab arrived, one of eight
+  // fixed words (lib/entryPath.ts). The address is captured at first render,
+  // before `?template=` and `?import=1` are taken out of it below and in the
+  // Personal step; whether a CV was already saved here is known only once the
+  // store has loaded, so the path is settled at the baseline.
   const startBaselineRef = useRef<CvData | null>(null);
+  const [arrival] = useState(captureArrival);
   useEffect(() => {
     if (!hydrated) return;
     if (startBaselineRef.current === null) {
       startBaselineRef.current = data;
+      resolveEntryPath(arrival, hasUserEnteredData(data));
       return;
     }
     if (data === startBaselineRef.current) return;
-    trackOncePerSession("mmcv_evt_builder_start", "builder_start");
-  }, [data, hydrated]);
+    trackBuilderStart(resolveEntryPath(arrival, false));
+  }, [data, hydrated, arrival]);
 
   // template_selected: every change of template after hydration, whichever
   // surface made it (Review gallery, preview modal, drawer chevrons, import).
@@ -2029,9 +2039,21 @@ export const BuilderShell = ({
             setDownloadGuardOpen(false);
             // Missing required content first; with none, the first line that
             // still has a blank.
-            const target =
-              getFirstIncompleteSection(data) ?? getUnfilledBlanks(data)[0]?.sectionId ?? null;
-            if (target) onStepChange(target);
+            const incomplete = getFirstIncompleteSection(data);
+            const target = incomplete ?? getUnfilledBlanks(data)[0]?.sectionId ?? null;
+            if (target) {
+              // "Go and fix" from the export dialog, by kind of gap only.
+              trackFix(
+                "fix_started",
+                !incomplete
+                  ? "missing_metric"
+                  : incomplete === "uaeEssentials"
+                    ? "missing_gulf_field"
+                    : "missing_detail",
+                "export_gate",
+              );
+              onStepChange(target);
+            }
           }}
           onExportAnyway={async () => {
             setDownloadGuardOpen(false);
