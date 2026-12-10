@@ -6,6 +6,18 @@ considered done. This is the shared handoff record between Cowork, Claude Code a
 Format:
 
 ```
+## [2026-12-11 03:02] Released: the detail sweep's second ten and the template picker badges (PR #72, main 7d4e201)
+
+**Goal:** the owner's "Yes, release it" (11 Dec) to the two entries below: the detail sweep's second batch (F26, F54 to F62; entry of 02:47) and the template picker badges (PR #63; entry of 02:40, another session's work, which was already on `stagingmmc` and was named to him as part of this release).
+**Files:**
+- none changed for the release itself. PR #72 (`stagingmmc` d0d48b4 into `main`) merged as 7d4e201 on 11 Dec 2026, 02:59 (+04). Its own CI run passed (typecheck, lint, test, builder smoke, PDF smoke) and it was merged with `--match-head-commit`.
+- edited: `ROADMAP.md` (the sweep line), this file.
+**Notes / risks / follow-up:**
+- **Checked on app.makemycv.ae after Vercel reported the deployment complete (03:00), with the analytics hosts blocked, no download and no rating tapped.** All ten measure as on staging: the Continue button moves 0px when LinkedIn is left with "maria santos" in it and the line reads "This should look like linkedin.com/in/yourname"; an empty CV is greeted with "Let's build this out,"; "Degree attested"; the add button is under the list on Languages, Certifications and Education; Level buttons are named; lists read "Select…" and "optional" is 12px in the muted colour; the city pin is 0px off its list; one sign in the Extras header; the pill's ring is on the pill; "red" stays with the amber line and "#abc" becomes "#aabbcc"; the font list reads "Inter: plain and modern". The template picker shows a badge row on all 14 cards (ATS-Friendly or Design-led, with Recommended or New beside it where it applies).
+- Not checked on production: anything that needs a download (it would count as an export).
+- Open in the sweep after this: 38 findings, the rest of F14, F55 and F62, and the questions for the owner (`docs/builder-detail-sweep-2026-12/FINDINGS.md`, parent folder).
+**Suggested commit:** docs: the detail sweep's second ten and the template badges are released
+
 ## [2026-12-11 02:47] Detail sweep, second batch of ten: fields that keep their place, and one way of saying small things (F26, F54 to F62)
 
 **Goal:** the owner's "Yes, build it" (11 Dec) to the next ten findings of the builder detail sweep that change no CV (`docs/builder-detail-sweep-2026-12/FINDINGS.md` in the parent folder, tracker row 22). Each was reproduced on `stagingmmc` 53006a4 before it was touched (`_cowork/detail-fixes-2026-12-11/shots.mjs before`, parent folder); all ten held. No template, PDF or Word file changes. Staging only. Before and after pictures: `docs/builder-detail-sweep-2026-12/fixes/batch2-fields.png` and `batch2-wording.png` in the parent folder.
