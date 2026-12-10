@@ -129,6 +129,28 @@ export const accentShows = (
   return true;
 };
 
+/**
+ * Templates that, with Highlights off, draw one small thing in the chosen
+ * colour and nothing else. The Design panel says so under the swatches
+ * (detail sweep F63: on ATS Clean a new colour changed one thin line and
+ * nothing told the person why so little happened). Measured on a full CV,
+ * 2026-12-11: a change of colour touched 0.3% of ATS Clean's page, against
+ * 0.7% to 1.8% on Chronicle, the Professionals and Gulf Standard (headings,
+ * rules, the headline) and 13% or more on the banner and sidebar templates.
+ * `capabilities.test.ts` fails if ATS Clean starts using the colour
+ * elsewhere without this sentence changing.
+ */
+const ACCENT_NOTE: Record<string, string> = {
+  "ats-clean":
+    "On this template your colour is the one line under your name and details. Switch Highlights on to use it on labels, headings and skills too.",
+};
+
+/** The sentence under the colour swatches, or "" when the colour needs no note. */
+export const accentNote = (
+  templateId: string | undefined,
+  settings: Pick<CvSettings, "highlights">,
+): string => (settings.highlights === true ? "" : (ACCENT_NOTE[templateId ?? "classic"] ?? ""));
+
 export type OmittedDetail = "photo" | "dateOfBirth";
 
 /**
