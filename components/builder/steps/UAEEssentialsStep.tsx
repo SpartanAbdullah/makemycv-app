@@ -9,7 +9,6 @@ import {
 import { useForm } from "react-hook-form";
 import { useCvStore } from "../../../lib/store/cvStore";
 import { Field } from "../../forms/Field";
-import { FieldError } from "../../FieldError";
 import { NavigationButtons } from "../NavigationButtons";
 import { StepHeader } from "../StepHeader";
 import { UAEDot } from "../UAEDot";
@@ -108,9 +107,9 @@ export const UAEEssentialsStep = ({
   const setFieldError = (field: string, error: string | null) =>
     setFieldErrors((prev) => ({ ...prev, [field]: error }));
 
-  // Local "has content" tint (B7) for the two fields whose <Field> wraps
-  // TWO children (input + FieldError) — the Field-level default tint only
-  // reaches single-child fields. Same contract: seed from the stored
+  // Local "has content" tint (B7) for LinkedIn and Website: Field's own
+  // tint does not know about their warning, so it is switched off there
+  // (filledTint={false}) and kept here. Same contract: seed from the stored
   // value, update on blur, border-only via .cv-input-filled. A URL
   // warning suppresses the tint (explicit feedback always wins).
   const [extrasFilled, setExtrasFilled] = useState(() => ({
@@ -265,7 +264,7 @@ export const UAEEssentialsStep = ({
                 maps file values onto the SAME list, so a stored value is
                 always one this select can show (audit F24). */}
             <select className="cv-select" {...register("visaStatus")}>
-              <option value="">Select status…</option>
+              <option value="">Select…</option>
               {legacyOption(personal.visaStatus, VISA_STATUS_OPTIONS)}
               {VISA_STATUS_OPTIONS.map((o) => (
                 <option key={o} value={o}>
@@ -276,7 +275,7 @@ export const UAEEssentialsStep = ({
           </Field>
           <Field label="Availability / notice period">
             <select className="cv-select" {...register("availability")}>
-              <option value="">Select availability…</option>
+              <option value="">Select…</option>
               {legacyOption(personal.availability, AVAILABILITY_OPTIONS)}
               {AVAILABILITY_OPTIONS.map((o) => (
                 <option key={o} value={o}>
@@ -345,7 +344,9 @@ export const UAEEssentialsStep = ({
             textAlign: "left",
           }}
         >
-          <Icon name="plus" size={13} />
+          {/* One sign for open and closed: the chevron at the end of the row,
+              which turns. A plus stood here too and stayed a plus while the
+              section was open (detail sweep F59). */}
           <span
             style={{
               fontFamily: "var(--font-display)",
@@ -402,12 +403,25 @@ export const UAEEssentialsStep = ({
           }}
           className="ff-core-fields"
         >
-          <Field label="LinkedIn" optional leftIcon="linkedin">
+          {/* The line under these two is Field's notice with its room kept
+              (detail sweep F26). It is decided when the field is left, after
+              the address is tidied; as a second child of the Field it pushed
+              the Continue button down 24px at that moment (a click on it was
+              lost), pulled the icon out of line with the input and left the
+              label tied to nothing. */}
+          <Field
+            label="LinkedIn"
+            optional
+            leftIcon="linkedin"
+            filledTint={false}
+            notice={fieldErrors.linkedin ?? undefined}
+            reserveNotice
+          >
             <input
               className={
                 extrasFilled.linkedin ? "cv-input cv-input-filled" : "cv-input"
               }
-              placeholder="linkedin.com/in/yourname"
+              placeholder="e.g. linkedin.com/in/yourname"
               type="url"
               inputMode="url"
               autoComplete="url"
@@ -426,17 +440,20 @@ export const UAEEssentialsStep = ({
                 }));
               }}
             />
-            <FieldError
-              message={fieldErrors.linkedin ?? null}
-              type="warning"
-            />
           </Field>
-          <Field label="Website" optional leftIcon="globe">
+          <Field
+            label="Website"
+            optional
+            leftIcon="globe"
+            filledTint={false}
+            notice={fieldErrors.website ?? undefined}
+            reserveNotice
+          >
             <input
               className={
                 extrasFilled.website ? "cv-input cv-input-filled" : "cv-input"
               }
-              placeholder="www.yourportfolio.com"
+              placeholder="e.g. www.yourportfolio.com"
               type="url"
               inputMode="url"
               autoComplete="url"
@@ -454,10 +471,6 @@ export const UAEEssentialsStep = ({
                   website: !warning && url.trim() !== "",
                 }));
               }}
-            />
-            <FieldError
-              message={fieldErrors.website ?? null}
-              type="warning"
             />
           </Field>
           <Field label="Country" optional>

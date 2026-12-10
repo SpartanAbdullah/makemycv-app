@@ -105,9 +105,15 @@ const SuggestionChips = ({
 const LevelDropdown = ({
   value,
   onChange,
+  id,
+  languageName,
 }: {
   value: string;
   onChange: (val: LanguageLevel) => void;
+  /** From the Field around it: a click on the "Level" label reaches this button. */
+  id?: string;
+  /** Which row this is, for the button's spoken name. */
+  languageName?: string;
 }) => {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -144,11 +150,17 @@ const LevelDropdown = ({
           class ever changes. */}
       <button
         type="button"
+        id={id}
+        // Spoken as "Level for Arabic: Professional Working" (detail sweep
+        // F56): the label was tied to nothing, so every row's button was
+        // read as its value alone, or as "Select" when empty.
+        aria-label={`Level${languageName?.trim() ? ` for ${languageName.trim()}` : ""}: ${displayLabel || "not chosen"}`}
+        aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
         className="cv-input flex items-center justify-between text-left cursor-pointer"
       >
         <span className={displayLabel ? "text-[var(--ff-ink)]" : "text-[var(--ff-faint)]"}>
-          {displayLabel || "Select proficiency level"}
+          {displayLabel || "Select…"}
         </span>
         <svg
           className={`h-4 w-4 text-[var(--ff-faint)] transition-transform ${open ? "rotate-180" : ""}`}
@@ -330,15 +342,6 @@ export const LanguagesStep = ({
             name is printed on your CV.
           </p>
 
-          <button
-            type="button"
-            onClick={() => append({ id: createId(), name: "" })}
-            className="cv-btn-ghost"
-          >
-            <Icon name="plus" size={14} />
-            Add language
-          </button>
-
           {fields.map((field, index) => (
             <div key={field.id} className="grid gap-3 md:grid-cols-[2fr_1fr_auto]">
               <Field
@@ -362,6 +365,7 @@ export const LanguagesStep = ({
               </Field>
               <Field label="Level">
                 <LevelDropdown
+                  languageName={watch(`languages.${index}.name`) ?? ""}
                   value={watch(`languages.${index}.level`) ?? ""}
                   onChange={(val) =>
                     setValue(`languages.${index}.level`, val, { shouldDirty: true })
@@ -379,6 +383,15 @@ export const LanguagesStep = ({
               </button>
             </div>
           ))}
+          {/* Under the list on every step that has one (detail sweep F56). */}
+          <button
+            type="button"
+            onClick={() => append({ id: createId(), name: "" })}
+            className="cv-btn-ghost"
+          >
+            <Icon name="plus" size={14} />
+            Add language
+          </button>
         </div>
       </section>
 

@@ -193,20 +193,7 @@ export const ProjectsStep = ({
               tools and results beats an empty section — or skip this step.
             </p>
           )}
-          <Repeater
-            title="Projects"
-            action={
-              <button
-                type="button"
-                onClick={handleAddEntry}
-                className="cv-btn-ghost"
-                style={{ width: "auto" }}
-              >
-                <Icon name="plus" size={14} />
-                Add project
-              </button>
-            }
-          >
+          <Repeater title="Projects">
             {fields.map((field, index) => {
               const isOpen = openIndex === index;
               const name = watch(`projects.${index}.name`) || "";
@@ -332,6 +319,15 @@ export const ProjectsStep = ({
                 </div>
               );
             })}
+            {/* Under the list on every step that has one (detail sweep F56). */}
+            <button
+              type="button"
+              onClick={handleAddEntry}
+              className="cv-btn-ghost"
+            >
+              <Icon name="plus" size={14} />
+              Add project
+            </button>
           </Repeater>
         </div>
 

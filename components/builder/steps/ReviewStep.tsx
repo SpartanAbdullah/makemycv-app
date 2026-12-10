@@ -309,11 +309,15 @@ export const ReviewStep = ({
                   two verdicts at once (2026-11-21). The score and its
                   thresholds are unchanged; only this greeting defers to the
                   required-section check. */}
-              {missingItems.length > 0
-                ? "Nearly there,"
-                : score.total >= 40
-                  ? "Looking good,"
-                  : "Let's build this out,"}
+              {/* A CV that is still mostly empty is not "nearly there": an
+                  empty one read "Nearly there, friend." beside 0/100 and a
+                  card saying "Getting started" (detail sweep F54). Below 40
+                  the greeting is the building one whatever is missing. */}
+              {score.total < 40
+                ? "Let's build this out,"
+                : missingItems.length > 0
+                  ? "Nearly there,"
+                  : "Looking good,"}
               <br />
               <span className="accent">{firstName}.</span>
             </h1>

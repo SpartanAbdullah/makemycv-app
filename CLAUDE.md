@@ -517,6 +517,26 @@ alternation — the exposure test depends on it; leave it alone.
   back exactly, nothing is scrolled. A download from the top bar or from a
   dialog has no control in the form, and the page drops as before. Anything
   new that opens above the form after a press inside it needs the same.
+- **Small things are said one way** (2026-12-11). An example in an empty
+  field starts with "e.g."; an empty list reads "Select…" (the label above it
+  says what is being chosen); "required" and "optional" beside a label are
+  one style (`Field`, and the photo card copies it); labels are in sentence
+  case with no question mark; the add button of a list step ("Add language",
+  "Add certification", "Add education", "Add project", "Add another role")
+  sits under the list. A section that folds shows one sign, the chevron.
+- **One control per `Field`, and a line decided on blur keeps its room**
+  (2026-12-11). `Field` ties its label to a single child and centres
+  `leftIcon` on its content, so a second child (a helper line, a second
+  input) leaves the label tied to nothing and pulls the icon off the input:
+  City / Emirate keeps its "Other city" input after the Field, not inside
+  it. LinkedIn and Website are judged when the field is left (the address
+  is tidied first), so their amber line is `notice` with `reserveNotice`:
+  the line's room is always there. Without it the Continue button dropped
+  24px during the click (the 2026-10 lost-click fault again, on the UAE
+  Essentials step). The custom colour field in the Design panel follows the
+  same idea: the line under it is always there and turns amber when what was
+  typed is not a colour code; the text stays as typed instead of being
+  swapped back without a word, and "#abc" is read as "#aabbcc".
 
 ---
 
