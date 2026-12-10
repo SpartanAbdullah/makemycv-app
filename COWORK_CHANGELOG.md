@@ -6,6 +6,13 @@ considered done. This is the shared handoff record between Cowork, Claude Code a
 Format:
 
 ```
+## [2026-12-11 02:30] Released: the detail sweep's next three (PR #71, main 47d2c9c)
+
+**Goal:** the owner's "Yes, release it" (11 Dec) to the entry below (F14 end-before-start hint, F12 template card badges, F13 download message).
+**Files:**
+- edited: this file, `ROADMAP.md` (one sentence). No code.
+**Notes / risks / follow-up:** PR #71 from `stagingmmc` (1aa2e2d), merged as main 47d2c9c on 11 Dec at 02:22 (+04). The checks had passed on the push and passed again on the PR's own run before the merge. Checked on app.makemycv.ae once the deploy was ready, in a fresh browser with analytics blocked, nothing downloaded and no rating tapped (`_cowork/detail-fixes-2026-12-10/live-check.mjs` in the parent folder): a job dated "Mar 2023" to "Jan 2021" and a course dated 2019 to 2015 each show "This is earlier than the start. Check both." under the end field, and the field is not marked invalid; all 14 template cards carry the badge in its own row and none lies over a thumbnail. **F13 was not exercised on production** (it needs a download, which counts as an export): only its code was looked for in the released scripts, so it stands on the local checks of the same commit. Still open: the rest of F14 (free-text dates, the tick on "End", the Review list and export dialog). Open PR #63 (`template-badges`, another session) changes the same card badges and will need a merge with this. Nothing is left on `stagingmmc` that is not on `main` except this record.
+**Suggested commit:** docs: the detail sweep's next three are released
 ## [2026-12-10 15:52] Detail sweep, next three: an end date before the start gets a line, and nothing on the Review step is drawn on top of something else (F14, F12, F13)
 
 **Goal:** the three items the owner said yes to building on 10 Dec ("Yes, build it"), from "Next in line" of the builder detail sweep (`docs/builder-detail-sweep-2026-12/FINDINGS.md` in the parent folder, tracker row 22). Each was reproduced on `stagingmmc` a6011d8 before it was touched; all three still held, and F13 measured worse on a phone than written (the Download button just pressed left the screen). No template, PDF or Word file changes. Staging only. Before and after pictures: `docs/builder-detail-sweep-2026-12/fixes/` in the parent folder (`F12-template-cards.png`, `F13-after-download.png`, `F14-end-before-start.png`).
