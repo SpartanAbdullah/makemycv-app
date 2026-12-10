@@ -71,6 +71,14 @@ type Props = {
    */
   notice?: string;
   /**
+   * Keep the notice's line even while there is nothing to say (detail sweep
+   * F26). For the fields whose notice is decided when the field is LEFT
+   * (LinkedIn, Website: the address is tidied on blur, so there is nothing to
+   * judge before): the line cannot appear on blur and push the Continue
+   * button away from the pointer if its room is always there.
+   */
+  reserveNotice?: boolean;
+  /**
    * Associate the label with a control when `children` is NOT a single
    * element (e.g. input + a chip below it). Field can only auto-assign an id
    * to a single child; with several children the label was silently
@@ -106,6 +114,7 @@ export const Field = ({
   feedback,
   filledTint = true,
   notice,
+  reserveNotice,
   htmlFor,
   children,
 }: Props) => {
@@ -236,7 +245,9 @@ export const Field = ({
         }}
       >
         {label}
-        {required && (
+        {/* One style for both marks (detail sweep F57): "required" was
+            12px muted and "optional" 11px, paler, behind a dot. */}
+        {(required || optional) && (
           <span
             style={{
               color: "var(--ff-muted)",
@@ -245,19 +256,7 @@ export const Field = ({
               fontWeight: 400,
             }}
           >
-            required
-          </span>
-        )}
-        {optional && (
-          <span
-            style={{
-              color: "var(--ff-faint)",
-              marginLeft: 6,
-              fontSize: 11,
-              fontWeight: 400,
-            }}
-          >
-            · optional
+            {required ? "required" : "optional"}
           </span>
         )}
       </label>
@@ -349,12 +348,17 @@ export const Field = ({
         data-field-notice
         style={{
           fontSize: 12,
+          lineHeight: "18px",
+          minHeight: 18,
           color: "var(--ff-warn)",
           marginTop: 6,
         }}
       >
         {shownNotice}
       </span>
+    )}
+    {reserveNotice && !shownNotice && !helperError && !hint && (
+      <span aria-hidden style={{ fontSize: 12, lineHeight: "18px", minHeight: 18, marginTop: 6 }} />
     )}
   </div>
   );
