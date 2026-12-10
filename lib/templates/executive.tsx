@@ -14,6 +14,7 @@ import { skillGroups } from "../utils/skills";
 import { resolveTheme } from "./theme";
 import { bulletLiProps } from "./utils";
 import { fitNameCss } from "../pdf/lineBreaks";
+import { Breakable, breakAtSeparators } from "./breakable";
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -282,11 +283,11 @@ export const ExecutiveTemplate = ({
                         fontSize: `${10 * fs}px`,
                         color: onAccentMuted,
                         lineHeight: 1.6 * ls,
-                        wordBreak: "break-all" as const,
+                        ...breakAtSeparators,
                         textDecoration: "underline",
                       }}
                     >
-                      {item.text}
+                      <Breakable text={item.text} />
                     </a>
                   ) : (
                     <span
@@ -662,10 +663,10 @@ export const ExecutiveTemplate = ({
                           fontSize: `${10 * fs}px`,
                           color: theme.accentText,
                           textDecoration: "none",
-                          wordBreak: "break-all" as const,
+                          ...breakAtSeparators,
                         }}
                       >
-                        {project.link!.trim()}
+                        <Breakable text={project.link!.trim()} />
                       </a>
                     )}
                     {bullets.length > 0 && (

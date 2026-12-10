@@ -36,6 +36,8 @@ export const SegmentedViewToggle = <T extends string>({
     className={className}
     role="tablist"
     aria-label={ariaLabel}
+    // The builder finds the pill by this to keep a focused field clear of it.
+    data-view-toggle
     style={{
       position: "fixed",
       left: "50%",

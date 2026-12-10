@@ -892,6 +892,45 @@ export const BuilderShell = ({
     }
   }, [stepId]);
 
+  // ---- The field being typed in is not under the Edit | Preview pill ----
+  // Below 1280px the pill floats over the bottom of the form. A field that
+  // took the keyboard there (Tab, or a tap on the part of it that showed)
+  // sat under the pill: the person typed into a box they could not read
+  // (detail sweep F16; a narrow laptop window has the pill too, not only a
+  // phone). So when a control takes the keyboard under the pill, the form
+  // scrolls it clear. Only for `:focus-visible`, which is every text field
+  // and, for a button or a list, keyboard focus alone: a button pressed
+  // with the pointer must not move under it mid-click (the lost-click rule
+  // in CLAUDE.md), and the keyboard has no click to lose.
+  useEffect(() => {
+    const main = mainRef.current;
+    if (!main) return;
+    const clearOfPill = (e: FocusEvent) => {
+      const el = e.target;
+      if (!(el instanceof HTMLElement) || !el.matches(":focus-visible")) return;
+      requestAnimationFrame(() => {
+        const pill = document.querySelector<HTMLElement>("[data-view-toggle]");
+        if (!pill || !el.isConnected || getComputedStyle(pill).display === "none") return;
+        const field = el.getBoundingClientRect();
+        const over = pill.getBoundingClientRect();
+        const gap = 12;
+        const under =
+          field.bottom > over.top - gap &&
+          field.top < over.bottom &&
+          field.right > over.left &&
+          field.left < over.right;
+        if (!under) return;
+        const by = field.bottom - (over.top - gap);
+        // A box taller than the room above the pill cannot be cleared:
+        // leave it rather than push its first line off the top.
+        if (field.top - by < main.getBoundingClientRect().top) return;
+        main.scrollBy({ top: by });
+      });
+    };
+    main.addEventListener("focusin", clearOfPill);
+    return () => main.removeEventListener("focusin", clearOfPill);
+  }, []);
+
   // ---- The button just pressed stays where it is (detail sweep F13) ----
   // The support card opens in the header stack, above the scrolling form, so
   // the form's box gets shorter from the top and everything in it drops by

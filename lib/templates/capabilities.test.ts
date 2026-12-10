@@ -9,6 +9,7 @@ import {
   TEMPLATES_WITHOUT_ACCENT,
   TEMPLATES_WITHOUT_DATE_OF_BIRTH,
   TEMPLATES_WITHOUT_PHOTO,
+  accentNote,
   accentShows,
   highlightsSummary,
   describeOmittedDetails,
@@ -166,6 +167,19 @@ describe("template capabilities", () => {
       const has = TEMPLATES_WITH_HIGHLIGHTS.includes(id);
       assert.equal(highlightsSummary(id).length > 0, has, `${id}: summary under the Highlights switch`);
     }
+  });
+
+  it("ATS Clean says how little its colour changes while Highlights is off", () => {
+    assert.ok(accentNote("ats-clean", {}).length > 0);
+    assert.ok(accentNote("ats-clean", { highlights: false }).length > 0);
+    assert.equal(accentNote("ats-clean", { highlights: true }), "");
+    for (const id of REGISTRY_IDS) {
+      if (id !== "ats-clean") assert.equal(accentNote(id, {}), "", `${id}: no note`);
+    }
+    // The sentence names one line. If the template draws the colour anywhere
+    // else with Highlights off, the sentence has to change with it.
+    const src = stripComments(read("lib", "templates", "ats-clean.tsx"));
+    assert.equal(src.split("theme.accentText").length - 1, 1, "ATS Clean uses the colour in one place");
   });
 
   it("Highlights is opt-in: off unless the setting is exactly true", () => {

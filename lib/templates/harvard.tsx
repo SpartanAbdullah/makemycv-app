@@ -370,13 +370,19 @@ export const HarvardTemplate = ({ data }: { data: CvData; plan?: PlanTier }) => 
               {contactItems.map((item, index) => (
                 <span key={index}>
                   {index > 0 ? bar : null}
-                  {item.href ? (
-                    <a href={item.href} style={plainLink}>
-                      {item.text}
-                    </a>
-                  ) : (
-                    item.text
-                  )}
+                  {/* Each item is read on its own. In one run of text, a
+                      phone number after an Arabic place name took that
+                      name's direction and read "0505 000 50 971+" (detail
+                      sweep F66). The PDF sets each item apart already. */}
+                  <span style={{ unicodeBidi: "isolate" }}>
+                    {item.href ? (
+                      <a href={item.href} style={plainLink}>
+                        {item.text}
+                      </a>
+                    ) : (
+                      item.text
+                    )}
+                  </span>
                 </span>
               ))}
             </div>

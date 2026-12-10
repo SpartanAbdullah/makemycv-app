@@ -14,6 +14,7 @@ import { skillGroups } from "../utils/skills";
 import { resolveTheme } from "./theme";
 import { bulletLiProps } from "./utils";
 import { fitNameCss } from "../pdf/lineBreaks";
+import { Breakable, breakAtSeparators } from "./breakable";
 
 /**
  * "Onyx" — charcoal left sidebar with a prominent circular photo, inspired by
@@ -250,11 +251,11 @@ export const OnyxTemplate = ({
                       fontSize: `${10 * theme.fontScale}px`,
                       color: onAccentMuted,
                       lineHeight: 1.5 * theme.lineScale,
-                      wordBreak: "break-all" as const,
+                      ...breakAtSeparators,
                       textDecoration: "none",
                     }}
                   >
-                    {item.text}
+                    <Breakable text={item.text} />
                   </a>
                 ) : (
                   <span key={i} style={{ fontSize: `${10 * theme.fontScale}px`, color: onAccentMuted, lineHeight: 1.5 * theme.lineScale }}>

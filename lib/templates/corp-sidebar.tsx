@@ -12,6 +12,7 @@ import {
 import { getEssentialChips } from "../utils/essentials";
 import { skillGroups } from "../utils/skills";
 import { resolveTheme } from "./theme";
+import { Breakable, breakAtSeparators } from "./breakable";
 import { ARABIC_NAME_LINE_HEIGHT, containsArabic } from "../pdf/arabicText";
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
@@ -583,11 +584,11 @@ export const CorpSidebarTemplate = ({
                         fontSize: `${10 * theme.fontScale}px`,
                         color: onAccentMuted,
                         lineHeight: 1.5 * theme.lineScale,
-                        wordBreak: "break-all" as const,
+                        ...breakAtSeparators,
                         textDecoration: "underline",
                       }}
                     >
-                      {item.value}
+                      <Breakable text={item.value} />
                     </a>
                   ) : (
                     <div
@@ -595,10 +596,10 @@ export const CorpSidebarTemplate = ({
                         fontSize: `${10 * theme.fontScale}px`,
                         color: onAccentMuted,
                         lineHeight: 1.5 * theme.lineScale,
-                        wordBreak: "break-all" as const,
+                        ...breakAtSeparators,
                       }}
                     >
-                      {item.value}
+                      <Breakable text={item.value} />
                     </div>
                   )}
                 </div>

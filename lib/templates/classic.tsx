@@ -375,7 +375,12 @@ export const ClassicTemplate = ({ data }: { data: CvData; plan?: PlanTier }) => 
         {skillsFirst ? null : skillsSection}
 
         {(hasLanguages || hasCertifications) && (
-          <section className={`${sectionClass} grid gap-6 md:grid-cols-2`}>
+          <section
+            // Two columns only when there are two lists. With one, it takes
+            // the full width, as in the PDF (detail sweep F37: Languages
+            // alone sat in the left half of the page).
+            className={`${sectionClass} grid gap-6 ${hasLanguages && hasCertifications ? "md:grid-cols-2" : ""}`}
+          >
             {hasLanguages && (
               <div>
                 <div className={headingWrapClass}>

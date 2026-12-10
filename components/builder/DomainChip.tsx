@@ -21,7 +21,7 @@ import { Icon } from "./Icon";
  * it looks bespoke (sparkle glyph, sentence-case label, accent value) but keeps
  * native accessibility and zero popover/click-outside state.
  */
-export const DomainChip = () => {
+export const DomainChip = ({ evenWithoutHeadline = false }: { evenWithoutHeadline?: boolean } = {}) => {
   const settings = useCvStore((s) => s.data.settings);
   const headline = useCvStore((s) => s.data.personal.headline);
   const updateSection = useCvStore((s) => s.updateSection);
@@ -30,8 +30,9 @@ export const DomainChip = () => {
 
   const domain = settings.domain;
   const hasHeadline = Boolean(headline?.trim());
-  // Nothing to tailor before the user names a role.
-  if (!domain && !hasHeadline) return null;
+  // Nothing to tailor before the user names a role. The Skills step asks
+  // anyway: there the field decides which skills are offered.
+  if (!domain && !hasHeadline && !evenWithoutHeadline) return null;
 
   const active = Boolean(domain);
 
