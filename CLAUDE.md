@@ -537,6 +537,26 @@ alternation — the exposure test depends on it; leave it alone.
   same idea: the line under it is always there and turns amber when what was
   typed is not a colour code; the text stays as typed instead of being
   swapped back without a word, and "#abc" is read as "#aabbcc".
+- **Nothing is offered as "commonly asked for" on no basis** (2026-12-11).
+  With no field known, `arrivalSuggestions()` reads the whole skill bank,
+  and the bank's first entries are the sales and marketing tools: a driver
+  was offered Salesforce, Google Ads and SEO. Without a field an entry is
+  offered only when the person's CV shows it or the job they analysed asks
+  for it; general strengths stay under "Also common", and the Skills step
+  asks for the field there (`DomainChip evenWithoutHeadline`). A new list
+  shown under a heading that claims a basis needs that basis.
+- **A field that takes the keyboard is scrolled clear of the Edit | Preview
+  pill** (2026-12-11, `BuilderShell.tsx`). The pill floats over the form
+  below 1280px, a narrow laptop window included. Only for `:focus-visible`
+  (every text field; a button or a list only from the keyboard), so a
+  button pressed with the pointer never moves mid-click. The pill is found
+  by `data-view-toggle`. JD Match has the same pill and no such rule yet.
+- **The Design panel says so when a control changes little**
+  (2026-12-11). `accentNote()` in `capabilities.ts` is the sentence under
+  the colour swatches for a template that, with Highlights off, draws one
+  small thing in the colour (ATS Clean: the line under the header).
+  `capabilities.test.ts` fails when that template starts using the colour
+  elsewhere without the sentence changing.
 
 ---
 
@@ -559,6 +579,9 @@ alternation — the exposure test depends on it; leave it alone.
   `warmPdfFonts()` after registering fonts in any new Node renderer. The
   preview gets the same face through the `'Vazirmatn CV'` @font-face
   (`unicode-range`-limited) that sits first in the `--cv-font-*` stacks.
+  Details that share one line of text in the preview (Harvard's contact
+  line) are each `unicode-bidi: isolate`: in one run, a phone number after
+  an Arabic place name read backwards (2026-12-11).
 
 ---
 
@@ -872,7 +895,14 @@ npm run build
   unconditionally: CSS knows no slack, and it cut "Krishnamurth" / "y" in
   Executive's preview where the PDF printed the word whole (on production
   for part of 9 Dec, between PR #69 and PR #70). `fitNameCss()` allows the
-  cut only where the PDF cuts too. The widths are estimates per character class, measured with fontkit
+  cut only where the PDF cuts too. A contact line in a sidebar of the
+  PREVIEW is a `Breakable` with `breakAtSeparators`
+  (`lib/templates/breakable.tsx`, 2026-12-11): it offers the browser the
+  PDF's own break points (`separatorPieces`) as `<wbr>`. Never
+  `word-break: break-all` there again: it ended a line wherever it was
+  full ("exampl" / "e.com") while the PDF ended it at a separator. The
+  preview knows no slack, so an address a few points too wide breaks on
+  screen and stays whole in the PDF. The widths are estimates per character class, measured with fontkit
   on `public/fonts/pdf/*.ttf`; a new face needs its row in `WIDTHS`.
   *Pages.* `minPresenceAhead` works only on a node that has a sibling before
   it, so a heading that is the first thing in its section View needs a
@@ -886,7 +916,10 @@ npm run build
   column (Languages | Certifications on Classic and the Professionals) are a
   `PairRow`: with a keep rule on each heading, one column went to the next
   page while its neighbour stayed (`fidelity:pdf` caught it as a changed
-  section order), so the two headings are one unbreakable row.
+  section order), so the two headings are one unbreakable row. A list with
+  no neighbour takes the full width there, and the preview does the same
+  (Classic drew Languages in half the page when there were no
+  certifications, until 2026-12-11).
   `_cowork/detail-fixes-2026-12-08/sweep.cjs` (parent folder) renders one
   long CV in 18 lengths per template and counts pages that end on a bare
   heading or a bare dot: 0 of 252 is the bar (`FINE=1` adds lengths for the

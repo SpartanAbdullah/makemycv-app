@@ -237,6 +237,24 @@ describe("arrivalSuggestions", () => {
     const a = arrivalSuggestions(cv, undefined);
     assert.ok(a.alreadyShown.length > 0, "evidence still works without a domain");
   });
+
+  test("with no field known, nothing is offered as 'commonly asked for' on no basis (F53)", () => {
+    const driver = cvWith({
+      personal: { ...cv.personal, headline: "Light Vehicle Driver" },
+      experience: [
+        { id: "d1", role: "Driver", company: "Fast Line Delivery Services", location: "", startDate: "2023", endDate: "2026", isCurrent: false, bullets: ["Delivered parcels in Ajman and Sharjah."] },
+      ],
+      skills: [skill("Safe Driving"), skill("UAE Roads")],
+    });
+    for (const domain of [undefined, "generic" as const]) {
+      const a = arrivalSuggestions(driver, domain);
+      assert.deepEqual(a.usuallyAsked.map((s) => s.name), [], "no sales or marketing tools for a driver");
+      assert.ok(a.alsoCommon.length > 0, "general strengths are still offered");
+      assert.ok(a.alsoCommon.every((s) => s.source === "soft"), "and only those");
+    }
+    // A field brings its own list back.
+    assert.ok(arrivalSuggestions(driver, "logistics").usuallyAsked.length > 0);
+  });
 });
 
 /* ── the thin-CV suppression rule ──────────────────────────────────────────── */

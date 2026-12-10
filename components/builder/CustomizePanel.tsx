@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useCvStore } from "../../lib/store/cvStore";
 import { getTemplateById } from "../../lib/templates";
-import { accentShows, getTemplateCapabilities, highlightsSummary } from "../../lib/templates/capabilities";
+import { accentNote, accentShows, getTemplateCapabilities, highlightsSummary } from "../../lib/templates/capabilities";
 import type { CvFontFamily, CvPersonal, PhotoShape } from "../../lib/types/cv";
 import { onColor } from "../../lib/utils/color";
 import { applyPhotoChoice, photoChoice, type PhotoChoice } from "../../lib/utils/photoSetting";
@@ -635,6 +635,24 @@ export const CustomizePanel = () => {
             );
           })}
         </div>
+
+        {/* Where the colour is one small thing on this template, say so:
+            a swatch that seems to do nothing reads as a broken control
+            (detail sweep F63). */}
+        {accentNote(settings.templateId, settings) ? (
+          <p
+            data-accent-note
+            style={{
+              margin: "12px 0 0",
+              fontFamily: "var(--font-body)",
+              fontSize: 12,
+              lineHeight: "18px",
+              color: "var(--ff-muted)",
+            }}
+          >
+            {accentNote(settings.templateId, settings)}
+          </p>
+        ) : null}
 
         <button
           type="button"

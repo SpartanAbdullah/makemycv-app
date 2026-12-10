@@ -57,6 +57,8 @@ import { useAIImprove } from "../../../hooks/useAIImprove";
 import { AIResultsModal } from "../../AIResultsModal";
 import { sanitizeSkill, sanitizeSkillLive } from "../../../lib/sanitize";
 import { ROLE_FAMILY_LABELS } from "../../../lib/data/roleFamily";
+import { canTailorByDomain } from "../../../lib/utils/entitlements";
+import { DomainChip } from "../DomainChip";
 import { isCredentialTerm } from "../../../lib/data/domainSkills";
 import {
   arrivalSuggestions,
@@ -1080,6 +1082,19 @@ export const SkillsStep = ({
             </div>
           )}
         </div>
+
+        {/* ── No field known ──
+            Without one there is no honest "commonly asked for" list (detail
+            sweep F53), so ask for the field here, where it decides what is
+            offered. Picking one fills the list below. */}
+        {!domainLabel && !jdTarget && canTailorByDomain() && (
+          <div data-field-prompt style={{ marginTop: 18 }}>
+            <p style={{ margin: 0, fontSize: 13, lineHeight: 1.5, color: "var(--ff-muted)" }}>
+              Choose your field to see the skills employers usually ask for in it.
+            </p>
+            <DomainChip evenWithoutHeadline />
+          </div>
+        )}
 
         {/* ── Must-tier suggestions ── */}
         {arrival.usuallyAsked.length > 0 && (

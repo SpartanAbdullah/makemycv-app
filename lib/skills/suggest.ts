@@ -167,6 +167,14 @@ export function arrivalSuggestions(
   const usuallyAsked: Suggestion[] = [];
   const alsoCommon: Suggestion[] = [];
 
+  // With no field known, the pool is the whole bank, and the bank is not a
+  // list of what "is commonly asked for": its first entries are the sales
+  // and marketing tools. A driver was offered Salesforce, Google Ads and SEO
+  // under that heading (detail sweep F53). So without a field, an entry is
+  // offered only on a basis we can name: the person's own CV shows it, or
+  // the job they analysed asks for it.
+  const fieldKnown = Boolean(domain && domain !== "generic");
+
   for (const entry of bankPool(domain)) {
     if (have.has(norm(entry.name))) continue;
     const a = assessSkill(cv, toSearchable(entry), index);
@@ -185,7 +193,9 @@ export function arrivalSuggestions(
     if (s.status === "unlisted" && evidenceUsable) alreadyShown.push(s);
     // A term the targeted job names is promoted regardless of our own tier —
     // the posting outranks the curation on relevance.
-    else if (inJd || entry.tier === "must") usuallyAsked.push(s);
+    else if (inJd) usuallyAsked.push(s);
+    else if (!fieldKnown) continue;
+    else if (entry.tier === "must") usuallyAsked.push(s);
     else alsoCommon.push(s);
   }
 

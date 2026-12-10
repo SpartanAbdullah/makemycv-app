@@ -14,6 +14,7 @@ import { skillGroups } from "../utils/skills";
 import { resolveTheme } from "./theme";
 import { bulletLiProps } from "./utils";
 import { fitNameCss } from "../pdf/lineBreaks";
+import { Breakable, breakAtSeparators } from "./breakable";
 
 /**
  * "Sandstone" — warm beige left sidebar with a profile photo, inspired by the
@@ -255,9 +256,9 @@ export const SandstoneTemplate = ({
                   <a
                     key={i}
                     href={item.href}
-                    style={{ fontSize: `${10 * fs}px`, color: onAccentMuted, lineHeight: 1.5 * ls, wordBreak: "break-all" as const, textDecoration: "none" }}
+                    style={{ fontSize: `${10 * fs}px`, color: onAccentMuted, lineHeight: 1.5 * ls, ...breakAtSeparators, textDecoration: "none" }}
                   >
-                    {item.text}
+                    <Breakable text={item.text} />
                   </a>
                 ) : (
                   <span key={i} style={{ fontSize: `${10 * fs}px`, color: onAccentMuted, lineHeight: 1.5 * ls }}>
