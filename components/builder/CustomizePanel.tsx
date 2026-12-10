@@ -34,15 +34,13 @@ const ACCENT_SWATCHES: { label: string; hex: string }[] = [
   { label: "Sand", hex: "#C9A96A" },
 ];
 
-// Font-size / line-height / section-spacing sliders are the next pass — they
-// need every template (preview + PDF) to consume the scale before the control
-// can go live, so they are intentionally NOT shown here yet (no dead sliders).
-// Page Margins is wired (theme.marginScale → content padding).
-
-const FONT_FAMILIES: { label: string; value: CvFontFamily; sample: string }[] = [
-  { label: "Sans", value: "sans", sample: "Inter" },
-  { label: "Display", value: "display", sample: "Bricolage" },
-  { label: "Serif", value: "serif", sample: "Instrument" },
+// The list shows the face and what kind of face it is ("Inter: plain and
+// modern"). The bare names said nothing to someone who does not know them
+// (detail sweep F62).
+const FONT_FAMILIES: { label: string; value: CvFontFamily; sample: string; kind: string }[] = [
+  { label: "Sans", value: "sans", sample: "Inter", kind: "plain and modern" },
+  { label: "Display", value: "display", sample: "Bricolage", kind: "more character" },
+  { label: "Serif", value: "serif", sample: "Instrument", kind: "classic serif" },
 ];
 
 const PHOTO_SHAPES: { label: string; value: PhotoShape }[] = [
@@ -390,20 +388,38 @@ export const CustomizePanel = () => {
   const [showCustom, setShowCustom] = useState(isCustomColor);
 
   // Typeable hex field — local draft so the user can type freely; committed
-  // on blur/Enter. Invalid input quietly reverts to the current accent.
+  // on blur/Enter. A short code ("#abc") is taken as its long form. Anything
+  // else stays in the field as typed and the line under it, which is always
+  // there, turns amber: until 2026-12 a code that could not be read was
+  // swapped back for the old colour without a word (detail sweep F61). The
+  // line never appears or goes, so leaving the field moves nothing.
   const [hexDraft, setHexDraft] = useState(accentColor);
+  // The text that could not be read when the field was left. The line is
+  // amber only while the field still holds exactly that: typing, or a new
+  // colour from a swatch, clears it without anything being reset.
+  const [hexRejected, setHexRejected] = useState<string | null>(null);
+  const hexUnread = hexRejected !== null && hexRejected === hexDraft;
   useEffect(() => {
     setHexDraft(accentColor);
   }, [accentColor]);
 
   const commitHexDraft = () => {
-    const match = hexDraft.trim().match(/^#?([0-9a-fA-F]{6})$/);
-    if (match) {
-      const normalized = `#${match[1].toLowerCase()}`;
+    const typed = hexDraft.trim();
+    const long = typed.match(/^#?([0-9a-fA-F]{6})$/);
+    const short = typed.match(/^#?([0-9a-fA-F])([0-9a-fA-F])([0-9a-fA-F])$/);
+    const code = long
+      ? long[1]
+      : short
+        ? `${short[1]}${short[1]}${short[2]}${short[2]}${short[3]}${short[3]}`
+        : null;
+    if (code) {
+      const normalized = `#${code.toLowerCase()}`;
       setHexDraft(normalized);
       setSetting("accentColor", normalized);
-    } else {
+    } else if (typed === "") {
       setHexDraft(accentColor);
+    } else {
+      setHexRejected(hexDraft);
     }
   };
 
@@ -515,7 +531,7 @@ export const CustomizePanel = () => {
           >
             {FONT_FAMILIES.map((f) => (
               <option key={f.value} value={f.value}>
-                {f.sample}
+                {f.sample}: {f.kind}
               </option>
             ))}
           </select>
@@ -639,6 +655,7 @@ export const CustomizePanel = () => {
         </button>
 
         {showCustom && (
+          <>
           <div
             style={{
               display: "flex",
@@ -674,6 +691,7 @@ export const CustomizePanel = () => {
                 }
               }}
               aria-label="Accent colour hex code"
+              aria-describedby="accent-hex-hint"
               spellCheck={false}
               maxLength={7}
               className="cv-input"
@@ -687,6 +705,27 @@ export const CustomizePanel = () => {
               }}
             />
           </div>
+          <p
+            id="accent-hex-hint"
+            data-hex-hint
+            data-state={hexUnread ? "unread" : "idle"}
+            role={hexUnread ? "status" : undefined}
+            style={{
+              margin: "6px 0 0",
+              fontFamily: "var(--font-body)",
+              fontSize: 12,
+              lineHeight: "18px",
+              // Room for two lines either way, so the amber wording cannot
+              // push the controls below it when the field is left.
+              minHeight: 36,
+              color: hexUnread ? "var(--ff-warn)" : "var(--ff-muted)",
+            }}
+          >
+            {hexUnread
+              ? "Not a colour code. Use # and six characters, such as #1e5b54."
+              : "A colour code: # and six characters, such as #1e5b54."}
+          </p>
+          </>
         )}
       </Group>
       </>

@@ -158,15 +158,6 @@ export const CertificationsStep = ({
               this step if you have none.
             </p>
           )}
-          <button
-            type="button"
-            onClick={handleAddEntry}
-            className="cv-btn-ghost"
-          >
-            <Icon name="plus" size={14} />
-            Add certification
-          </button>
-
           {fields.map((field, index) => {
             const isOpen = openIndex === index;
             const name = watch(`certifications.${index}.name`) || "";
@@ -229,6 +220,16 @@ export const CertificationsStep = ({
               </div>
             );
           })}
+          {/* Under the list on every step that has one (detail sweep F56):
+              the next entry starts where the last one ended. */}
+          <button
+            type="button"
+            onClick={handleAddEntry}
+            className="cv-btn-ghost"
+          >
+            <Icon name="plus" size={14} />
+            Add certification
+          </button>
         </div>
       </section>
 

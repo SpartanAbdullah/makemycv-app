@@ -147,7 +147,7 @@ export function validateEmail(value: string): string | null {
 export function validateURL(value: string): string | null {
   if (!value) return null;
   if (!/^https?:\/\/.+\..+/.test(value)) {
-    return "Please enter a valid URL (e.g. https://...)";
+    return "This should look like www.yourportfolio.com";
   }
   return null;
 }
@@ -155,7 +155,7 @@ export function validateURL(value: string): string | null {
 export function validateLinkedIn(value: string): string | null {
   if (!value) return null;
   if (!value.includes("linkedin.com/in/")) {
-    return "LinkedIn URL should look like linkedin.com/in/yourname";
+    return "This should look like linkedin.com/in/yourname";
   }
   return null;
 }

@@ -175,20 +175,7 @@ export const EducationStep = ({
 
       <section className="cv-step-card">
         <div>
-          <Repeater
-            title="Education entries"
-            action={
-              <button
-                type="button"
-                onClick={handleAddEntry}
-                className="cv-btn-ghost"
-                style={{ width: "auto" }}
-              >
-                <Icon name="plus" size={14} />
-                Add education
-              </button>
-            }
-          >
+          <Repeater title="Education entries">
             {fields.map((field, index) => {
               const isOpen = openIndex === index;
               const degree = watch(`education.${index}.degree`) || "";
@@ -371,19 +358,19 @@ export const EducationStep = ({
                       <div style={{ marginTop: 12, paddingTop: 12, borderTop: "1px solid var(--border-soft)" }}>
                         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
                           <div>
-                            <span className="cv-label" style={{ marginBottom: 0 }}>Degree Attested?</span>
+                            <span className="cv-label" style={{ marginBottom: 0 }}>Degree attested</span>
                             <p style={{ fontSize: 12, color: "var(--ff-muted)", marginTop: 2 }}>Required for UAE government &amp; semi-government roles</p>
                           </div>
                           <Switch
                             checked={watch(`education.${index}.attested`) ?? false}
                             onChange={(v) => setValue(`education.${index}.attested`, v, { shouldDirty: true })}
-                            ariaLabel="Degree Attested?"
+                            ariaLabel="Degree attested"
                           />
                         </div>
 
                         {watch(`education.${index}.attested`) && (
                           <div style={{ marginTop: 12 }}>
-                            <label className="cv-label" htmlFor={`attestingBody-${index}`}>Attesting Body</label>
+                            <label className="cv-label" htmlFor={`attestingBody-${index}`}>Attesting body</label>
                             <select
                               id={`attestingBody-${index}`}
                               value={watch(`education.${index}.attestingBody`) ?? ""}
@@ -396,7 +383,7 @@ export const EducationStep = ({
                               }}
                               className="cv-select"
                             >
-                              <option value="">Select attesting body...</option>
+                              <option value="">Select…</option>
                               {ATTESTING_BODIES.map((body) => (
                                 <option key={body} value={body}>{body}</option>
                               ))}
@@ -425,6 +412,15 @@ export const EducationStep = ({
                 </div>
               );
             })}
+            {/* Under the list on every step that has one (detail sweep F56). */}
+            <button
+              type="button"
+              onClick={handleAddEntry}
+              className="cv-btn-ghost"
+            >
+              <Icon name="plus" size={14} />
+              Add education
+            </button>
           </Repeater>
         </div>
 

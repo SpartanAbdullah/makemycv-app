@@ -48,6 +48,9 @@ export const DomainChip = () => {
 
   return (
     <div
+      // The keyboard ring is drawn on the pill, not on the list inside it
+      // (globals.css, .ff-domain-chip; detail sweep F60).
+      className="ff-domain-chip"
       style={{
         display: "inline-flex",
         alignItems: "center",

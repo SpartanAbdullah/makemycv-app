@@ -525,17 +525,15 @@ export const PersonalStep = ({ onNext }: { onNext: () => void }) => {
             filter on Bayt/NaukriGulf, but location was a bare free-text
             input. The select writes into the SAME personal.location string —
             no store-shape change — with an "Other" escape to free text. */}
-        <Field label="City / Emirate" leftIcon="pin">
-          <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-            {/* The Field label can't associate here — Field only wires
-                htmlFor to a SINGLE child, and this select sits inside a
-                composite <div> (select + "Other" input), so the generated id
-                lands on the div. Explicit aria-label keeps the control named
-                (Lighthouse select-name). */}
+        {/* The Field holds the list alone and the "Other city" input follows
+            it (detail sweep F58). With both inside the Field, the pin was
+            centred on the pair and hung between the two boxes, and the label
+            was tied to neither. */}
+        <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+          <Field label="City / Emirate" leftIcon="pin">
             <select
               data-field-group="location"
               className="cv-select"
-              aria-label="City / Emirate"
               style={{ paddingLeft: ICON_INPUT_PAD }}
               value={
                 EMIRATE_OPTIONS.includes(watch("location") ?? "")
@@ -553,7 +551,7 @@ export const PersonalStep = ({ onNext }: { onNext: () => void }) => {
                 }
               }}
             >
-              <option value="">Select your emirate…</option>
+              <option value="">Select…</option>
               {EMIRATE_OPTIONS.map((em) => (
                 <option key={em} value={em}>
                   {em}
@@ -561,6 +559,7 @@ export const PersonalStep = ({ onNext }: { onNext: () => void }) => {
               ))}
               <option value="__other__">Other city…</option>
             </select>
+          </Field>
             {(customLocation ||
               ((watch("location") ?? "").trim() !== "" &&
                 !EMIRATE_OPTIONS.includes(watch("location") ?? ""))) && (
@@ -581,15 +580,14 @@ export const PersonalStep = ({ onNext }: { onNext: () => void }) => {
                 }}
               />
             )}
-          </div>
-        </Field>
+        </div>
         {/* Not marked required: the schema allows an empty phone, and the
             label must not overstate (audit UX-19). The +971 tip still nudges
             users to add one. */}
         <Field label="Phone" leftIcon="phone">
           <input
             className="cv-input"
-            placeholder="+971 50 123 4567"
+            placeholder="e.g. +971 50 123 4567"
             type="tel"
             inputMode="tel"
             autoComplete="tel"
@@ -620,7 +618,7 @@ export const PersonalStep = ({ onNext }: { onNext: () => void }) => {
         >
           <input
             className="cv-input"
-            placeholder="yourname@email.com"
+            placeholder="e.g. yourname@email.com"
             type="email"
             inputMode="email"
             autoComplete="email"

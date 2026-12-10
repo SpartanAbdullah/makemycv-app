@@ -316,6 +316,22 @@ body {
   outline-offset: 2px;
 }
 
+/* The "Tailored for" pill on the Personal step (detail sweep F60). The list
+   inside it is padded out to a 44px touch target, taller than the pill, so
+   its own ring was a square box sticking out of the rounded shape. The ring
+   is drawn on the pill instead, for keyboard focus only. */
+.ff-domain-chip select:focus-visible { outline: none; }
+.ff-domain-chip:has(select:focus-visible) {
+  outline: 2px solid var(--focus-ring, var(--ff-accent));
+  outline-offset: 2px;
+}
+@supports not selector(:has(*)) {
+  .ff-domain-chip:focus-within {
+    outline: 2px solid var(--focus-ring, var(--ff-accent));
+    outline-offset: 2px;
+  }
+}
+
 .font-display { font-family: var(--font-display); }
 .font-serif   { font-family: var(--font-serif); }
 .font-mono    { font-family: var(--font-mono); }

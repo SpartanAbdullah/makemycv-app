@@ -172,10 +172,11 @@ export function PhotoUpload({
             Profile photo
             <span
               style={{
+                // Same mark as Field's "required" / "optional" (detail sweep F57).
                 fontFamily: "var(--font-body)",
-                fontSize: 11,
-                color: "var(--ff-faint)",
-                fontWeight: 500,
+                fontSize: 12,
+                color: "var(--ff-muted)",
+                fontWeight: 400,
                 marginLeft: 6,
               }}
             >
