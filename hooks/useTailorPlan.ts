@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useState } from "react";
+import { countAiCall } from "../lib/aiFetch";
 import type { TailorRequest } from "../lib/tailor/payload";
 import type { TailorDropped, TailorPlan } from "../lib/tailor/reply";
 import { NOTHING_TO_CHANGE } from "../lib/tailor/outcome";
@@ -63,11 +64,11 @@ export function useTailorPlan() {
     setNothingToChange(false);
     const failed = "Something went wrong preparing your changes. Nothing was lost — please try again.";
     try {
-      const res = await fetch("/api/tailor", {
+      const res = await countAiCall("tailor", fetch("/api/tailor", {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify(req),
-      });
+      }));
       const data = (await res.json().catch(() => null)) as
         | {
             plan?: unknown;

@@ -8,9 +8,9 @@ import {
   TAILOR_MODEL,
   UPSTREAM_TIMEOUT_BODY,
   UPSTREAM_TIMEOUT_STATUS,
-  anthropicSignal,
   isTimeoutError,
 } from "@/lib/server/anthropic";
+import { callAnthropic } from "@/lib/server/anthropicCall";
 import { checkRateLimit, getClientIp, makeLimiter } from "@/lib/server/rateLimit";
 import { logAiFailure } from "@/lib/server/logRouteError";
 import { askWithOneRetry } from "@/lib/ai/improveReply";
@@ -87,22 +87,18 @@ type Attempt = TailorReply | { kind: "upstream" };
 /** One Messages API call, read into a plan, a decline or an unreadable reply. */
 async function askModel(apiKey: string, req: TailorRequest, timeoutMs: number): Promise<Attempt> {
   const { system, user } = buildTailorPrompt(req);
-  const res = await fetch("https://api.anthropic.com/v1/messages", {
-    method: "POST",
-    headers: {
-      "x-api-key": apiKey,
-      "anthropic-version": "2023-06-01",
-      "content-type": "application/json",
-    },
-    body: JSON.stringify({
+  const res = await callAnthropic(
+    "tailor",
+    apiKey,
+    {
       model: TAILOR_MODEL,
       max_tokens: TAILOR_MAX_TOKENS,
       output_config: { effort: TAILOR_EFFORT },
       system,
       messages: [{ role: "user", content: user }],
-    }),
-    signal: anthropicSignal(timeoutMs),
-  });
+    },
+    timeoutMs,
+  );
 
   if (!res.ok) {
     const errText = await res.text().catch(() => "Unknown API error");

@@ -10,6 +10,7 @@ import {
 } from "react";
 import Link from "next/link";
 import { track } from "../../../lib/analytics";
+import { trackFix } from "../../../lib/analyticsEvents";
 import { builderSteps } from "../../../lib/utils/steps";
 import { getStepCompletion } from "../../../lib/utils/stepValidation";
 import { getMissingItems } from "../../../lib/validation/cvRequirements";
@@ -370,7 +371,15 @@ export const ReviewStep = ({
                   >
                   <button
                     type="button"
-                    onClick={() => onJump(group.id)}
+                    onClick={() => {
+                      // Which KIND of gap was acted on; the step is the only input.
+                      trackFix(
+                        "fix_started",
+                        group.id === "uaeEssentials" ? "missing_gulf_field" : "missing_detail",
+                        "review",
+                      );
+                      onJump(group.id);
+                    }}
                     aria-label={`Go to ${group.title}`}
                     style={{
                       flexShrink: 0,

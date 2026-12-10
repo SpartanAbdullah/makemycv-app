@@ -60,7 +60,7 @@ export default function ScoreSidebar({
 
         {/* Fix-in-Builder CTA */}
         <div className="mt-6 border-t border-line pt-5">
-          <FixInBuilderButton reportId={reportId} />
+          <FixInBuilderButton reportId={reportId} total={score.total} />
           <p className="mt-3 text-center text-[11px] leading-relaxed text-slate-500">
             Report and builder are both free. No sign-up.
           </p>

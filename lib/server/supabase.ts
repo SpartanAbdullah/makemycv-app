@@ -1,7 +1,8 @@
 /**
  * Supabase (Postgres) access for the feedback features — ratings, quotes and
  * email sign-ups (2026-10-24) — and, since 2026-12-07, Pro accounts
- * (lib/server/account.ts). Server-only: the service-role key bypasses
+ * (lib/server/account.ts) and, since 2026-12-11, the anonymous AI cost log
+ * (lib/server/aiUsage.ts). Server-only: the service-role key bypasses
  * row-level security, so it must never reach a client bundle. Both tables
  * have RLS enabled with NO policies, which means the anon/publishable key can
  * read and write nothing — the only way in is through these route handlers.
@@ -88,6 +89,30 @@ export async function sbInsertNew<T extends Row = Row>(table: string, rows: Row[
 export async function sbDelete(table: string, filter: string): Promise<number> {
   const res = await call(`${table}?${filter}&select=id`, { method: "DELETE", prefer: "return=representation" });
   return ((await res.json()) as Row[]).length;
+}
+
+/**
+ * INSERT one row and read nothing back, with an upper bound on the wait.
+ * For writes made after the response has gone (the AI cost log,
+ * lib/server/aiUsage.ts): nobody is waiting for the row, and a stalled
+ * database must not keep the function alive.
+ */
+export async function sbInsertOnly(table: string, row: Row, timeoutMs: number): Promise<void> {
+  await call(table, {
+    method: "POST",
+    body: JSON.stringify(row),
+    prefer: "return=minimal",
+    signal: AbortSignal.timeout(timeoutMs),
+  });
+}
+
+/** DELETE rows matching a PostgREST filter string and read nothing back, with an upper bound on the wait. */
+export async function sbDeleteOnly(table: string, filter: string, timeoutMs: number): Promise<void> {
+  await call(`${table}?${filter}`, {
+    method: "DELETE",
+    prefer: "return=minimal",
+    signal: AbortSignal.timeout(timeoutMs),
+  });
 }
 
 /** SELECT with a raw PostgREST query string (filters, order, limit). */

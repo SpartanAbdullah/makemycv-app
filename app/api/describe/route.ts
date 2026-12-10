@@ -8,9 +8,9 @@ import {
   DESCRIBE_MAX_TOKENS,
   UPSTREAM_TIMEOUT_BODY,
   UPSTREAM_TIMEOUT_STATUS,
-  anthropicSignal,
   isTimeoutError,
 } from "@/lib/server/anthropic";
+import { callAnthropic } from "@/lib/server/anthropicCall";
 import { checkRateLimit, getClientIp, makeLimiter } from "@/lib/server/rateLimit";
 import { logAiFailure } from "@/lib/server/logRouteError";
 import { askWithOneRetry } from "@/lib/ai/improveReply";
@@ -97,14 +97,10 @@ type Attempt = DescribeReply | { kind: "upstream" };
 /** One Messages API call, read into a draft, a decline or an unreadable reply. */
 async function askModel(apiKey: string, text: string, timeoutMs: number): Promise<Attempt> {
   const { system, user } = buildDescribePrompt(text);
-  const res = await fetch("https://api.anthropic.com/v1/messages", {
-    method: "POST",
-    headers: {
-      "x-api-key": apiKey,
-      "anthropic-version": "2023-06-01",
-      "content-type": "application/json",
-    },
-    body: JSON.stringify({
+  const res = await callAnthropic(
+    "describe",
+    apiKey,
+    {
       model: CLAUDE_MODEL,
       max_tokens: DESCRIBE_MAX_TOKENS,
       // The schema is what keeps the reply parseable: without it about four
@@ -115,9 +111,9 @@ async function askModel(apiKey: string, text: string, timeoutMs: number): Promis
       },
       system,
       messages: [{ role: "user", content: user }],
-    }),
-    signal: anthropicSignal(timeoutMs),
-  });
+    },
+    timeoutMs,
+  );
 
   if (!res.ok) {
     const errText = await res.text().catch(() => "Unknown API error");

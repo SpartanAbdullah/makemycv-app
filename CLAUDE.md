@@ -206,6 +206,43 @@ implementation detail.
   the same items, which is how "Opt out" did nothing until the next page load
   for a month (2026-11 audit, checked on production). `lib/consent.test.ts`
   pins the shape — do not turn it into a rest parameter or an arrow function.
+- **Analytics: what may be sent (audit of 2026-12-11, `docs/analytics-events.md`).**
+  Three rules, each a fault found on production.
+  *The address.* GA4, Vercel Analytics and Sentry never get the browser's
+  address: they get `cleanPageUrl()` from `lib/pageLocation.ts` (a checker
+  report's id becomes `[id]`, the query keeps campaign tags and five known
+  keys, the fragment goes). Until this date a report's id was in every page
+  view of it. A new route with an id in its path goes into `ID_ROUTES`, and a
+  query key analytics needs goes into `KEPT_QUERY_KEYS`
+  (`pageLocation.test.ts` fails on a new `[segment]` route that is in neither
+  list). `pageLocation.ts`, its test, `RouteTracker` and
+  `CleanVercelAnalytics` are byte-identical copies of the site's: edit both.
+  The inline `PAGE_LOCATION_SCRIPT` MUST stay ahead of the GTM script in
+  `app/layout.tsx`, and `<RouteTracker />` ahead of `{children}`.
+  *Page views.* GTM sends a page view on `mmcv_route_change`, which
+  `RouteTracker` pushes when the PATH changes. GA4's own "page changes based
+  on browser history events" is switched off in the stream: on, it sends the
+  raw address again. A `?step=` change is not a page view; `builder_step` is
+  the step measure.
+  *Events.* The funnel events added on this date go out only through the
+  functions in `lib/analyticsEvents.ts`, and every parameter is a value from
+  a closed list there: a category, a band or a count, never a score as a
+  number, a file name, an id or anything typed. A new value goes on its list,
+  in the test and in `docs/analytics-events.md`; a new parameter key also
+  goes into `PARAM_KEYS` (both repos) and needs its Data Layer Variable in
+  GTM. `ats_report_viewed` and `jd_match_completed` are NOT key events
+  (owner's decision, 11 Dec): `cv_export` stays the number the product is
+  judged on.
+- **The AI cost log (2026-12-11) stores one anonymous row per call to the
+  Claude API** (`lib/server/aiUsage.ts`, table `ai_usage`): route label,
+  model, token counts, outcome, duration band, estimated cost. No text, no
+  IP address, no user, session or request id, so "nothing is stored or
+  logged" above stays true of everything a person typed. Every server call
+  goes through `callAnthropic()` (`lib/server/anthropicCall.ts`);
+  `aiUsage.test.ts` fails on a direct call to `api.anthropic.com`. A new
+  column is the owner's decision. A new environment needs
+  `supabase/migrations/20261211_ai_usage.sql`; without the table the writes
+  fail quietly. Prices live in `lib/config/aiPricing.ts` and nowhere else.
 
 Primary market is the UAE, so PDPL — not just GDPR — is the governing regime.
 

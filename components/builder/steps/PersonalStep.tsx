@@ -19,6 +19,15 @@ import { Field } from "../../forms/Field";
 import { useBlurFeedback } from "../../forms/useBlurFeedback";
 import { fieldValidators } from "../../../lib/validation/cvRequirements";
 import {
+  FIELD_GROUPS,
+  fieldGroupOf,
+  step1Error,
+  trackStep1Action,
+  trackStep1ActionOnce,
+  type FieldGroup,
+} from "../../../lib/analyticsEvents";
+import { readEntryPath } from "../../../lib/entryPath";
+import {
   sanitizeName,
   sanitizeNameLive,
   sanitizeEmail,
@@ -259,13 +268,61 @@ export const PersonalStep = ({ onNext }: { onNext: () => void }) => {
     };
   }, [watch, updateSection]);
 
+  // First-screen diagnostics (analytics audit 2026-12: 44% of the people who
+  // open this screen never reach the next one). Categories only: which GROUP
+  // of fields was touched last, which button was pressed, which required
+  // field stopped Continue. Never a value. See lib/analyticsEvents.ts.
+  const lastGroupRef = useRef<FieldGroup>("none");
+  const continuedRef = useRef(false);
+  const noteField = (target: EventTarget | null): FieldGroup | null => {
+    const el = target as (HTMLElement & { name?: string }) | null;
+    if (!el || typeof el.closest !== "function") return null;
+    const tagged = el.closest<HTMLElement>("[data-field-group]")?.dataset.fieldGroup;
+    const typed = /^(INPUT|SELECT|TEXTAREA)$/.test(el.tagName);
+    if (!tagged && !typed) return null; // a button: not a field
+    const group = (FIELD_GROUPS as readonly string[]).includes(tagged ?? "")
+      ? (tagged as FieldGroup)
+      : fieldGroupOf(el.name);
+    lastGroupRef.current = group;
+    return group;
+  };
+  const submitStep = handleSubmit(
+    () => {
+      continuedRef.current = true;
+      trackStep1Action("next_clicked", readEntryPath(), { fieldGroup: lastGroupRef.current });
+      onNext();
+    },
+    (failed) => {
+      trackStep1Action("error_shown", readEntryPath(), {
+        fieldGroup: lastGroupRef.current,
+        error: step1Error(Object.keys(failed), !(watch("email") ?? "").trim()),
+      });
+    },
+  );
+  // `left`: the tab was closed or sent elsewhere with this screen still up
+  // and Continue not yet through. Once per tab. A step reached by the
+  // progress bar is not a leave; builder_step records that.
+  useEffect(() => {
+    const onHide = () => {
+      if (continuedRef.current) return;
+      trackStep1ActionOnce("left", readEntryPath(), { fieldGroup: lastGroupRef.current });
+    };
+    window.addEventListener("pagehide", onHide);
+    return () => window.removeEventListener("pagehide", onHide);
+  }, []);
+
   const initials = `${personal.firstName?.charAt(0) ?? ""}${
     personal.lastName?.charAt(0) ?? ""
   }`;
 
   return (
     <form
-      onSubmit={handleSubmit(onNext)}
+      onSubmit={submitStep}
+      onFocusCapture={(e) => noteField(e.target)}
+      onInput={(e) => {
+        const group = noteField(e.target);
+        if (group) trackStep1ActionOnce("type_started", readEntryPath(), { fieldGroup: group });
+      }}
       style={{ display: "flex", flexDirection: "column", gap: 22 }}
     >
       <StepHeader stepId="personal" />
@@ -282,7 +339,10 @@ export const PersonalStep = ({ onNext }: { onNext: () => void }) => {
               ? "Choose your CV file to import (PDF / DOCX)"
               : "Import existing CV (PDF / DOCX)"
           }
-          onClick={() => handleImport()}
+          onClick={() => {
+            trackStep1Action("import_clicked", readEntryPath());
+            handleImport();
+          }}
           invited={importInvited}
           buttonRef={importButtonRef}
         />
@@ -305,7 +365,10 @@ export const PersonalStep = ({ onNext }: { onNext: () => void }) => {
             <ImportButton
               icon="edit"
               label="No CV yet? Describe yourself in your own words"
-              onClick={() => handleDescribe()}
+              onClick={() => {
+                trackStep1Action("describe_clicked", readEntryPath());
+                handleDescribe();
+              }}
             />
             <p
               style={{
@@ -470,6 +533,7 @@ export const PersonalStep = ({ onNext }: { onNext: () => void }) => {
                 lands on the div. Explicit aria-label keeps the control named
                 (Lighthouse select-name). */}
             <select
+              data-field-group="location"
               className="cv-select"
               aria-label="City / Emirate"
               style={{ paddingLeft: ICON_INPUT_PAD }}
@@ -585,15 +649,20 @@ export const PersonalStep = ({ onNext }: { onNext: () => void }) => {
           }}
           className="ff-photo-tip-grid"
         >
-          <PhotoUpload
-            photo={personal.photo}
-            showPhoto={photoChoice({ showPhoto: personal.showPhoto, photoShape }) !== "hidden"}
-            photoShape={storedPhotoShape(photoShape)}
-            onPhotoChange={handlePhotoChange}
-            onToggleChange={handleToggleChange}
-            onShapeChange={setPhotoShape}
-            initials={initials}
-          />
+          {/* display: contents, so the grid still sees PhotoUpload as its
+              child; the attribute only tells the first-screen diagnostics
+              that these controls are the photo group. */}
+          <div data-field-group="photo" style={{ display: "contents" }}>
+            <PhotoUpload
+              photo={personal.photo}
+              showPhoto={photoChoice({ showPhoto: personal.showPhoto, photoShape }) !== "hidden"}
+              photoShape={storedPhotoShape(photoShape)}
+              onPhotoChange={handlePhotoChange}
+              onToggleChange={handleToggleChange}
+              onShapeChange={setPhotoShape}
+              initials={initials}
+            />
+          </div>
           <TodaysTipCard stepId="personal" />
         </div>
       </div>
@@ -606,7 +675,7 @@ export const PersonalStep = ({ onNext }: { onNext: () => void }) => {
           implicit submission working (a form with only type="button" controls
           ignores Enter); handleSubmit preventDefaults the click so onNext
           never double-fires. */}
-      <NavigationButtons nextType="submit" onNext={handleSubmit(onNext)} />
+      <NavigationButtons nextType="submit" onNext={submitStep} />
 
       <style>{`
         @media (max-width: 900px) {
