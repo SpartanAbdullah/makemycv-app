@@ -609,12 +609,34 @@ alternation — the exposure test depends on it; leave it alone.
   for it; general strengths stay under "Also common", and the Skills step
   asks for the field there (`DomainChip evenWithoutHeadline`). A new list
   shown under a heading that claims a basis needs that basis.
-- **A field that takes the keyboard is scrolled clear of the Edit | Preview
-  pill** (2026-12-11, `BuilderShell.tsx`). The pill floats over the form
-  below 1280px, a narrow laptop window included. Only for `:focus-visible`
-  (every text field; a button or a list only from the keyboard), so a
-  button pressed with the pointer never moves mid-click. The pill is found
-  by `data-view-toggle`. JD Match has the same pill and no such rule yet.
+- **A field that takes the keyboard is scrolled clear of the Continue
+  bar** (2026-12-11, `BuilderShell.tsx`). Only for `:focus-visible` (every
+  text field; a button or a list only from the keyboard), so a button
+  pressed with the pointer never moves mid-click. The bar is found by
+  `data-sticky-nav`, the Edit | Preview pill by `data-view-toggle`. JD Match
+  has the same pill and no such rule yet.
+- **The Continue bar is sticky on every step (Step 1 experiment 1A,
+  released 2026-12-11; 1B and 1C are NOT built and wait for the 18 Dec
+  read).** `NavigationButtons` is the bar: `.cv-nav-bar` in `globals.css`,
+  sticky at the bottom of the form's scroll view, with "Saved in this
+  browser" under the buttons. It reaches the column's edges through
+  `--ff-col-pad-l` / `--ff-col-pad-r`, set beside the form column's padding
+  in `BuilderShell.tsx`: change the two together. A step's
+  `NavigationButtons` must be a direct child of the step's tall container
+  (the form), or the bar has nothing to stick in. Below 1280px the bar has a
+  Preview button (`BuilderViewContext`), and the Edit | Preview pill is
+  drawn only while the preview is up, as the way back; the form stays
+  mounted under the preview, so nothing typed is lost. With Back, Skip,
+  Preview and Continue on a phone, Preview is the eye alone and "Skip for
+  now" reads "Skip" (its name read out is unchanged). On the Personal step:
+  the photo controls are one row ("Add a photo") that opens on a tap and is
+  open from the start when the CV has a photo; Headline, City / Emirate and
+  Phone say "optional"; under an empty Headline there are example chips and
+  "Not sure yet", and under a filled one a single line, "Tailoring tips for
+  <field> — change" (`DomainChip variant="line"`), which follows the VALUE,
+  never blur; the day's tip comes after the bar. No validation rule, event
+  or parameter changed. The chips are examples to edit: a new one is a job
+  title, never a claim about the person.
 - **The Design panel says so when a control changes little**
   (2026-12-11). `accentNote()` in `capabilities.ts` is the sentence under
   the colour swatches for a template that, with Highlights off, draws one

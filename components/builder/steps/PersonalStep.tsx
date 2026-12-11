@@ -48,6 +48,15 @@ import {
 
 const ICON_INPUT_PAD = 40;
 
+// Example headlines offered as chips while the field is empty (Step 1
+// experiment 1A, 2026-12-11). A tap writes the text into the field like
+// typing would; it is an example to edit, never a claim about the person.
+const HEADLINE_EXAMPLES = [
+  "Operations Executive",
+  "Sales Executive — Dubai",
+  "Registered Nurse",
+] as const;
+
 // Emirate options for the location select (audit UX-9). Values are the
 // exact strings written into personal.location — emirate is a primary
 // recruiter filter on Bayt/NaukriGulf, so a structured choice beats free
@@ -132,6 +141,15 @@ export const PersonalStep = ({ onNext }: { onNext: () => void }) => {
   // threw away up to 250 ms of typing when the user hit Continue / Enter /
   // a step bead right after their last keystroke (caught by smoke:builder).
   const flushRef = useRef<(() => void) | null>(null);
+  // The photo controls fold into one row (experiment 1A). Open from the
+  // start when the CV already has a photo (a saved or imported CV), so its
+  // switch and shape are never hidden behind a row that reads "Add a photo";
+  // after that the row is the person's to open and close.
+  const [photoOpenChoice, setPhotoOpenChoice] = useState<boolean | null>(null);
+  const hasPhoto = Boolean(personal.photo);
+  const photoOpen = photoOpenChoice ?? hasPhoto;
+  // "Not sure yet" under the headline: the examples give way to one line.
+  const [headlineLater, setHeadlineLater] = useState(false);
   // True once the user explicitly picks "Other city…" in the emirate select.
   const [customLocation, setCustomLocation] = useState(false);
   // Blur-time validity feedback for the required fields (guided feedback).
@@ -311,6 +329,15 @@ export const PersonalStep = ({ onNext }: { onNext: () => void }) => {
     return () => window.removeEventListener("pagehide", onHide);
   }, []);
 
+  const headlineTyped = (watch("headline") ?? "").trim() !== "";
+  // A chip fills the field the way typing does: through the form, so the
+  // debounced write above carries it to the store and the preview, and the
+  // job field is guessed from it as on blur.
+  const pickHeadline = (example: string) => {
+    setValue("headline", example, { shouldDirty: true });
+    maybeInferDomain(example);
+  };
+
   const initials = `${personal.firstName?.charAt(0) ?? ""}${
     personal.lastName?.charAt(0) ?? ""
   }`;
@@ -454,6 +481,7 @@ export const PersonalStep = ({ onNext }: { onNext: () => void }) => {
             placeholder="e.g. Muhammad"
             autoComplete="given-name"
             spellCheck={false}
+            aria-required="true"
             {...register("firstName")}
             onChange={(e) => {
               e.target.value = sanitizeNameLive(e.target.value);
@@ -482,6 +510,7 @@ export const PersonalStep = ({ onNext }: { onNext: () => void }) => {
             placeholder="e.g. Al-Rashidi"
             autoComplete="family-name"
             spellCheck={false}
+            aria-required="true"
             {...register("lastName")}
             onChange={(e) => {
               e.target.value = sanitizeNameLive(e.target.value);
@@ -498,7 +527,7 @@ export const PersonalStep = ({ onNext }: { onNext: () => void }) => {
         </Field>
         <Field
           label="Headline"
-          hint="Write the job title you want next."
+          optional
           error={errors.headline?.message}
           htmlFor="personal-headline"
         >
@@ -519,7 +548,49 @@ export const PersonalStep = ({ onNext }: { onNext: () => void }) => {
               maybeInferDomain(e.target.value);
             }}
           />
-          <DomainChip />
+          {/* One slot under the field, three states (experiment 1A). Empty:
+              example chips and "Not sure yet". Filled: one quiet tailoring
+              line, there from the first letter whether or not the field was
+              guessed, so nothing appears or moves when the box is left. The
+              swap follows the VALUE, never blur (see smoke:builder). */}
+          <div data-field-group="headline" style={{ marginTop: 8 }}>
+            {headlineTyped ? (
+              <DomainChip variant="line" evenWithoutHeadline />
+            ) : headlineLater ? (
+              <p role="status" className="ff-field-help">
+                No problem. You can add a headline any time.
+              </p>
+            ) : (
+              <>
+                <p className="ff-field-help" id="personal-headline-help">
+                  Write the job title you want next, or tap an example.
+                </p>
+                <div
+                  role="group"
+                  aria-label="Example headlines"
+                  style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 8 }}
+                >
+                  {HEADLINE_EXAMPLES.map((example) => (
+                    <button
+                      key={example}
+                      type="button"
+                      className="ff-chip-quiet"
+                      onClick={() => pickHeadline(example)}
+                    >
+                      {example}
+                    </button>
+                  ))}
+                  <button
+                    type="button"
+                    className="ff-chip-quiet ff-chip-quiet--plain"
+                    onClick={() => setHeadlineLater(true)}
+                  >
+                    Not sure yet
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
         </Field>
         {/* Emirate select (audit UX-9): emirate is a primary recruiter
             filter on Bayt/NaukriGulf, but location was a bare free-text
@@ -530,7 +601,7 @@ export const PersonalStep = ({ onNext }: { onNext: () => void }) => {
             centred on the pair and hung between the two boxes, and the label
             was tied to neither. */}
         <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-          <Field label="City / Emirate" leftIcon="pin">
+          <Field label="City / Emirate" optional leftIcon="pin">
             <select
               data-field-group="location"
               className="cv-select"
@@ -581,10 +652,9 @@ export const PersonalStep = ({ onNext }: { onNext: () => void }) => {
               />
             )}
         </div>
-        {/* Not marked required: the schema allows an empty phone, and the
-            label must not overstate (audit UX-19). The +971 tip still nudges
-            users to add one. */}
-        <Field label="Phone" leftIcon="phone">
+        {/* Marked optional: the schema allows an empty phone, and the
+            label must not overstate (audit UX-19). */}
+        <Field label="Phone" optional leftIcon="phone">
           <input
             className="cv-input"
             placeholder="e.g. +971 50 123 4567"
@@ -623,6 +693,7 @@ export const PersonalStep = ({ onNext }: { onNext: () => void }) => {
             inputMode="email"
             autoComplete="email"
             spellCheck={false}
+            aria-required="true"
             style={{ paddingLeft: ICON_INPUT_PAD }}
             {...register("email")}
             onChange={(e) => {
@@ -638,30 +709,40 @@ export const PersonalStep = ({ onNext }: { onNext: () => void }) => {
         </Field>
         </div>
 
-        {/* Photo + Today's Tip side-by-side — supporting material, ALWAYS after the core fields */}
-        <div
-          style={{
-            display: "grid",
-            gridTemplateColumns: "1.1fr 1fr",
-            gap: 12,
-          }}
-          className="ff-photo-tip-grid"
-        >
-          {/* display: contents, so the grid still sees PhotoUpload as its
-              child; the attribute only tells the first-screen diagnostics
-              that these controls are the photo group. */}
-          <div data-field-group="photo" style={{ display: "contents" }}>
-            <PhotoUpload
-              photo={personal.photo}
-              showPhoto={photoChoice({ showPhoto: personal.showPhoto, photoShape }) !== "hidden"}
-              photoShape={storedPhotoShape(photoShape)}
-              onPhotoChange={handlePhotoChange}
-              onToggleChange={handleToggleChange}
-              onShapeChange={setPhotoShape}
-              initials={initials}
-            />
-          </div>
-          <TodaysTipCard stepId="personal" />
+        {/* The photo is one quiet row until it is asked for (experiment 1A,
+            2026-12-11): the upload, the switch and the shape sat between the
+            fields and Continue for everyone, and most people add no photo
+            here. data-field-group tells the first-screen diagnostics that
+            these controls are the photo group. */}
+        <div data-field-group="photo">
+          <button
+            type="button"
+            className="ff-quiet-row"
+            aria-expanded={photoOpen}
+            aria-controls="personal-photo-panel"
+            onClick={() => setPhotoOpenChoice(!photoOpen)}
+          >
+            <span>
+              {hasPhoto ? "Profile photo" : "Add a photo"}{" "}
+              <span className="ff-quiet-row-note">
+                {hasPhoto ? "(optional)" : "(optional — common on UAE CVs)"}
+              </span>
+            </span>
+            <Icon name={photoOpen ? "chevron-up" : "chevron-down"} size={15} />
+          </button>
+          {photoOpen && (
+            <div id="personal-photo-panel" style={{ marginTop: 10 }}>
+              <PhotoUpload
+                photo={personal.photo}
+                showPhoto={photoChoice({ showPhoto: personal.showPhoto, photoShape }) !== "hidden"}
+                photoShape={storedPhotoShape(photoShape)}
+                onPhotoChange={handlePhotoChange}
+                onToggleChange={handleToggleChange}
+                onShapeChange={setPhotoShape}
+                initials={initials}
+              />
+            </div>
+          )}
         </div>
       </div>
 
@@ -675,9 +756,12 @@ export const PersonalStep = ({ onNext }: { onNext: () => void }) => {
           never double-fires. */}
       <NavigationButtons nextType="submit" onNext={submitStep} />
 
+      {/* The day's tip comes after Continue (experiment 1A): it used to sit
+          between the last field and the button. */}
+      <TodaysTipCard stepId="personal" />
+
       <style>{`
         @media (max-width: 900px) {
-          .ff-photo-tip-grid { grid-template-columns: 1fr !important; }
           .ff-core-fields { grid-template-columns: 1fr !important; }
           .ff-uae-grid { grid-template-columns: 1fr !important; }
         }

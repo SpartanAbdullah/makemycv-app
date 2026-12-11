@@ -6,6 +6,25 @@ considered done. This is the shared handoff record between Cowork, Claude Code a
 Format:
 
 ```
+## [2026-12-11 05:38] Builder Step 1, experiment 1A (RELEASED 11 Dec 05:38 +04, PR #77, main 900d56f): sticky Continue bar, photo in one row, headline examples, quieter tailoring line
+
+**Goal:** the owner's and Muse's approval of 11 Dec to experiment 1A only (1B soft gate / skip / email, and 1C progress / score / preview, are NOT built: the 18 Dec read decides 1B). Baseline, GA4, 11 Nov to 10 Dec 2026: 1,982 users on Step 1, 1,107 on Step 2, 55.9% kept (phone 51.8%, desktop 59.0%). On a 390px phone the Continue button was 2.04 screens below the top of the form.
+**Files:**
+- new: `components/builder/BuilderViewContext.tsx` — lets a step ask the shell to open the phone preview.
+- edited: `components/builder/NavigationButtons.tsx` — the buttons sit in `.cv-nav-bar` (`data-sticky-nav`), sticky at the bottom of the form on EVERY step, with "Saved in this browser" under them; below 1280px a Preview button; with four buttons on a phone Preview is the eye alone and "Skip for now" reads "Skip" (accessible name unchanged).
+- edited: `components/builder/BuilderShell.tsx` — provides the preview opener; the Edit | Preview pill is drawn only while the preview is up; the keyboard-focus rule now clears the bar as well as the pill; the 110px / 96px pill clearances are gone; `--ff-col-pad-l/r` beside the column paddings.
+- edited: `components/builder/steps/PersonalStep.tsx` — photo controls folded into one row ("Add a photo (optional — common on UAE CVs)"; open from the start when the CV has a photo); Headline, City / Emirate, Phone marked optional; `aria-required` on First name, Last name, Email; example chips and "Not sure yet" under an empty Headline; the day's tip moved after the bar.
+- edited: `components/builder/DomainChip.tsx` — `variant="line"`: "Tailoring tips for <field> — change" (the Skills step keeps the pill).
+- edited: `app/globals.css` (the bar, the chips, the photo row, the line), `CLAUDE.md`.
+**Notes / risks / follow-up:**
+- **No validation rule, event name, parameter or value changed.** Checked on a production build: `builder_step1_action` `error_shown` (`name_and_email`), `type_started` (`name`), `next_clicked` (`email`), `builder_step` step 2 on Continue, no page view on the step change, `cv_preview_viewed { surface: mobile }` from the new Preview button.
+- **Measured at 390 x 844:** Continue is on screen from the first paint (before: 1,489px down a 731px view); the form is 1,588px tall (before 1,827px); no sideways scroll at 390 or 360; one row of buttons on every step at 390 and 360.
+- **Tap targets.** Bar buttons 45px, photo row 44px, the "change" list 44px. The example chips are drawn 36px tall and reach 44px through `::before`, the pattern `.ff-hit-target` uses.
+- **Keyboard on a phone: not verified.** The emulator has no on-screen keyboard. The bar is sticky in the page, so on Android and iOS the keyboard covers it while typing; the keyboard's own Go / Enter key still submits the step. Lifting the bar above the keyboard needs `interactive-widget=resizes-content` for the builder, which changes every dialog there: left for a decision.
+- **Deviations from the brief.** (1) The phone preview is the existing full preview view, opened from the bar, not a new bottom sheet: it already keeps the form mounted, and it has the template and download controls. (2) The tip is after Continue on Step 1, not in the preview panel. The Summary step still has its tip above the bar; the bar is sticky there, so it is no longer between the fields and the button on screen, only in the page order. (3) "Not sure yet" replaces the examples with one line; nothing else changes.
+- **Chip use is not counted.** A chip writes the field through the form, so no `type_started` fires for it. Counting it needs a new value on `builder_step1_action`; not added (the brief: no analytics changes).
+- Checks: typecheck, `npm run test:unit` (1,375), lint at 11, `next build`, `smoke:builder` on a production build, a Playwright pass of Tab through Step 1 at 390, 1024 and 1440px (no field left under the bar).
+**Suggested commit:** feat(builder): Step 1 experiment 1A — sticky Continue bar, photo in one row, headline examples, quiet tailoring line
 ## [2026-12-11 05:10] Microsoft Clarity is ON in production (owner's "Yes, switch it on", 11 Dec)
 
 **Goal:** record the switch. The owner approved the banner and privacy wording; Clarity records masked sessions on production since 11 Dec 2026, about 05:00 (+04).
