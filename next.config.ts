@@ -46,7 +46,13 @@ const nextConfig: NextConfig = {
               // chain (2026-08-10, GA4 audit). Without it the browser blocks
               // the tag and this host stays unmeasured — which is the exact
               // state the audit found: zero GA4 hostname rows in 28 days.
-              "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://cdnjs.cloudflare.com https://www.googletagmanager.com",
+              // *.clarity.ms (2026-12-11): Microsoft Clarity's tag comes
+              // from www.clarity.ms and its library from scripts.clarity.ms;
+              // the same wildcard in connect-src is where it uploads (one
+              // letter per region). c.bing.com is deliberately NOT listed:
+              // Clarity only calls it to sync an advertising id, which needs
+              // ad consent, and lib/clarity.ts always passes "denied".
+              "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://cdnjs.cloudflare.com https://www.googletagmanager.com https://*.clarity.ms",
               // worker-src (2026-10-31, import investigation): without it the
               // browser falls back to script-src, which has no `blob:` — and
               // pdf.js loads a cross-origin (CDN fallback) worker through a
@@ -80,7 +86,7 @@ const nextConfig: NextConfig = {
               // so it widens nothing.
               // No frame-src entry is needed: unlike the marketing site, this
               // app deliberately ships no GTM <noscript> iframe.
-              "connect-src 'self' data: https://cdnjs.cloudflare.com https://api.anthropic.com https://vitals.vercel-insights.com https://*.ingest.de.sentry.io https://www.google-analytics.com https://*.google-analytics.com https://analytics.google.com https://*.analytics.google.com https://www.google.com https://*.google.com https://www.google.ae https://stats.g.doubleclick.net https://*.doubleclick.net",
+              "connect-src 'self' data: https://cdnjs.cloudflare.com https://*.clarity.ms https://api.anthropic.com https://vitals.vercel-insights.com https://*.ingest.de.sentry.io https://www.google-analytics.com https://*.google-analytics.com https://analytics.google.com https://*.analytics.google.com https://www.google.com https://*.google.com https://www.google.ae https://stats.g.doubleclick.net https://*.doubleclick.net",
               "object-src 'none'",
               "base-uri 'self'",
               "form-action 'self'",

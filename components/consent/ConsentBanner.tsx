@@ -16,6 +16,11 @@ import { notifyClientValues, useClientValue } from "./useClientValue";
  *
  * Reopened from any "Cookie settings" link via the mmcv:consent-open event.
  *
+ * The wording names both tools since 2026-12-11, when Microsoft Clarity was
+ * added (lib/clarity.ts). Clarity follows the same choice as Google
+ * Analytics, and for EU visitors is not loaded at all before Accept, which
+ * is what keeps "nothing is collected until you say yes" true of it.
+ *
  * Painted with the server HTML (2026-11-02). It used to render nothing until
  * hydration, then appear, and Lighthouse took that late paint as the page's
  * Largest Contentful Paint on mobile. Now the server always sends the bar, and
@@ -111,10 +116,12 @@ export const ConsentBanner = () => {
       >
         <p style={{ margin: 0, flex: "1 1 320px" }}>
           <span {...euOnly}>
-            Can we use Google Analytics cookies to see which pages help people? Nothing is collected until you say yes.{" "}
+            Can we use Google Analytics and Microsoft Clarity to see how our pages are used? Clarity&apos;s recordings hide
+            all text. Nothing is collected until you say yes.{" "}
           </span>
           <span {...row}>
-            We use Google Analytics cookies to see which pages help people. No ads, no cross-site tracking.{" "}
+            We use Google Analytics and Microsoft Clarity to see how our pages are used. Clarity&apos;s recordings hide all
+            text. No ads, no cross-site tracking.{" "}
           </span>
           {current && <span style={{ color: "#6B7368" }}>Currently: analytics {current}. </span>}
           <a href="https://www.makemycv.ae/privacy" style={{ color: "#0E7C4A", fontWeight: 600 }}>

@@ -9,9 +9,11 @@ import {
   outfit,
 } from "./fonts/app";
 import { CleanVercelAnalytics } from "@/components/analytics/CleanVercelAnalytics";
+import { Clarity } from "@/components/analytics/Clarity";
 import { RouteTracker } from "@/components/analytics/RouteTracker";
 import { SITE_NAME } from "@/lib/seo/schema";
 import { CONSENT_DEFAULT_SCRIPT } from "@/lib/consent";
+import { CLARITY_ID_PATTERN } from "@/lib/clarity";
 import { PAGE_LOCATION_SCRIPT } from "@/lib/pageLocation";
 import { ConsentBanner } from "@/components/consent/ConsentBanner";
 
@@ -32,6 +34,16 @@ import { ConsentBanner } from "@/components/consent/ConsentBanner";
 const RAW_GTM_ID = process.env.NEXT_PUBLIC_GTM_ID;
 const GTM_ID =
   RAW_GTM_ID && /^GTM-[A-Z0-9]+$/.test(RAW_GTM_ID) ? RAW_GTM_ID : null;
+
+/* Microsoft Clarity project id (2026-12-11, analytics audit row 11). Set ONLY
+   in Vercel's Production environment, like the GTM id, so localhost and
+   previews record nothing. The id is not a secret. Everything Clarity may and
+   may not see is decided in lib/clarity.ts: read its header before touching
+   this, the <body> attribute below or the security policy. Removing the
+   variable switches Clarity off at the next deploy. */
+const RAW_CLARITY_ID = process.env.NEXT_PUBLIC_CLARITY_ID;
+const CLARITY_ID =
+  RAW_CLARITY_ID && CLARITY_ID_PATTERN.test(RAW_CLARITY_ID) ? RAW_CLARITY_ID : null;
 
 /* Focus Flow font pipeline (audit PERF-2, reworked for the 2026-08 premium
    reskin). Five families, all self-hosted via next/font/local in
@@ -141,7 +153,12 @@ export default function RootLayout({
       lang="en"
       className={`${outfit.variable} ${inter.variable} ${bricolage.variable} ${instrumentSerif.variable} ${jetbrainsMono.variable}`}
     >
-      <body className="antialiased">
+      {/* data-clarity-mask (2026-12-11): every text node and image under
+          <body> is replaced in the browser before Clarity sends anything,
+          whatever the Clarity project's masking mode is. Every screen of this
+          app can show CV text, so the mask is on the whole page and stays
+          there. lib/clarity.test.ts fails without it. */}
+      <body className="antialiased" data-clarity-mask="true">
         {/* No Organization node here, deliberately. www.makemycv.ae owns the
             entity: it emits Organization, WebSite and the WebApplication that
             describes THIS host, all cross-linked by @id. This subdomain used
@@ -210,6 +227,9 @@ export default function RootLayout({
           </Script>
         )}
         {GTM_ID && <ConsentBanner />}
+        {/* Microsoft Clarity. Under the same condition as the banner: with no
+            banner there is no way to say no, so there is no recording. */}
+        {GTM_ID && CLARITY_ID && <Clarity projectId={CLARITY_ID} />}
         {GTM_ID && (
           <Script id="google-tag-manager" strategy="lazyOnload">
             {`(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':
