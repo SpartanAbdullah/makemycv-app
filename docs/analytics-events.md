@@ -198,6 +198,32 @@ the ones these events reuse: `surface`, `outcome`, `error_reason`,
 `file_type`, `step_id`, `step_number`, `cta_id`, `cta_location`. That is 27
 of the 50 a property may have.
 
+## Microsoft Clarity (11 Dec 2026)
+
+Clarity shows how a page is used: clicks, scrolling and a replay of the
+session. It is separate from GA4 and gets far less. The rules are in
+`lib/clarity.ts` (the same file in both repos) and its test.
+
+| What | Rule |
+|---|---|
+| Who is recorded | Only a visitor whose analytics choice is "granted": outside the EU, UK and Switzerland until they opt out; inside, only after Accept. Before that the Clarity script is not requested at all. |
+| Which pages | Every page except a checker report (`/resume-checker/report/…`), any address with a query name that is not on the short known list (`KEPT_QUERY_KEYS` plus six ad click ids), and any page opened by a full load from such an address. Clarity is stopped before the address changes to one of these and started again afterwards. |
+| What it sees | Nothing readable. The project's masking mode is Strict and `<body>` carries `data-clarity-mask="true"`, so every text node is replaced by dots and every image is left out, in the browser, before anything is sent. Typed text is masked by Clarity in every mode. |
+| Cookies | None until consent; then `_clck` (one year) and `_clsk` (one day). Removed on opt-out. Ad consent is always "denied": Clarity makes no call to `c.clarity.ms` or `c.bing.com`, and the security policy does not list them. |
+| Events | The NAME of each event `track()` sends (for example `cv_export`), to filter recordings. No parameters, no custom ids, no `identify`. |
+| Project settings | Masking: Strict. Cookies: off. Bot detection: on. Masked query parameters: `importedFrom`, `t`, `token`. No Google Analytics or Ads link. |
+| Switch | `NEXT_PUBLIC_CLARITY_ID` in Vercel, Production only, in both projects. Unset means no Clarity. |
+
+To make a static label readable in a recording, put
+`data-clarity-unmask="true"` on that element only, never on a container that
+holds something a person typed, uploaded or was sent by the AI. Nothing is
+unmasked today.
+
+Known limits: Clarity does not mask text that sits in a style sheet (none of
+ours holds personal data), and it cannot see inside a canvas or another
+site's frame. Clarity can tell that two visits were the same browser only
+through its own cookie, which exists only after consent.
+
 ## Server side: the AI cost log
 
 Not analytics, and not GA4: one anonymous row per call to the Claude API in
