@@ -191,11 +191,12 @@ Nothing was renamed. Where an event already existed it was kept:
 
 ## Custom dimensions in GA4
 
-Event-scoped, registered 11 Dec 2026 beside the six that existed (step id,
-step number, import error reason, AI outcome, CTA id, import file type):
-`entry_path`, `fix_type`, `helper`, `score_band`, `match_band`, `surface`,
-`action`, `field_group`, `export_count_bucket`, `tool_name`, `cta`. The
-slot numbers are in the Phase 2 report.
+Event-scoped. Ten were registered on 11 Dec 2026: `entry_path`, `fix_type`,
+`helper`, `score_band`, `match_band`, `action`, `field_group`,
+`export_count_bucket`, `tool_name`, `cta`. Seventeen existed, among them
+the ones these events reuse: `surface`, `outcome`, `error_reason`,
+`file_type`, `step_id`, `step_number`, `cta_id`, `cta_location`. That is 27
+of the 50 a property may have.
 
 ## Server side: the AI cost log
 
