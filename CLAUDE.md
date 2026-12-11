@@ -114,6 +114,8 @@ implementation detail.
   and home addresses into the builder. Masking is best-effort and opt-out; the
   only safe setting is off. Do not enable it without a PDPL/GDPR review and a
   privacy-policy update. See `instrumentation-client.ts`.
+  (Microsoft Clarity, added 2026-12-11, is a different tool with the mask
+  on the whole page and its own rules: see "Microsoft Clarity" below.)
 - `beforeSend` strips `event.user` and request context so CV data cannot walk
   into an error event. Keep it.
 - Any feature that would send CV text to a server (e.g. LLM-based semantic
@@ -233,6 +235,30 @@ implementation detail.
   GTM. `ats_report_viewed` and `jd_match_completed` are NOT key events
   (owner's decision, 11 Dec): `cv_export` stays the number the product is
   judged on.
+- **Microsoft Clarity (2026-12-11, `lib/clarity.ts`, behind
+  `NEXT_PUBLIC_CLARITY_ID`) records sessions, masked.** It is the one session
+  recording tool; Sentry's replay stays off (above). Four rules, all in the
+  header of `lib/clarity.ts` and pinned by `clarity.test.ts`: it loads only
+  with analytics consent (for EU/UK/CH visitors not before Accept); it never
+  runs on an address with an id in it (a checker report, `?importedFrom=`,
+  any query name not on the known lists) and is stopped BEFORE a navigation
+  to one, because Clarity reads the address bar itself; `<body>` carries
+  `data-clarity-mask="true"` and the project is on Strict masking, so text
+  and images are replaced in the browser; only event NAMES are passed, never
+  parameters, and never `identify`. `c.bing.com` is not in the security
+  policy on purpose (ad consent is always denied). `lib/clarity.ts`, its
+  test, `components/analytics/Clarity.tsx` and `ConsentBanner.tsx` are
+  byte-identical copies of the site's: edit both. Never add
+  `data-clarity-unmask` to anything that can hold what a person typed,
+  uploaded or was sent by the AI; unmasking anything is the owner's call.
+  A new query key the app puts in the address must go into
+  `KEPT_QUERY_KEYS` only if it can never hold a key or anything typed;
+  otherwise the page is simply not recorded. Places that change together:
+  `lib/clarity.ts`, the banner's sentence, the Clarity paragraph of the
+  privacy policy on www, the Clarity project's settings (Strict, cookies
+  off, bot detection on), `docs/analytics-events.md` and this note. The
+  site cannot see this switch: switching Clarity off means removing the
+  variable in both Vercel projects and the policy paragraph in one release.
 - **The AI cost log (2026-12-11) stores one anonymous row per call to the
   Claude API** (`lib/server/aiUsage.ts`, table `ai_usage`): route label,
   model, token counts, outcome, duration band, estimated cost. No text, no
