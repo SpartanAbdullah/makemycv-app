@@ -118,6 +118,13 @@ no fix events: its hand-off is `report_carried_to_builder`.
   "Already have a CV?"), `template_link` (www's "Use this template"),
   `saved_cv` (a CV was already saved in this browser), `site` (from www),
   `app` (from another page of the app), `direct` (no referrer), `other`.
+  Worked out once per tab and kept, so a reload does not change it. The one
+  thing that replaces it is a later arrival on one of the three links that
+  say what they are for (`checker_report`, `import_link`, `template_link`).
+  From 11 Dec 03:50 to the release of this rule the same day, a tab that had
+  opened the builder before the checker kept its first value (`direct`,
+  `site` or `saved_cv`) when its report carried it back: `checker_report` is
+  undercounted for those hours.
 - `action`: `import_clicked`, `describe_clicked`, `type_started` (first
   keystroke, once per tab), `next_clicked` (Continue went through),
   `error_shown` (Continue was stopped by a required field), `left` (the tab

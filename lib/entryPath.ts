@@ -10,7 +10,11 @@
  *
  * The address is read at first render, before the builder removes
  * `?template=` and `?import=1` from it. The answer is kept for the tab
- * (sessionStorage), so a reload or a later step does not change it.
+ * (sessionStorage), so a reload or a later step does not change it. One
+ * thing does: a later arrival on a link that says what it is for (a checker
+ * report, "import my CV", a template). A tab that had opened the builder
+ * before the checker was still counted as "direct" when its report carried
+ * it back (seen on production, 11 Dec 2026).
  */
 import { ENTRY_PATHS, type EntryPath } from "./analyticsEvents";
 
@@ -19,6 +23,20 @@ const KEY = "mmcv_entry_path";
 const isEntryPath = (v: unknown): v is EntryPath =>
   typeof v === "string" && (ENTRY_PATHS as readonly string[]).includes(v);
 
+/** Pure: what the link itself asked for, or null when it says nothing. */
+export function linkIntent(search: string): EntryPath | null {
+  let params: URLSearchParams;
+  try {
+    params = new URLSearchParams(search);
+  } catch {
+    return null;
+  }
+  if (params.has("importedFrom")) return "checker_report";
+  if (params.get("import") === "1") return "import_link";
+  if (params.has("template")) return "template_link";
+  return null;
+}
+
 /** Pure: the route in, from the three things it may depend on. */
 export function entryPathFrom(
   search: string,
@@ -26,16 +44,9 @@ export function entryPathFrom(
   ownHost: string,
   hasSavedCv: boolean,
 ): EntryPath {
-  let params: URLSearchParams;
-  try {
-    params = new URLSearchParams(search);
-  } catch {
-    params = new URLSearchParams();
-  }
   // What the link asked for wins over where it was clicked.
-  if (params.has("importedFrom")) return "checker_report";
-  if (params.get("import") === "1") return "import_link";
-  if (params.has("template")) return "template_link";
+  const intent = linkIntent(search);
+  if (intent) return intent;
   if (hasSavedCv) return "saved_cv";
   if (!referrer) return "direct";
   let host = "";
@@ -60,7 +71,8 @@ export function captureArrival(): { search: string; referrer: string; host: stri
 }
 
 /**
- * The tab's entry path: the stored one, or worked out now and stored.
+ * The tab's entry path: the link's own intent, else the stored one, else
+ * worked out now. Whatever is returned is stored.
  * `hasSavedCv` is only known once the store has loaded, so call this after
  * hydration.
  */
@@ -68,13 +80,17 @@ export function resolveEntryPath(
   arrival: { search: string; referrer: string; host: string },
   hasSavedCv: boolean,
 ): EntryPath {
-  try {
-    const stored = window.sessionStorage.getItem(KEY);
-    if (isEntryPath(stored)) return stored;
-  } catch {
-    /* no storage: work it out each time */
+  // A link that says what it is for replaces what the tab arrived with.
+  const intent = linkIntent(arrival.search);
+  if (!intent) {
+    try {
+      const stored = window.sessionStorage.getItem(KEY);
+      if (isEntryPath(stored)) return stored;
+    } catch {
+      /* no storage: work it out each time */
+    }
   }
-  const path = entryPathFrom(arrival.search, arrival.referrer, arrival.host, hasSavedCv);
+  const path = intent ?? entryPathFrom(arrival.search, arrival.referrer, arrival.host, hasSavedCv);
   try {
     window.sessionStorage.setItem(KEY, path);
   } catch {
