@@ -212,7 +212,7 @@ session. It is separate from GA4 and gets far less. The rules are in
 | Cookies | None until consent; then `_clck` (one year) and `_clsk` (one day). Removed on opt-out. Ad consent is always "denied": Clarity makes no call to `c.clarity.ms` or `c.bing.com`, and the security policy does not list them. |
 | Events | The NAME of each event `track()` sends (for example `cv_export`), to filter recordings. No parameters, no custom ids, no `identify`. |
 | Project settings | Masking: Strict. Cookies: off. Bot detection: on. Masked query parameters: `importedFrom`, `t`, `token`. No Google Analytics or Ads link. |
-| Switch | `NEXT_PUBLIC_CLARITY_ID` in Vercel, Production only, in both projects. Unset means no Clarity. |
+| Switch | `NEXT_PUBLIC_CLARITY_ID` in Vercel, Production only, in both projects. Unset means no Clarity. Set in both since 11 Dec 2026, about 05:00 (+04). |
 
 To make a static label readable in a recording, put
 `data-clarity-unmask="true"` on that element only, never on a container that

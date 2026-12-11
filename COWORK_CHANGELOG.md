@@ -6,6 +6,18 @@ considered done. This is the shared handoff record between Cowork, Claude Code a
 Format:
 
 ```
+## [2026-12-11 05:10] Microsoft Clarity is ON in production (owner's "Yes, switch it on", 11 Dec)
+
+**Goal:** record the switch. The owner approved the banner and privacy wording; Clarity records masked sessions on production since 11 Dec 2026, about 05:00 (+04).
+**Files:** `CLAUDE.md` (the Clarity note says it is on), `docs/analytics-events.md` (the switch row). No code.
+**Notes / risks / follow-up:**
+- Order of the release: `NEXT_PUBLIC_CLARITY_ID` set in both Vercel projects (Production only), then site PR #60 (main 1cf0cf9), then app PR #76 (main 5338f00). Both builds started after the variable was set. `main` merged back into `stagingmmc`.
+- **Checked on production, 05:02 to 05:05 (+04), with a made-up CV.** Desktop, builder steps + JD Match: 22 uploads, 362,056 characters decoded, 57 words of the CV checked, none in any upload; name, phone and email in no upload; no image data. Phone emulation: 8 uploads, 213,626 characters, none of 77 words. A made-up report address: nothing sent while on it, the id in no upload. A browser with a stored opt-out: 0 requests to Clarity. Uploads went to `o.clarity.ms` only; no request to `c.clarity.ms` or `bing.com`. The session in the Clarity dashboard shows dots and grey blocks on both layouts.
+- Two differences from the local test: Clarity serves library 0.8.82-beta now (0.8.78 locally) and uploads to `o.clarity.ms` (locally `h`, `t`, `f`). The wildcard in the security policy covers it. **Clarity changes its library without notice: repeat the upload check after any change to `lib/clarity.ts` and at each analytics read.**
+- Not checked on production: an EU, UK or Swiss visitor who has not chosen yet (the region comes from the server). Checked on the local build.
+- To switch off: remove the variable in both Vercel projects and the Clarity paragraph of the privacy policy on www in one release.
+**Suggested commit:** docs: Microsoft Clarity is on in production since 11 Dec 2026
+
 ## [2026-12-11 05:05] Microsoft Clarity: masked session recordings, behind `NEXT_PUBLIC_CLARITY_ID` (analytics audit row 11)
 
 **Goal:** the last open row of the Phase 2 approval (11 Dec): Clarity installed with strict masking, cookies off, bot detection on, report pages excluded, the consent call wired to the existing banner and the security policy entries added. The owner created the Clarity project the same day (project id `zr4y1449ss`, not a secret). Nothing is recorded until the variable is set in Vercel; that waits for his yes to the privacy wording.

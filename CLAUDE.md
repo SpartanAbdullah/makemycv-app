@@ -236,7 +236,8 @@ implementation detail.
   (owner's decision, 11 Dec): `cv_export` stays the number the product is
   judged on.
 - **Microsoft Clarity (2026-12-11, `lib/clarity.ts`, behind
-  `NEXT_PUBLIC_CLARITY_ID`) records sessions, masked.** It is the one session
+  `NEXT_PUBLIC_CLARITY_ID`, ON in production since the same day on the
+  owner's yes) records sessions, masked.** It is the one session
   recording tool; Sentry's replay stays off (above). Four rules, all in the
   header of `lib/clarity.ts` and pinned by `clarity.test.ts`: it loads only
   with analytics consent (for EU/UK/CH visitors not before Accept); it never
