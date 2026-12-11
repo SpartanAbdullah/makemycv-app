@@ -6,6 +6,17 @@ considered done. This is the shared handoff record between Cowork, Claude Code a
 Format:
 
 ```
+## [2026-12-11 04:20] Analytics: a checker report's "Fix in Builder" counts as `checker_report` in a tab that had opened the builder before
+
+**Goal:** found in the production check of the Phase 2 release (entry below). `entry_path` is worked out once per tab and kept. A tab that had opened the builder first and then went to the checker therefore kept `direct` (or `site`, `saved_cv`) when "Fix in Builder" carried it back, on `builder_start` and on every `builder_step1_action`. Seen on production with a made-up CV.
+**Files:**
+- edited: `lib/entryPath.ts` — new `linkIntent()`; in `resolveEntryPath()` a link that says what it is for (`?importedFrom=`, `?import=1`, `?template=`) replaces the stored value, and the new value is stored. Without such a link the stored value stands as before.
+- edited: `lib/analyticsEvents.test.ts` (one test, 16 in the file), `docs/analytics-events.md` (the rule, and the hours `checker_report` is undercounted for).
+**Notes / risks / follow-up:**
+- No new event, parameter or value: nothing to change in Tag Manager or GA4.
+- Checks: typecheck, the analytics unit tests.
+**Suggested commit:** fix(analytics): a link's own intent replaces the tab's stored entry path
+
 ## [2026-12-11 03:45] Analytics audit, Phase 2: report ids out of analytics, the missing funnel events, an anonymous AI cost log
 
 **Goal:** the owner's and Muse's approval of 11 Dec to rows 1 to 14 of the Phase 1 analytics audit, with their changes (no new key events; first-screen detail; `checker_start`, `report_carried_to_builder`, `jd_match_failed`; a fixed `fix_type` list; `free_tool_cta_click`; `export_count_bucket`). Branch `analytics-phase2`, cut from `main` (not `stagingmmc`, which holds other unreleased work), so only this is released. The dictionary of every event and value is `docs/analytics-events.md`.

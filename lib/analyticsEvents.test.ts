@@ -45,7 +45,7 @@ import {
 } from "./analyticsEvents";
 import { aiOutcomeOf } from "./aiFetch";
 import { exportCountBucket } from "./exportRecord";
-import { entryPathFrom } from "./entryPath";
+import { entryPathFrom, readEntryPath, resolveEntryPath } from "./entryPath";
 import { IMPORT_ERROR_REASONS } from "./importers/importErrors";
 
 type Pushed = Record<string, unknown>;
@@ -163,6 +163,22 @@ describe("first screen", () => {
     assert.equal(entryPathFrom("", "", app, false), "direct");
     assert.equal(entryPathFrom("", "https://chatgpt.com/", app, false), "other");
     assert.equal(entryPathFrom("", "not a url", app, false), "other");
+  });
+
+  it("resolveEntryPath: kept for the tab, until a link that says what it is for", () => {
+    const host = "app.makemycv.ae";
+    const at = (search: string, referrer = "") => ({ search, referrer, host });
+    assert.equal(resolveEntryPath(at(""), false), "direct");
+    // A reload, a later step, a saved CV: the first answer stands.
+    assert.equal(resolveEntryPath(at("?step=review", "https://www.makemycv.ae/"), true), "direct");
+    // The same tab goes to the checker and its report carries it back.
+    assert.equal(resolveEntryPath(at("?importedFrom=abc"), true), "checker_report");
+    assert.equal(readEntryPath(), "checker_report");
+    // The builder takes the key out of the address: the answer is kept.
+    assert.equal(resolveEntryPath(at(""), true), "checker_report");
+    assert.equal(resolveEntryPath(at("?template=classic"), true), "template_link");
+    assert.equal(resolveEntryPath(at("?import=1"), false), "import_link");
+    assert.equal(readEntryPath(), "import_link");
   });
 });
 
