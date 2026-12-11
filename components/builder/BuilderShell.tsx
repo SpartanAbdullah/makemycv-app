@@ -61,6 +61,7 @@ import type { CvData } from "../../lib/types/cv";
 import { templates, getTemplateById, settingsForTemplate } from "../../lib/templates";
 import { downloadCV } from "../../hooks/useDownloadCV";
 import { SegmentedViewToggle } from "../ui/SegmentedViewToggle";
+import { BuilderViewContext } from "./BuilderViewContext";
 import { exportToDocx } from "../../lib/utils/docxExport";
 import { track, trackOncePerSession } from "../../lib/analytics";
 import { trackBuilderStart, trackFix } from "../../lib/analyticsEvents";
@@ -847,6 +848,11 @@ export const BuilderShell = ({
   // applied via CSS (Tailwind responsive utilities) so this never affects
   // the desktop UI even if the value is "preview".
   const [mobileView, setMobileView] = useState<"edit" | "preview">("edit");
+  // The Continue bar's Preview button (NavigationButtons) opens the same
+  // view. Since Step 1 experiment 1A (2026-12-11) that button is the way in
+  // and the floating pill is drawn only while the preview is up, as the way
+  // back: the bar sits where the pill used to float.
+  const builderView = useMemo(() => ({ openPreview: () => setMobileView("preview") }), []);
 
   // Desktop detection (audit PERF-1): the xl-only preview drawer used to be
   // CSS-hidden but ALWAYS MOUNTED, so every phone paid a full A4 template
@@ -894,43 +900,50 @@ export const BuilderShell = ({
     }
   }, [stepId]);
 
-  // ---- The field being typed in is not under the Edit | Preview pill ----
-  // Below 1280px the pill floats over the bottom of the form. A field that
+  // ---- The field being typed in is not under the Continue bar ----
+  // The bar is sticky at the bottom of the form (and below 1280px the
+  // Edit | Preview pill floats there while the preview is up). A field that
   // took the keyboard there (Tab, or a tap on the part of it that showed)
-  // sat under the pill: the person typed into a box they could not read
-  // (detail sweep F16; a narrow laptop window has the pill too, not only a
-  // phone). So when a control takes the keyboard under the pill, the form
-  // scrolls it clear. Only for `:focus-visible`, which is every text field
-  // and, for a button or a list, keyboard focus alone: a button pressed
-  // with the pointer must not move under it mid-click (the lost-click rule
-  // in CLAUDE.md), and the keyboard has no click to lose.
+  // sat under it: the person typed into a box they could not read (detail
+  // sweep F16). So when a control takes the keyboard under one of them, the
+  // form scrolls it clear. Only for `:focus-visible`, which is every text
+  // field and, for a button or a list, keyboard focus alone: a button
+  // pressed with the pointer must not move under it mid-click (the
+  // lost-click rule in CLAUDE.md), and the keyboard has no click to lose.
+  // The bar is found by `data-sticky-nav`, the pill by `data-view-toggle`.
   useEffect(() => {
     const main = mainRef.current;
     if (!main) return;
-    const clearOfPill = (e: FocusEvent) => {
+    const clearOfCover = (e: FocusEvent) => {
       const el = e.target;
       if (!(el instanceof HTMLElement) || !el.matches(":focus-visible")) return;
       requestAnimationFrame(() => {
-        const pill = document.querySelector<HTMLElement>("[data-view-toggle]");
-        if (!pill || !el.isConnected || getComputedStyle(pill).display === "none") return;
-        const field = el.getBoundingClientRect();
-        const over = pill.getBoundingClientRect();
-        const gap = 12;
-        const under =
-          field.bottom > over.top - gap &&
-          field.top < over.bottom &&
-          field.right > over.left &&
-          field.left < over.right;
-        if (!under) return;
-        const by = field.bottom - (over.top - gap);
-        // A box taller than the room above the pill cannot be cleared:
-        // leave it rather than push its first line off the top.
-        if (field.top - by < main.getBoundingClientRect().top) return;
-        main.scrollBy({ top: by });
+        if (!el.isConnected) return;
+        const covers = document.querySelectorAll<HTMLElement>("[data-sticky-nav], [data-view-toggle]");
+        for (const cover of covers) {
+          // The bar's own buttons are not under the bar.
+          if (cover.contains(el) || getComputedStyle(cover).display === "none") continue;
+          const field = el.getBoundingClientRect();
+          const over = cover.getBoundingClientRect();
+          if (over.height === 0) continue;
+          const gap = 12;
+          const under =
+            field.bottom > over.top - gap &&
+            field.top < over.bottom &&
+            field.right > over.left &&
+            field.left < over.right;
+          if (!under) continue;
+          const by = field.bottom - (over.top - gap);
+          // A box taller than the room above the cover cannot be cleared:
+          // leave it rather than push its first line off the top.
+          if (field.top - by < main.getBoundingClientRect().top) return;
+          main.scrollBy({ top: by });
+          return;
+        }
       });
     };
-    main.addEventListener("focusin", clearOfPill);
-    return () => main.removeEventListener("focusin", clearOfPill);
+    main.addEventListener("focusin", clearOfCover);
+    return () => main.removeEventListener("focusin", clearOfCover);
   }, []);
 
   // ---- The button just pressed stays where it is (detail sweep F13) ----
@@ -1772,7 +1785,9 @@ export const BuilderShell = ({
                     : "ff-form-column"
                 }
               >
-                {children}
+                <BuilderViewContext.Provider value={builderView}>
+                  {children}
+                </BuilderViewContext.Provider>
               </div>
 
               {/* Subtle support link — never a CTA, never a banner. Sits at the
@@ -1862,9 +1877,11 @@ export const BuilderShell = ({
           />
         )}
 
-        {/* Mobile Edit | Preview toggle — replaces the old floating pill.
-            Hidden on xl+ via Tailwind (side-by-side handles desktop). */}
-        {!stepIsReview && (
+        {/* Mobile Edit | Preview pill. Drawn only while the preview is up, as
+            the way back to the form: in the form, the Continue bar's Preview
+            button opens it (experiment 1A, 2026-12-11). Hidden on xl+ via
+            Tailwind (side-by-side handles desktop). */}
+        {!stepIsReview && mobileView === "preview" && (
           <SegmentedViewToggle
             className="inline-flex xl:hidden"
             ariaLabel="Switch between editing and previewing your CV"
@@ -2067,35 +2084,29 @@ export const BuilderShell = ({
           .ff-form-column {
             width: 100%;
             max-width: 100%;
-            /* 110px bottom padding clears the fixed Edit|Preview pill
-               (bottom:20 + ~50px tall) so it can't sit on top of the
-               Continue button or footer link at full scroll (audit
-               PERF-7/UX). Preview mode reserves its own 96px. */
-            padding: 32px 24px 110px;
+            /* No clearance for the Edit|Preview pill any more: since 1A
+               (2026-12-11) it is drawn only over the preview, which keeps
+               its own 96px. --ff-col-pad-* tell the sticky Continue bar
+               (.cv-nav-bar, globals.css) how far the column's edges are:
+               they change with the side paddings below. */
+            padding: 32px 24px 28px;
+            --ff-col-pad-l: 24px;
+            --ff-col-pad-r: 24px;
           }
           @media (min-width: 768px) {
-            .ff-form-column { padding: 32px 36px 110px; }
+            .ff-form-column { padding: 32px 36px 28px; --ff-col-pad-l: 36px; --ff-col-pad-r: 36px; }
           }
           @media (min-width: 1024px) {
-            /* Toggle is still visible until xl (1280px) — keep the bottom
-               clearance until the drawer layout takes over. */
-            .ff-form-column { padding: 36px 40px 110px; max-width: 860px; }
+            .ff-form-column { padding: 36px 40px 28px; max-width: 860px; --ff-col-pad-l: 40px; --ff-col-pad-r: 40px; }
           }
-          /* The support/privacy footer is a SIBLING of the form column (so
-             it sits below content on short forms), which means the column's
-             110px clearance never covered it — at full scroll the fixed
-             Edit|Preview pill parked exactly on the privacy line and the
-             credit link (measured 390x844, 2026-08-03). Give the footer its
-             own dock clearance below xl; the pill disappears at xl. */
           .ff-support-footer {
-            padding: 16px 24px 96px;
-          }
-          @media (min-width: 1280px) {
-            .ff-support-footer { padding: 16px 24px 20px; }
+            padding: 16px 24px 20px;
           }
           @media (min-width: 1280px) {
             .ff-form-column {
               padding: 28px 24px 28px 40px;
+              --ff-col-pad-l: 40px;
+              --ff-col-pad-r: 24px;
               /* The preview is a flex sibling column now, not an absolute
                  drawer laid over this one, so the form only needs the
                  --form-max readability cap. */
@@ -2108,6 +2119,8 @@ export const BuilderShell = ({
               max-width: clamp(1180px, 96vw, 1640px);
               margin-right: 0;
               padding: 28px 40px 28px 40px;
+              --ff-col-pad-l: 40px;
+              --ff-col-pad-r: 40px;
             }
           }
           /* ── Split shell ──────────────────────────────────────────

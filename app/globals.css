@@ -332,6 +332,91 @@ body {
   }
 }
 
+/* Step 1 experiment 1A (2026-12-11): the quiet controls of the Personal
+   step. A chip is 36px tall and its ::before reaches 44px, the touch floor,
+   without the hit areas of two wrapped rows overlapping (8px row gap). */
+.ff-field-help {
+  margin: 0;
+  font-family: var(--font-body);
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--ff-muted);
+}
+.ff-chip-quiet {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid var(--ff-line);
+  background: var(--ff-card);
+  color: var(--ff-ink-2);
+  font-family: var(--font-body);
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: border-color 120ms, color 120ms;
+}
+.ff-chip-quiet::before { content: ""; position: absolute; inset: -4px 0; }
+.ff-chip-quiet:hover { border-color: var(--ff-accent); color: var(--ff-accent-dark); }
+.ff-chip-quiet:focus-visible { outline: 2px solid var(--focus-ring, var(--ff-accent)); outline-offset: 2px; }
+.ff-chip-quiet--plain { border-style: dashed; background: transparent; color: var(--ff-muted); }
+.ff-quiet-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  border: 1px dashed var(--ff-line-strong);
+  background: transparent;
+  color: var(--ff-ink-2);
+  font-family: var(--font-body);
+  font-size: 13px;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+}
+.ff-quiet-row:hover { border-color: var(--ff-accent); }
+.ff-quiet-row:focus-visible { outline: 2px solid var(--focus-ring, var(--ff-accent)); outline-offset: 2px; }
+.ff-quiet-row-note { color: var(--ff-muted); font-weight: 400; font-size: 12px; }
+/* The tailoring line: the list lies, unseen, over the underlined word and
+   reaches 44px tall; the ring is drawn on the word. */
+.ff-domain-line { min-height: 18px; }
+.ff-domain-line-pick {
+  position: relative;
+  display: inline-block;
+  color: var(--ff-ink-2);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  border-radius: 4px;
+}
+.ff-domain-line-pick select {
+  position: absolute;
+  inset: -13px -8px;
+  width: calc(100% + 16px);
+  height: calc(100% + 26px);
+  opacity: 0;
+  cursor: pointer;
+  appearance: none;
+  -webkit-appearance: none;
+  border: none;
+  font-size: 16px;
+}
+.ff-domain-line-pick:has(select:focus-visible) {
+  outline: 2px solid var(--focus-ring, var(--ff-accent));
+  outline-offset: 2px;
+}
+@supports not selector(:has(*)) {
+  .ff-domain-line-pick:focus-within {
+    outline: 2px solid var(--focus-ring, var(--ff-accent));
+    outline-offset: 2px;
+  }
+}
+
 .font-display { font-family: var(--font-display); }
 .font-serif   { font-family: var(--font-serif); }
 .font-mono    { font-family: var(--font-mono); }
@@ -591,6 +676,40 @@ body {
    (components/builder/NavigationButtons.tsx). No button breaks its words:
    on a phone the paddings tighten so the three still share one row, and on
    a screen too narrow even for that Continue drops to a row of its own. */
+/* The Continue bar (Step 1 experiment 1A, 2026-12-11): sticky at the bottom
+   of the form's scroll view on every builder step, so the main button is on
+   screen without scrolling. The negative side margins take it to the edges
+   of the form column (--ff-col-pad-*, set where the column's padding is, in
+   BuilderShell), so text scrolling under it never shows beside it. */
+.cv-nav-bar {
+  position: sticky;
+  bottom: 0;
+  z-index: 20;
+  margin: 16px calc(-1 * var(--ff-col-pad-r, 0px)) 0 calc(-1 * var(--ff-col-pad-l, 0px));
+  padding: 12px var(--ff-col-pad-r, 0px) calc(10px + env(safe-area-inset-bottom, 0px)) var(--ff-col-pad-l, 0px);
+  background: var(--ff-paper);
+  border-top: 1px solid var(--border-soft);
+}
+.cv-nav-saved {
+  margin: 8px 0 0;
+  font-family: var(--font-body);
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: var(--ff-faint);
+  text-align: center;
+}
+.cv-nav-row > .cv-nav-preview { min-height: 44px; min-width: 44px; }
+@media (min-width: 1280px) {
+  .cv-nav-row > .cv-nav-preview { display: none; }
+}
+@media (max-width: 479.98px) {
+  .cv-nav-skip-rest { display: none; }
+}
+/* A short window (a phone on its side): the bar gives its room back. */
+@media (max-height: 480px) {
+  .cv-nav-bar { padding-top: 8px; padding-bottom: 8px; }
+  .cv-nav-saved { display: none; }
+}
 .cv-nav-row { gap: 12px; flex-wrap: wrap; }
 .cv-nav-row > button { white-space: nowrap; }
 @media (max-width: 479.98px) {
