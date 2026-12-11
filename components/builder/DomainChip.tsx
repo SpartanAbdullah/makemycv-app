@@ -21,7 +21,16 @@ import { Icon } from "./Icon";
  * it looks bespoke (sparkle glyph, sentence-case label, accent value) but keeps
  * native accessibility and zero popover/click-outside state.
  */
-export const DomainChip = ({ evenWithoutHeadline = false }: { evenWithoutHeadline?: boolean } = {}) => {
+export const DomainChip = ({
+  evenWithoutHeadline = false,
+  variant = "pill",
+}: {
+  evenWithoutHeadline?: boolean;
+  /** "line" (Personal step, experiment 1A, 2026-12-11): one quiet sentence,
+   *  "Tailoring tips for Healthcare — change", instead of the pill. Same
+   *  list, same store write; the list lies over the underlined word. */
+  variant?: "pill" | "line";
+} = {}) => {
   const settings = useCvStore((s) => s.data.settings);
   const headline = useCvStore((s) => s.data.personal.headline);
   const updateSection = useCvStore((s) => s.updateSection);
@@ -46,6 +55,43 @@ export const DomainChip = ({ evenWithoutHeadline = false }: { evenWithoutHeadlin
   };
 
   const accent = active ? "var(--ff-accent)" : "var(--ff-muted)";
+
+  if (variant === "line") {
+    return (
+      <p className="ff-field-help ff-domain-line">
+        {active ? (
+          <>
+            Tailoring tips for{" "}
+            <strong style={{ fontWeight: 600, color: "var(--ff-ink-2)" }}>
+              {ROLE_FAMILY_LABELS[domain as RoleFamily]}
+            </strong>{" "}
+            —{" "}
+          </>
+        ) : (
+          <>Tailoring tips: </>
+        )}
+        <span className="ff-domain-line-pick">
+          <span aria-hidden="true">{active ? "change" : "choose your field"}</span>
+          <select
+            value={domain ?? ""}
+            onChange={(e) => handlePick(e.target.value)}
+            aria-label="Choose the job domain to tailor this CV for"
+          >
+            {!active && (
+              <option value="" disabled>
+                Tailor this CV to your field…
+              </option>
+            )}
+            {SELECTABLE_ROLE_FAMILIES.map((f) => (
+              <option key={f} value={f}>
+                {ROLE_FAMILY_LABELS[f]}
+              </option>
+            ))}
+          </select>
+        </span>
+      </p>
+    );
+  }
 
   return (
     <div
