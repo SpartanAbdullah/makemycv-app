@@ -2,6 +2,7 @@
 
 import { useCallback, useState } from "react";
 
+import { countAiCall } from "../lib/aiFetch";
 // Same error shape as useJdMatch / useAIImprove so the panel reuses the
 // rate-limit pattern.
 export type RewriteError = {
@@ -31,11 +32,11 @@ export function useBulletRewrite() {
       setVariants(null);
 
       try {
-        const res = await fetch("/api/jd-match/rewrite-bullet", {
+        const res = await countAiCall("bullet_rewrite", fetch("/api/jd-match/rewrite-bullet", {
           method: "POST",
           headers: { "content-type": "application/json" },
           body: JSON.stringify({ bullet, keyword, roleTitle }),
-        });
+        }));
 
         const data = (await res.json().catch(() => null)) as
           | {

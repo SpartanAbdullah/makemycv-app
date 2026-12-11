@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useState } from "react";
+import { countAiCall } from "../lib/aiFetch";
 import type { ParsedDocument } from "../lib/importers/adapter";
 import { hasUsableContent, mapParsedToCv } from "../lib/importers/fieldMapper";
 import {
@@ -67,11 +68,11 @@ export function useDescribeCv() {
     setIsLoading(true);
     const failed = "Something went wrong drafting your CV. Your text is still here. Please try again.";
     try {
-      const res = await fetch("/api/describe", {
+      const res = await countAiCall("describe", fetch("/api/describe", {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ text: stripped.text }),
-      });
+      }));
       const data = (await res.json().catch(() => null)) as
         | { parsed?: unknown; error?: string; message?: string; supportUrl?: string; retryAfter?: number }
         | null;

@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useState } from "react";
+import { countAiCall } from "../lib/aiFetch";
 import type { CoverLetterRequest } from "../lib/coverLetter/payload";
 
 // Same error shape as useJdMatch / useBulletRewrite so the panel reuses the
@@ -27,11 +28,11 @@ export function useCoverLetter() {
     setIsLoading(true);
     setError(null);
     try {
-      const res = await fetch("/api/cover-letter", {
+      const res = await countAiCall("cover_letter", fetch("/api/cover-letter", {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify(req),
-      });
+      }));
       const data = (await res.json().catch(() => null)) as
         | { letter?: string; error?: string; message?: string; supportUrl?: string; retryAfter?: number }
         | null;

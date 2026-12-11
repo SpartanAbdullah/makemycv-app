@@ -6,10 +6,10 @@ import {
   CLAUDE_MODEL,
   UPSTREAM_TIMEOUT_BODY,
   UPSTREAM_TIMEOUT_STATUS,
-  anthropicSignal,
   isTimeoutError,
   responseText,
 } from "@/lib/server/anthropic";
+import { callAnthropic } from "@/lib/server/anthropicCall";
 import { checkRateLimit, getClientIp, makeLimiter } from "@/lib/server/rateLimit";
 import { parseCoverLetterRequest, type CoverLetterRequest } from "@/lib/coverLetter/payload";
 import { normalizePlaceholders } from "@/lib/ai/placeholders";
@@ -138,22 +138,17 @@ function extractLetter(text: string): string | null {
 }
 
 async function callHaiku(apiKey: string, req: CoverLetterRequest): Promise<string> {
-  const res = await fetch("https://api.anthropic.com/v1/messages", {
-    method: "POST",
-    headers: {
-      "x-api-key": apiKey,
-      "anthropic-version": "2023-06-01",
-      "content-type": "application/json",
-    },
-    body: JSON.stringify({
+  const res = await callAnthropic(
+    "cover_letter",
+    apiKey,
+    {
       model: CLAUDE_MODEL,
       max_tokens: 2048,
       output_config: { effort: CLAUDE_EFFORT },
       system: SYSTEM_PROMPT,
       messages: [{ role: "user", content: buildUser(req) }],
-    }),
-    signal: anthropicSignal(),
-  });
+    },
+  );
   if (!res.ok) {
     const errText = await res.text().catch(() => "Unknown API error");
     throw new Error(`Anthropic API error: ${res.status} — ${errText}`);

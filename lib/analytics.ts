@@ -71,6 +71,14 @@ const PARAM_KEYS = [
   // pack_plan_shown / pack_accepted (2026-12-05, the application pack on JD
   // Match): changes = how many staged changes were shown / kept. A count.
   "changes",
+  // Funnel events of the analytics audit (2026-12-11, lib/analyticsEvents.ts,
+  // which lists the only values each may take): score_band / match_band are
+  // bands, never a number; entry_path, action and field_group describe the
+  // builder's first screen; fix_type and helper name a kind of fix and an AI
+  // helper; export_count_bucket is which export this is for the browser;
+  // tool_name and cta belong to free_tool_cta_click on www.
+  "score_band", "match_band", "entry_path", "action", "field_group", "fix_type", "helper",
+  "export_count_bucket", "tool_name", "cta",
   // Saved applications and the pack price question (2026-12-06) add no key:
   // application_download sends `format` (pdf | docx), pack_price_choice sends
   // `outcome` (three | ten | none), and application_saved, application_deleted

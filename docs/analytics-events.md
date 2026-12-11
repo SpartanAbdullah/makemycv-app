@@ -1,0 +1,209 @@
+# Analytics events: the dictionary
+
+What the product sends to Google Analytics (through the one Tag Manager
+container, `GTM-5H2LMVJT`), and the only values each parameter may take.
+Written with the analytics audit of December 2026; the code is the source
+(`lib/analyticsEvents.ts`, `lib/analytics.ts`, `lib/pageLocation.ts`) and
+`lib/analyticsEvents.test.ts` fails when a value is not on its list.
+
+**The rule.** An event carries a category, a band or a count. Never CV text,
+a name, an email address, a phone number, a photo, job-ad text, a report id,
+a file name, a score as a number, or anything a person typed.
+
+**Instrumentation change date: 11 December 2026.** Everything under "New on
+11 Dec 2026" starts on the day its Tag Manager version is published; there
+is no earlier data for it. Two older numbers change meaning on the same day
+(see "What changed in old numbers").
+
+## The address sent with every hit
+
+`page_location` and `page_referrer` are not the browser's address. They are
+worked out by `lib/pageLocation.ts` (same file in both repos):
+
+| Part | What is sent |
+|---|---|
+| A checker report, `/resume-checker/report/<id>` | `/resume-checker/report/[id]` |
+| Query string | only campaign tags (`utm_*`, `gclid`, `gbraid`, `wbraid`, `dclid`, `srsltid`) and `step`, `template`, `import`, `persona`, `density` |
+| Everything else in the query (`importedFrom`, `t`, anything unknown) | removed |
+| Fragment (`#…`) | removed |
+| Referrer from our own pages | cleaned the same way |
+| Referrer from another site | left as the browser gives it |
+
+The same cleaning is applied to what Vercel Analytics and Sentry are sent
+(`CleanVercelAnalytics`, `scrubIds` in the two instrumentation files).
+
+A page view is sent when the **path** changes (`mmcv_route_change`, pushed by
+`components/analytics/RouteTracker.tsx`). A change of `?step=` in the builder
+is no longer a page view: `builder_step` is the step measure.
+
+## New on 11 Dec 2026
+
+### ATS checker
+
+| Event | When | Parameters |
+|---|---|---|
+| `checker_start` | the upload screen is shown, once per tab | none |
+| `cv_upload_started` | a file is chosen or dropped | `file_type` |
+| `cv_upload_succeeded` | the server answered with a report | `file_type` |
+| `cv_upload_failed` | the upload stopped | `file_type`, `error_reason` |
+| `ats_report_viewed` | a report page is opened, once per report per tab | `score_band` |
+| `report_carried_to_builder` | "Fix in Builder" on a report | `score_band` |
+
+- `file_type`: `pdf`, `docx`, `other`.
+- `score_band`: `0_39`, `40_59`, `60_79`, `80_100`.
+- `error_reason`: `unsupported_type`, `empty_file`, `too_large`,
+  `encrypted_pdf`, `no_text_layer`, `corrupt_pdf`, `worker_load_failed`,
+  `timeout`, `corrupt_docx`, `empty_text`, `parse_exception`,
+  `mime_mismatch`, `rate_limited`, `server_error`, `no_report_id`, `network`.
+
+The import that follows "Fix in Builder" is the existing `cv_import`
+(`file_type=ats_report`).
+
+### JD Match
+
+| Event | When | Parameters |
+|---|---|---|
+| `jd_match_started` | "Analyse" is pressed with a job ad in the box | none |
+| `jd_match_completed` | the ad was read and the CV scored, once per analysis | `outcome`, `match_band` |
+| `jd_match_failed` | the analysis failed | `error_reason` |
+
+- `outcome`: `scored`, `no_requirements` (the ad gave nothing to match).
+- `match_band`: `low` (under 40), `partial` (40 to 59), `good` (60 to 79),
+  `strong` (80 and over).
+- `error_reason`: `rate_limited`, `server_error`, `network`.
+
+### Fixes
+
+Four events, one vocabulary:
+
+| Event | Meaning |
+|---|---|
+| `fix_started` | the person acted on a suggested fix (opened it, pressed Add, pressed "go and fix") |
+| `fix_accepted` | a suggestion went into the CV as offered |
+| `fix_edited` | a suggestion went into the CV after the person changed it |
+| `fix_skipped` | a suggestion that was shown was closed, skipped or discarded |
+
+Parameters: `fix_type`, `surface`, and `changes` (how many at once, a count)
+where several are handled together. Fixes applied = accepted + edited.
+
+`fix_type` (fixed list; a new kind is added in `lib/analyticsEvents.ts`, its
+test and here, never typed at a call site):
+
+| Value | Meaning | Sent from |
+|---|---|---|
+| `missing_gulf_field` | a UAE detail is missing (visa status, nationality, availability, licence) | Review step, export dialog |
+| `missing_detail` | another required detail or section is missing | Review step, export dialog |
+| `missing_metric` | a number blank is still to fill | export dialog |
+| `keyword_gap` | a skill or certificate the job ad asks for is not on the CV | JD Match |
+| `weak_bullet` | a bullet is reworded | AI Improve, JD Match, application pack |
+| `weak_summary` | the summary is reworded | AI Improve, application pack |
+| `missing_skill` | skills suggested by AI for the role | AI Improve |
+| `parse_issue`, `date_format`, `length`, `other` | reserved; nothing sends them yet | none |
+
+`surface`: `builder` (the AI suggestions window), `review` (the Review
+step's missing list), `export_gate` (the dialog before a download),
+`jd_match`.
+
+The checker's findings are text to read, not buttons, so the checker sends
+no fix events: its hand-off is `report_carried_to_builder`.
+
+### Builder, first screen
+
+| Event | When | Parameters |
+|---|---|---|
+| `builder_start` (existing, now with a parameter) | the first edit of the CV in a tab | `entry_path` |
+| `builder_step1_action` | see `action` below | `action`, `entry_path`, `field_group`, `error_reason` |
+
+- `entry_path`: `checker_report` ("Fix in Builder"), `import_link` (www's
+  "Already have a CV?"), `template_link` (www's "Use this template"),
+  `saved_cv` (a CV was already saved in this browser), `site` (from www),
+  `app` (from another page of the app), `direct` (no referrer), `other`.
+  Worked out once per tab and kept, so a reload does not change it. The one
+  thing that replaces it is a later arrival on one of the three links that
+  say what they are for (`checker_report`, `import_link`, `template_link`).
+  From 11 Dec 03:50 to the release of this rule the same day, a tab that had
+  opened the builder before the checker kept its first value (`direct`,
+  `site` or `saved_cv`) when its report carried it back: `checker_report` is
+  undercounted for those hours.
+- `action`: `import_clicked`, `describe_clicked`, `type_started` (first
+  keystroke, once per tab), `next_clicked` (Continue went through),
+  `error_shown` (Continue was stopped by a required field), `left` (the tab
+  was closed or sent elsewhere with the first screen up and Continue not yet
+  through, once per tab).
+- `field_group` (the group of fields touched last, never a value): `name`,
+  `headline`, `email`, `phone`, `location`, `photo`, `other`, `none`.
+- `error_reason` on `error_shown`: `name_missing`, `email_missing`,
+  `email_invalid`, `name_and_email`, `other`.
+
+There is no `back_clicked`: the first screen has no Back button. `left`
+stands in for "went away".
+
+### AI helpers
+
+| Event | When | Parameters |
+|---|---|---|
+| `ai_helper_used` | one AI request came back or failed | `helper`, `outcome` |
+
+- `helper`: `improve_bullets`, `improve_summary`, `suggest_skills`,
+  `bullet_rewrite`, `describe`, `tailor`, `cover_letter`, `linkedin_message`.
+- `outcome`, read from the HTTP status only: `ok`, `nothing` (the route's
+  honest decline, 422), `rate_limited` (429), `error`.
+
+The JD Match analysis itself is counted by `jd_match_*`.
+
+### Free tools (www)
+
+| Event | When | Parameters |
+|---|---|---|
+| `free_tool_cta_click` | a CV or checker link on one of the four free tools | `tool_name`, `cta` |
+
+- `tool_name`: `gratuity`, `notice`, `leave`, `resignation`.
+- `cta`: `build` (to the builder), `check` (to the checker).
+
+The CV links also keep their `cta_click` (with the same `cta_id` as before),
+so that history is unbroken. The checker links fired nothing before.
+
+### Exports
+
+`cv_export` gains `export_count_bucket`: which export this is for the
+browser, from the counter that already existed (`mmcv_export_asks`): `1`,
+`2`, `3_5`, `6_plus`. It is `cv_export` that stays the key event.
+
+## Rename mapping
+
+Nothing was renamed. Where an event already existed it was kept:
+
+| Asked for | What is used |
+|---|---|
+| import events in the builder | `cv_import`, `cv_import_failed` (unchanged) |
+| builder steps | `builder_step`, `cv_section_completed` (unchanged) |
+| export | `cv_export_started`, `cv_export` (unchanged, plus the bucket) |
+| a click on a product link | `cta_click` (unchanged) |
+
+## What changed in old numbers (11 Dec 2026)
+
+- **Page views in the app drop.** Until this date each builder step change
+  was a page view. Sessions and users are not affected; views per session in
+  the app are not comparable across the date.
+- **Checker report pages become one row.** Before, each report was its own
+  page row with its id in the address. Rows from before the date still hold
+  ids: only a GA4 data-deletion request removes them (the owner's decision).
+
+## Custom dimensions in GA4
+
+Event-scoped. Ten were registered on 11 Dec 2026: `entry_path`, `fix_type`,
+`helper`, `score_band`, `match_band`, `action`, `field_group`,
+`export_count_bucket`, `tool_name`, `cta`. Seventeen existed, among them
+the ones these events reuse: `surface`, `outcome`, `error_reason`,
+`file_type`, `step_id`, `step_number`, `cta_id`, `cta_location`. That is 27
+of the 50 a property may have.
+
+## Server side: the AI cost log
+
+Not analytics, and not GA4: one anonymous row per call to the Claude API in
+the Supabase table `ai_usage` (`lib/server/aiUsage.ts`,
+`supabase/migrations/20261211_ai_usage.sql`): time, route, model, input and
+output tokens, outcome, duration band, estimated cost. No text, no IP
+address, no user, session or request id. Kept 12 months. Views:
+`ai_usage_daily` and `ai_usage_per_report`; the migration ends with the
+cost-per-export query.

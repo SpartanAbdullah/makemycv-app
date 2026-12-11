@@ -7,9 +7,9 @@ import {
   CLAUDE_MODEL,
   UPSTREAM_TIMEOUT_BODY,
   UPSTREAM_TIMEOUT_STATUS,
-  anthropicSignal,
   isTimeoutError,
 } from "@/lib/server/anthropic";
+import { callAnthropic } from "@/lib/server/anthropicCall";
 import {
   checkRateLimit,
   getClientIp,
@@ -88,24 +88,20 @@ async function askModel(
   user: string,
   timeoutMs: number,
 ): Promise<Attempt> {
-  const res = await fetch("https://api.anthropic.com/v1/messages", {
-    method: "POST",
-    headers: {
-      "x-api-key": apiKey,
-      "anthropic-version": "2023-06-01",
-      "content-type": "application/json",
-    },
-    body: JSON.stringify({
+  const res = await callAnthropic(
+    "ai_improve",
+    apiKey,
+    {
       model: CLAUDE_MODEL,
       max_tokens: 2048,
       output_config: { effort: CLAUDE_EFFORT },
       system,
       messages: [{ role: "user", content: user }],
-    }),
+    },
     // Bounded: a stalled upstream answers 504 in 25 s instead of holding
     // the user's spinner until the platform kills the function.
-    signal: anthropicSignal(timeoutMs),
-  });
+    timeoutMs,
+  );
 
   if (!res.ok) {
     const errText = await res.text().catch(() => "Unknown API error");

@@ -17,10 +17,10 @@ import {
   PARSE_MAX_TOKENS,
   CLAUDE_EFFORT,
   CLAUDE_MODEL,
-  anthropicSignal,
   isTimeoutError,
   responseText,
 } from "../server/anthropic";
+import { callAnthropic } from "../server/anthropicCall";
 import type { CvData } from "../types/cv";
 import type { ParsedDocument } from "../importers/adapter";
 import { mapParsedToCv } from "../importers/fieldMapper";
@@ -73,24 +73,20 @@ async function callClaude(rawText: string): Promise<{
   const apiKey = process.env.ANTHROPIC_API_KEY;
   if (!apiKey) throw new Error("ANTHROPIC_API_KEY is not configured");
 
-  const res = await fetch("https://api.anthropic.com/v1/messages", {
-    method: "POST",
-    headers: {
-      "x-api-key": apiKey,
-      "anthropic-version": "2023-06-01",
-      "content-type": "application/json",
-    },
-    body: JSON.stringify({
+  const res = await callAnthropic(
+    "checker_parse",
+    apiKey,
+    {
       model: CLAUDE_MODEL,
       max_tokens: PARSE_MAX_TOKENS,
       output_config: { effort: CLAUDE_EFFORT },
       system: PARSE_SYSTEM_PROMPT,
       messages: [{ role: "user", content: buildParseUserPrompt(rawText) }],
-    }),
+    },
     // 45 s: the route's maxDuration is 60 and the report still has to be
     // scored and written to KV after the model answers.
-    signal: anthropicSignal(ANTHROPIC_PARSE_TIMEOUT_MS),
-  });
+    ANTHROPIC_PARSE_TIMEOUT_MS,
+  );
 
   if (!res.ok) {
     const errText = await res.text().catch(() => "Unknown API error");

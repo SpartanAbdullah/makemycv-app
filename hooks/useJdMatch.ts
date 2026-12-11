@@ -2,6 +2,7 @@
 
 import { useState, useCallback } from "react";
 import type { JdRequirements } from "../lib/jdMatch/types";
+import { trackJdMatchFailed, trackJdMatchStarted } from "../lib/analyticsEvents";
 
 // Same error shape as useAIImprove so the UI can reuse the rate-limit pattern.
 export type JdMatchError = {
@@ -30,6 +31,10 @@ export function useJdMatch() {
     setIsLoading(true);
     setError(null);
     setRequirements(null);
+    // jd_match_started / jd_match_failed are fired here; jd_match_completed
+    // is fired by the panel, which is where the score exists (the matcher
+    // runs in the browser against the CV). No part of the ad is sent.
+    trackJdMatchStarted();
 
     try {
       const res = await fetch("/api/jd-match", {
@@ -49,6 +54,7 @@ export function useJdMatch() {
         | null;
 
       if (res.status === 429) {
+        trackJdMatchFailed("rate_limited");
         setError({
           code: "RATE_LIMITED",
           message:
@@ -61,6 +67,7 @@ export function useJdMatch() {
       }
 
       if (!res.ok || !data?.requirements) {
+        trackJdMatchFailed("server_error");
         setError({
           code: "OTHER",
           message: data?.error ?? "Something went wrong analysing the job.",
@@ -70,6 +77,7 @@ export function useJdMatch() {
 
       setRequirements(data.requirements);
     } catch {
+      trackJdMatchFailed("network");
       setError({ code: "OTHER", message: "Something went wrong analysing the job." });
     } finally {
       setIsLoading(false);
