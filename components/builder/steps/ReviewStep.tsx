@@ -29,7 +29,6 @@ import {
   GRADE_LABELS,
 } from "../../../lib/scoreEngine";
 import { Icon } from "../Icon";
-import { useAnimatedNumber } from "../../../hooks/useAnimatedNumber";
 import { CustomizePanel } from "../CustomizePanel";
 import { StartOverDialog } from "../StartOverDialog";
 import { useUiStore } from "../../../lib/store/uiStore";
@@ -138,7 +137,6 @@ export const ReviewStep = ({
   );
   const score = sharedReport ?? fallbackReport!;
 
-  const animatedScore = useAnimatedNumber(score.total);
   const firstName =
     data.personal.firstName?.trim() ||
     data.personal.lastName?.trim() ||
@@ -511,7 +509,7 @@ export const ReviewStep = ({
                       background: "var(--ff-accent)",
                     }}
                   />
-                  Live score · {animatedScore}/100
+                  Live score · {score.total}/100
                 </div>
               </div>
             </div>

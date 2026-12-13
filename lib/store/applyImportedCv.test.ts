@@ -329,3 +329,44 @@ describe("import undo (store)", () => {
     assert.equal(useCvStore.getState().undoImport(), false);
   });
 });
+
+// Import review, 2026-12-13: the date of birth a file held is shown in the
+// review with a Remove button. Removing it sends "" for the field.
+describe("a date of birth removed in the import review", () => {
+  const withDob = (dateOfBirth: string): Partial<CvData> => ({
+    personal: {
+      ...defaultCvData.personal,
+      firstName: "Omar",
+      lastName: "Test",
+      email: "omar@example.com",
+      nationality: "Jordanian",
+      dateOfBirth,
+    },
+  });
+
+  test("kept as imported by default", () => {
+    assert.equal(
+      applyImportedCv(defaultCvData, withDob("15 Mar 1990"), "replace").personal.dateOfBirth,
+      "15 Mar 1990",
+    );
+  });
+
+  test("removed: the CV holds no date of birth, so no template has one to print", () => {
+    for (const mode of ["replace", "merge"] as const) {
+      const out = applyImportedCv(defaultCvData, withDob(""), mode);
+      assert.ok(!(out.personal.dateOfBirth ?? "").trim(), mode);
+      assert.equal(out.personal.nationality, "Jordanian", mode);
+    }
+  });
+
+  test("merge never overwrites a date of birth already on the CV", () => {
+    const current: CvData = {
+      ...defaultCvData,
+      personal: { ...defaultCvData.personal, firstName: "Omar", dateOfBirth: "01/01/1985" },
+    };
+    assert.equal(
+      applyImportedCv(current, withDob(""), "merge").personal.dateOfBirth,
+      "01/01/1985",
+    );
+  });
+});
