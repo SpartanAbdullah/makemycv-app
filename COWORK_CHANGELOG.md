@@ -6,6 +6,22 @@ considered done. This is the shared handoff record between Cowork, Claude Code a
 Format:
 
 ```
+## [2026-12-13 14:50] Import review shows and edits the personal details; one score number on screen
+
+**Goal:** owner's approval of 13 Dec to ship two correctness fixes from the trust-bug report (bugs 3 and 5). No rubric, parser, merge default, analytics payload or validation rule changed.
+**Files:**
+- edited: `components/import/MappingReview.tsx` — a "Personal details" section: each of nationality, visa status, availability, driving licence and date of birth that the file held is an editable field (the three lists use the builder's own options). The date of birth has a Remove button ("Put it back" undoes it). Before, four were a read-only line and the date of birth was imported without being shown. The header line now lists the date of birth too and points to the section.
+- edited: `components/builder/ScoreChip.tsx`, `components/builder/steps/ReviewStep.tsx` — the number drawn is the report's total itself; the count-up is gone.
+- deleted: `hooks/useAnimatedNumber.ts` (no user left).
+- edited: `lib/scoreEngine.test.ts` (every drawn score reads the total; no count-up), `lib/store/applyImportedCv.test.ts` (a removed date of birth is not on the CV), `CLAUDE.md`.
+**Notes / risks / follow-up:**
+- Default unchanged: every detail is imported as read unless the person edits or removes it. Templates and the PDF are untouched.
+- `lib/scoreEngine.ts` has no diff against main and its golden totals (7 CVs) pass unchanged.
+- In Merge mode a date of birth already on the CV stays (merge never overwrites a filled field); removing the imported one does not clear it. Not changed: merge rules were out of scope.
+- A field appears only when the file held that detail; one the file lacked is still added in the UAE Essentials step.
+**Suggested commit:** fix(import,score): show and edit imported personal details incl. date of birth; draw one score value
+
+
 ## [2026-12-13 14:30] Wording honesty: tip citations, Tailor wording, "solo developer"
 
 **Goal:** owner's approval of 13 Dec to pull the wording-only fixes from the trust-bug report forward. Copy only: no builder logic, parser, score, analytics or URL change.
