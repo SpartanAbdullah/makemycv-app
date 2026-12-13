@@ -17,6 +17,11 @@ import {
 } from "../../lib/importers/fieldMapper";
 import { getDir } from "../../lib/utils/rtl";
 import { hasUserEnteredData } from "../../lib/utils/cvContent";
+import {
+  AVAILABILITY_OPTIONS,
+  DRIVING_LICENCE_OPTIONS,
+  VISA_STATUS_OPTIONS,
+} from "../../lib/data/uaeOptions";
 import { useCvStore } from "../../lib/store/cvStore";
 import { useBodyScrollLock } from "../../hooks/useBodyScrollLock";
 import { ModalCloseButton } from "../ui/ModalCloseButton";
@@ -54,7 +59,22 @@ export const MappingReview = ({ source, parsed, onConfirm, onCancel }: Props) =>
     edited.personal?.availability && `Available: ${edited.personal.availability}`,
     edited.personal?.drivingLicense && `Licence: ${edited.personal.drivingLicense}`,
     edited.personal?.nationality && `Nationality: ${edited.personal.nationality}`,
+    edited.personal?.dateOfBirth && `Date of birth: ${edited.personal.dateOfBirth}`,
   ].filter((x): x is string => Boolean(x));
+  // The personal details the file held, as they were read. Kept from the
+  // first render so a field does not vanish while its text is being cleared,
+  // and so "Put it back" has the imported date to return to. Until 2026-12-13
+  // four of these were shown as a read-only line and the date of birth was not
+  // shown at all, though it was imported and ten templates print it.
+  const [foundDetails] = useState(() => ({
+    nationality: (edited.personal?.nationality ?? "").trim(),
+    visaStatus: (edited.personal?.visaStatus ?? "").trim(),
+    availability: (edited.personal?.availability ?? "").trim(),
+    drivingLicense: (edited.personal?.drivingLicense ?? "").trim(),
+    dateOfBirth: (edited.personal?.dateOfBirth ?? "").trim(),
+  }));
+  const hasFoundDetails = Object.values(foundDetails).some(Boolean);
+  const dobRemoved = Boolean(foundDetails.dateOfBirth) && !(edited.personal?.dateOfBirth ?? "").trim();
   // Does the builder already hold something the user would miss? Read once, at
   // open: it decides the default below and must not flip while they review.
   // ANYTHING they entered counts — an email, a photo, a language, a job card
@@ -419,9 +439,10 @@ export const MappingReview = ({ source, parsed, onConfirm, onCancel }: Props) =>
               <p className="mt-2 text-xs text-slate-500">
                 {uaeFound.length > 0 ? (
                   <>
-                    UAE details found: {uaeFound.join(" · ")}. Anything we
-                    couldn&apos;t map is listed under &ldquo;We couldn&apos;t
-                    place this&rdquo; below.
+                    UAE details found: {uaeFound.join(" · ")}. You can change
+                    or remove them under &ldquo;Personal details&rdquo; below.
+                    Anything we couldn&apos;t map is listed under &ldquo;We
+                    couldn&apos;t place this&rdquo; below.
                   </>
                 ) : (
                   <>
@@ -508,6 +529,80 @@ export const MappingReview = ({ source, parsed, onConfirm, onCancel }: Props) =>
                   onChange={(v) => updatePersonal("website", v)}
                   fullSpan
                 />
+              </Grid>
+            </Section>
+          )}
+
+          {/* Personal details the file held: nationality, visa status,
+              availability, driving licence, date of birth. Each one found is
+              a field here, so nothing reaches the CV that was not shown. The
+              date of birth has its own Remove button: it is the one detail
+              many people leave off a CV on purpose. */}
+          {hasFoundDetails && (
+            <Section title="Personal details">
+              <Grid>
+                {foundDetails.nationality && (
+                  <TextField
+                    label="Nationality"
+                    value={edited.personal?.nationality ?? ""}
+                    onChange={(v) => updatePersonal("nationality", v)}
+                  />
+                )}
+                {foundDetails.visaStatus && (
+                  <SelectField
+                    label="Visa status"
+                    value={edited.personal?.visaStatus ?? ""}
+                    options={VISA_STATUS_OPTIONS}
+                    onChange={(v) => updatePersonal("visaStatus", v)}
+                  />
+                )}
+                {foundDetails.availability && (
+                  <SelectField
+                    label="Availability / notice period"
+                    value={edited.personal?.availability ?? ""}
+                    options={AVAILABILITY_OPTIONS}
+                    onChange={(v) => updatePersonal("availability", v)}
+                  />
+                )}
+                {foundDetails.drivingLicense && (
+                  <SelectField
+                    label="UAE driving licence"
+                    value={edited.personal?.drivingLicense ?? ""}
+                    options={DRIVING_LICENCE_OPTIONS}
+                    onChange={(v) => updatePersonal("drivingLicense", v)}
+                  />
+                )}
+                {foundDetails.dateOfBirth && (
+                  <div className="sm:col-span-2" data-testid="import-dob">
+                    <div className="flex items-end gap-3">
+                      <div className="min-w-0 flex-1">
+                        <TextField
+                          label="Date of birth"
+                          value={edited.personal?.dateOfBirth ?? ""}
+                          onChange={(v) => updatePersonal("dateOfBirth", v)}
+                        />
+                      </div>
+                      <button
+                        type="button"
+                        data-testid="import-dob-toggle"
+                        onClick={() =>
+                          updatePersonal(
+                            "dateOfBirth",
+                            dobRemoved ? foundDetails.dateOfBirth : "",
+                          )
+                        }
+                        className="flex-shrink-0 rounded-lg border border-slate-200 px-3 py-1.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
+                      >
+                        {dobRemoved ? "Put it back" : "Remove"}
+                      </button>
+                    </div>
+                    <p className="mt-1 text-[11px] leading-snug text-slate-500" aria-live="polite">
+                      {dobRemoved
+                        ? "Removed. This file's date of birth will not be imported."
+                        : "Your CV file had a date of birth. Most templates print it; remove it here if you do not want it on your CV."}
+                    </p>
+                  </div>
+                )}
               </Grid>
             </Section>
           )}
@@ -807,6 +902,46 @@ const TextField = ({
       {hint ? (
         <p className="mt-1 text-[11px] leading-snug text-slate-500">{hint}</p>
       ) : null}
+    </div>
+  );
+};
+
+/** A list field with the builder's own options (lib/data/uaeOptions.ts). A
+ *  value that is not on the list is kept as an option, never dropped. */
+const SelectField = ({
+  label,
+  value,
+  options,
+  onChange,
+}: {
+  label: string;
+  value: string;
+  options: readonly string[];
+  onChange: (v: string) => void;
+}) => {
+  const id = useId();
+  return (
+    <div>
+      <label
+        htmlFor={id}
+        className="block text-[10px] font-semibold uppercase tracking-widest text-slate-600"
+      >
+        {label}
+      </label>
+      <select
+        id={id}
+        className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm text-slate-800 focus:border-slate-400 focus:outline-none"
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+      >
+        <option value="">Not stated</option>
+        {value && !options.includes(value) ? <option value={value}>{value}</option> : null}
+        {options.map((o) => (
+          <option key={o} value={o}>
+            {o}
+          </option>
+        ))}
+      </select>
     </div>
   );
 };

@@ -392,6 +392,13 @@ a data-loss bug found by a review of PR #45, 2026-11):
   invisible to that comparison, or Undo dies the moment an import lands —
   `smoke:import` ("Undo after a Replace…") is the check.
 
+**The import review shows every personal detail it imports (2026-12-13).**
+Nationality, visa status, availability, driving licence and date of birth
+are each an editable field in `MappingReview` when the file held one, and
+the date of birth has a Remove button. Until then the date of birth was
+imported unseen and ten templates printed it. A new field the mapper fills
+gets a field in the review in the same change.
+
 **"Start a new CV" (Review step, 2026-11) calls `reset()`** behind
 `StartOverDialog`, which offers the backup file first and has no undo on
 purpose — on a shared computer the old CV must not be one tap away. Anything
@@ -542,7 +549,9 @@ alternation — the exposure test depends on it; leave it alone.
   choice between the two files is made, one sentence says it is a plain,
   editable layout that does not follow the template, and the message after
   the download says it again; JD Match's Word button carries it as a tooltip. A score has one word: the Review card's label starts with the
-  top-bar chip's (`scoreEngine.test.ts`). The progress bar uses the page
+  top-bar chip's (`scoreEngine.test.ts`). A score is also one NUMBER: every
+  place it is drawn or read out uses the report's `total` directly, with no
+  count-up (2026-12-13; the same test fails on one). The progress bar uses the page
   headings' step names (`StepBeads.tsx`; the tiny labels fall back to the
   name's first word where a segment is too narrow). The main button of every
   step is "Continue →"; `smoke:builder` clicks it by that name.

@@ -25,6 +25,8 @@
  */
 
 import { test, describe } from "node:test";
+import * as fs from "node:fs";
+import * as path from "node:path";
 import { strict as assert } from "node:assert";
 
 import {
@@ -901,5 +903,39 @@ describe("missing fields never throw", () => {
     const before = JSON.stringify(holey);
     computeScore(holey);
     assert.equal(JSON.stringify(holey), before);
+  });
+});
+
+// --- One score, one number on screen (2026-12-13) ---------------------------
+//
+// The chip and the Review step each drew the score through a count-up, while
+// the label read out, the ring and the sentence beside it used the real
+// total: two numbers for one score, for as long as the count-up ran (and for
+// good where the browser held back animation frames). Every place a score is
+// drawn now reads the report's total directly. These read the sources, like
+// capabilities.test.ts: there is no browser in this suite.
+describe("every drawn score is the report's total", () => {
+  const src = (...p: string[]) => fs.readFileSync(path.join(process.cwd(), ...p), "utf8");
+  const chip = src("components", "builder", "ScoreChip.tsx");
+  const review = src("components", "builder", "steps", "ReviewStep.tsx");
+
+  test("no score component counts up to its number", () => {
+    for (const [name, text] of [["ScoreChip", chip], ["ReviewStep", review]] as const) {
+      assert.doesNotMatch(text, /useAnimatedNumber|requestAnimationFrame/, name);
+      assert.doesNotMatch(text, /animated(Score)?\b/, name);
+    }
+    assert.equal(fs.existsSync(path.join(process.cwd(), "hooks", "useAnimatedNumber.ts")), false);
+  });
+
+  test("the chip's number, its label read out and its popover use report.total", () => {
+    assert.match(chip, /\{pristine \? "—" : report\.total\}/);
+    assert.match(chip, /CV Score: \$\{report\.total\} out of 100/);
+    assert.match(chip, /CV SCORE · \{pristine \? "—" : report\.total\}\/100/);
+  });
+
+  test("the Review step's live-score line and its sentence use score.total", () => {
+    assert.match(review, /Live score · \{score\.total\}\/100/);
+    assert.match(review, /Your CV scores \{score\.total\}\/100/);
+    assert.match(review, /<ScoreDonut total=\{score\.total\} \/>/);
   });
 });

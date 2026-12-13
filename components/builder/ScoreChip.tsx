@@ -3,7 +3,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { ScoreGrade, ScoreReport } from "../../lib/resumeChecker/types";
 import { GRADE_CHIP_LABELS } from "../../lib/scoreEngine";
-import { useAnimatedNumber } from "../../hooks/useAnimatedNumber";
 
 type Tier = "danger" | "warn" | "ok" | "great";
 
@@ -74,7 +73,10 @@ export const ScoreChip = ({
   report: ScoreReport;
   delta?: number;
 }) => {
-  const animated = useAnimatedNumber(report.total);
+  // The number drawn is report.total itself, the same value the label read
+  // out, the ring and the popover use. Until 2026-12-13 the visible number
+  // counted up from the last value, so for a moment (or for as long as the
+  // browser held back animation frames) it differed from the others.
   const pristine = report.total === 0;
   const tier = TIER_BY_GRADE[report.grade];
   const style = pristine ? PRISTINE_STYLE : TIER_STYLE[tier];
@@ -190,7 +192,7 @@ export const ScoreChip = ({
               fontVariantNumeric: "tabular-nums",
             }}
           >
-            {pristine ? "—" : animated}
+            {pristine ? "—" : report.total}
           </span>
         </span>
         {/* Label + grade — hidden on the tightest screens (the dial stands alone) */}
