@@ -376,8 +376,8 @@ a data-loss bug found by a review of PR #45, 2026-11):
 
 - **"Is there a CV to lose?" is `hasUserEnteredData()`, not `!isCvEmpty()`.**
   Anything the user entered counts — an email, a photo, a language, a job
-  card with only its dates. It decides the review's default (Merge), whether
-  the choice is shown, and whether Undo is offered. `isCvEmpty()` answers a
+  card with only its dates. It decides whether the choice is shown and whether
+  Undo is offered. WHICH option is preselected is `comparePerson()` (below). `isCvEmpty()` answers a
   different question (is there anything for JD Match to match?) and must not
   be used to decide whether data may be replaced.
 - **Merge drops only untouched cards** (`hasTypedContent`). "Meaningful"
@@ -391,6 +391,20 @@ a data-loss bug found by a review of PR #45, 2026-11):
   and neither is an edit. A new automatic write to the store has to stay
   invisible to that comparison, or Undo dies the moment an import lands —
   `smoke:import` ("Undo after a Replace…") is the check.
+
+**The review's default follows whose CV the file is (2026-12-13,
+`lib/importers/samePerson.ts`).** With a saved CV, `comparePerson()` reads
+the two names, emails, phone numbers and LinkedIn addresses: the same person
+keeps "Add to my current CV"; clearly a different person (no name word in
+common AND a contact detail that differs with none that agrees) gets
+"Replace" preselected with a button that says so; anything else preselects
+nothing and Import waits. Neither default is safe for everyone: Replace for
+all deleted people's own CVs (until 2026-11), Add for all put the next
+person's jobs under the previous person's name on a shared computer. Rules
+that must hold: both options are always drawn; nothing is removed before
+the button; names alone never give "different" (the parser can misread a
+name); the verdict is read once at open and is never an analytics
+parameter. `smoke:import` ("whose CV") is the browser check.
 
 **The import review shows every personal detail it imports (2026-12-13).**
 Nationality, visa status, availability, driving licence and date of birth
