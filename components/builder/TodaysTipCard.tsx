@@ -89,9 +89,11 @@ export const TodaysTipCard = ({ stepId, compact = false }: Props) => {
         <p className="tip-quote" style={{ margin: 0 }}>
           &ldquo;{tip.quote}&rdquo;
         </p>
-        <p className="tip-citation" style={{ margin: 0 }}>
-          {tip.citation}
-        </p>
+        {tip.citation ? (
+          <p className="tip-citation" style={{ margin: 0 }}>
+            {tip.citation}
+          </p>
+        ) : null}
       </div>
 
       <div

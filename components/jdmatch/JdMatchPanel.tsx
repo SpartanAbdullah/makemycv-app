@@ -996,7 +996,7 @@ export const JdMatchPanel = () => {
                   Paste a job description and we&apos;ll find the gaps between it
                   and your CV. Apply one-click fixes and watch them appear on your
                   live CV on the right — they&apos;re <strong style={{ color: "var(--ff-ink-2)" }}>staged for review</strong>,
-                  so nothing is saved until you <strong style={{ color: "var(--ff-ink-2)" }}>Accept all</strong>.
+                  so nothing is saved until you <strong style={{ color: "var(--ff-ink-2)" }}>Accept all</strong>, which updates the CV in your builder.
                   When the AI rewords a bullet to fit the job it won&apos;t invent
                   experience — if your wording can&apos;t honestly back the keyword,
                   it declines. Your CV stays in your browser; only the job text is
@@ -1753,7 +1753,7 @@ const ChangeControls = ({
         type="button"
         onClick={onAccept}
         disabled={!has}
-        title={has ? `Save to your CV — ${summary}` : undefined}
+        title={has ? `Save to the CV in your builder — ${summary}` : undefined}
         className="cv-btn-primary"
         style={{ height: "var(--topbar-control-h)", padding: "0 14px" }}
       >
