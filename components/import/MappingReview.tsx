@@ -15,6 +15,7 @@ import {
   looksLikeCoverLetter,
   mapParsedToCv,
 } from "../../lib/importers/fieldMapper";
+import { comparePerson } from "../../lib/importers/samePerson";
 import { getDir } from "../../lib/utils/rtl";
 import { hasUserEnteredData } from "../../lib/utils/cvContent";
 import {
@@ -85,7 +86,26 @@ export const MappingReview = ({ source, parsed, onConfirm, onCancel }: Props) =>
   // and added to ("merge") unless the user chooses otherwise: "replace" used
   // to be the default for everyone, so a returning user who imported a second
   // file lost the CV they had built, in one click (audit 2026-11 O3).
-  const [mode, setMode] = useState<MergeMode>(hasExistingCv ? "merge" : "replace");
+  //
+  // Whose CV is the file? (2026-12-13, `lib/importers/samePerson.ts`.) Merge
+  // was preselected for every saved CV, so on a shared computer the next
+  // person's file was added under the previous person's name and photo. The
+  // default now follows the two CVs: the same person keeps "Add to my current
+  // CV"; clearly someone else gets "Replace" preselected; anything in between
+  // preselects nothing and the person chooses. Read once, at open, like
+  // `hasExistingCv`: correcting a name in the review must not flip the choice
+  // under the pointer. Nothing is removed before the Import button, and the
+  // button says so when it will replace a saved CV.
+  const [person] = useState(() => {
+    const saved = useCvStore.getState().data.personal;
+    return comparePerson(saved ?? {}, edited.personal ?? {});
+  });
+  const [mode, setMode] = useState<MergeMode | null>(() => {
+    if (!hasExistingCv) return "replace";
+    if (person.verdict === "same") return "merge";
+    return person.verdict === "unsure" ? null : "replace";
+  });
+  const askWhose = hasExistingCv && person.verdict !== "same";
 
   const dialogRef = useRef<HTMLDivElement | null>(null);
   const closeRef = useRef<HTMLButtonElement | null>(null);
@@ -764,7 +784,22 @@ export const MappingReview = ({ source, parsed, onConfirm, onCancel }: Props) =>
               empty builder both options did the same thing and the question
               was noise. Merge is listed first because it is the safe one. */}
           {hasExistingCv && (
-            <div className="mb-4">
+            <div
+              className="mb-4"
+              role="radiogroup"
+              aria-labelledby={askWhose ? "import-whose-cv" : undefined}
+              aria-label={askWhose ? undefined : "What to do with your current CV"}
+            >
+              {askWhose && (
+                <p
+                  id="import-whose-cv"
+                  data-testid="import-whose-cv"
+                  data-verdict={person.verdict}
+                  className="mb-2 text-sm font-medium text-amber-800"
+                >
+                  {whoseCvLine(person)}
+                </p>
+              )}
               <div className="flex flex-wrap gap-3">
                 <label className="flex cursor-pointer items-center gap-2 text-sm">
                   <input
@@ -791,10 +826,16 @@ export const MappingReview = ({ source, parsed, onConfirm, onCancel }: Props) =>
               </div>
               {/* Fixed two-line slot so switching option never moves the
                   Import button under the pointer. */}
-              <p className="mt-2 min-h-[2.5rem] text-xs text-slate-500">
-                {mode === "merge"
-                  ? "Keeps everything you have. Fills details you left empty and adds the imported roles, education and skills after yours."
-                  : "Removes everything in your current CV, including your photo, and uses this file instead. You can undo straight after importing."}
+              <p className={`mt-2 text-xs text-slate-500 ${askWhose ? "min-h-[3.75rem]" : "min-h-[2.5rem]"}`}>
+                {mode === null
+                  ? "Choose one to continue. Add keeps the saved CV, with its name and photo, and puts the imported roles after it. Replace removes the saved CV."
+                  : mode === "merge"
+                    ? askWhose
+                      ? "Keeps the saved CV, with its name, contact details and photo. Fills details left empty and adds the imported roles, education and skills after the saved ones."
+                      : "Keeps everything you have. Fills details you left empty and adds the imported roles, education and skills after yours."
+                    : askWhose
+                      ? "Nothing is removed until you press Import. Then the saved CV, including its photo, is removed and this file is used instead. You can undo straight after importing."
+                      : "Removes everything in your current CV, including your photo, and uses this file instead. You can undo straight after importing."}
               </p>
             </div>
           )}
@@ -809,11 +850,13 @@ export const MappingReview = ({ source, parsed, onConfirm, onCancel }: Props) =>
             </button>
             <button
               type="button"
-              disabled={sectionCount === 0}
-              onClick={() => onConfirm(edited, mode)}
+              disabled={sectionCount === 0 || mode === null}
+              onClick={() => {
+                if (mode !== null) onConfirm(edited, mode);
+              }}
               className="cv-btn-primary"
             >
-              Import
+              {askWhose && mode === "replace" ? "Import and replace the saved CV" : "Import"}
               {sectionCount > 0 ? ` (${sectionCount} section${sectionCount !== 1 ? "s" : ""})` : ""}
             </button>
           </div>
@@ -822,6 +865,23 @@ export const MappingReview = ({ source, parsed, onConfirm, onCancel }: Props) =>
     </div>
   );
 };
+
+/** The sentence above the two options when the file may not belong to the
+ *  person whose CV is saved here. It names what the two CVs say, never who
+ *  the person at the keyboard is. */
+function whoseCvLine(person: { verdict: string; savedName: string; importedName: string }): string {
+  const { savedName, importedName } = person;
+  if (person.verdict === "different") {
+    return `This file looks like a different person's CV. The CV saved in this browser is for ${savedName}; this file is for ${importedName}.`;
+  }
+  if (savedName && importedName) {
+    return `Is this the same person? The CV saved in this browser is for ${savedName}; this file is for ${importedName}.`;
+  }
+  if (savedName) {
+    return `Is this for ${savedName}? What you are importing has no name to compare with the CV saved in this browser.`;
+  }
+  return "A CV is already saved in this browser, and nothing in it says whose it is. Is this file for the same person?";
+}
 
 // ── Small reusable building blocks ────────────────────────────────────────
 
