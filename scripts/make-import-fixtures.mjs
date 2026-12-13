@@ -502,6 +502,49 @@ function legacyDocBytes() {
   return Buffer.concat([header, filler]);
 }
 
+/* ── Word list bullets, no full stops (2026-12-13, phantom roles) ──────── */
+
+// One role with six bullets typed as a Word list. mammoth drops the list
+// markers, so the parser sees six plain lines: none ends in a full stop, one
+// has a year inside it, and they open with verbs the old action-verb list
+// did not know. Until 2026-12-13 this file was imported as three roles.
+// The same text is __fixtures__/phantom-roles/01-word-unmarked-six-bullets.txt.
+const WORD_LIST_BULLETS = [
+  "Answered about 60 customer calls a day on cards and accounts",
+  "Made follow-up calls on open complaints within two working days",
+  "Moved to the priority desk in 2022 - handled escalations for premium clients",
+  "Carried out daily cash reconciliation with the branch teller team",
+  "Trained four new joiners on the complaints system",
+  "Kept call notes complete for the monthly quality audit",
+];
+
+async function wordListBulletsDocx() {
+  const doc = new Document({
+    sections: [
+      {
+        children: [
+          new Paragraph({ text: "Testa Madeup", heading: HeadingLevel.TITLE }),
+          p("Customer Service Officer", { bold: true }),
+          p("testa.madeup@example.com | +971 50 000 0000 | Dubai, UAE"),
+          h("Summary"),
+          p("Customer service officer with five years in retail banking call centres."),
+          h("Experience"),
+          p("Customer Service Officer | Falcon Retail Bank", { bold: true }),
+          p("Mar 2020 - Present"),
+          p("Dubai, UAE"),
+          ...WORD_LIST_BULLETS.map(bullet),
+          h("Education"),
+          p("Bachelor of Commerce | University of Testing"),
+          p("2015 - 2019"),
+          h("Skills"),
+          p("Customer service, CRM, Complaint handling"),
+        ],
+      },
+    ],
+  });
+  return Packer.toBuffer(doc);
+}
+
 /* ── main ──────────────────────────────────────────────────────────────── */
 
 async function main() {
@@ -510,6 +553,14 @@ async function main() {
     fs.writeFileSync(path.join(FIXTURE_DIR, name), data);
     console.log(`wrote ${name} (${data.length} bytes)`);
   };
+
+  // `node scripts/make-import-fixtures.mjs word-list-bullets.docx` writes
+  // that one file and leaves the rest as committed (Chrome prints the PDFs,
+  // and a reprint changes their bytes).
+  if (process.argv[2] === "word-list-bullets.docx") {
+    write("word-list-bullets.docx", await wordListBulletsDocx());
+    return;
+  }
 
   const browser = await chromium.launch({ channel: "chrome" }).catch(() => chromium.launch());
   try {
@@ -533,6 +584,7 @@ async function main() {
   write("header-contact.docx", await headerContactDocx());
   write("two-column-table.docx", await twoColumnTableDocx());
   write("rtl-mixed.docx", await rtlMixedDocx());
+  write("word-list-bullets.docx", await wordListBulletsDocx());
   write("legacy-doc-renamed.docx", legacyDocBytes());
   write("empty.pdf", Buffer.alloc(0));
   write("photo-of-cv.jpg", Buffer.from("FFD8FFE000104A46494600010100000100010000FFD9", "hex"));

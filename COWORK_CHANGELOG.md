@@ -6,6 +6,21 @@ considered done. This is the shared handoff record between Cowork, Claude Code a
 Format:
 
 ```
+## [2026-12-13 17:10] Import parser: a sentence cannot become a role (BRANCH ONLY, not merged)
+
+**Goal:** owner's brief of 13 Dec, bug 1 of the trust-bug report. Built on branch `parser-phantom-roles`; not to be merged or deployed before the 18 Dec analytics read and his approval.
+**Files:**
+- new: `__fixtures__/phantom-roles/` (six made-up CVs as extracted text: Word-style bullets with no marker, a year inside a sentence, the same text with bullet glyphs, three roles with three header styles, a two-column PDF that lost its glyphs, a messy CV), `scripts/phantom-roles.test.cjs` (`npm run test:phantom-roles`; also seven header shapes where the NEXT role must still open), `__fixtures__/import/word-list-bullets.docx` (a real Word list through mammoth).
+- edited: `lib/importers/textParser.ts` — `parseExperienceBlock()`: a line opens a role only on positive evidence. New helpers `readsAsSentence`, `readsAsTitle`, `hasRoleDates`, `partsReadAsHeader`. A year inside a sentence is no longer a role's date; after bullets that came with no marker a line opens a role only when it reads as a title or a line of dates follows it; a sentence is never the employer, the title or the location.
+- edited: `scripts/make-import-fixtures.mjs`, `scripts/import-fixtures.test.mjs`, `package.json`, `CLAUDE.md`; new `docs/import-parser-fixes-2026-12.md`.
+**Notes / risks / follow-up:**
+- Before the fix the corpus failed 38 of 60 checks on main's parser (only the glyph file passed); after, 68 of 68 with the header shapes.
+- Parse output of every existing fixture (`DUMP=1` of `test:parser` and `test:import`) is identical before and after, ids aside. The glyph-bulleted corpus file is identical too.
+- Roles whose bullets all carry a marker keep the old rule, with one addition: a line that opens like a sentence is not a header.
+- Not handled, as before: bullets typed in Title Case with no marker ("Preparation Of Method Statements") still open a role; a year inside an employer's name ("Expo 2020 Dubai") is read as a date; "Role, Company, City" joined by commas is one title; a "Responsibilities:" label line is kept as a bullet. Education and projects blocks were not touched.
+**Suggested commit:** fix(import): a sentence cannot become a role; regression corpus for phantom roles
+
+
 ## [2026-12-13 14:50] Import review shows and edits the personal details; one score number on screen
 
 **Goal:** owner's approval of 13 Dec to ship two correctness fixes from the trust-bug report (bugs 3 and 5). No rubric, parser, merge default, analytics payload or validation rule changed.
