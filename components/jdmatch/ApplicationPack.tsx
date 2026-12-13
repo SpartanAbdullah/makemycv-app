@@ -375,7 +375,7 @@ export const ApplicationPack = (props: Props) => {
         <p style={body}>
           {props.items.length} change{props.items.length === 1 ? "" : "s"}, staged on your CV preview. Each one
           re-words or re-orders what is already in your CV. Read them and keep or skip each one. Nothing is saved
-          until you accept.
+          until you accept. Accepting updates the CV in your builder.
         </p>
         <ol style={{ margin: 0, padding: 0, display: "flex", flexDirection: "column", gap: 10 }}>
           {props.items.map((item, i) => (
@@ -446,7 +446,7 @@ export const ApplicationPack = (props: Props) => {
           Your application pack
         </h2>
         <p style={body}>
-          {props.acceptedCount} change{props.acceptedCount === 1 ? "" : "s"} saved to your CV. Here is everything
+          {props.acceptedCount} change{props.acceptedCount === 1 ? "" : "s"} saved to the CV in your builder. Here is everything
           for this job in one place.
         </p>
         {props.saved ? (
@@ -536,7 +536,7 @@ export const ApplicationPack = (props: Props) => {
       </h2>
       <p style={body}>
         We can re-word and re-order what is already in your CV so it speaks to this ad: it never adds a fact, and
-        you review every change before anything is saved.
+        you review every change before anything is saved. Accepting the changes updates the CV in your builder.
       </p>
       <p data-pack-disclosure style={quiet}>
         {TAILOR_DISCLOSURE}

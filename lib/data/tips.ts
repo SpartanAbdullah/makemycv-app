@@ -14,7 +14,9 @@ import type { RoleFamily } from "./roleFamily";
 export type UaeTip = {
   id: string;
   quote: string;
-  citation: string;
+  /** Shown under the tip. Left out when there is no source a reader could
+   *  look up: a tip with no citation prints none (2026-12-13). */
+  citation?: string;
   stepId?:
     | "personal"
     | "summary"
@@ -50,7 +52,6 @@ export const tips: UaeTip[] = [
     id: "english-arabic-bilingual",
     quote:
       "Bilingual Arabic-English candidates get noticeably more interview callbacks for UAE government and semi-government roles.",
-    citation: "Pattern from hands-on hiring reviews at Interior360, 2025.",
     stepId: "languages",
   },
   {
@@ -92,7 +93,6 @@ export const tips: UaeTip[] = [
     id: "skills-mirror-jd",
     quote:
       "Copy the exact wording of the job description. To an ATS, ‘stakeholder management’ and ‘client liaison’ are different skills.",
-    citation: "From hands-on ATS testing at Interior360, 2024.",
     stepId: "skills",
   },
   {
@@ -106,7 +106,6 @@ export const tips: UaeTip[] = [
     id: "projects-tools",
     quote:
       "On project bullets, name the tools. ‘Built a dashboard in Power BI’ beats ‘Built a dashboard’ in ATS keyword matching.",
-    citation: "From hands-on ATS testing at Interior360, 2024.",
     stepId: "projects",
   },
   {
@@ -144,7 +143,6 @@ export const tips: UaeTip[] = [
     id: "summary-length",
     quote:
       "Aim for 40 to 80 words in the summary. Anything shorter reads like a placeholder; anything longer gets skipped.",
-    citation: "From hands-on CV writing reviews at Interior360, 2024.",
     stepId: "summary",
   },
   {
@@ -165,7 +163,6 @@ export const tips: UaeTip[] = [
     id: "languages-cefr",
     quote:
       "Use ‘Native’, ‘Fluent’, ‘Professional’ or ‘Conversational’ — not numeric scales. UAE recruiters scan by label, not band.",
-    citation: "From hands-on CV writing reviews at Interior360, 2024.",
     stepId: "languages",
   },
   {
@@ -189,7 +186,6 @@ export const tips: UaeTip[] = [
     id: "domain-marketing",
     quote:
       "Name GA4, Meta and Google Ads, and quantify reach and ROAS — UAE marketing shortlists are keyword-driven, not adjective-driven.",
-    citation: "Pattern from hands-on hiring reviews at Interior360, 2025.",
     domain: "marketing",
   },
   {
@@ -203,7 +199,6 @@ export const tips: UaeTip[] = [
     id: "domain-accounting",
     quote:
       "Show month-end close days and VAT filing volume — UAE finance teams read accounting CVs for accuracy and compliance signals.",
-    citation: "Pattern from hands-on hiring reviews at Interior360, 2025.",
     domain: "accounting",
   },
   {
@@ -224,7 +219,6 @@ export const tips: UaeTip[] = [
     id: "domain-hr",
     quote:
       "Name MOHRE, WPS and a time-to-hire number — UAE HR roles screen first for local compliance fluency.",
-    citation: "MOHRE guidance; pattern from Interior360 hiring reviews, 2025.",
     domain: "hr",
   },
   {
@@ -245,7 +239,6 @@ export const tips: UaeTip[] = [
     id: "domain-it",
     quote:
       "List the exact stack — Python, AWS, Docker — not ‘software development’. UAE ATS keyword-matches the tool names.",
-    citation: "Pattern from hands-on hiring reviews at Interior360, 2025.",
     domain: "it",
   },
   {
@@ -266,7 +259,6 @@ export const tips: UaeTip[] = [
     id: "domain-realestate",
     quote:
       "Lead with RERA certification and AED deal value — UAE property employers filter on both before calling.",
-    citation: "Dubai RERA/DLD guidance; Interior360 hiring reviews, 2025.",
     domain: "realestate",
   },
   {
@@ -280,7 +272,6 @@ export const tips: UaeTip[] = [
     id: "domain-education",
     quote:
       "Name the curriculum (KHDA/ADEK, British or IB) and attainment gains — UAE schools shortlist on curriculum fit first.",
-    citation: "KHDA/ADEK guidance; Interior360 hiring reviews, 2025.",
     domain: "education",
   },
   {

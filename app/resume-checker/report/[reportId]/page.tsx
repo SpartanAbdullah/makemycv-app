@@ -167,7 +167,7 @@ export default async function ReportPage({
           rel="noopener noreferrer"
           className="underline underline-offset-2 hover:text-slate-700"
         >
-          Built by the MakeMyCV team
+          Built by a solo developer in Dubai
         </a>
       </footer>
 
