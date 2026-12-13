@@ -451,7 +451,7 @@ export const RatingStrip = ({ surface, source, variant = "strip", prefillEmail =
                         )}
                       </>
                     ) : (
-                      <p className="m-0 text-[13px] text-[var(--ff-muted)]">Only the MakeMyCV team reads this. It is never shown on the site.</p>
+                      <p className="m-0 text-[13px] text-[var(--ff-muted)]">Only the developer of MakeMyCV reads this. It is never shown on the site.</p>
                     )}
                   </div>
                 )}

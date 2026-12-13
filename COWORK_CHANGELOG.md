@@ -6,6 +6,24 @@ considered done. This is the shared handoff record between Cowork, Claude Code a
 Format:
 
 ```
+## [2026-12-13 13:05] Wording honesty: tip citations, Tailor wording, "solo developer"
+
+**Goal:** owner's approval of 13 Dec to pull the wording-only fixes from the trust-bug report forward. Copy only: no builder logic, parser, score, analytics or URL change.
+**Files:**
+- edited: `lib/data/tips.ts` — the eleven citations that named Interior360 are removed (the report counted ten; the education tip was the eleventh). The tips' own text is unchanged. `citation` is now optional.
+- edited: `components/builder/TodaysTipCard.tsx` — a tip with no citation draws no citation line.
+- edited: `components/jdmatch/ApplicationPack.tsx`, `JdMatchPanel.tsx` — the pack and the page say that accepting updates the CV in the builder ("Accepting updates the CV in your builder", "saved to the CV in your builder", the Accept all tooltip).
+- edited: `components/jdmatch/JdTailor.tsx` — the three "master CV" sentences now speak only of the skills list, which is what Focus skills leaves alone.
+- edited: `components/builder/BuilderShell.tsx`, `app/resume-checker/report/[reportId]/page.tsx` — footer link "Built by a solo developer in Dubai" (was "Built by the MakeMyCV team").
+- edited: `components/feedback/RatingStrip.tsx` — "Only the developer of MakeMyCV reads this."
+- edited: `lib/server/email.ts` — the two emails sign off "— MakeMyCV".
+**Notes / risks / follow-up:**
+- No behaviour change: Accept still writes to the builder's CV; the per-job copy is not built.
+- Not changed, for the owner: the other citations nobody can look up (Bayt surveys, ILO 2023, LinkedIn 2024, Jobscan, Workable, Harvard Extension, "our review of listings"), the tips whose text states an unsourced finding, and the real employers in `lib/data/preview-profiles.ts` (Careem among them).
+- Checks: typecheck, lint at 11, `npm test` (5 suites).
+**Suggested commit:** fix(copy): remove unverifiable tip citations, say that Accept updates the builder CV, one identity
+
+
 ## [2026-12-11 05:38] Builder Step 1, experiment 1A (RELEASED 11 Dec 05:38 +04, PR #77, main 900d56f): sticky Continue bar, photo in one row, headline examples, quieter tailoring line
 
 **Goal:** the owner's and Muse's approval of 11 Dec to experiment 1A only (1B soft gate / skip / email, and 1C progress / score / preview, are NOT built: the 18 Dec read decides 1B). Baseline, GA4, 11 Nov to 10 Dec 2026: 1,982 users on Step 1, 1,107 on Step 2, 55.9% kept (phone 51.8%, desktop 59.0%). On a 390px phone the Continue button was 2.04 screens below the top of the form.

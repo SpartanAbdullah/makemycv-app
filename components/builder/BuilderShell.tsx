@@ -1837,7 +1837,7 @@ export const BuilderShell = ({
                     textUnderlineOffset: 3,
                   }}
                 >
-                  Built by the MakeMyCV team
+                  Built by a solo developer in Dubai
                 </a>
                 <span aria-hidden="true"> · </span>
                 <CookieSettingsLink style={{ color: "var(--ff-muted)" }} />

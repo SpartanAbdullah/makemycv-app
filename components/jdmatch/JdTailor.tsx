@@ -99,12 +99,12 @@ export const JdTailor = ({
           <>
             Keeping the <strong style={{ color: "var(--ff-ink-2)" }}>{kept}</strong> of {totalSkills} skills
             relevant to this role.{" "}
-            <span style={{ color: "var(--ff-muted)" }}>Your master CV keeps all {totalSkills} — this only changes the copy you download.</span>
+            <span style={{ color: "var(--ff-muted)" }}>The skills list in your builder keeps all {totalSkills} — focus only changes the copy you download.</span>
           </>
         ) : (
           <>
             Your CV lists <strong style={{ color: "var(--ff-ink-2)" }}>{totalSkills}</strong> skills. Turn on focus to
-            keep just the ones this job asks for — your master CV is never changed.
+            keep just the ones this job asks for. Focus does not change the skills list in your builder.
           </>
         )}
       </p>
@@ -191,7 +191,7 @@ export const JdTailor = ({
           }}
         >
           <Icon name="check" size={13} />
-          Downloaded — check your Downloads folder. Your master CV is unchanged.
+          Downloaded — check your Downloads folder. Focus did not change the skills list in your builder.
         </p>
       ) : null}
     </div>

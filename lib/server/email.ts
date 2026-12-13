@@ -45,14 +45,14 @@ export function signInCodeEmail(code: string, minutes: number): { subject: strin
   const text =
     `Your MakeMyCV sign-in code is ${code}\n\n` +
     `Type it on the page where you asked for it. It works for ${minutes} minutes, once.\n\n` +
-    "If you didn't ask for this, ignore this email: nobody can sign in without the code.\n\n— The MakeMyCV team";
+    "If you didn't ask for this, ignore this email: nobody can sign in without the code.\n\n— MakeMyCV";
   const html =
     `<div style="font-family:Inter,Arial,sans-serif;font-size:16px;line-height:1.5;color:#0B0F0C;max-width:520px">` +
     `<p>Your MakeMyCV sign-in code is</p>` +
     `<p style="margin:16px 0;font-size:32px;font-weight:700;letter-spacing:6px">${escape(code)}</p>` +
     `<p>Type it on the page where you asked for it. It works for ${minutes} minutes, once.</p>` +
     `<p style="color:#6B7368;font-size:14px">If you didn't ask for this, ignore this email: nobody can sign in without the code.</p>` +
-    `<p style="color:#6B7368;font-size:14px">— The MakeMyCV team</p></div>`;
+    `<p style="color:#6B7368;font-size:14px">— MakeMyCV</p></div>`;
   return { subject, text, html };
 }
 
@@ -61,12 +61,12 @@ export function confirmEmail(confirmUrl: string): { subject: string; text: strin
   const text =
     "One tap to confirm you want occasional UAE job-search tips from MakeMyCV:\n\n" +
     `${confirmUrl}\n\n` +
-    "If you didn't ask for this, ignore this email — nothing is stored unless you confirm.\n\n— The MakeMyCV team";
+    "If you didn't ask for this, ignore this email — nothing is stored unless you confirm.\n\n— MakeMyCV";
   const html =
     `<div style="font-family:Inter,Arial,sans-serif;font-size:16px;line-height:1.5;color:#0B0F0C;max-width:520px">` +
     `<p>One tap to confirm you want occasional UAE job-search tips from MakeMyCV.</p>` +
     `<p style="margin:24px 0"><a href="${escape(confirmUrl)}" style="background:#0E7C4A;color:#fff;text-decoration:none;padding:12px 20px;border-radius:999px;font-weight:600;display:inline-block">Yes, send me the tips</a></p>` +
     `<p style="color:#6B7368;font-size:14px">If you didn't ask for this, ignore this email — nothing is stored unless you confirm.</p>` +
-    `<p style="color:#6B7368;font-size:14px">— The MakeMyCV team</p></div>`;
+    `<p style="color:#6B7368;font-size:14px">— MakeMyCV</p></div>`;
   return { subject, text, html };
 }
