@@ -6,7 +6,22 @@ considered done. This is the shared handoff record between Cowork, Claude Code a
 Format:
 
 ```
-## [2026-12-13 17:10] Import parser: a sentence cannot become a role (BRANCH ONLY, not merged)
+## [2026-12-13 18:05] Import review: the default follows whose CV the file is (merged 2026-12-18, PR #81)
+
+**Goal:** owner's brief of 13 Dec, bug 2 of the trust-bug report. Built on branch `import-same-person`; not to be merged or deployed before the 18 Dec analytics read and his approval. The default was NOT flipped back to Replace.
+**Files:**
+- new: `lib/importers/samePerson.ts` (`comparePerson()`: same / different / unsure from the names, emails, phone numbers and LinkedIn addresses of the saved CV and the file), `lib/importers/samePerson.test.ts` (26 tests).
+- edited: `components/import/MappingReview.tsx` — the preselected option follows the verdict, read once at open. Same person: "Add to my current CV", as before, nothing else changed. Clearly a different person: one amber sentence naming both CVs, "Replace my current CV" preselected, the button reads "Import and replace the saved CV (n sections)". Unsure: one question, nothing preselected, Import waits for a choice. Both options are always shown.
+- edited: `scripts/import-smoke.mjs` (new `checkWhoseCv`; two older checks expected "Add" for a saved CV under another name and now expect the question; the file matrix ticks "Add" itself), `CLAUDE.md`.
+**Notes / risks / follow-up:**
+- "Different" needs names with no word in common AND an email, phone or LinkedIn address that differs with none that agrees. Names alone are "unsure": the parser can misread a name, and a wrong "different" would preselect Replace on the person's own CV.
+- Nothing is removed before the Import button; Cancel leaves the saved CV as it was; Undo after the import is unchanged.
+- Runs in the browser on data already there. No analytics change: `cv_import` still carries `merge_mode` as before, and the verdict is sent nowhere.
+- Asked more often than before: a saved CV with no name (only an email, a headline or a typed job) and a draft made from a description (it has no name or contact details) both get the question when a CV is already saved.
+- Not changed: merge still appends the file's roles to the saved ones, so importing the same file twice doubles them. The saved CV still reopens with no prompt (estimate in the task report).
+**Suggested commit:** feat(import): preselect add or replace by whose CV the file is; ask when unsure
+
+## [2026-12-13 17:10] Import parser: a sentence cannot become a role (merged 2026-12-18, PR #80)
 
 **Goal:** owner's brief of 13 Dec, bug 1 of the trust-bug report. Built on branch `parser-phantom-roles`; not to be merged or deployed before the 18 Dec analytics read and his approval.
 **Files:**

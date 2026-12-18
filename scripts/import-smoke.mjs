@@ -175,6 +175,12 @@ async function runCase(name, file, expected) {
       ocrNoticeText = ((await ocrNotice.textContent().catch(() => "")) ?? "").trim();
     }
     if (await review.isVisible().catch(() => false)) {
+      // This loop imports one made-up CV after another into the same
+      // builder. Since 2026-12-13 the review asks whose CV a file is when it
+      // cannot tell (and preselects Replace for a clearly different person),
+      // so the matrix says "add" itself, which is what it always did.
+      const addToCurrent = review.getByRole("radio", { name: /Add to my current CV/ });
+      if ((await addToCurrent.count()) === 1) await addToCurrent.check();
       const btn = review.getByRole("button", { name: /^Import/ });
       const label = (await btn.textContent())?.trim() ?? "";
       if (await btn.isDisabled()) {
@@ -482,7 +488,10 @@ async function checkImportAfterTyping() {
 // ── An import must not cost the user the CV they had (audit 2026-11 O3/O4) ──
 // Until 2026-11 the review opened on "Replace" for everyone and an import was
 // final. Three things are checked on a builder that already holds a name:
-//   1. the review opens on "Add to my current CV";
+//   1. the review does not preselect an option it cannot justify: the typed
+//      name ("Existing") is not the file's ("Layla Haddad") and nothing else
+//      can be compared, so it asks, and Import waits (2026-12-13; until then
+//      it opened on "Add to my current CV" for every saved CV);
 //   2. adding keeps the typed name and brings the file's roles in;
 //   3. after a Replace, "Undo" on the toast puts the previous CV back.
 async function checkImportKeepsExistingCv() {
@@ -515,10 +524,15 @@ async function checkImportKeepsExistingCv() {
 
     let review = await openReviewInPlace();
     if (!review) return fail(label, "the import review never opened");
-    const mergeDefault = await review.getByRole("radio", { name: /Add to my current CV/ }).isChecked().catch(() => false);
-    if (mergeDefault) ok(`${label}: a CV with content opens the review on "Add to my current CV"`);
-    else fail(`${label}: a CV with content opens the review on "Add to my current CV"`, "the add option is not the default");
+    const addRadio1 = review.getByRole("radio", { name: /Add to my current CV/ });
+    const replaceRadio1 = review.getByRole("radio", { name: /Replace my current CV/ });
+    const noneChosen = !(await addRadio1.isChecked().catch(() => true)) && !(await replaceRadio1.isChecked().catch(() => true));
+    const importWaits = await review.getByRole("button", { name: /^Import/ }).isDisabled().catch(() => false);
+    const asked = (await review.getByTestId("import-whose-cv").getAttribute("data-verdict").catch(() => null)) === "unsure";
+    if (noneChosen && importWaits && asked) ok(`${label}: a saved CV under another name, nothing else to compare: no option preselected, Import waits`);
+    else fail(`${label}: a saved CV under another name: no option preselected, Import waits`, `none chosen=${noneChosen}, import disabled=${importWaits}, asked=${asked}`);
 
+    await addRadio1.check();
     await review.getByRole("button", { name: /^Import/ }).click();
     await review.waitFor({ state: "hidden", timeout: 10000 }).catch(() => {});
     await pg.waitForTimeout(900);
@@ -592,8 +606,12 @@ async function checkImportKeepsExistingCv() {
       const addRadio = review2.getByRole("radio", { name: /Add to my current CV/ });
       const shown = (await addRadio.count()) === 1;
       const checked = shown && (await addRadio.isChecked().catch(() => false));
-      if (shown && checked) ok(`${label}: an email-only CV still gets the choice, and it opens on "Add to my current CV"`);
-      else fail(`${label}: an email-only CV still gets the add / replace choice`, `choice shown=${shown}, add is default=${checked}`);
+      // The saved email is not the file's and there is no saved name, so the
+      // review asks (2026-12-13) instead of opening on "Add".
+      const replaceChecked = await review2.getByRole("radio", { name: /Replace my current CV/ }).isChecked().catch(() => true);
+      if (shown && !checked && !replaceChecked) ok(`${label}: an email-only CV still gets the choice, with nothing preselected`);
+      else fail(`${label}: an email-only CV still gets the add / replace choice`, `choice shown=${shown}, add checked=${checked}, replace checked=${replaceChecked}`);
+      await addRadio.check();
       await review2.getByRole("button", { name: /^Import/ }).click();
       await review2.waitFor({ state: "hidden", timeout: 10000 }).catch(() => {});
       await pg2.waitForTimeout(900);
@@ -612,6 +630,135 @@ async function checkImportKeepsExistingCv() {
     fail(`${label}: email-only CV`, String(e).slice(0, 200));
   } finally {
     await c2.close();
+  }
+}
+
+// ── Whose CV is the file? (2026-12-13, bug 2 of the trust-bug report) ─────
+// The file is the made-up CV of Layla Haddad (text-cv.pdf).
+//   A. The saved CV is Layla Haddad's: "Add to my current CV" is preselected
+//      and the flow is the one it always was.
+//   B. The saved CV is someone else's (another name AND another email):
+//      "Replace" is preselected, the button says what it will do, and the
+//      saved CV is untouched while the review is open and after Cancel. It
+//      goes only on the button, and Undo brings it back.
+async function checkWhoseCv() {
+  const label = "whose CV (bug 2)";
+  const saved = (pg) =>
+    pg.evaluate(() => {
+      try {
+        const raw = JSON.parse(window.localStorage.getItem("makemycv:data") ?? "null");
+        return {
+          firstName: raw?.personal?.firstName ?? "",
+          lastName: raw?.personal?.lastName ?? "",
+          email: raw?.personal?.email ?? "",
+          roles: (raw?.experience ?? []).filter((e) => (e.role ?? "").trim() || (e.company ?? "").trim()).length,
+        };
+      } catch {
+        return null;
+      }
+    });
+  const open = async (first, last, email) => {
+    const c = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+    const pg = await c.newPage();
+    await pg.route(/googletagmanager\.com|google-analytics\.com/, (route) => route.abort("blockedbyclient"));
+    await pg.goto(`${BASE}/builder?step=personal`, { waitUntil: "domcontentloaded" });
+    await pg.getByLabel(/First name/).waitFor({ timeout: 30000 });
+    await pg.getByLabel(/First name/).fill(first);
+    await pg.getByLabel(/Last name/).fill(last);
+    if (email) await pg.getByLabel(/Email/).fill(email);
+    await pg.waitForTimeout(900);
+    return { c, pg };
+  };
+  const review = async (pg) => {
+    if (!(await pickInPlace(pg, path.join(FIXTURE_DIR, "text-cv.pdf")))) return null;
+    const r = pg.getByRole("dialog", { name: /Import from/ });
+    return (await r.waitFor({ timeout: 60000 }).then(() => true).catch(() => false)) ? r : null;
+  };
+
+  // A. Same person.
+  {
+    const { c, pg } = await open("Layla", "Haddad", "");
+    try {
+      const r = await review(pg);
+      if (!r) return fail(`${label}: same person`, "the import review never opened");
+      const addChecked = await r.getByRole("radio", { name: /Add to my current CV/ }).isChecked().catch(() => false);
+      const asked = (await r.getByTestId("import-whose-cv").count()) > 0;
+      const button = ((await r.getByRole("button", { name: /^Import/ }).textContent()) ?? "").trim();
+      if (addChecked && !asked && /^Import \(\d+ sections?\)$/.test(button)) ok(`${label}: same person: "Add to my current CV" preselected, no question, button "${button}"`);
+      else fail(`${label}: same person keeps today's flow`, `add checked=${addChecked}, question shown=${asked}, button="${button}"`);
+      await r.getByRole("button", { name: /^Import/ }).click();
+      await r.waitFor({ state: "hidden", timeout: 10000 }).catch(() => {});
+      await pg.waitForTimeout(900);
+      const after = await saved(pg);
+      if (after && after.firstName === "Layla" && after.roles >= 1 && (await pg.getByText(/Merged \d+ section/).count()) > 0) ok(`${label}: same person: merged (${after.roles} role(s))`);
+      else fail(`${label}: same person: merged`, JSON.stringify(after));
+    } catch (e) {
+      fail(`${label}: same person`, String(e).slice(0, 200));
+    } finally {
+      await c.close();
+    }
+  }
+
+  // B. A clearly different person.
+  {
+    const { c, pg } = await open("Testa", "Madeup", "testa.madeup@example.com");
+    try {
+      const before = await saved(pg);
+      let r = await review(pg);
+      if (!r) return fail(`${label}: different person`, "the import review never opened");
+      const line = r.getByTestId("import-whose-cv");
+      const verdict = await line.getAttribute("data-verdict").catch(() => null);
+      const text = ((await line.textContent().catch(() => "")) ?? "").trim();
+      const addChecked = await r.getByRole("radio", { name: /Add to my current CV/ }).isChecked().catch(() => true);
+      const replaceChecked = await r.getByRole("radio", { name: /Replace my current CV/ }).isChecked().catch(() => false);
+      const bothShown = (await r.getByRole("radio").count()) === 2;
+      const button = ((await r.getByRole("button", { name: /^Import/ }).textContent()) ?? "").trim();
+      if (verdict === "different" && /Testa Madeup/.test(text) && /Layla Haddad/.test(text)) ok(`${label}: different person: the review says so and names both CVs`);
+      else fail(`${label}: different person: the review says so`, `verdict=${verdict} text="${text}"`);
+      if (!addChecked && replaceChecked && bothShown) ok(`${label}: different person: merging is NOT preselected; Replace is; both options shown`);
+      else fail(`${label}: different person: merging is not preselected`, `add=${addChecked} replace=${replaceChecked} both shown=${bothShown}`);
+      if (/^Import and replace the saved CV/.test(button)) ok(`${label}: different person: the button says what it will do ("${button}")`);
+      else fail(`${label}: different person: the button says what it will do`, button);
+
+      const whileOpen = await saved(pg);
+      await r.getByRole("button", { name: /^Cancel$/ }).click();
+      await r.waitFor({ state: "hidden", timeout: 10000 }).catch(() => {});
+      await pg.waitForTimeout(900);
+      const afterCancel = await saved(pg);
+      const same = (x) => JSON.stringify(x) === JSON.stringify(before);
+      if (same(whileOpen) && same(afterCancel)) ok(`${label}: different person: the saved CV is untouched while the review is open and after Cancel`);
+      else fail(`${label}: different person: the saved CV survives until the button`, `before ${JSON.stringify(before)}, open ${JSON.stringify(whileOpen)}, cancel ${JSON.stringify(afterCancel)}`);
+
+      r = await review(pg);
+      if (!r) return fail(`${label}: different person`, "the second import review never opened");
+      await r.getByRole("button", { name: /^Import and replace the saved CV/ }).click();
+      await r.waitFor({ state: "hidden", timeout: 10000 }).catch(() => {});
+      await pg.waitForTimeout(900);
+      const replaced = await saved(pg);
+      if (replaced && replaced.firstName === "Layla" && replaced.email !== "testa.madeup@example.com") ok(`${label}: different person: on the button the file replaces the saved CV; none of its name or email is left`);
+      else fail(`${label}: different person: the file replaces the saved CV`, JSON.stringify(replaced));
+      await pg.getByRole("button", { name: "Undo", exact: true }).click({ timeout: 8000 });
+      await pg.waitForTimeout(900);
+      const restored = await saved(pg);
+      if (same(restored)) ok(`${label}: different person: Undo puts the saved CV back`);
+      else fail(`${label}: different person: Undo puts the saved CV back`, JSON.stringify(restored));
+
+      // The add option is one tap away and does what it says.
+      r = await review(pg);
+      if (!r) return fail(`${label}: different person`, "the third import review never opened");
+      await r.getByRole("radio", { name: /Add to my current CV/ }).check();
+      const addButton = ((await r.getByRole("button", { name: /^Import/ }).textContent()) ?? "").trim();
+      await r.getByRole("button", { name: /^Import/ }).click();
+      await r.waitFor({ state: "hidden", timeout: 10000 }).catch(() => {});
+      await pg.waitForTimeout(900);
+      const added = await saved(pg);
+      if (/^Import \(/.test(addButton) && added && added.firstName === "Testa" && added.email === "testa.madeup@example.com" && added.roles >= 1) ok(`${label}: different person: "Add" is still offered and keeps the saved name and email`);
+      else fail(`${label}: different person: "Add" is still offered`, `button="${addButton}" ${JSON.stringify(added)}`);
+    } catch (e) {
+      fail(`${label}: different person`, String(e).slice(0, 200));
+    } finally {
+      await c.close();
+    }
   }
 }
 
@@ -832,6 +979,7 @@ await checkProbeUnderDeadline();
 await checkDocxUnderDeadline();
 await checkImportAfterTyping();
 await checkImportKeepsExistingCv();
+await checkWhoseCv();
 await checkErrorClearedByNextPick();
 await checkFirstImportToast();
 
