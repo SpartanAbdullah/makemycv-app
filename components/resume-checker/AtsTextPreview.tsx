@@ -54,7 +54,11 @@ export default function AtsTextPreview({
   const errors = stats.notes.filter((n) => n.severity === "error");
   const summary = [
     `${nf.format(stats.chars)} characters`,
-    `${nf.format(stats.words)} words`,
+    // One word count per screen (checker 3A): on a report the figure is the
+    // length check's, counted from the CV's content. The file's raw word
+    // count (headings, contact line and dates included) is a different
+    // number and is shown only before a report exists.
+    surface === "report" ? null : `${nf.format(stats.words)} words`,
     `${nf.format(stats.lines)} lines`,
     pages ? `${pages} ${pages === 1 ? "page" : "pages"}` : null,
   ]

@@ -472,6 +472,9 @@ export const CV_SESSION_KEYS = [
   "makemycv:checkerPreview",
   "makemycv:coverLetterSeed",
   "makemycv:linkedinMessageSeed",
+  // the fix queue's progress and the fix pressed on a report (lib/fixQueueState.ts)
+  "makemycv:fixQueue",
+  "makemycv:fixStart",
 ] as const;
 
 const clearCvSessionKeys = (): void => {

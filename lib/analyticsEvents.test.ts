@@ -5,6 +5,7 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
+import { ISSUE_CATEGORIES } from "./resumeChecker/issueCategories";
 import { afterEach, beforeEach, describe, it } from "node:test";
 import {
   AI_HELPERS,
@@ -13,6 +14,10 @@ import {
   FIELD_GROUPS,
   FIX_EVENTS,
   FIX_SURFACES,
+  QUEUE_ACTIONS,
+  QUEUE_SURFACES,
+  trackQueueAction,
+  trackQueueViewed,
   FIX_TYPES,
   JD_ERROR_REASONS,
   JD_OUTCOMES,
@@ -81,11 +86,11 @@ const ALLOWED: Record<string, readonly (string | number)[]> = {
   score_band: SCORE_BANDS,
   match_band: MATCH_BANDS,
   outcome: [...JD_OUTCOMES, ...AI_OUTCOMES],
-  fix_type: FIX_TYPES,
-  surface: FIX_SURFACES,
+  fix_type: [...FIX_TYPES, ...ISSUE_CATEGORIES],
+  surface: [...FIX_SURFACES, ...QUEUE_SURFACES],
   helper: AI_HELPERS,
   entry_path: ENTRY_PATHS,
-  action: STEP1_ACTIONS,
+  action: [...STEP1_ACTIONS, ...QUEUE_ACTIONS],
   field_group: FIELD_GROUPS,
 };
 
@@ -229,6 +234,12 @@ describe("what goes on the dataLayer", () => {
     for (const r of JD_ERROR_REASONS) trackJdMatchFailed(r);
     for (const e of FIX_EVENTS) for (const t of FIX_TYPES) for (const s of FIX_SURFACES) trackFix(e, t, s, 3);
     for (const h of AI_HELPERS) for (const o of AI_OUTCOMES) trackAiHelper(h, o);
+    for (const a of QUEUE_ACTIONS) for (const c of ISSUE_CATEGORIES) for (const q of QUEUE_SURFACES) trackQueueAction(a, c, q);
+    for (const q of QUEUE_SURFACES) {
+      trackQueueViewed(q, 70);
+      // A count, capped at 40, and nothing else: no score, no id.
+      assert.deepEqual(sent(), { event: "fix_queue_viewed", surface: q, changes: 40 });
+    }
     // builder_start is once per page load (a module-level set in
     // lib/analytics.ts), so it is checked on its own above.
     for (const p of ENTRY_PATHS) {
@@ -267,6 +278,7 @@ describe("the transport knows every key", () => {
       "checker_start", "cv_upload_started", "cv_upload_succeeded", "cv_upload_failed",
       "ats_report_viewed", "report_carried_to_builder", "jd_match_started", "jd_match_completed",
       "jd_match_failed", ...FIX_EVENTS, "ai_helper_used", "builder_start", "builder_step1_action",
+      "fix_queue_viewed", "fix_queue_action",
     ];
     const walk = (dir: string): string[] =>
       fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
@@ -284,6 +296,34 @@ describe("the transport knows every key", () => {
           `${path.relative(process.cwd(), file)} fires ${name} itself: use lib/analyticsEvents.ts`,
         );
       }
+    }
+  });
+});
+
+describe("the fix queue's events (checker 3A)", () => {
+  it("send a category, an action and a surface, and nothing else", () => {
+    trackQueueAction("done", "gulf_field", "builder");
+    assert.deepEqual(sent(), { event: "fix_queue_action", action: "done", fix_type: "gulf_field", surface: "builder" });
+  });
+
+  it("the view is sent once per page load and surface", () => {
+    // Once per page load and surface (a module-level set in lib/analytics.ts);
+    // the sweep in "every event" has sent it, and checks its shape there.
+    trackQueueViewed("checker_report", 99);
+    assert.equal(dataLayer.length, 0, "a second view on the same surface is not sent");
+  });
+
+  it("the queue's code passes nothing typed and no id to analytics", () => {
+    for (const file of [
+      "components/resume-checker/FixQueue.tsx",
+      "components/builder/FixQueuePanel.tsx",
+      "components/resume-checker/FixInBuilderButton.tsx",
+    ]) {
+      const src = fs.readFileSync(path.join(process.cwd(), file), "utf8");
+      for (const call of src.match(/track\w*\([^)]*\)/g) ?? []) {
+        assert.ok(!/reportId|evidence|label|\.fix\b|email|name|total\b.*,.*total/i.test(call) || /trackReportCarried\(total\)/.test(call), `${file}: ${call}`);
+      }
+      assert.ok(!/\btrack\(/.test(src), `${file} calls track() directly`);
     }
   });
 });
