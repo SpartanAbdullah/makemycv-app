@@ -573,6 +573,153 @@ function isLatinMajorityBlock(lines: string[]): boolean {
  *        "Jan 2024 - Present · Dubai, UAE"
  *        "Built ops team from scratch"
  */
+// ── A sentence is not a role header (2026-12-13) ─────────────────────────────
+//
+// mammoth drops Word's list markers, and a PDF can lose its bullet glyphs, so
+// a role's bullets arrive as plain lines. Until this date any such line under
+// 80 characters with no full stop opened a new role once the role above had a
+// bullet, and a year anywhere in a line made it a dated header: one role with
+// six bullets was imported as three roles, with sentences as the job title
+// and the company. Now a line opens a role only on positive evidence (a
+// title, a company or a date pattern), and a sentence never does.
+// `npm run test:phantom-roles` is the guard.
+
+/** First words that open a sentence about work, never a job title. Past
+ *  tense that does not end in -ed, and the usual sentence openers. */
+const SENTENCE_OPENER_RE =
+  /^(?:Also|Am|An?|As|Became|Began|Bought|Brought|Built|Chose|Cut|Dealt|Did|Drew|Drove|During|Gave|Got|Grew|Had|Held|I|In|Kept|Led|Made|Met|My|On|Our|Oversaw|Paid|Put|Ran|Rebuilt|Rose|Saw|Sent|Set|Since|Sold|Spent|Spoke|Stood|Taught|The|This|Told|Took|Undertook|Was|We|Went|While|With|Won|Wrote)$/;
+
+/** Present-tense verbs a current role's bullets open with. Some are also job
+ *  title words ("Lead Engineer", "Support Officer"), so they count only when
+ *  a lower-case word follows and the line is four words or longer. */
+const PRESENT_VERB_RE =
+  /^(?:Advise|Answer|Arrange|Assist|Book|Carry|Check|Coach|Collect|Coordinate|Create|Deal|Deliver|Develop|Drive|Ensure|Handle|Help|Keep|Lead|Liaise|Maintain|Make|Manage|Monitor|Operate|Organise|Organize|Oversee|Perform|Plan|Prepare|Process|Provide|Receive|Report|Review|Run|Schedule|Serve|Supervise|Support|Take|Teach|Track|Train|Update|Work|Write)$/;
+
+/** -ed words that open a job title or an employer's name, not a sentence. */
+const ED_TITLE_WORDS = new Set([
+  "accredited", "advanced", "allied", "applied", "associated", "certified",
+  "chartered", "consolidated", "federated", "integrated", "licensed",
+  "limited", "qualified", "registered", "retired", "seconded", "skilled",
+  "specialised", "specialized", "unified", "united",
+]);
+
+/** Small words that stay lower case inside a Title Case name. */
+const TITLE_CONNECTORS = new Set([
+  "a", "al", "an", "and", "at", "by", "de", "el", "for", "in", "of", "on",
+  "the", "to", "with",
+]);
+
+/** Job-title nouns beyond looksLikeRole's list. Used only to accept a short
+ *  lower-case line as a title, never to choose between role and company. */
+const EXTRA_TITLE_WORD_RE =
+  /\b(?:agent|apprentice|attendant|auditor|banker|barista|buyer|captain|cashier|cleaner|clerk|controller|cook|crew|dispatcher|draftsman|electrician|estimator|fitter|foreman|freelancer?|graduate|guard|helper|hostess|housekeeper|inspector|instructor|labourer|leader|lecturer|mechanic|merchandiser|pharmacist|photographer|planner|plumber|programmer|promoter|receptionist|recruiter|representative|researcher|scientist|secretary|steward|storekeeper|superintendent|surveyor|teller|therapist|trainer|tutor|waiter|waitress|welder)\b/i;
+
+const LATIN_WORD_RE = /^[A-Za-zÀ-ɏ]/;
+
+type LineShape = {
+  /** Words with a letter or a digit in them. */
+  words: number;
+  /** Share of the words after the first that start in lower case, small
+   *  connecting words aside. 0 for Title Case and capitals, 1 for a sentence. */
+  lowerShare: number;
+  /** Opens like a sentence: a verb or a sentence opener, then a lower-case
+   *  word or a number; or starts in lower case and runs on. */
+  opensAsSentence: boolean;
+};
+
+function lineShape(text: string): LineShape {
+  const tokens = text
+    .replace(/[()[\]"“”,;:]/g, " ")
+    .split(/\s+/)
+    .filter((w) => /[\p{L}\p{N}]/u.test(w));
+  const first = tokens[0] ?? "";
+  const second = tokens[1] ?? "";
+  const rest = tokens
+    .slice(1)
+    .filter((w) => LATIN_WORD_RE.test(w) && !TITLE_CONNECTORS.has(w.toLowerCase()));
+  const lower = rest.filter((w) => /^[a-zà-ÿ]/.test(w)).length;
+  const lowerShare = rest.length ? lower / rest.length : 0;
+
+  const secondRunsOn = /^[a-zà-ÿ0-9]/.test(second);
+  const pastVerb =
+    /^[A-Z][a-z]+ed$/.test(first) && !ED_TITLE_WORDS.has(first.toLowerCase());
+  const opensAsSentence =
+    ((pastVerb || SENTENCE_OPENER_RE.test(first)) && secondRunsOn) ||
+    (PRESENT_VERB_RE.test(first) && secondRunsOn && tokens.length >= 4) ||
+    (/^[a-z]/.test(first) && tokens.length >= 5);
+  return { words: tokens.length, lowerShare, opensAsSentence };
+}
+
+/** Lines with no Latin letters (Arabic CVs) keep the rules they had: the
+ *  shape tests below read capital letters, which Arabic does not have. */
+function hasLatinLetters(text: string): boolean {
+  return /[A-Za-zÀ-ɏ]/.test(text);
+}
+
+/**
+ * Does this text read as a sentence about the work, not as a title, an
+ * employer or a place? Yes when it opens like one ("Made follow-up calls…",
+ * "Trained four new joiners…", "In 2023 the team…"), or when it is six words
+ * or longer and mostly lower case. "Customer Service Officer", "Light vehicle
+ * driver" and "Marble Arch Building Co." are not.
+ */
+function readsAsSentence(text: string): boolean {
+  if (!hasLatinLetters(text)) return false;
+  const shape = lineShape(text);
+  if (shape.opensAsSentence) return true;
+  return shape.words >= 6 && shape.lowerShare >= 0.6;
+}
+
+/**
+ * Does a one-part line with no dates read as a job title or an employer?
+ * Title Case or capitals up to eight words ("Junior Site Engineer", "Marble
+ * Arch Building Co."), or up to four words in lower case with a title or
+ * company word in them ("delivery team leader", "Light vehicle driver").
+ */
+function readsAsTitle(text: string): boolean {
+  if (!hasLatinLetters(text)) return true;
+  if (readsAsSentence(text)) return false;
+  const shape = lineShape(text);
+  if (shape.words === 0 || shape.words > 8) return false;
+  if (shape.lowerShare <= 0.34 && /^[\p{Lu}\p{N}]/u.test(text.trim())) return true;
+  return (
+    shape.words <= 4 &&
+    (looksLikeRole(text) || looksLikeCompany(text) || EXTRA_TITLE_WORD_RE.test(text))
+  );
+}
+
+/**
+ * Are this line's dates the dates of a role, not a year inside a sentence?
+ * "Moved to the priority desk in 2022 - handled escalations" and "Won the
+ * branch safety award in 2021" are sentences. A range ("2016 - 2018",
+ * "Mar 2020 - Present") is a role's dates unless the words around it open
+ * like a sentence; a single date needs a title beside it.
+ */
+function hasRoleDates(line: string): boolean {
+  const dates = extractDates(line);
+  if (dates.length === 0) return false;
+  if (!hasLatinLetters(line)) return true;
+  const rest = trimTrailingSeparator(stripHeaderDates(line));
+  if (!hasWordChar(rest)) return true;
+  const parts = splitHeaderParts(rest).filter(hasWordChar);
+  const isRange = dates.length >= 2 || PRESENT_RE.test(line);
+  if (lineShape(rest).opensAsSentence) return false;
+  if (isRange) return !parts.every((p) => readsAsSentence(p));
+  return parts.some((p) => readsAsTitle(p)) && !parts.some((p) => readsAsSentence(p));
+}
+
+/**
+ * A line of two or more parts ("Role | Company", "Role - Company") is a
+ * header unless it is a sentence with a dash in it ("Moved to the priority
+ * desk - handled escalations for premium clients").
+ */
+function partsReadAsHeader(line: string, parts: string[]): boolean {
+  if (!hasLatinLetters(line)) return true;
+  if (lineShape(line).opensAsSentence) return false;
+  return !parts.some((p) => readsAsSentence(p));
+}
+
+
 function parseExperienceBlock(
   lines: string[],
   wrapWidth = 0,
@@ -597,6 +744,25 @@ function parseExperienceBlock(
   // The physical line last stored as (or appended to) an UNMARKED bullet,
   // while that paragraph may still continue. See isParagraphContinuation.
   let paragraphTail: string | null = null;
+  // How many of the current role's bullets came with NO marker (a Word list,
+  // or a PDF that lost its glyphs). While it is 0 the role's bullets are all
+  // marked, and an unmarked line after them is the next header as before.
+  let unmarkedBullets = 0;
+
+  /** Is one of the next two lines a line of dates alone? Then this line is
+   *  the title (or the title and the employer) stacked above them. */
+  const datesFollow = (from: number): boolean => {
+    let seen = 0;
+    for (let j = from + 1; j < lines.length && seen < 2; j++) {
+      const next = lines[j].trim();
+      if (!next) continue;
+      seen++;
+      if (isBulletLine(next) || detectSection(next)) return false;
+      if (isDateOnlyLine(next)) return true;
+      if (readsAsSentence(next)) return false;
+    }
+    return false;
+  };
 
   const pushCurrent = () => {
     if (!current) return;
@@ -609,6 +775,7 @@ function parseExperienceBlock(
       entries.push(current);
     }
     current = null;
+    unmarkedBullets = 0;
   };
 
   const applyPendingDates = (entry: ParsedExperience) => {
@@ -744,7 +911,8 @@ function parseExperienceBlock(
 
     // Header-like line. Decide: new entry, or a detail line for the current?
     const headerParts = splitHeaderParts(line);
-    const hasInlineDates = extractDates(line).length > 0;
+    // A year inside a sentence is not a role's date (2026-12-13).
+    const hasInlineDates = hasRoleDates(line);
     // Lines that begin with a strong action verb are almost always bullets,
     // not job-title rows (avoids "Led teams - delivered X" being misread as
     // "Role | Company").
@@ -755,18 +923,28 @@ function parseExperienceBlock(
     const looksLikeRoleHeader =
       headerParts.length >= 2 &&
       line.length < 100 &&
-      !startsWithActionVerb;
-    const hasMarkedBullets = !!(current?.bullets && current.bullets.length > 0);
+      !startsWithActionVerb &&
+      partsReadAsHeader(line, headerParts);
+    const hasBullets = !!(current?.bullets && current.bullets.length > 0);
+    const lineIsSentence = readsAsSentence(line);
+
+    // After bullets, a short line with no full stop may be the next header.
+    // When every bullet above carried a marker, an unmarked line is the next
+    // header unless it opens like a sentence (a wrapped bullet's tail). When
+    // bullets above came with no marker, this line may be one more of them:
+    // it opens a role only when it reads as a title, or when a line of dates
+    // follows it.
+    const shortOpenLine =
+      hasBullets && line.length < 80 && !/[.!?]$/.test(line) && !startsWithActionVerb;
+    const headerAfterBullets =
+      shortOpenLine &&
+      (unmarkedBullets === 0
+        ? !lineShape(line).opensAsSentence || !hasLatinLetters(line)
+        : readsAsTitle(line) ||
+          (!lineShape(line).opensAsSentence && lineShape(line).words <= 6 && datesFollow(i)));
 
     const looksLikeNewHeader =
-      !current ||
-      hasInlineDates ||
-      looksLikeRoleHeader ||
-      // After marked bullets, a short non-sentence line is the next header.
-      (hasMarkedBullets &&
-        line.length < 80 &&
-        !/[.!?]$/.test(line) &&
-        !startsWithActionVerb);
+      !current || hasInlineDates || looksLikeRoleHeader || headerAfterBullets;
 
     // D1 (2026-10-31): the dated line UNDER a title is the tail of that
     // header, not a second role. "Senior Procurement Specialist" /
@@ -795,13 +973,15 @@ function parseExperienceBlock(
       continue;
     }
 
-    // Continuation line for current entry.
+    // Continuation line for current entry. A sentence is never the place,
+    // the employer or the title ("Managed two warehouses in Dubai" used to
+    // become the location): it is a bullet that lost its marker.
     if (current) {
-      if (!current.location && looksLikeLocation(line)) {
+      if (!lineIsSentence && !current.location && looksLikeLocation(line)) {
         current.location = line;
-      } else if (!current.company) {
+      } else if (!lineIsSentence && !current.company) {
         current.company = line;
-      } else if (!current.role) {
+      } else if (!lineIsSentence && !current.role) {
         current.role = line;
       } else {
         // All header fields set. Treat as an implicit bullet — mammoth's DOCX
@@ -809,6 +989,7 @@ function parseExperienceBlock(
         // structural position (after role/company/location).
         current.bullets = current.bullets ?? [];
         current.bullets.push(line);
+        unmarkedBullets++;
         paragraphTail = line;
       }
     }
