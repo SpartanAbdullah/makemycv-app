@@ -413,6 +413,22 @@ the date of birth has a Remove button. Until then the date of birth was
 imported unseen and ten templates printed it. A new field the mapper fills
 gets a field in the review in the same change.
 
+**A sentence cannot become a role (2026-12-13, `parseExperienceBlock`).**
+mammoth drops Word's list markers and a PDF can lose its glyphs, so bullets
+arrive as plain lines. A line opens a role only on positive evidence: two
+header parts that are not a sentence, dates that are a role's dates
+(`hasRoleDates`: a range, or one date beside a title; never a year inside a
+sentence), or, after unmarked bullets, a line that reads as a title
+(`readsAsTitle`) or has a line of dates under it. A sentence
+(`readsAsSentence`) is never the title, the employer or the location. The
+cheap error is a missed header shape, so a new one goes into
+`scripts/phantom-roles.test.cjs` ("header shapes") with the fix; a new verb
+that opens bullets goes on `SENTENCE_OPENER_RE` or `PRESENT_VERB_RE`.
+`npm run test:phantom-roles` runs the made-up corpus in
+`__fixtures__/phantom-roles/`; before changing the parser, save
+`DUMP=1 npm run test:parser` and compare it afterwards
+(`docs/import-parser-fixes-2026-12.md`).
+
 **"Start a new CV" (Review step, 2026-11) calls `reset()`** behind
 `StartOverDialog`, which offers the backup file first and has no undo on
 purpose — on a shared computer the old CV must not be one tap away. Anything
@@ -786,6 +802,7 @@ npx tsc --noEmit  # fast typecheck; first CI step
 npm test          # aggregate runner; discovers every test:* script
 npm run test:unit # tsc -p tsconfig.test.json + node --test
 npm run test:parser
+npm run test:phantom-roles
 npm run smoke:pdf
 npm run smoke:builder  # drives the real builder against `next start` (see scripts/builder-smoke.mjs)
 npm run lint      # --max-warnings=11
@@ -1072,6 +1089,7 @@ npm run build
 | `docs/jd-match-spec.md` | JD matcher design |
 | `docs/jd-match-evidence-pass.md` | Evidence detection: what shipped, and the reverted dead end — **read its status header first** |
 | `docs/import-parser-fixes-2026-06.md` | Import parser heuristics |
+| `docs/import-parser-fixes-2026-12.md` | Phantom roles: the rule, the corpus, what is still not handled |
 | `docs/resume-checker-*.md`, `docs/score-parity-smoke-test.md` | Checker and score parity |
 | `docs/ux-audit-2026-06.md`, `docs/feedback-round-2026-06.md` | UX audit findings |
 | `ROADMAP.md`, `DECISION_LOG.md` | Direction and settled decisions. **Before starting any feature, check ROADMAP's "⏸️ On hold" list**: new features are on hold until the paid-test checkpoint, and items there (custom sections, section reordering, the skills-switch hint) wait for the owner's word |

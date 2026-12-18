@@ -6,7 +6,7 @@ considered done. This is the shared handoff record between Cowork, Claude Code a
 Format:
 
 ```
-## [2026-12-13 18:05] Import review: the default follows whose CV the file is (BRANCH ONLY, not merged)
+## [2026-12-13 18:05] Import review: the default follows whose CV the file is (merged 2026-12-18, PR #81)
 
 **Goal:** owner's brief of 13 Dec, bug 2 of the trust-bug report. Built on branch `import-same-person`; not to be merged or deployed before the 18 Dec analytics read and his approval. The default was NOT flipped back to Replace.
 **Files:**
@@ -20,6 +20,20 @@ Format:
 - Asked more often than before: a saved CV with no name (only an email, a headline or a typed job) and a draft made from a description (it has no name or contact details) both get the question when a CV is already saved.
 - Not changed: merge still appends the file's roles to the saved ones, so importing the same file twice doubles them. The saved CV still reopens with no prompt (estimate in the task report).
 **Suggested commit:** feat(import): preselect add or replace by whose CV the file is; ask when unsure
+
+## [2026-12-13 17:10] Import parser: a sentence cannot become a role (merged 2026-12-18, PR #80)
+
+**Goal:** owner's brief of 13 Dec, bug 1 of the trust-bug report. Built on branch `parser-phantom-roles`; not to be merged or deployed before the 18 Dec analytics read and his approval.
+**Files:**
+- new: `__fixtures__/phantom-roles/` (six made-up CVs as extracted text: Word-style bullets with no marker, a year inside a sentence, the same text with bullet glyphs, three roles with three header styles, a two-column PDF that lost its glyphs, a messy CV), `scripts/phantom-roles.test.cjs` (`npm run test:phantom-roles`; also seven header shapes where the NEXT role must still open), `__fixtures__/import/word-list-bullets.docx` (a real Word list through mammoth).
+- edited: `lib/importers/textParser.ts` — `parseExperienceBlock()`: a line opens a role only on positive evidence. New helpers `readsAsSentence`, `readsAsTitle`, `hasRoleDates`, `partsReadAsHeader`. A year inside a sentence is no longer a role's date; after bullets that came with no marker a line opens a role only when it reads as a title or a line of dates follows it; a sentence is never the employer, the title or the location.
+- edited: `scripts/make-import-fixtures.mjs`, `scripts/import-fixtures.test.mjs`, `package.json`, `CLAUDE.md`; new `docs/import-parser-fixes-2026-12.md`.
+**Notes / risks / follow-up:**
+- Before the fix the corpus failed 38 of 60 checks on main's parser (only the glyph file passed); after, 68 of 68 with the header shapes.
+- Parse output of every existing fixture (`DUMP=1` of `test:parser` and `test:import`) is identical before and after, ids aside. The glyph-bulleted corpus file is identical too.
+- Roles whose bullets all carry a marker keep the old rule, with one addition: a line that opens like a sentence is not a header.
+- Not handled, as before: bullets typed in Title Case with no marker ("Preparation Of Method Statements") still open a role; a year inside an employer's name ("Expo 2020 Dubai") is read as a date; "Role, Company, City" joined by commas is one title; a "Responsibilities:" label line is kept as a bullet. Education and projects blocks were not touched.
+**Suggested commit:** fix(import): a sentence cannot become a role; regression corpus for phantom roles
 
 
 ## [2026-12-13 14:50] Import review shows and edits the personal details; one score number on screen

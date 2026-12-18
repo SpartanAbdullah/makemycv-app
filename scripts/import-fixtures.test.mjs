@@ -137,6 +137,17 @@ await expectImport("plain-helvetica-cv.pdf", 5);
   check("header-contact.docx", "footer boilerplate NOT appended", !/references available/i.test(text));
 }
 {
+  // 2026-12-13: a Word list with no full stops. mammoth drops the markers;
+  // the six bullets used to come back as three roles.
+  const f = "word-list-bullets.docx";
+  const r = await expectImport(f, 4);
+  const exp = r.partial?.experience ?? [];
+  check(f, "exactly 1 role (not 3)", exp.length === 1, exp.map((e) => e.role));
+  check(f, "role and company", exp[0]?.role === "Customer Service Officer" && exp[0]?.company === "Falcon Retail Bank", exp[0]);
+  check(f, "dates Mar 2020 to Present", exp[0]?.startDate === "Mar 2020" && exp[0]?.isCurrent === true, [exp[0]?.startDate, exp[0]?.endDate, exp[0]?.isCurrent]);
+  check(f, "six bullets", (exp[0]?.bullets ?? []).filter((b) => (typeof b === "string" ? b : b?.text ?? "").trim()).length === 6, exp[0]?.bullets);
+}
+{
   const r = await expectImport("two-column-table.docx", 5);
   check("two-column-table.docx", "email", r.partial?.personal?.email === "layla.haddad@example.com", r.partial?.personal?.email);
   check("two-column-table.docx", "skills", (r.partial?.skills?.length ?? 0) >= 4, r.partial?.skills?.length);
