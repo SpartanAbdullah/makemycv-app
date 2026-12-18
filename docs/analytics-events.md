@@ -169,6 +169,43 @@ so that history is unbroken. The checker links fired nothing before.
 browser, from the counter that already existed (`mmcv_export_asks`): `1`,
 `2`, `3_5`, `6_plus`. It is `cv_export` that stays the key event.
 
+Since 18 Dec 2026 (Step 1 experiment 1B) `cv_export` also carries
+`email_present`: `yes` or `no`, whether the exported CV has a usable email
+address. It is the experiment's guardrail: the first screen no longer
+insists on an email, so the share of downloads without one has to be
+readable. Never the address. Both download paths send it (the builder and
+JD Match).
+
+### Step 1 experiment 1B (18 Dec 2026)
+
+Continue on the first screen no longer stops on an empty name or email, so
+`builder_step1_action` changes on this date:
+
+- `error_shown` is **not sent any more**. It stays on the list because the
+  history has it.
+- New `action` values, all on the closed list in `lib/analyticsEvents.ts`:
+  - `skip_clicked`: "Skip for now" on the first screen.
+  - `missing_shown`: Continue or Skip went through with a first name, last
+    name or email missing, or the email malformed. `error_reason` says
+    which, from the list `error_shown` used: `name_missing`,
+    `email_missing`, `email_invalid`, `name_and_email`, `other`.
+  - `email_prompt_shown`: the one-time email question came up in the
+    builder's export dialog (CV with no email, browser not asked yet).
+  - `email_prompt_accepted`: an address was saved from the question and the
+    file downloaded.
+  - `email_prompt_skipped`: "Download anyway" was pressed on the question.
+    A question that was closed (Escape, "Go back and fix") is `shown` minus
+    the other two.
+- `next_clicked` now means every press of Continue, not only the ones that
+  passed validation. **The kept rate (Step 1 to Step 2) is still read from
+  `builder_step`**, which did not change; `next_clicked` counts before and
+  after 18 Dec are not comparable.
+- The email question is asked by the builder only. JD Match's download keeps
+  its dialog as it was (it lists a missing email) and sends `email_present`.
+
+No new event name and no new trigger: the new values ride on
+`builder_step1_action`. One new parameter key, `email_present`.
+
 ## Rename mapping
 
 Nothing was renamed. Where an event already existed it was kept:
@@ -193,7 +230,9 @@ Nothing was renamed. Where an event already existed it was kept:
 
 Event-scoped. Ten were registered on 11 Dec 2026: `entry_path`, `fix_type`,
 `helper`, `score_band`, `match_band`, `action`, `field_group`,
-`export_count_bucket`, `tool_name`, `cta`. Seventeen existed, among them
+`export_count_bucket`, `tool_name`, `cta`. `email_present` was added on
+18 Dec 2026 (with `DLV - email_present` on the `cv_export` tag in GTM).
+Seventeen existed, among them
 the ones these events reuse: `surface`, `outcome`, `error_reason`,
 `file_type`, `step_id`, `step_number`, `cta_id`, `cta_location`. That is 27
 of the 50 a property may have.

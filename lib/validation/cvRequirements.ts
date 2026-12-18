@@ -92,6 +92,9 @@ const item = (sectionId: SectionId, label: string): MissingItem => ({
   label,
 });
 
+/** The one item the export dialog asks about instead of listing (lib/emailPrompt.ts). */
+export const EMAIL_EMPTY_LABEL = "Email is still empty";
+
 /**
  * Everything required that is still missing, in builder-step order.
  * Empty array ⇔ the CV is export-ready (all required content present).
@@ -108,7 +111,7 @@ export function getMissingItems(data: CvData): MissingItem[] {
     missing.push(item("personal", "Last name is still empty"));
   }
   if (!filled(p.email)) {
-    missing.push(item("personal", "Email is still empty"));
+    missing.push(item("personal", EMAIL_EMPTY_LABEL));
   } else if (!fieldValidators.email(p.email)) {
     missing.push(item("personal", "Email doesn't look complete yet"));
   }

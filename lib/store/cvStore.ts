@@ -14,6 +14,7 @@ import { computeScore, SCORING_RUBRIC_VERSION } from "../scoreEngine";
 import { clearSetAside } from "../skills/setAside";
 import { clearApplications } from "../applications";
 import { forgetSession } from "../account/store";
+import { clearEmailPrompt } from "../emailPrompt";
 import { PRO_ACCOUNTS_ON } from "../config/proAccounts";
 import {
   clearCvStorage,
@@ -609,6 +610,9 @@ export const useCvStore = create<CvStore>((set, get) => ({
     // Saved applications (lib/applications.ts) are copies of this CV, one per
     // job. They go with it, or the old CV stays one page away on /jd-match.
     clearApplications();
+    // The "asked about the email once" mark belongs to the CV that is going
+    // (lib/emailPrompt.ts): the next person is asked about their own.
+    clearEmailPrompt();
     // Pro accounts: the next person at this computer must not find the last
     // one signed in, with every application (each a full CV) one page away.
     // The account itself is untouched; signing in again brings it back.

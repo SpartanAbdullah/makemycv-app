@@ -212,6 +212,20 @@ export type EntryPath = (typeof ENTRY_PATHS)[number];
  */
 export const STEP1_ACTIONS = [
   "import_clicked", "describe_clicked", "type_started", "next_clicked", "error_shown", "left",
+  // Step 1 experiment 1B (2026-12-18). Continue no longer stops on an empty
+  // name or email, so `error_shown` is not sent any more (kept on the list:
+  // the history has it). In its place:
+  //   skip_clicked   — "Skip for now" on the first screen;
+  //   missing_shown  — Continue or Skip went through with a required detail
+  //                    still missing or the email malformed (error_reason says
+  //                    which, same closed list as error_shown had);
+  //   email_prompt_* — the one-time email question in the builder's export
+  //                    dialog: shown, accepted (an address was saved and the
+  //                    file downloaded), skipped ("Download anyway"). They
+  //                    ride on this event so no new tag is needed; a prompt
+  //                    that was closed is shown minus the other two.
+  "skip_clicked", "missing_shown",
+  "email_prompt_shown", "email_prompt_accepted", "email_prompt_skipped",
 ] as const;
 export type Step1Action = (typeof STEP1_ACTIONS)[number];
 
@@ -219,7 +233,10 @@ export type Step1Action = (typeof STEP1_ACTIONS)[number];
 export const FIELD_GROUPS = ["name", "headline", "email", "phone", "location", "photo", "other", "none"] as const;
 export type FieldGroup = (typeof FIELD_GROUPS)[number];
 
-/** `error_reason` on error_shown: which required field stopped Continue. */
+/**
+ * `error_reason` on missing_shown (until 2026-12-18 on error_shown): which
+ * required detail was missing when the first screen was left.
+ */
 export const STEP1_ERRORS = ["name_missing", "email_missing", "email_invalid", "name_and_email", "other"] as const;
 export type Step1Error = (typeof STEP1_ERRORS)[number];
 
