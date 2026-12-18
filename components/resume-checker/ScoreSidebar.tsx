@@ -1,66 +1,86 @@
-"use client";
-
-import { useState } from "react";
-import type {
-  ScoreCategory,
-  ScoreReport,
-  ScoreSeverity,
-} from "@/lib/resumeChecker/types";
+import type { ChecksReport, CheckGroupId, QueueItem } from "@/lib/resumeChecker/checks";
+import { CHECK_GROUP_LABELS } from "@/lib/resumeChecker/checks";
 import FixInBuilderButton from "./FixInBuilderButton";
 import ScoreRing from "./ScoreRing";
 
-const dotColor: Record<ScoreSeverity, string> = {
-  good: "bg-severity-good",
-  review: "bg-severity-review",
-  error: "bg-severity-error",
-};
+const GROUPS: CheckGroupId[] = ["gulf", "content", "sections", "atsEssentials", "design"];
 
-// Text uses the darker -text ramps (4.5:1 on tinted backgrounds); dots keep
-// the brighter solid hues (graphics only need 3:1).
-const severityTextColor: Record<ScoreSeverity, string> = {
-  good: "text-severity-good-text",
-  review: "text-severity-review-text",
-  error: "text-severity-error-text",
-};
-
+/**
+ * The report's side panel (rebuilt for checker 3A). The three counts are
+ * counts of the checks listed on the page, so each "passes" has a name
+ * beside it; the top fixes are buttons that open the builder on that fix.
+ */
 export default function ScoreSidebar({
-  score,
+  report,
+  queue,
   reportId,
 }: {
-  score: ScoreReport;
+  report: ChecksReport;
+  queue: QueueItem[];
   reportId: string;
 }) {
-  const { error: errCount, review: revCount, good: goodCount } = score.issueCounts;
-
+  const { pass, improve, waiting, na } = report.counts;
+  const top = queue.slice(0, 3);
   return (
     <aside className="lg:sticky lg:top-20 lg:self-start">
       <div className="rounded-2xl bg-paper p-6 shadow-float">
         <div className="flex flex-col items-center">
-          <ScoreRing score={score.total} grade={score.grade} />
+          <ScoreRing score={report.total} grade={report.grade} />
         </div>
 
-        {/* Issue count chips */}
-        <div className="mt-5 flex flex-wrap justify-center gap-2">
-          <IssueChip count={errCount} tone="error" label={errCount === 1 ? "error" : "errors"} />
-          <IssueChip count={revCount} tone="review" label="to review" />
-          <IssueChip count={goodCount} tone="good" label="strong" />
+        <div className="mt-5 flex flex-wrap justify-center gap-2" data-testid="check-counts">
+          <Chip count={improve} tone="review" label="to fix" />
+          <Chip count={pass} tone="good" label={pass === 1 ? "passes" : "pass"} />
+          {waiting + na > 0 && <Chip count={waiting + na} tone="none" label="not scored yet" />}
         </div>
+        <p className="mt-2 text-center text-[11px] leading-relaxed text-slate-500">
+          {report.checks.length} checks, each listed on this page with what was found.
+        </p>
 
-        {/* Category rows */}
-        <div className="mt-6 border-t border-line pt-4">
-          <div className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-            Breakdown
-          </div>
-          <div className="space-y-0.5">
-            {score.categories.map((cat) => (
-              <CategoryRow key={cat.id} cat={cat} />
+        {top.length > 0 && (
+          <div className="mt-5 border-t border-line pt-4" data-testid="top-fixes">
+            <div className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+              {top.length === 1 ? "Top fix" : `Top ${top.length} fixes`}
+            </div>
+            {top.map((item, i) => (
+              <FixInBuilderButton
+                key={item.id}
+                reportId={reportId}
+                total={report.total}
+                fix={{ id: item.id, category: item.category }}
+                label={`${i + 1}. ${item.label}${item.points > 0 ? ` (about +${item.points})` : ""}`}
+                variant="row"
+              />
             ))}
+            {queue.length > top.length && (
+              <a href="#fix-queue" className="mt-1 block px-2 text-xs font-medium text-ff-accent-dark underline underline-offset-2">
+                See all {queue.length} fixes in order
+              </a>
+            )}
           </div>
+        )}
+
+        <div className="mt-5 border-t border-line pt-4">
+          <div className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-slate-500">Breakdown</div>
+          <ul className="space-y-0.5">
+            {GROUPS.map((g) => {
+              const rows = report.checks.filter((c) => c.group === g);
+              const scored = rows.filter((c) => c.status !== "na");
+              const passing = rows.filter((c) => c.status === "pass").length;
+              return (
+                <li key={g}>
+                  <a href={`#group-${g}`} className="flex items-center justify-between gap-3 rounded-lg px-2 py-2 text-sm transition hover:bg-paper-2">
+                    <span className="font-medium text-slate-800">{CHECK_GROUP_LABELS[g]}</span>
+                    <span className="tabular-nums text-slate-600">{passing} of {scored.length} pass</span>
+                  </a>
+                </li>
+              );
+            })}
+          </ul>
         </div>
 
-        {/* Fix-in-Builder CTA */}
-        <div className="mt-6 border-t border-line pt-5">
-          <FixInBuilderButton reportId={reportId} total={score.total} />
+        <div className="mt-5 border-t border-line pt-5">
+          <FixInBuilderButton reportId={reportId} total={report.total} />
           <p className="mt-3 text-center text-[11px] leading-relaxed text-slate-500">
             Report and builder are both free. No sign-up.
           </p>
@@ -70,91 +90,16 @@ export default function ScoreSidebar({
   );
 }
 
-function IssueChip({
-  count,
-  tone,
-  label,
-}: {
-  count: number;
-  tone: ScoreSeverity;
-  label: string;
-}) {
-  const active = count > 0;
-  const base = "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium";
-  const toneClass = active
-    ? tone === "error"
-      ? "bg-severity-error-bg text-severity-error-text"
+function Chip({ count, tone, label }: { count: number; tone: "good" | "review" | "none"; label: string }) {
+  const toneClass =
+    count === 0 || tone === "none"
+      ? "bg-paper-2 text-slate-600"
       : tone === "review"
         ? "bg-severity-review-bg text-severity-review-text"
-        : "bg-severity-good-bg text-severity-good-text"
-    : "bg-paper-2 text-slate-400";
-  const dotClass = active ? dotColor[tone] : "bg-slate-300";
-
+        : "bg-severity-good-bg text-severity-good-text";
   return (
-    <span className={`${base} ${toneClass}`}>
-      <span className={`h-1.5 w-1.5 rounded-full ${dotClass}`} aria-hidden />
-      {count} {label}
+    <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ${toneClass}`}>
+      <span className="tabular-nums">{count}</span> {label}
     </span>
-  );
-}
-
-function CategoryRow({ cat }: { cat: ScoreCategory }) {
-  const [open, setOpen] = useState(false);
-  const bad = cat.issues.filter((i) => i.severity !== "good");
-  const hasDetails = bad.length > 0;
-
-  return (
-    <div className="rounded-lg">
-      <button
-        type="button"
-        onClick={() => {
-          setOpen((v) => !v);
-          if (typeof document !== "undefined") {
-            const el = document.getElementById(`category-${cat.id}`);
-            if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
-          }
-        }}
-        className="flex w-full items-center justify-between gap-3 rounded-lg px-2 py-2 text-left transition hover:bg-paper-2"
-        aria-expanded={open}
-      >
-        <span className="flex min-w-0 items-center gap-2">
-          <span
-            className={`h-2 w-2 flex-shrink-0 rounded-full ${dotColor[cat.status]}`}
-            aria-hidden
-          />
-          <span className="truncate text-sm font-medium text-slate-800">
-            {cat.name}
-          </span>
-        </span>
-        <span className="flex items-center gap-2">
-          <span
-            className={`text-sm font-semibold tabular-nums ${severityTextColor[cat.status]}`}
-          >
-            {cat.score}%
-          </span>
-          {hasDetails && (
-            <svg
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              aria-hidden
-              className={`h-4 w-4 text-slate-400 transition-transform ${open ? "rotate-180" : ""}`}
-            >
-              <path strokeLinecap="round" strokeLinejoin="round" d="M6 9l6 6 6-6" />
-            </svg>
-          )}
-        </span>
-      </button>
-      {open && hasDetails && (
-        <ul className="mb-2 ml-6 space-y-1 border-l border-line pl-3 text-xs text-slate-600">
-          {bad.map((i) => (
-            <li key={i.id} className="leading-relaxed">
-              {i.title}
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
   );
 }

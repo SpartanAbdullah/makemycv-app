@@ -3,24 +3,16 @@
 
 import { Logo } from "../Logo";
 
-const EXAMPLE_SCORE = 82;
+import { SAMPLE_GROUPS, SAMPLE_LABEL, SAMPLE_SCORE } from "@/lib/resumeChecker/sample";
+
+const EXAMPLE_SCORE = SAMPLE_SCORE;
 const RADIUS = 40;
 const STROKE = 8;
 const CIRC = 2 * Math.PI * RADIUS;
 const DASH = (EXAMPLE_SCORE / 100) * CIRC;
 
-const CATEGORIES: Array<{ name: string; pct: number; tone: "good" | "review" | "error" }> = [
-  { name: "Content", pct: 80, tone: "good" },
-  { name: "Sections", pct: 100, tone: "good" },
-  { name: "ATS Essentials", pct: 67, tone: "review" },
-  { name: "Design", pct: 90, tone: "good" },
-];
-
-const toneBar: Record<"good" | "review" | "error", string> = {
-  good: "bg-severity-good",
-  review: "bg-severity-review",
-  error: "bg-severity-error",
-};
+const PASSING = SAMPLE_GROUPS.reduce((n, g) => n + g.pass, 0);
+const TO_FIX = SAMPLE_GROUPS.reduce((n, g) => n + (g.of - g.pass), 0);
 
 export default function ExampleReportPreview() {
   return (
@@ -88,45 +80,39 @@ export default function ExampleReportPreview() {
                 background: "color-mix(in oklab, var(--severity-good) 12%, transparent)",
               }}
             >
-              Good
+              {SAMPLE_LABEL}
             </div>
             <div className="mt-2 text-sm text-slate-600">
-              Close to the ATS-safe bar. A couple of fixes will push it over.
+              Five fixes in the queue, in order, each with what it is worth.
             </div>
           </div>
         </div>
 
-        {/* Issue count chips */}
+        {/* Count chips: the report's own two words */}
         <div className="mt-5 flex flex-wrap gap-2">
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-severity-error-bg px-2.5 py-1 text-xs font-medium text-severity-error-text">
-            <span className="h-1.5 w-1.5 rounded-full bg-severity-error" aria-hidden />
-            2 errors
-          </span>
           <span className="inline-flex items-center gap-1.5 rounded-full bg-severity-review-bg px-2.5 py-1 text-xs font-medium text-severity-review-text">
-            <span className="h-1.5 w-1.5 rounded-full bg-severity-review" aria-hidden />
-            3 to review
+            {TO_FIX} to fix
           </span>
           <span className="inline-flex items-center gap-1.5 rounded-full bg-severity-good-bg px-2.5 py-1 text-xs font-medium text-severity-good-text">
-            <span className="h-1.5 w-1.5 rounded-full bg-severity-good" aria-hidden />
-            4 strong
+            {PASSING} pass
           </span>
         </div>
 
-        {/* Category rows */}
+        {/* Group rows, as the report lists them */}
         <div className="mt-5 space-y-2.5">
-          {CATEGORIES.map((c) => (
-            <div key={c.name} className="flex items-center gap-3">
-              <div className="w-28 flex-shrink-0 text-xs font-medium text-slate-700">
-                {c.name}
+          {SAMPLE_GROUPS.map((g) => (
+            <div key={g.name} className="flex items-center gap-3">
+              <div className="w-36 flex-shrink-0 text-xs font-medium text-slate-700">
+                {g.name}
               </div>
               <div className="h-2 flex-1 overflow-hidden rounded-full bg-line">
                 <div
-                  className={`h-full rounded-full ${toneBar[c.tone]}`}
-                  style={{ width: `${c.pct}%` }}
+                  className={`h-full rounded-full ${g.pass === g.of ? "bg-severity-good" : "bg-severity-review"}`}
+                  style={{ width: `${Math.round((g.pass / g.of) * 100)}%` }}
                 />
               </div>
-              <div className="w-10 flex-shrink-0 text-right text-xs font-semibold tabular-nums text-slate-900">
-                {c.pct}%
+              <div className="w-14 flex-shrink-0 text-right text-xs font-semibold tabular-nums text-slate-900">
+                {g.pass} of {g.of}
               </div>
             </div>
           ))}
@@ -137,7 +123,7 @@ export default function ExampleReportPreview() {
       <div className="relative h-20">
         <div className="absolute inset-x-0 top-0 h-20 bg-gradient-to-b from-transparent via-paper/85 to-paper" aria-hidden />
         <div className="absolute inset-x-0 bottom-3 text-center text-xs font-medium text-slate-500">
-          + detailed issues and fixes
+          + every check with what was found, and a fix queue
         </div>
       </div>
     </div>

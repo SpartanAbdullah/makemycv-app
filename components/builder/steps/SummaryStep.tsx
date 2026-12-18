@@ -1,5 +1,6 @@
 "use client";
 
+import { SUMMARY_GUIDANCE, SUMMARY_WORDS } from "@/lib/summaryGuidance";
 import { useEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -151,7 +152,7 @@ export const SummaryStep = ({
       {/* Full-width textarea on top, tip card stacked below. The previous
           side-by-side layout squeezed the textarea into ~58% of the form
           column at >=900px which felt cramped \u2014 the summary needs room to
-          breathe (30-120 words). */}
+          breathe (40-120 words, lib/summaryGuidance.ts). */}
       <div className="ff-summary-grid">
         <section className="cv-step-card">
           <Field label="Professional summary" error={errors.summary?.message}>
@@ -179,9 +180,9 @@ export const SummaryStep = ({
             const countColor =
               wordCount === 0
                 ? "var(--ff-muted)"
-                : wordCount < 30
+                : wordCount < SUMMARY_WORDS.min
                   ? "var(--ff-red)"
-                  : wordCount > 120
+                  : wordCount > SUMMARY_WORDS.max
                     ? "var(--ff-warn)"
                     : "var(--ff-accent-dark)";
             // A starter leaves "__" and "[your industry]" where the user's own
@@ -198,7 +199,7 @@ export const SummaryStep = ({
                   color: countColor,
                 }}
               >
-                {wordCount} words {"\u00B7"} Recommended: 30{"\u2013"}120
+                {wordCount} words {"\u00B7"} Recommended: {SUMMARY_GUIDANCE}
                 {blanks > 0 && (
                   <span style={{ color: "var(--ff-warn)" }}>
                     {" \u00B7 "}

@@ -1,5 +1,6 @@
 "use client";
 
+import { useFixFocusRequest } from "@/hooks/useFixFocusRequest";
 import { useEffect, useRef, useState } from "react";
 import { useFieldArray, useForm, type FieldErrors } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -58,6 +59,11 @@ export const ExperienceStep = ({
   // a step bead right after their last keystroke (caught by smoke:builder).
   const flushRef = useRef<(() => void) | null>(null);
   const [openIndex, setOpenIndex] = useState<number | null>(0);
+  // The fix queue names a role as "experience.<n>." (checker 3A): open it.
+  useFixFocusRequest((field) => {
+    const m = /^experience\.(\d+)\./.exec(field);
+    if (m) setOpenIndex(Number(m[1]));
+  });
   const [draggingIndex, setDraggingIndex] = useState<number | null>(null);
   const [dragOverIndex, setDragOverIndex] = useState<number | null>(null);
 

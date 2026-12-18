@@ -18,6 +18,7 @@
  * (lib/analytics.ts, both repos). See docs/analytics-events.md.
  */
 import { track, trackOncePerSession } from "./analytics";
+import { type IssueCategory } from "./resumeChecker/issueCategories";
 
 // ── Bands ───────────────────────────────────────────────────────────────
 
@@ -170,6 +171,34 @@ export function trackFixBatch(
   for (const type of fixTypes) counts.set(type, (counts.get(type) ?? 0) + 1);
   for (const [type, n] of counts) trackFix(event, type, surface, n);
 }
+
+// ── The fix queue (checker 3A, 2026-12-18) ──────────────────────────────
+
+/** Where the queue is drawn: on a checker report, or in the builder after
+ *  the report's CV was imported. */
+export const QUEUE_SURFACES = ["checker_report", "builder"] as const;
+export type QueueSurface = (typeof QUEUE_SURFACES)[number];
+
+/**
+ *   opened  — "Fix this" on a card, or one of the top fixes on the report;
+ *   done    — "Done" and the check now passes (or scores higher);
+ *   not_yet — "Done" and the check reads the same as before;
+ *   skipped — "Skip".
+ */
+export const QUEUE_ACTIONS = ["opened", "done", "not_yet", "skipped"] as const;
+export type QueueAction = (typeof QUEUE_ACTIONS)[number];
+
+/** The queue came into view. `changes` is how many fixes it holds: a count. */
+export const trackQueueViewed = (surface: QueueSurface, fixes: number) =>
+  trackOncePerSession(`mmcv_evt_queue_${surface}`, "fix_queue_viewed", {
+    surface,
+    changes: Math.max(0, Math.min(40, Math.round(fixes))),
+  });
+
+/** One press on a queue card. The category of the issue, never the issue's
+ *  text, the score, the report or anything from the CV. */
+export const trackQueueAction = (action: QueueAction, category: IssueCategory, surface: QueueSurface) =>
+  track("fix_queue_action", { action, fix_type: category, surface });
 
 // ── AI helpers ──────────────────────────────────────────────────────────
 

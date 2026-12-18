@@ -714,6 +714,82 @@ alternation — the exposure test depends on it; leave it alone.
 
 ---
 
+## The checker report and the fix queue (checker 3A, built 2026-12-18)
+
+**Not released.** Branch `checker-3a`, draft PR. The owner approves the
+merge after the 28 Dec read of Step 1 experiment 1B: more checker → builder
+traffic before then would change who reaches Step 1 and spoil that read.
+The two new event names are in no GTM trigger yet, on purpose.
+
+- **One layer between the score engine and every sentence the report shows:
+  `lib/resumeChecker/checks.ts`.** `buildChecks()` groups the engine's 44
+  sub-signals into 23 checks, each signal in exactly one check, so a
+  weakness is named once (action verbs, figures, thin content and skills
+  were each listed two to five times before). The points add up to the
+  engine's total: this layer changes no score, and `SCORING_RUBRIC_VERSION`
+  did not move. A check that has nothing to read until another is fixed
+  (bullets with no experience) is `waiting`, and its points are credited to
+  the fix that unlocks it. `checks.test.ts` fails when an engine signal is
+  in no check or in two, and when a check's evidence states a number or a
+  year that was not counted from the CV or is not a threshold of the rubric.
+  Evidence never repeats what the person typed.
+- **Every check is shown, pass or fail, with what was found.** The counts
+  beside the score ("9 to fix", "14 pass") are counts of the rows on the
+  page; `smoke:queue` compares them.
+- **Gulf blockers are a group of their own, first in the report and first
+  in the queue**: visa status, notice period, nationality, each with a
+  plain reason (`GULF_WHY`). Nationality is a check with NO points (adding
+  points is a rubric change, which was out of scope). Links and the driving
+  licence stay marked optional and go last.
+- **The fix queue** (`buildFixQueue()`): open checks in order, Gulf blockers
+  first, then by points. A card says about how many points it is worth and
+  the score after it; the figures come from the rubric's points and are
+  always "about". On the report a card (and each of the top three fixes in
+  the score card) is a button: it carries the check's id to the builder in
+  sessionStorage (`makemycv:fixStart`), never in the address. In the builder
+  the queue is `components/builder/FixQueuePanel.tsx`, drawn only after a
+  report's CV was imported in that tab: "Fix 2 of 7", "Take me to it" (the
+  step, the folded card opened, the keyboard in the field, through
+  `requestFieldFocus()` and `hooks/useFixFocusRequest.ts`), "Done" (reads
+  the score again from the store; a check that reads the same says "Not
+  there yet" and stays), "Skip", and a history of before → after scores.
+  State is `lib/fixQueueState.ts` (`makemycv:fixQueue`, sessionStorage,
+  shape and rubric version in the payload; both keys are in
+  `CV_SESSION_KEYS`). The queue is built from the BUILDER's score after the
+  import, so its numbers are the top-bar chip's numbers.
+- **The builder is one screen tall under the queue.** `BuilderClient.tsx`
+  is a column of the report banner, the queue and the builder, and passes
+  the room that is left as `--builder-h`; `BuilderShell` uses it in place
+  of `100dvh`. Anything new drawn above the builder goes in that column, or
+  the page scrolls as a whole and the Continue bar leaves the screen.
+- **One of each.** Summary length is `SUMMARY_WORDS` / `SUMMARY_GUIDANCE`
+  in `lib/summaryGuidance.ts` (40–120 words) for the engine's sentences,
+  the Summary step's counter and its amber line. The word count is the
+  engine's `cvWordCount()` and is stated as "about N words"; the report's
+  text preview no longer prints the file's own count beside it. A grade has
+  one label on both surfaces (`GRADE_CHIP_LABELS`; `ScoreRing` had its own
+  words). The sample report on the checker's landing reads
+  `lib/resumeChecker/sample.ts`, and the site's hero shows the same score
+  and word. The site's "check my CV" buttons link to
+  `/resume-checker#resume-checker-dropzone`, the upload box.
+- **Events**: `fix_queue_viewed { surface, changes }` and
+  `fix_queue_action { action, fix_type, surface }`, closed lists only
+  (`docs/analytics-events.md`). `analyticsEvents.test.ts` reads the three
+  components that send them and fails on any other argument.
+- **To check it in a browser**: `npx tsc -p tsconfig.test.json`,
+  `node scripts/mock-report-store.mjs` (a stand-in for the report store on
+  :4547 holding the five made-up CVs of `lib/resumeChecker/corpus.ts`),
+  `npm run build`, `next start -p 3241` with `.env.smoke.local` (the
+  `app-wt-checker-3a` launch entry; never the real `.env.local`), then
+  `SMOKE_BASE=http://localhost:3241 npm run smoke:queue`. It runs a phone
+  and a laptop size and blocks every analytics host.
+- **Not built** (each needs its own brief): AI-guided fixing (3B), sharing
+  or a report PDF (3C), a true word count and any other rubric change. A
+  CV of weak bullets still scores 67 and reads "Strong": that is the
+  rubric, not this layer.
+
+---
+
 ## Fonts and print
 
 - `app/fonts/app.ts` loads the faces; `app/globals.css` maps them onto
@@ -835,6 +911,7 @@ npm run test:parser
 npm run test:phantom-roles
 npm run smoke:pdf
 npm run smoke:builder  # drives the real builder against `next start` (see scripts/builder-smoke.mjs)
+npm run smoke:queue    # report + fix queue, phone and laptop (see "The checker report and the fix queue")
 npm run lint      # --max-warnings=11
 npm run build
 ```

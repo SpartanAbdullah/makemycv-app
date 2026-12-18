@@ -1,5 +1,6 @@
 "use client";
 
+import FixQueuePanel from "../../components/builder/FixQueuePanel";
 import { useMemo } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { BuilderShell } from "../../components/builder/BuilderShell";
@@ -37,8 +38,15 @@ export const BuilderClient = () => {
   const prevStep = builderSteps[stepIndex - 1]?.id;
 
   return (
-    <>
+    // One screen tall: what is drawn above the builder (the report banner,
+    // the fix queue) takes its height and the builder gets the rest, so the
+    // queue's buttons stay on screen while a field is edited.
+    <div style={{ display: "flex", flexDirection: "column", height: "100dvh" }}>
       <ImportFromReportBanner />
+      {/* The report's fix queue (checker 3A): drawn only after a report's CV
+          was imported in this tab. */}
+      <FixQueuePanel stepId={stepId} onStepChange={goToStep} />
+      <div style={{ flex: "1 1 0", minHeight: 0, ["--builder-h" as string]: "100%" }}>
       <BuilderShell stepId={stepId} onStepChange={goToStep}>
       {stepId === "personal" && (
         <PersonalStep onNext={() => goToStep(nextStep || "uaeEssentials")} />
@@ -103,6 +111,7 @@ export const BuilderClient = () => {
         <ReviewStep onBack={() => goToStep(prevStep || "projects")} onJump={goToStep} />
       )}
       </BuilderShell>
-    </>
+      </div>
+    </div>
   );
 };
