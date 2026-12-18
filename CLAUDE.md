@@ -530,7 +530,10 @@ A CV download is three things besides the file, and every download button has
 to do all three (JD Match's "Download for this job" did none until 2026-11):
 
 - **Gate** — `getMissingItems()` / `getUnfilledBlanks()` open
-  `ExportGateDialog` first. It warns; "Export anyway" still exports.
+  `ExportGateDialog` first. It warns; "Export anyway" still exports. In the
+  builder the list goes through `exportGatePlan()` (`lib/emailPrompt.ts`,
+  2026-12-18): an empty email is a one-time question in that dialog, not a
+  list item.
 - **Record** — `recordCvExportStarted()` before rendering and
   `recordCvExport()` after the file exists (`lib/exportRecord.ts`). That is
   the only place `cv_export`, the number the product is judged on, is fired,
@@ -654,8 +657,8 @@ alternation — the exposure test depends on it; leave it alone.
   `data-sticky-nav`, the Edit | Preview pill by `data-view-toggle`. JD Match
   has the same pill and no such rule yet.
 - **The Continue bar is sticky on every step (Step 1 experiment 1A,
-  released 2026-12-11; 1B and 1C are NOT built and wait for the 18 Dec
-  read).** `NavigationButtons` is the bar: `.cv-nav-bar` in `globals.css`,
+  released 2026-12-11; 1B released 2026-12-18, see the next item; 1C is NOT
+  built).** `NavigationButtons` is the bar: `.cv-nav-bar` in `globals.css`,
   sticky at the bottom of the form's scroll view, with "Saved in this
   browser" under the buttons. It reaches the column's edges through
   `--ff-col-pad-l` / `--ff-col-pad-r`, set beside the form column's padding
@@ -672,9 +675,36 @@ alternation — the exposure test depends on it; leave it alone.
   Phone say "optional"; under an empty Headline there are example chips and
   "Not sure yet", and under a filled one a single line, "Tailoring tips for
   <field> — change" (`DomainChip variant="line"`), which follows the VALUE,
-  never blur; the day's tip comes after the bar. No validation rule, event
-  or parameter changed. The chips are examples to edit: a new one is a job
-  title, never a claim about the person.
+  never blur; the day's tip comes after the bar. 1A changed no validation
+  rule, event or parameter (1B did, below). The chips are examples to edit:
+  a new one is a job title, never a claim about the person.
+- **Nothing on the first screen stops Continue (Step 1 experiment 1B,
+  2026-12-18, owner + Muse brief after the 18 Dec read: 13.2% of Continue
+  presses hit an error and the email was in 45 of 50).** The Personal step's
+  form has no resolver and is `noValidate`; Continue and "Skip for now" both
+  go on (`leaveStep`). No field there is ever red: blur feedback is
+  `softState()` (the green tick or nothing), and a half-typed email gets an
+  amber `notice` with `reserveNotice`, judged when the field is left.
+  `StillToAdd` above the buttons lists first name, last name and email; it
+  follows the VALUES and is always drawn, so the buttons never move. The
+  leave toast, the Review step's list and `getMissingItems()` are
+  unchanged. **The email is asked about where it matters, once**
+  (`lib/emailPrompt.ts`): a builder download of a CV with no email opens
+  `ExportGateDialog` with one field, the reason ("Recruiters use it to
+  contact you. It is saved in this browser…") and "Download anyway"; the
+  mark `mmcv_email_prompt` (a "1", never an address; cleared by `reset()`)
+  means the browser has been asked, and after that an empty email neither
+  asks nor opens the dialog by itself. A malformed email is still listed
+  (it would be printed). The download is never held back: no button in that
+  dialog may ever be disabled (`emailPrompt.test.ts`). JD Match's download
+  has no question (its dialog lists a missing email, as before). The
+  guardrail is `email_present` (`yes` / `no`) on `cv_export`, sent by
+  `recordCvExport()` for both download paths. Events ride on
+  `builder_step1_action` (`skip_clicked`, `missing_shown`,
+  `email_prompt_shown` / `_accepted` / `_skipped`); `error_shown` is no
+  longer sent. The labels still say "required" and `personalSchema` still
+  requires the three fields for anything else that reads it: rewording the
+  screen is 1C, not built.
 - **The Design panel says so when a control changes little**
   (2026-12-11). `accentNote()` in `capabilities.ts` is the sentence under
   the colour swatches for a template that, with Highlights off, draws one

@@ -2,8 +2,6 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
-import { personalSchema } from "../../../lib/schemas/cvSchemas";
 import { useCvStore } from "../../../lib/store/cvStore";
 import { PhotoUpload } from "../PhotoUpload";
 import { TodaysTipCard } from "../TodaysTipCard";
@@ -214,9 +212,11 @@ export const PersonalStep = ({ onNext }: { onNext: () => void }) => {
     watch,
     reset,
     setValue,
-    formState: { errors },
   } = useForm<CvPersonal>({
-    resolver: zodResolver(personalSchema),
+    // No resolver on purpose (Step 1 experiment 1B, 2026-12-18): nothing on
+    // this screen stops Continue. What is still missing is said in the list
+    // above the buttons, in the toast on leaving, on the Review step and,
+    // for the email, once before a download (lib/emailPrompt.ts).
     defaultValues: personal,
   });
 
@@ -304,19 +304,26 @@ export const PersonalStep = ({ onNext }: { onNext: () => void }) => {
     lastGroupRef.current = group;
     return group;
   };
-  const submitStep = handleSubmit(
-    () => {
-      continuedRef.current = true;
-      trackStep1Action("next_clicked", readEntryPath(), { fieldGroup: lastGroupRef.current });
-      onNext();
-    },
-    (failed) => {
-      trackStep1Action("error_shown", readEntryPath(), {
+  // Continue and "Skip for now" both go on, whatever is filled in (1B).
+  // What was still missing goes out as a category, never a value.
+  const leaveStep = (action: "next_clicked" | "skip_clicked") => {
+    continuedRef.current = true;
+    const entryPath = readEntryPath();
+    trackStep1Action(action, entryPath, { fieldGroup: lastGroupRef.current });
+    const failed = [
+      ...(fieldValidators.firstName(watch("firstName") ?? "") ? [] : ["firstName"]),
+      ...(fieldValidators.lastName(watch("lastName") ?? "") ? [] : ["lastName"]),
+      ...(fieldValidators.email(watch("email") ?? "") ? [] : ["email"]),
+    ];
+    if (failed.length > 0) {
+      trackStep1Action("missing_shown", entryPath, {
         fieldGroup: lastGroupRef.current,
-        error: step1Error(Object.keys(failed), !(watch("email") ?? "").trim()),
+        error: step1Error(failed, !(watch("email") ?? "").trim()),
       });
-    },
-  );
+    }
+    onNext();
+  };
+  const submitStep = handleSubmit(() => leaveStep("next_clicked"));
   // `left`: the tab was closed or sent elsewhere with this screen still up
   // and Continue not yet through. Once per tab. A step reached by the
   // progress bar is not a leave; builder_step records that.
@@ -344,6 +351,9 @@ export const PersonalStep = ({ onNext }: { onNext: () => void }) => {
 
   return (
     <form
+      // noValidate: the browser's own check of type="email" would stop
+      // Continue on a half-typed address with a bubble of its own (1B).
+      noValidate
       onSubmit={submitStep}
       onFocusCapture={(e) => noteField(e.target)}
       onInput={(e) => {
@@ -470,11 +480,7 @@ export const PersonalStep = ({ onNext }: { onNext: () => void }) => {
         <Field
           label="First name"
           required
-          error={errors.firstName?.message}
-          feedback={{
-            state: fieldState("firstName"),
-            message: "First name is still empty — you can come back anytime",
-          }}
+          feedback={{ state: softState(fieldState("firstName")) }}
         >
           <input
             className="cv-input"
@@ -499,11 +505,7 @@ export const PersonalStep = ({ onNext }: { onNext: () => void }) => {
         <Field
           label="Last name"
           required
-          error={errors.lastName?.message}
-          feedback={{
-            state: fieldState("lastName"),
-            message: "Last name is still empty — you can come back anytime",
-          }}
+          feedback={{ state: softState(fieldState("lastName")) }}
         >
           <input
             className="cv-input"
@@ -528,7 +530,6 @@ export const PersonalStep = ({ onNext }: { onNext: () => void }) => {
         <Field
           label="Headline"
           optional
-          error={errors.headline?.message}
           htmlFor="personal-headline"
         >
           <input
@@ -678,13 +679,16 @@ export const PersonalStep = ({ onNext }: { onNext: () => void }) => {
           label="Email"
           leftIcon="mail"
           required
-          error={errors.email?.message}
-          feedback={{
-            state: fieldState("email"),
-            message: (watch("email") ?? "").trim()
-              ? "Email doesn't look complete yet"
-              : "Email is still empty — you can come back anytime",
-          }}
+          feedback={{ state: softState(fieldState("email")) }}
+          // Judged when the field is left, never while typing, and it stops
+          // nothing: an amber line, no red border. Its room is always there
+          // (reserveNotice), so the line cannot move Continue mid-click.
+          notice={
+            fieldState("email") === "invalid" && (watch("email") ?? "").trim()
+              ? "This email doesn't look complete yet. You can fix it now or later."
+              : undefined
+          }
+          reserveNotice
         >
           <input
             className="cv-input"
@@ -754,7 +758,17 @@ export const PersonalStep = ({ onNext }: { onNext: () => void }) => {
           implicit submission working (a form with only type="button" controls
           ignores Enter); handleSubmit preventDefaults the click so onNext
           never double-fires. */}
-      <NavigationButtons nextType="submit" onNext={submitStep} />
+      <StillToAdd
+        firstName={fieldValidators.firstName(watch("firstName") ?? "")}
+        lastName={fieldValidators.lastName(watch("lastName") ?? "")}
+        email={(watch("email") ?? "").trim() !== ""}
+      />
+      <NavigationButtons
+        nextType="submit"
+        onNext={submitStep}
+        showSkip
+        onSkip={() => leaveStep("skip_clicked")}
+      />
 
       {/* The day's tip comes after Continue (experiment 1A): it used to sit
           between the last field and the button. */}
@@ -771,6 +785,53 @@ export const PersonalStep = ({ onNext }: { onNext: () => void }) => {
 };
 
 /* ─── Helpers ─── */
+/** Blur feedback on this screen only ever says "good" (1B): never red. */
+const softState = (state: "valid" | "invalid" | "neutral") =>
+  state === "valid" ? "valid" : "neutral";
+
+/**
+ * The gentle list above the buttons (Step 1 experiment 1B, 2026-12-18): what
+ * a finished CV still needs from this screen. It follows the VALUES and is
+ * always drawn, ticked or not, so nothing appears on blur or on a click and
+ * the buttons never move. It stops nothing.
+ */
+const StillToAdd = ({
+  firstName,
+  lastName,
+  email,
+}: {
+  firstName: boolean;
+  lastName: boolean;
+  email: boolean;
+}) => {
+  const items = [
+    { key: "first", label: "First name", done: firstName },
+    { key: "last", label: "Last name", done: lastName },
+    { key: "email", label: "Email", done: email },
+  ];
+  const allDone = items.every((i) => i.done);
+  return (
+    <div className="ff-still-to-add" data-testid="step1-checklist">
+      <p className="ff-still-to-add-lead">
+        {allDone
+          ? "Everything a recruiter needs from this screen is here."
+          : "Recruiters need these to contact you. You can add them now or later:"}
+      </p>
+      <ul className="ff-still-to-add-list">
+        {items.map((i) => (
+          <li key={i.key} data-done={i.done ? "true" : "false"}>
+            {i.done ? <Icon name="check" size={13} /> : <span aria-hidden className="ff-still-to-add-dot" />}
+            <span>
+              {i.label}
+              <span className="sr-only">{i.done ? " (added)" : " (not added yet)"}</span>
+            </span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+};
+
 const ImportButton = ({
   icon,
   label,

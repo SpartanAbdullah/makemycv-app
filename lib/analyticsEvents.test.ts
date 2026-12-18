@@ -257,7 +257,7 @@ describe("the transport knows every key", () => {
   it("each parameter these events send is reset by track() (PARAM_KEYS)", () => {
     const src = fs.readFileSync(path.join(process.cwd(), "lib", "analytics.ts"), "utf8");
     const list = src.slice(src.indexOf("const PARAM_KEYS = ["), src.indexOf("] as const;"));
-    for (const key of [...Object.keys(ALLOWED), "changes", "export_count_bucket", "tool_name", "cta"]) {
+    for (const key of [...Object.keys(ALLOWED), "changes", "export_count_bucket", "email_present", "tool_name", "cta"]) {
       assert.match(list, new RegExp(`"${key}"`), `${key} is missing from PARAM_KEYS`);
     }
   });

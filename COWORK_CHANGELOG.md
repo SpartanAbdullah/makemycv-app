@@ -6,6 +6,24 @@ considered done. This is the shared handoff record between Cowork, Claude Code a
 Format:
 
 ```
+## [2026-12-18 15:30] Step 1 experiment 1B: Continue always advances; the email is asked once before a download
+
+**Goal:** owner + Muse brief after the 18 Dec read (1A kept: 60.5% vs 55.9%; `error_shown` on 13.2% of Continue presses, the email in 45 of 50). Remove the hard block on the first screen, ask for the email where it matters, and make downloads without an email readable. Not built: 1C (rewording), checker 3A, title/meta, score or template-preview changes.
+**Files:**
+- new: `lib/emailPrompt.ts` (the once-only mark `mmcv_email_prompt` and `exportGatePlan()`), `lib/emailPrompt.test.ts` (14 tests).
+- edited: `lib/exportRecord.ts` — `cv_export` carries `email_present` (`yes` / `no`); `recordCvExport()` takes the exported CV's email and sends only the category. `lib/analytics.ts` (`PARAM_KEYS`), `lib/analyticsEvents.ts` (five new `action` values), `lib/analyticsEvents.test.ts`.
+- edited: `components/builder/steps/PersonalStep.tsx` — no resolver, `noValidate`; Continue and "Skip for now" both go on; no red field; a half-typed email is an amber line on blur with its room reserved; `StillToAdd` list above the buttons.
+- edited: `components/builder/ExportGateDialog.tsx` (the email question: field, reason, "Save and download", "Download anyway"), `components/builder/BuilderShell.tsx` (asks through `exportGatePlan`, passes the email to the record), `components/jdmatch/JdMatchPanel.tsx` (passes the email to the record; its dialog is unchanged), `lib/validation/cvRequirements.ts` (`EMAIL_EMPTY_LABEL`), `lib/store/cvStore.ts` (`reset()` clears the mark), `app/globals.css` (the list's styles).
+- edited: `scripts/builder-smoke.mjs` (1B checks: empty Continue, Skip, amber email line, the question once, "Download anyway", "Save and download", `email_present`, no typed text in any payload), `docs/analytics-events.md`, `CLAUDE.md`.
+**Notes / risks / follow-up:**
+- `error_shown` is no longer sent; `next_clicked` now counts every press. The kept rate is read from `builder_step`, which did not change. `missing_shown` (with the old `error_reason` list) says what was missing when the screen was left.
+- After the one ask, a CV with only the email missing downloads with no dialog. The Review step still lists it. That is the brief ("prompt once"); `email_present` is the number to watch.
+- A malformed email typed in the question is said in amber and the dialog stays; "Download anyway" is beside it.
+- JD Match's download has no email question; it lists a missing email as before.
+- The labels beside first name, last name and email still read "required" although nothing stops. Rewording is 1C.
+- GTM needs `DLV - email_present` on the `cv_export` tag and GA4 an event-scoped custom dimension; the site's `PARAM_KEYS` takes the key too.
+**Suggested commit:** feat(builder): Step 1 never blocks; ask for the email once before a download; email_present on cv_export
+
 ## [2026-12-13 18:05] Import review: the default follows whose CV the file is (merged 2026-12-18, PR #81)
 
 **Goal:** owner's brief of 13 Dec, bug 2 of the trust-bug report. Built on branch `import-same-person`; not to be merged or deployed before the 18 Dec analytics read and his approval. The default was NOT flipped back to Replace.

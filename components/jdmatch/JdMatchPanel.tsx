@@ -619,7 +619,7 @@ export const JdMatchPanel = () => {
       else await downloadCV(data, "pro", templateId);
       setTailorDone(true);
       if (application) track("application_download", { format: kind });
-      setSupportCard(recordCvExport(kind, templateId, canAskAfterExport));
+      setSupportCard(recordCvExport(kind, templateId, canAskAfterExport, data.personal.email));
     } catch {
       setTailorError("Download failed — please try again.");
     } finally {

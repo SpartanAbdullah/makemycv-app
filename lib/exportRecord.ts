@@ -15,6 +15,7 @@
 import { track } from "./analytics";
 import { APPLICATION_PACK_ON } from "./config/applicationPack";
 import { HUMAN_REVIEW_ON } from "./config/humanReview";
+import { fieldValidators } from "./validation/cvRequirements";
 import {
   nextExportNumber,
   resolveExportAsk,
@@ -28,6 +29,19 @@ export type CvExportFormat = "pdf" | "docx";
 
 /** `export_count_bucket` on cv_export: which export this is for this browser. */
 export type ExportCountBucket = "1" | "2" | "3_5" | "6_plus";
+
+/**
+ * `email_present` on cv_export (Step 1 experiment 1B, 2026-12-18): whether the
+ * CV that was just exported carries a usable email address. The guardrail for
+ * the experiment: Step 1 no longer insists on an email, so the share of
+ * downloads that go out without one has to be readable. A category, never
+ * the address.
+ */
+export const EMAIL_PRESENT = ["yes", "no"] as const;
+export type EmailPresent = (typeof EMAIL_PRESENT)[number];
+
+export const emailPresent = (email: string | undefined | null): EmailPresent =>
+  fieldValidators.email(email ?? "") ? "yes" : "no";
 
 export function exportCountBucket(exportNumber: number): ExportCountBucket {
   if (!(exportNumber >= 2)) return "1";
@@ -58,6 +72,8 @@ export function recordCvExport(
   format: CvExportFormat,
   templateId: string,
   canAsk: (ask: AnswerableAsk) => boolean,
+  /** The email field of the CV that was exported. Read here, sent as yes / no. */
+  email: string | undefined | null,
 ): { ask: ExportAsk; sentence: ExportSentence } {
   // The count is this browser's own (mmcv_export_asks, the counter the
   // post-download card already keeps): no account, no id. It goes out as a
@@ -68,6 +84,7 @@ export function recordCvExport(
     format,
     template: templateId,
     export_count_bucket: exportCountBucket(exportNumber),
+    email_present: emailPresent(email),
   });
   return {
     ask: resolveExportAsk(exportNumber, canAsk, APPLICATION_PACK_ON),
