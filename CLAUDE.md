@@ -377,8 +377,8 @@ a data-loss bug found by a review of PR #45, 2026-11):
 
 - **"Is there a CV to lose?" is `hasUserEnteredData()`, not `!isCvEmpty()`.**
   Anything the user entered counts — an email, a photo, a language, a job
-  card with only its dates. It decides the review's default (Merge), whether
-  the choice is shown, and whether Undo is offered. `isCvEmpty()` answers a
+  card with only its dates. It decides whether the choice is shown and whether
+  Undo is offered. WHICH option is preselected is `comparePerson()` (below). `isCvEmpty()` answers a
   different question (is there anything for JD Match to match?) and must not
   be used to decide whether data may be replaced.
 - **Merge drops only untouched cards** (`hasTypedContent`). "Meaningful"
@@ -393,12 +393,42 @@ a data-loss bug found by a review of PR #45, 2026-11):
   invisible to that comparison, or Undo dies the moment an import lands —
   `smoke:import` ("Undo after a Replace…") is the check.
 
+**The review's default follows whose CV the file is (2026-12-13,
+`lib/importers/samePerson.ts`).** With a saved CV, `comparePerson()` reads
+the two names, emails, phone numbers and LinkedIn addresses: the same person
+keeps "Add to my current CV"; clearly a different person (no name word in
+common AND a contact detail that differs with none that agrees) gets
+"Replace" preselected with a button that says so; anything else preselects
+nothing and Import waits. Neither default is safe for everyone: Replace for
+all deleted people's own CVs (until 2026-11), Add for all put the next
+person's jobs under the previous person's name on a shared computer. Rules
+that must hold: both options are always drawn; nothing is removed before
+the button; names alone never give "different" (the parser can misread a
+name); the verdict is read once at open and is never an analytics
+parameter. `smoke:import` ("whose CV") is the browser check.
+
 **The import review shows every personal detail it imports (2026-12-13).**
 Nationality, visa status, availability, driving licence and date of birth
 are each an editable field in `MappingReview` when the file held one, and
 the date of birth has a Remove button. Until then the date of birth was
 imported unseen and ten templates printed it. A new field the mapper fills
 gets a field in the review in the same change.
+
+**A sentence cannot become a role (2026-12-13, `parseExperienceBlock`).**
+mammoth drops Word's list markers and a PDF can lose its glyphs, so bullets
+arrive as plain lines. A line opens a role only on positive evidence: two
+header parts that are not a sentence, dates that are a role's dates
+(`hasRoleDates`: a range, or one date beside a title; never a year inside a
+sentence), or, after unmarked bullets, a line that reads as a title
+(`readsAsTitle`) or has a line of dates under it. A sentence
+(`readsAsSentence`) is never the title, the employer or the location. The
+cheap error is a missed header shape, so a new one goes into
+`scripts/phantom-roles.test.cjs` ("header shapes") with the fix; a new verb
+that opens bullets goes on `SENTENCE_OPENER_RE` or `PRESENT_VERB_RE`.
+`npm run test:phantom-roles` runs the made-up corpus in
+`__fixtures__/phantom-roles/`; before changing the parser, save
+`DUMP=1 npm run test:parser` and compare it afterwards
+(`docs/import-parser-fixes-2026-12.md`).
 
 **"Start a new CV" (Review step, 2026-11) calls `reset()`** behind
 `StartOverDialog`, which offers the backup file first and has no undo on
@@ -501,7 +531,10 @@ A CV download is three things besides the file, and every download button has
 to do all three (JD Match's "Download for this job" did none until 2026-11):
 
 - **Gate** — `getMissingItems()` / `getUnfilledBlanks()` open
-  `ExportGateDialog` first. It warns; "Export anyway" still exports.
+  `ExportGateDialog` first. It warns; "Export anyway" still exports. In the
+  builder the list goes through `exportGatePlan()` (`lib/emailPrompt.ts`,
+  2026-12-18): an empty email is a one-time question in that dialog, not a
+  list item.
 - **Record** — `recordCvExportStarted()` before rendering and
   `recordCvExport()` after the file exists (`lib/exportRecord.ts`). That is
   the only place `cv_export`, the number the product is judged on, is fired,
@@ -624,9 +657,21 @@ alternation — the exposure test depends on it; leave it alone.
   pressed with the pointer never moves mid-click. The bar is found by
   `data-sticky-nav`, the Edit | Preview pill by `data-view-toggle`. JD Match
   has the same pill and no such rule yet.
+- **The cookie banner never covers a control pinned to the bottom of the
+  window** (2026-12-20, `lib/consentClearance.ts`). On a first visit the
+  banner sat on the Continue bar and only "Con…" could be read.
+  `ConsentClearance` (mounted beside the banner in `app/layout.tsx`)
+  measures the banner and sets `--mmcv-consent-clear` on `<html>` while it
+  shows; `.cv-nav-bar`, the Edit | Preview pill and the checker report's
+  phone bar add it to their bottom padding or offset. The banner and the
+  consent files are not touched (they are shared with the site). A new
+  control pinned to the bottom of the window uses
+  `var(--mmcv-consent-clear, 0px)` too, and goes into
+  `consentClearance.test.ts`. `npm run smoke:banner` is the browser check
+  (the server needs `NEXT_PUBLIC_GTM_ID`, or there is no banner).
 - **The Continue bar is sticky on every step (Step 1 experiment 1A,
-  released 2026-12-11; 1B and 1C are NOT built and wait for the 18 Dec
-  read).** `NavigationButtons` is the bar: `.cv-nav-bar` in `globals.css`,
+  released 2026-12-11; 1B released 2026-12-18, see the next item; 1C is NOT
+  built).** `NavigationButtons` is the bar: `.cv-nav-bar` in `globals.css`,
   sticky at the bottom of the form's scroll view, with "Saved in this
   browser" under the buttons. It reaches the column's edges through
   `--ff-col-pad-l` / `--ff-col-pad-r`, set beside the form column's padding
@@ -643,9 +688,36 @@ alternation — the exposure test depends on it; leave it alone.
   Phone say "optional"; under an empty Headline there are example chips and
   "Not sure yet", and under a filled one a single line, "Tailoring tips for
   <field> — change" (`DomainChip variant="line"`), which follows the VALUE,
-  never blur; the day's tip comes after the bar. No validation rule, event
-  or parameter changed. The chips are examples to edit: a new one is a job
-  title, never a claim about the person.
+  never blur; the day's tip comes after the bar. 1A changed no validation
+  rule, event or parameter (1B did, below). The chips are examples to edit:
+  a new one is a job title, never a claim about the person.
+- **Nothing on the first screen stops Continue (Step 1 experiment 1B,
+  2026-12-18, owner + Muse brief after the 18 Dec read: 13.2% of Continue
+  presses hit an error and the email was in 45 of 50).** The Personal step's
+  form has no resolver and is `noValidate`; Continue and "Skip for now" both
+  go on (`leaveStep`). No field there is ever red: blur feedback is
+  `softState()` (the green tick or nothing), and a half-typed email gets an
+  amber `notice` with `reserveNotice`, judged when the field is left.
+  `StillToAdd` above the buttons lists first name, last name and email; it
+  follows the VALUES and is always drawn, so the buttons never move. The
+  leave toast, the Review step's list and `getMissingItems()` are
+  unchanged. **The email is asked about where it matters, once**
+  (`lib/emailPrompt.ts`): a builder download of a CV with no email opens
+  `ExportGateDialog` with one field, the reason ("Recruiters use it to
+  contact you. It is saved in this browser…") and "Download anyway"; the
+  mark `mmcv_email_prompt` (a "1", never an address; cleared by `reset()`)
+  means the browser has been asked, and after that an empty email neither
+  asks nor opens the dialog by itself. A malformed email is still listed
+  (it would be printed). The download is never held back: no button in that
+  dialog may ever be disabled (`emailPrompt.test.ts`). JD Match's download
+  has no question (its dialog lists a missing email, as before). The
+  guardrail is `email_present` (`yes` / `no`) on `cv_export`, sent by
+  `recordCvExport()` for both download paths. Events ride on
+  `builder_step1_action` (`skip_clicked`, `missing_shown`,
+  `email_prompt_shown` / `_accepted` / `_skipped`); `error_shown` is no
+  longer sent. The labels still say "required" and `personalSchema` still
+  requires the three fields for anything else that reads it: rewording the
+  screen is 1C, not built.
 - **The Design panel says so when a control changes little**
   (2026-12-11). `accentNote()` in `capabilities.ts` is the sentence under
   the colour swatches for a template that, with Highlights off, draws one
@@ -773,6 +845,7 @@ npx tsc --noEmit  # fast typecheck; first CI step
 npm test          # aggregate runner; discovers every test:* script
 npm run test:unit # tsc -p tsconfig.test.json + node --test
 npm run test:parser
+npm run test:phantom-roles
 npm run smoke:pdf
 npm run smoke:builder  # drives the real builder against `next start` (see scripts/builder-smoke.mjs)
 npm run lint      # --max-warnings=11
@@ -1059,6 +1132,7 @@ npm run build
 | `docs/jd-match-spec.md` | JD matcher design |
 | `docs/jd-match-evidence-pass.md` | Evidence detection: what shipped, and the reverted dead end — **read its status header first** |
 | `docs/import-parser-fixes-2026-06.md` | Import parser heuristics |
+| `docs/import-parser-fixes-2026-12.md` | Phantom roles: the rule, the corpus, what is still not handled |
 | `docs/resume-checker-*.md`, `docs/score-parity-smoke-test.md` | Checker and score parity |
 | `docs/ux-audit-2026-06.md`, `docs/feedback-round-2026-06.md` | UX audit findings |
 | `ROADMAP.md`, `DECISION_LOG.md` | Direction and settled decisions. **Before starting any feature, check ROADMAP's "⏸️ On hold" list**: new features are on hold until the paid-test checkpoint, and items there (custom sections, section reordering, the skills-switch hint) wait for the owner's word |

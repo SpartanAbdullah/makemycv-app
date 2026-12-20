@@ -11,6 +11,7 @@
     "test": "node scripts/run-all-tests.mjs",
     "test:unit": "tsc -p tsconfig.test.json && node --test \".test-build/**/*.test.js\"",
     "test:parser": "tsc -p tsconfig.test.json && node scripts/parser-fixtures.test.cjs",
+    "test:phantom-roles": "tsc -p tsconfig.test.json && node scripts/phantom-roles.test.cjs",
     "test:arabic-glyphs": "tsc -p tsconfig.test.json && node scripts/arabic-glyphs.test.mjs",
     "test:textkit-patch": "tsc -p tsconfig.test.json && node scripts/textkit-patch.test.mjs",
     "test:import": "tsc -p tsconfig.test.json && node scripts/import-fixtures.test.mjs",
@@ -24,6 +25,7 @@
     "smoke:pack": "node scripts/pack-smoke.mjs",
     "smoke:account": "node scripts/account-smoke.mjs",
     "smoke:describe": "node scripts/describe-smoke.mjs",
+    "smoke:banner": "node scripts/banner-overlap-smoke.mjs",
     "fixtures:import": "node scripts/make-import-fixtures.mjs"
   },
   "dependencies": {

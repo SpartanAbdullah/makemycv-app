@@ -1,8 +1,10 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useBodyScrollLock } from "../../hooks/useBodyScrollLock";
 import type { MissingItem } from "../../lib/validation/cvRequirements";
+import { fieldValidators } from "../../lib/validation/cvRequirements";
+import { sanitizeEmail } from "../../lib/sanitize";
 import { Icon } from "./Icon";
 
 /**
@@ -17,6 +19,12 @@ import { Icon } from "./Icon";
  *   - "Go back and fix" → navigate to the first incomplete section
  *   - "Export anyway"   → proceed normally; never a hard block
  *
+ * The email question (Step 1 experiment 1B, 2026-12-18): with `emailPrompt`
+ * the dialog opens with one field for the email address and the reason for
+ * it, above whatever else is missing. "Save and download" writes the address
+ * and downloads; "Download anyway" is always there. The caller decides when
+ * to pass it (lib/emailPrompt.ts: once per CV in this browser).
+ *
  * A11y: role=dialog + aria-modal, labelled by its heading, focus moves
  * into the dialog on open and is trapped (Tab wraps), Escape and backdrop
  * close it, and focus returns to the previously-focused element on close.
@@ -28,6 +36,7 @@ export const ExportGateDialog = ({
   onClose,
   onGoFix,
   onExportAnyway,
+  emailPrompt,
 }: {
   open: boolean;
   missing: MissingItem[];
@@ -39,19 +48,23 @@ export const ExportGateDialog = ({
   onClose: () => void;
   onGoFix: () => void;
   onExportAnyway: () => void;
+  /** Ask for the email address in this dialog. `onSave` gets a usable address. */
+  emailPrompt?: { onSave: (email: string) => void };
 }) => {
   const dialogRef = useRef<HTMLDivElement | null>(null);
   const primaryRef = useRef<HTMLButtonElement | null>(null);
   const restoreFocusRef = useRef<HTMLElement | null>(null);
+  const asksEmail = Boolean(emailPrompt);
 
   useEffect(() => {
     if (!open) return;
     restoreFocusRef.current = (document.activeElement as HTMLElement) ?? null;
-    primaryRef.current?.focus();
+    // With the email question the field takes the focus itself (EmailAsk).
+    if (!asksEmail) primaryRef.current?.focus();
     return () => {
       restoreFocusRef.current?.focus?.();
     };
-  }, [open]);
+  }, [open, asksEmail]);
 
   // Lock body scroll while open — reference-counted (shared hook) so
   // overlapping lock-holders release in any order.
@@ -93,7 +106,8 @@ export const ExportGateDialog = ({
     }, []);
   const grouped = groupBySection(missing);
   const groupedBlanks = groupBySection(blanks);
-  const onlyBlanks = missing.length === 0 && blanks.length > 0;
+  const onlyBlanks = !asksEmail && missing.length === 0 && blanks.length > 0;
+  const onlyEmail = asksEmail && missing.length === 0 && blanks.length === 0;
 
   const renderGroups = (groups: Array<{ title: string; items: MissingItem[] }>) =>
     groups.map((g) => (
@@ -185,9 +199,14 @@ export const ExportGateDialog = ({
             color: "var(--ff-ink)",
           }}
         >
-          {onlyBlanks ? "Some blanks are still unfilled" : "A few things are still missing"}
+          {onlyEmail
+            ? "Add your email before you download?"
+            : onlyBlanks
+              ? "Some blanks are still unfilled"
+              : "A few things are still missing"}
         </h2>
-        {!onlyBlanks && (
+        {emailPrompt && <EmailAsk onSave={emailPrompt.onSave} />}
+        {!onlyBlanks && !onlyEmail && (
           <p
             style={{
               marginTop: 6,
@@ -196,7 +215,7 @@ export const ExportGateDialog = ({
               color: "var(--ff-muted)",
             }}
           >
-            Your CV will export without these — fill them in for the strongest
+            {asksEmail ? "Also: your" : "Your"} CV will export without these — fill them in for the strongest
             first impression, or export as-is.
           </p>
         )}
@@ -251,19 +270,107 @@ export const ExportGateDialog = ({
             className="cv-btn-secondary"
             onClick={onExportAnyway}
           >
-            Export anyway
+            {asksEmail ? "Download anyway" : "Export anyway"}
           </button>
-          <button
-            ref={primaryRef}
-            type="button"
-            className="cv-btn-primary"
-            onClick={onGoFix}
-          >
-            <Icon name="edit" size={13} />
-            Go back and fix
-          </button>
+          {!onlyEmail && (
+            <button
+              ref={primaryRef}
+              type="button"
+              className={asksEmail ? "cv-btn-secondary" : "cv-btn-primary"}
+              onClick={onGoFix}
+            >
+              <Icon name="edit" size={13} />
+              Go back and fix
+            </button>
+          )}
         </div>
       </div>
     </div>
+  );
+};
+
+/**
+ * The email question. A component of its own so that its field starts empty
+ * each time the dialog opens (the dialog renders nothing while closed).
+ */
+const EmailAsk = ({ onSave }: { onSave: (email: string) => void }) => {
+  const emailRef = useRef<HTMLInputElement | null>(null);
+  const [email, setEmail] = useState("");
+  // Said only after "Save and download" was pressed with an address that
+  // cannot be one: never while typing, and it does not stop "Download anyway".
+  const [emailNote, setEmailNote] = useState(false);
+  useEffect(() => {
+    emailRef.current?.focus();
+  }, []);
+  const saveEmail = () => {
+    const typed = sanitizeEmail(email);
+    if (!fieldValidators.email(typed)) {
+      setEmailNote(true);
+      emailRef.current?.focus();
+      return;
+    }
+    onSave(typed);
+  };
+  return (
+    <form
+      data-testid="export-email-prompt"
+      noValidate
+      onSubmit={(e) => {
+        e.preventDefault();
+        saveEmail();
+      }}
+      style={{ marginTop: 8 }}
+    >
+      <p style={{ fontSize: 13, lineHeight: 1.55, color: "var(--ff-muted)" }}>
+        Your CV has no email address yet. Recruiters use it to contact you. It
+        is saved in this browser with the rest of your CV, and you can change
+        it at any time.
+      </p>
+      <label
+        htmlFor="export-gate-email"
+        style={{
+          display: "block",
+          marginTop: 12,
+          marginBottom: 6,
+          fontFamily: "var(--font-body)",
+          fontSize: 13,
+          fontWeight: 500,
+          color: "var(--ff-ink-2)",
+        }}
+      >
+        Email
+      </label>
+      <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+        <input
+          id="export-gate-email"
+          ref={emailRef}
+          className="cv-input"
+          style={{ flex: "1 1 200px", minWidth: 0 }}
+          type="email"
+          inputMode="email"
+          autoComplete="email"
+          spellCheck={false}
+          placeholder="e.g. yourname@email.com"
+          value={email}
+          aria-describedby="export-gate-email-note"
+          onChange={(e) => {
+            const next = sanitizeEmail(e.target.value);
+            setEmail(next);
+            if (emailNote && fieldValidators.email(next)) setEmailNote(false);
+          }}
+        />
+        <button type="submit" className="cv-btn-primary" style={{ flexShrink: 0 }}>
+          Save and download
+        </button>
+      </div>
+      {/* The line's room is always there, so the buttons below never move. */}
+      <p
+        id="export-gate-email-note"
+        aria-live="polite"
+        style={{ minHeight: 20, marginTop: 6, fontSize: 12.5, lineHeight: 1.5, color: "var(--ff-warn)" }}
+      >
+        {emailNote ? "This email doesn't look complete yet. Check it, or download without it." : ""}
+      </p>
+    </form>
   );
 };

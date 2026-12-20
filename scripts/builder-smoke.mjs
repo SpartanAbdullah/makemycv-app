@@ -94,7 +94,46 @@ await page.getByRole("button", { name: "Download", exact: true }).click();
 const gate = page.getByRole("dialog");
 if (await gate.isVisible()) ok("export gate opens on an empty CV");
 else fail("export gate opens on an empty CV");
+// Step 1 experiment 1B (2026-12-18): with no email the dialog asks for it,
+// once, and "Download anyway" is there.
+if (await gate.getByTestId("export-email-prompt").isVisible().catch(() => false)) ok("1B: the export dialog asks for the email on a CV without one");
+else fail("1B: the export dialog asks for the email on a CV without one");
+if (await gate.getByRole("button", { name: "Download anyway" }).isVisible().catch(() => false)) ok('1B: "Download anyway" is offered beside the question');
+else fail('1B: "Download anyway" is offered beside the question');
 await page.keyboard.press("Escape");
+
+// 1B: nothing on the first screen stops Continue or Skip. Empty form, one
+// click each; then a half-typed email, which is said in amber and stops
+// nothing either.
+await page.goto(`${BASE}/builder?step=personal`, { waitUntil: "domcontentloaded" });
+await page.waitForTimeout(600);
+await continueOnce(page, "Continue →", "uaeEssentials");
+await page.goto(`${BASE}/builder?step=personal`, { waitUntil: "domcontentloaded" });
+await page.waitForTimeout(600);
+await continueOnce(page, "Skip for now", "uaeEssentials");
+await page.goto(`${BASE}/builder?step=personal`, { waitUntil: "domcontentloaded" });
+await page.waitForTimeout(600);
+{
+  const list = page.getByTestId("step1-checklist");
+  const open = await list.locator('li[data-done="false"]').count();
+  if (open === 3) ok("1B: the checklist names first name, last name and email on an empty form");
+  else fail("1B: the checklist names first name, last name and email on an empty form", `${open} open items`);
+  const email = page.getByLabel(/Email/);
+  await email.fill("smoke@");
+  await page.getByLabel(/First name/).focus();
+  await page.waitForTimeout(250);
+  const note = page.getByText("This email doesn't look complete yet.");
+  const invalid = await email.getAttribute("aria-invalid");
+  if ((await note.isVisible().catch(() => false)) && invalid !== "true") ok("1B: a half-typed email gets an amber line on blur, not an error");
+  else fail("1B: a half-typed email gets an amber line on blur, not an error", `aria-invalid=${invalid}`);
+  const red = await page.locator('form [aria-invalid="true"]').count();
+  if (red === 0) ok("1B: no field on the first screen is marked invalid");
+  else fail("1B: no field on the first screen is marked invalid", `${red} marked`);
+  await email.focus();
+  await continueOnce(page, "Continue →", "uaeEssentials");
+  await page.goto(`${BASE}/builder?step=personal`, { waitUntil: "domcontentloaded" });
+  await page.waitForTimeout(600);
+}
 
 // Personal — leave focus in the last field, then one click
 await page.getByLabel(/First name/).fill("Smoke");
@@ -275,7 +314,12 @@ try {
   await download.saveAs(path.join(tmp, `preview-${download.suggestedFilename()}`));
   const exported = await page.evaluate(() => {
     const evs = (window.dataLayer || []).filter((e) => e && e.event === "cv_export");
-    return evs.length ? evs[evs.length - 1].template : null;
+    return evs.length ? evs[evs.length - 1] : null;
+  }).then((e) => {
+    // 1B guardrail: the CV has an email, so every export says so, as a category.
+    if (e && e.email_present === "yes") ok('1B: cv_export carries email_present "yes" for a CV with an email');
+    else fail('1B: cv_export carries email_present "yes" for a CV with an email', JSON.stringify(e));
+    return e ? e.template : null;
   });
   if (exported === wantId) ok(`preview "Download PDF" exports the previewed template (${wantId}; ${before} was selected)`);
   else fail('preview "Download PDF" exports the previewed template', `previewed ${wantId}, exported ${exported}, ${before} was selected`);
@@ -512,6 +556,102 @@ try {
   }
 } catch (e) {
   fail("Start over", String(e).slice(0, 200));
+}
+
+// Step 1 experiment 1B: the email question before a download, in browsers of
+// their own (the journey above has an email, so it is never asked).
+async function freshBuilder() {
+  const c = await browser.newContext({ viewport: { width: 1440, height: 900 }, acceptDownloads: true });
+  await c.route(
+    /googletagmanager\.com|google-analytics\.com|analytics\.google\.com|doubleclick\.net|vercel-insights\.com|clarity\.ms/,
+    (route) => route.abort("blockedbyclient"),
+  );
+  const p = await c.newPage();
+  await p.goto(`${BASE}/builder?step=personal`, { waitUntil: "domcontentloaded" });
+  await p.waitForTimeout(800);
+  return { c, p };
+}
+const step1Actions = (p) =>
+  p.evaluate(() => (window.dataLayer || []).filter((e) => e && e.event === "builder_step1_action").map((e) => e.action));
+const lastExport = (p) =>
+  p.evaluate(() => {
+    const evs = (window.dataLayer || []).filter((e) => e && e.event === "cv_export");
+    return evs.length ? evs[evs.length - 1] : null;
+  });
+try {
+  // (a) no email: asked once, "Download anyway" downloads, never asked again.
+  const { c, p } = await freshBuilder();
+  await p.getByLabel(/First name/).fill("Smoke");
+  await p.getByLabel(/Last name/).fill("Test");
+  await p.getByRole("button", { name: "Download", exact: true }).click();
+  const dlg = p.getByRole("dialog");
+  await dlg.getByTestId("export-email-prompt").waitFor({ timeout: 5000 });
+  ok("1B: download without an email opens the question");
+  const [d1] = await Promise.all([
+    p.waitForEvent("download", { timeout: 45000 }),
+    dlg.getByRole("button", { name: "Download anyway" }).click(),
+  ]);
+  if (/\.pdf$/.test(d1.suggestedFilename())) ok(`1B: "Download anyway" downloads (${d1.suggestedFilename()})`);
+  else fail('1B: "Download anyway" downloads', d1.suggestedFilename());
+  const e1 = await lastExport(p);
+  if (e1 && e1.email_present === "no") ok('1B: that export is recorded with email_present "no"');
+  else fail('1B: that export is recorded with email_present "no"', JSON.stringify(e1));
+  const acts = await step1Actions(p);
+  if (acts.includes("email_prompt_shown") && acts.includes("email_prompt_skipped")) ok("1B: email_prompt_shown and email_prompt_skipped are recorded");
+  else fail("1B: email_prompt_shown and email_prompt_skipped are recorded", acts.join(", "));
+  await p.waitForTimeout(600);
+  await p.getByRole("button", { name: "Download", exact: true }).click();
+  await p.waitForTimeout(700);
+  const again = await p.getByTestId("export-email-prompt").count();
+  const shownCount = (await step1Actions(p)).filter((a) => a === "email_prompt_shown").length;
+  if (again === 0 && shownCount === 1) ok("1B: the second download does not ask for the email again");
+  else fail("1B: the second download does not ask for the email again", `question on screen: ${again}, shown ${shownCount} times`);
+  const payloads = await p.evaluate(() => JSON.stringify(window.dataLayer || []));
+  if (!/Smoke|Test\b/.test(payloads)) ok("1B: nothing typed is in any analytics payload");
+  else fail("1B: nothing typed is in any analytics payload");
+  await c.close();
+} catch (e) {
+  fail("1B: download without an email", String(e).slice(0, 200));
+}
+try {
+  // (b) no email: a half-typed address is said and stops nothing; a real one
+  // is saved to the CV and the file downloads.
+  const { c, p } = await freshBuilder();
+  await p.getByLabel(/First name/).fill("Smoke");
+  await p.getByRole("button", { name: "Download", exact: true }).click();
+  const dlg = p.getByRole("dialog");
+  const field = dlg.getByLabel("Email");
+  await field.waitFor({ timeout: 5000 });
+  await field.fill("smoke@");
+  await dlg.getByRole("button", { name: "Save and download" }).click();
+  await p.waitForTimeout(300);
+  if (await dlg.getByText("This email doesn't look complete yet.").isVisible().catch(() => false)) ok("1B: a half-typed email in the question is said, and the dialog stays");
+  else fail("1B: a half-typed email in the question is said, and the dialog stays");
+  await field.fill("smoke.prompt@example.com");
+  const [d2] = await Promise.all([
+    p.waitForEvent("download", { timeout: 45000 }),
+    dlg.getByRole("button", { name: "Save and download" }).click(),
+  ]);
+  const e2 = await lastExport(p);
+  await p.waitForTimeout(900);
+  const saved = await p.evaluate(() => {
+    try {
+      return JSON.parse(window.localStorage.getItem("makemycv:data") || "{}").personal?.email ?? "";
+    } catch {
+      return "";
+    }
+  });
+  if (d2 && saved === "smoke.prompt@example.com" && e2 && e2.email_present === "yes") ok('1B: "Save and download" saves the email, downloads, and records email_present "yes"');
+  else fail('1B: "Save and download" saves the email and downloads', `saved "${saved}", export ${JSON.stringify(e2)}`);
+  const acts = await step1Actions(p);
+  if (acts.includes("email_prompt_accepted")) ok("1B: email_prompt_accepted is recorded");
+  else fail("1B: email_prompt_accepted is recorded", acts.join(", "));
+  const payloads = await p.evaluate(() => JSON.stringify(window.dataLayer || []));
+  if (!/smoke\.prompt|example\.com/.test(payloads)) ok("1B: the address is in no analytics payload");
+  else fail("1B: the address is in no analytics payload");
+  await c.close();
+} catch (e) {
+  fail("1B: saving the email from the question", String(e).slice(0, 200));
 }
 
 await browser.close();

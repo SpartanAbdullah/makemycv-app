@@ -6,6 +6,69 @@ considered done. This is the shared handoff record between Cowork, Claude Code a
 Format:
 
 ```
+## [2026-12-20 13:45] The cookie banner no longer covers the Continue bar
+
+**Goal:** owner's brief of 20 Dec (Muse's first-load check of 18 Dec): on a first visit the consent banner sat on top of the builder's sticky Continue bar and only "Con…" could be read until the banner was answered. Layout only; consent is not changed.
+**Files:**
+- new: `lib/consentClearance.ts` (`consentClearance()`: how much of the bottom of the window the banner takes), `lib/consentClearance.test.ts` (11 tests), `components/layout/ConsentClearance.tsx` (measures the banner and sets `--mmcv-consent-clear` on `<html>` while it shows), `scripts/banner-overlap-smoke.mjs` (`npm run smoke:banner`).
+- edited: `app/layout.tsx` (mounts it beside the banner), `app/globals.css` (`.cv-nav-bar` adds the property to its bottom padding, also in the short-window rule), `components/ui/SegmentedViewToggle.tsx` (the Edit | Preview pill sits above the banner), `app/resume-checker/report/[reportId]/page.tsx` (the phone "Fix" bar pads the same way), `package.json` (`smoke:banner`), `CLAUDE.md`.
+**Notes / risks / follow-up:**
+- `components/consent/*` and `lib/consent.ts` are untouched, so nothing changes in makemycv-site: same wording, same two buttons, same defaults, same cookie, and Clarity and Google Analytics load on the same condition as before. The banner itself is in the same place.
+- With the banner showing, the Continue bar is taller (on a 390px phone its buttons sit at 571 to 616px, the banner starts at 658px); after a choice it is its usual height. No Step 1 wording, validation, event or parameter changed.
+- `smoke:banner` (49 checks, phone 390 and desktop 1440, Personal and Experience steps, the preview pill, then a choice and a reload) passed against a local server. It needs `NEXT_PUBLIC_GTM_ID` on the server, or no banner is drawn. Pictures: `_cowork/banner-overlap-2026-12-20/` in the parent folder.
+- Not checked in a browser: the checker report's phone bar (it needs a stored report); the unit test pins that it uses the property.
+- Not changed: the toast and JD Match's own bars were not looked at for the same overlap.
+- The property is set after the page hydrates. The Continue bar is drawn after that, so it does not jump.
+**Suggested commit:** fix(layout): keep the Continue bar and other bottom bars clear of the cookie banner
+
+## [2026-12-18 15:30] Step 1 experiment 1B: Continue always advances; the email is asked once before a download
+
+**Goal:** owner + Muse brief after the 18 Dec read (1A kept: 60.5% vs 55.9%; `error_shown` on 13.2% of Continue presses, the email in 45 of 50). Remove the hard block on the first screen, ask for the email where it matters, and make downloads without an email readable. Not built: 1C (rewording), checker 3A, title/meta, score or template-preview changes.
+**Files:**
+- new: `lib/emailPrompt.ts` (the once-only mark `mmcv_email_prompt` and `exportGatePlan()`), `lib/emailPrompt.test.ts` (14 tests).
+- edited: `lib/exportRecord.ts` — `cv_export` carries `email_present` (`yes` / `no`); `recordCvExport()` takes the exported CV's email and sends only the category. `lib/analytics.ts` (`PARAM_KEYS`), `lib/analyticsEvents.ts` (five new `action` values), `lib/analyticsEvents.test.ts`.
+- edited: `components/builder/steps/PersonalStep.tsx` — no resolver, `noValidate`; Continue and "Skip for now" both go on; no red field; a half-typed email is an amber line on blur with its room reserved; `StillToAdd` list above the buttons.
+- edited: `components/builder/ExportGateDialog.tsx` (the email question: field, reason, "Save and download", "Download anyway"), `components/builder/BuilderShell.tsx` (asks through `exportGatePlan`, passes the email to the record), `components/jdmatch/JdMatchPanel.tsx` (passes the email to the record; its dialog is unchanged), `lib/validation/cvRequirements.ts` (`EMAIL_EMPTY_LABEL`), `lib/store/cvStore.ts` (`reset()` clears the mark), `app/globals.css` (the list's styles).
+- edited: `scripts/builder-smoke.mjs` (1B checks: empty Continue, Skip, amber email line, the question once, "Download anyway", "Save and download", `email_present`, no typed text in any payload), `docs/analytics-events.md`, `CLAUDE.md`.
+**Notes / risks / follow-up:**
+- `error_shown` is no longer sent; `next_clicked` now counts every press. The kept rate is read from `builder_step`, which did not change. `missing_shown` (with the old `error_reason` list) says what was missing when the screen was left.
+- After the one ask, a CV with only the email missing downloads with no dialog. The Review step still lists it. That is the brief ("prompt once"); `email_present` is the number to watch.
+- A malformed email typed in the question is said in amber and the dialog stays; "Download anyway" is beside it.
+- JD Match's download has no email question; it lists a missing email as before.
+- The labels beside first name, last name and email still read "required" although nothing stops. Rewording is 1C.
+- GTM needs `DLV - email_present` on the `cv_export` tag and GA4 an event-scoped custom dimension; the site's `PARAM_KEYS` takes the key too.
+**Suggested commit:** feat(builder): Step 1 never blocks; ask for the email once before a download; email_present on cv_export
+
+## [2026-12-13 18:05] Import review: the default follows whose CV the file is (merged 2026-12-18, PR #81)
+
+**Goal:** owner's brief of 13 Dec, bug 2 of the trust-bug report. Built on branch `import-same-person`; not to be merged or deployed before the 18 Dec analytics read and his approval. The default was NOT flipped back to Replace.
+**Files:**
+- new: `lib/importers/samePerson.ts` (`comparePerson()`: same / different / unsure from the names, emails, phone numbers and LinkedIn addresses of the saved CV and the file), `lib/importers/samePerson.test.ts` (26 tests).
+- edited: `components/import/MappingReview.tsx` — the preselected option follows the verdict, read once at open. Same person: "Add to my current CV", as before, nothing else changed. Clearly a different person: one amber sentence naming both CVs, "Replace my current CV" preselected, the button reads "Import and replace the saved CV (n sections)". Unsure: one question, nothing preselected, Import waits for a choice. Both options are always shown.
+- edited: `scripts/import-smoke.mjs` (new `checkWhoseCv`; two older checks expected "Add" for a saved CV under another name and now expect the question; the file matrix ticks "Add" itself), `CLAUDE.md`.
+**Notes / risks / follow-up:**
+- "Different" needs names with no word in common AND an email, phone or LinkedIn address that differs with none that agrees. Names alone are "unsure": the parser can misread a name, and a wrong "different" would preselect Replace on the person's own CV.
+- Nothing is removed before the Import button; Cancel leaves the saved CV as it was; Undo after the import is unchanged.
+- Runs in the browser on data already there. No analytics change: `cv_import` still carries `merge_mode` as before, and the verdict is sent nowhere.
+- Asked more often than before: a saved CV with no name (only an email, a headline or a typed job) and a draft made from a description (it has no name or contact details) both get the question when a CV is already saved.
+- Not changed: merge still appends the file's roles to the saved ones, so importing the same file twice doubles them. The saved CV still reopens with no prompt (estimate in the task report).
+**Suggested commit:** feat(import): preselect add or replace by whose CV the file is; ask when unsure
+
+## [2026-12-13 17:10] Import parser: a sentence cannot become a role (merged 2026-12-18, PR #80)
+
+**Goal:** owner's brief of 13 Dec, bug 1 of the trust-bug report. Built on branch `parser-phantom-roles`; not to be merged or deployed before the 18 Dec analytics read and his approval.
+**Files:**
+- new: `__fixtures__/phantom-roles/` (six made-up CVs as extracted text: Word-style bullets with no marker, a year inside a sentence, the same text with bullet glyphs, three roles with three header styles, a two-column PDF that lost its glyphs, a messy CV), `scripts/phantom-roles.test.cjs` (`npm run test:phantom-roles`; also seven header shapes where the NEXT role must still open), `__fixtures__/import/word-list-bullets.docx` (a real Word list through mammoth).
+- edited: `lib/importers/textParser.ts` — `parseExperienceBlock()`: a line opens a role only on positive evidence. New helpers `readsAsSentence`, `readsAsTitle`, `hasRoleDates`, `partsReadAsHeader`. A year inside a sentence is no longer a role's date; after bullets that came with no marker a line opens a role only when it reads as a title or a line of dates follows it; a sentence is never the employer, the title or the location.
+- edited: `scripts/make-import-fixtures.mjs`, `scripts/import-fixtures.test.mjs`, `package.json`, `CLAUDE.md`; new `docs/import-parser-fixes-2026-12.md`.
+**Notes / risks / follow-up:**
+- Before the fix the corpus failed 38 of 60 checks on main's parser (only the glyph file passed); after, 68 of 68 with the header shapes.
+- Parse output of every existing fixture (`DUMP=1` of `test:parser` and `test:import`) is identical before and after, ids aside. The glyph-bulleted corpus file is identical too.
+- Roles whose bullets all carry a marker keep the old rule, with one addition: a line that opens like a sentence is not a header.
+- Not handled, as before: bullets typed in Title Case with no marker ("Preparation Of Method Statements") still open a role; a year inside an employer's name ("Expo 2020 Dubai") is read as a date; "Role, Company, City" joined by commas is one title; a "Responsibilities:" label line is kept as a bullet. Education and projects blocks were not touched.
+**Suggested commit:** fix(import): a sentence cannot become a role; regression corpus for phantom roles
+
+
 ## [2026-12-13 14:50] Import review shows and edits the personal details; one score number on screen
 
 **Goal:** owner's approval of 13 Dec to ship two correctness fixes from the trust-bug report (bugs 3 and 5). No rubric, parser, merge default, analytics payload or validation rule changed.

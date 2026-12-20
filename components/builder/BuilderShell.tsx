@@ -64,8 +64,14 @@ import { SegmentedViewToggle } from "../ui/SegmentedViewToggle";
 import { BuilderViewContext } from "./BuilderViewContext";
 import { exportToDocx } from "../../lib/utils/docxExport";
 import { track, trackOncePerSession } from "../../lib/analytics";
-import { trackBuilderStart, trackFix } from "../../lib/analyticsEvents";
-import { captureArrival, resolveEntryPath } from "../../lib/entryPath";
+import { trackBuilderStart, trackFix, trackStep1Action } from "../../lib/analyticsEvents";
+import { captureArrival, readEntryPath, resolveEntryPath } from "../../lib/entryPath";
+import {
+  emailPromptSeen,
+  exportGatePlan,
+  markEmailPromptSeen,
+  withoutEmailEmpty,
+} from "../../lib/emailPrompt";
 import { downloadCvBackup } from "../../lib/utils/download";
 import { hasUserEnteredData } from "../../lib/utils/cvContent";
 import { computeScore } from "../../lib/scoreEngine";
@@ -841,6 +847,8 @@ export const BuilderShell = ({
   // downloaded…"). The card carries it; see runDownload for why.
   const [supportConfirmation, setSupportConfirmation] = useState<string | undefined>(undefined);
   const [downloadGuardOpen, setDownloadGuardOpen] = useState(false);
+  // The export dialog is asking for the email address this time (1B).
+  const [emailAsk, setEmailAsk] = useState(false);
 
   // Mobile-only Edit | Preview view switch. Defaults to "edit" on every load,
   // which is also what the server renders — keeps SSR hydration safe.
@@ -1299,7 +1307,7 @@ export const BuilderShell = ({
          there is nothing to wait for it to stop covering. The row it shows is
          decided once, in recordCvExport (lib/exportAsks.ts has the order). */
       if (kind !== "json") {
-        const { ask, sentence } = recordCvExport(kind, templateId, canAskAfterExport);
+        const { ask, sentence } = recordCvExport(kind, templateId, canAskAfterExport, cv.personal.email);
         setSupportSentence(sentence);
         setSupportAsk(ask);
         setSupportConfirmation(EXPORT_COPY[kind].success);
@@ -1340,11 +1348,21 @@ export const BuilderShell = ({
     // Remembered here, not in runDownload: "Export anyway" in the gate
     // dialog is pressed later, and the button to keep still is this one.
     exportPressRef.current = lastPressRef.current;
+    // The email (Step 1 experiment 1B, 2026-12-18): the first screen no
+    // longer insists on one, so an empty email is asked about here, once per
+    // CV in this browser, with "Download anyway" beside it. After that one
+    // ask it never opens the dialog by itself (lib/emailPrompt.ts).
+    const plan = exportGatePlan(cv, emailPromptSeen());
     if (
       kind !== "json" &&
-      (getMissingItems(cv).length > 0 || getUnfilledBlanks(cv).length > 0)
+      (plan.askEmail || plan.missing.length > 0 || getUnfilledBlanks(cv).length > 0)
     ) {
       setPendingExportKind(kind);
+      setEmailAsk(plan.askEmail);
+      if (plan.askEmail) {
+        markEmailPromptSeen();
+        trackStep1Action("email_prompt_shown", readEntryPath());
+      }
       setDownloadGuardOpen(true);
       return;
     }
@@ -2049,7 +2067,20 @@ export const BuilderShell = ({
         {/* Export gate (guided feedback) — the only blocking dialog. */}
         <ExportGateDialog
           open={downloadGuardOpen}
-          missing={downloadGuardOpen ? getMissingItems(data) : []}
+          missing={downloadGuardOpen ? withoutEmailEmpty(getMissingItems(data)) : []}
+          emailPrompt={
+            emailAsk
+              ? {
+                  onSave: async (email) => {
+                    const now = useCvStore.getState().data.personal;
+                    updateSection("personal", { ...now, email });
+                    trackStep1Action("email_prompt_accepted", readEntryPath());
+                    setDownloadGuardOpen(false);
+                    await runDownload(pendingExportKind);
+                  },
+                }
+              : undefined
+          }
           blanks={downloadGuardOpen ? getUnfilledBlanks(data) : []}
           onClose={() => setDownloadGuardOpen(false)}
           onGoFix={() => {
@@ -2073,6 +2104,7 @@ export const BuilderShell = ({
             }
           }}
           onExportAnyway={async () => {
+            if (emailAsk) trackStep1Action("email_prompt_skipped", readEntryPath());
             setDownloadGuardOpen(false);
             await runDownload(pendingExportKind);
           }}

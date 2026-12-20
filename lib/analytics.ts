@@ -84,6 +84,9 @@ const PARAM_KEYS = [
   // tool_name and cta belong to free_tool_cta_click on www.
   "score_band", "match_band", "entry_path", "action", "field_group", "fix_type", "helper",
   "export_count_bucket", "tool_name", "cta",
+  // cv_export (Step 1 experiment 1B, 2026-12-18): email_present = "yes" | "no",
+  // whether the exported CV carries a usable email address. Never the address.
+  "email_present",
   // Saved applications and the pack price question (2026-12-06) add no key:
   // application_download sends `format` (pdf | docx), pack_price_choice sends
   // `outcome` (three | ten | none), and application_saved, application_deleted
