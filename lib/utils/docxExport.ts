@@ -12,6 +12,7 @@ import { meaningfulEducation } from "./education";
 import { getEssentialChips } from "./essentials";
 import { skillGroups, skillNames } from "./skills";
 import { buildCvFilename, triggerBlobDownload } from "./download";
+import { rememberExport } from "../lastExport";
 
 export async function exportToDocx(data: CvData): Promise<void> {
   const { Document, Packer, Paragraph, TextRun, HeadingLevel, BorderStyle, ExternalHyperlink } =
@@ -235,5 +236,8 @@ export async function exportToDocx(data: CvData): Promise<void> {
   });
 
   const blob = await Packer.toBlob(doc);
-  triggerBlobDownload(blob, buildCvFilename(data, "docx"));
+  const filename = buildCvFilename(data, "docx");
+  triggerBlobDownload(blob, filename);
+  // Kept in memory so the card after the download can share it.
+  rememberExport({ blob, filename, kind: "docx" });
 }

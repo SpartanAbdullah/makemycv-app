@@ -766,6 +766,7 @@ export const JdMatchPanel = () => {
         sentence={supportCard.sentence}
         onDismiss={() => setSupportCard(null)}
         nextLabel="Next for this job:"
+        shareTailor={false}
         nextLinks={[
           {
             id: "post_export_cover_letter",

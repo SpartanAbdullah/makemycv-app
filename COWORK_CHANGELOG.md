@@ -6,6 +6,20 @@ considered done. This is the shared handoff record between Cowork, Claude Code a
 Format:
 
 ```
+## [2026-12-21 01:30] Share first: the card after a download leads with the file (NOT released: draft PR, waits for the owner after the 28 Dec read)
+
+**Goal:** owner + Muse brief of 20 Dec. After a download the card led with an offer and had no Open, WhatsApp or Email; 34 shares in 30 days. Put the file's actions first, the offer below; add "Check this CV" without a re-upload and "Tailor for a job"; an opt-in "Email me this CV" only as far as it can be honest.
+**Files:**
+- new: `lib/shareCv.ts` + test, `lib/lastExport.ts`, `components/builder/ShareRow.tsx`, `scripts/share-smoke.mjs` (`npm run smoke:share`), `docs/share-first-2026-12.md`.
+- edited: `components/builder/DownloadSupportCard.tsx` (confirmation and share row first, support line after), `hooks/useDownloadCV.ts` (`renderCvPdf()`; the export is remembered in memory), `lib/utils/docxExport.ts` (the same), `lib/store/cvStore.ts` (`reset()` forgets the remembered file), `components/builder/steps/ReviewStep.tsx` ("Check this CV in the ATS checker"), `components/resume-checker/UploadDropzone.tsx` (the handed-over CV, read only after a press), `components/jdmatch/JdMatchPanel.tsx` (no "Tailor" in its own card), `package.json`, `CLAUDE.md`.
+**Notes / risks / follow-up:**
+- "Email me this CV" has NO backend and none was built: the UI sits behind `NEXT_PUBLIC_EMAIL_MY_CV` (off) and says nothing was sent. A real one is a privacy decision with a policy change.
+- WhatsApp and Email open with one line naming the file; the person attaches it. "Share file" (phones) sends the file itself.
+- Taps are `cta_click` with nine closed `cta_id` values: no GTM work.
+- The card is taller, about half a phone screen.
+- Checks: tsc, lint 11, `npm test`, build, `smoke:share` 52 of 52 (laptop and 390px, fallbacks), `smoke:builder`.
+**Suggested commit:** feat(export): the card after a download leads with open, share and copy; check this CV without a re-upload (held)
+
 ## [2026-12-20 13:45] The cookie banner no longer covers the Continue bar
 
 **Goal:** owner's brief of 20 Dec (Muse's first-load check of 18 Dec): on a first visit the consent banner sat on top of the builder's sticky Continue bar and only "Con…" could be read until the banner was answered. Layout only; consent is not changed.

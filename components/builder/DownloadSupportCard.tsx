@@ -11,6 +11,7 @@ import { builderNextLinks } from "../../lib/exportNextSteps";
 import type { ExportAsk, ExportSentence } from "../../lib/exportAsks";
 import { useCvStore } from "../../lib/store/cvStore";
 import { RatingStrip } from "../feedback/RatingStrip";
+import { ShareRow } from "./ShareRow";
 
 /**
  * DownloadSupportCard — the post-export support ask, inline.
@@ -78,6 +79,8 @@ type Props = {
   nextLinks?: NextStepLink[];
   /** The few words before those links. */
   nextLabel?: string;
+  /** "Tailor for a job" in the share row. Off on JD Match, which is that page. */
+  shareTailor?: boolean;
 };
 
 // With the application pack on, the row leads to it (lib/exportNextSteps.ts
@@ -230,6 +233,7 @@ export const DownloadSupportCard = ({
   onDismiss,
   nextLinks = BUILDER_NEXT_LINKS,
   nextLabel = "Applying for a job with it?",
+  shareTailor = true,
 }: Props) => {
   // The address on the CV just downloaded, offered as the tips field's
   // starting value. It stays in the browser unless the person presses
@@ -237,14 +241,12 @@ export const DownloadSupportCard = ({
   const cvEmail = useCvStore((s) => s.data.personal.email);
   if (!open) return null;
 
-  // The confirmation leads the sentence in the same paragraph: on a laptop
-  // the card is no taller for it. The card is role="status", so a screen
-  // reader hears it where it used to hear the toast.
-  const lead = confirmation ? (
-    <span data-download-confirmation className="font-semibold">
-      {confirmation}{" "}
-    </span>
-  ) : null;
+  // Share-first (2026-12): the card opens with "it downloaded" and what to
+  // do with the file (open, send, copy a note). The support line and the
+  // one ask for this export come after, where they used to come first. The
+  // card is role="status", so a screen reader hears the confirmation where
+  // it used to hear the toast.
+  const lead = null;
 
   return (
     <div
@@ -252,7 +254,26 @@ export const DownloadSupportCard = ({
       data-download-support-card
       className="flex shrink-0 flex-col gap-2 border-b border-[var(--ff-accent-ring)] bg-[var(--ff-accent-soft)] px-4 py-2.5 text-sm leading-snug text-[var(--ff-accent-dark)] sm:px-6"
     >
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex items-start justify-between gap-3" data-share-first>
+        <div className="flex min-w-0 flex-1 flex-col gap-2">
+          {confirmation ? (
+            <p data-download-confirmation className="font-semibold">
+              {confirmation}
+            </p>
+          ) : null}
+          <ShareRow showTailor={shareTailor} />
+        </div>
+        {/* 32px visual + .ff-hit-target's 8px bleed = 48px touch target. */}
+        <button
+          type="button"
+          onClick={onDismiss}
+          aria-label="Dismiss"
+          className="ff-hit-target flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-current opacity-60 transition-opacity hover:bg-black/5 hover:opacity-100"
+        >
+          ✕
+        </button>
+      </div>
+      <div className="flex items-center justify-between gap-3" data-support-line>
       {/* The 64px budget this line once had (two lines at 320px) belonged to
           a card that pushed the page down by its height. Since 2026-12-10
           the button just pressed no longer moves when the card opens (see
@@ -278,15 +299,6 @@ export const DownloadSupportCard = ({
         <span aria-hidden="true"> →</span>
       </p>
       )}
-      {/* 32px visual + .ff-hit-target's 8px bleed = 48px touch target. */}
-      <button
-        type="button"
-        onClick={onDismiss}
-        aria-label="Dismiss"
-        className="ff-hit-target flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-current opacity-60 transition-opacity hover:bg-black/5 hover:opacity-100"
-      >
-        ✕
-      </button>
       </div>
       {/* The one row for this export, in flow: it never covers anything. */}
       {ask === "next" ? (
