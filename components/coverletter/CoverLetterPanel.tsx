@@ -210,7 +210,7 @@ export const CoverLetterPanel = () => {
               The letter is written from your CV — add at least a role, a summary or a few skills first.
             </span>
             <button type="button" className="cv-btn-primary" style={{ alignSelf: "flex-start" }} onClick={() => router.push("/builder")}>
-              Build my CV
+              Build my UAE CV — free
             </button>
           </div>
         )}

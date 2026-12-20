@@ -6,6 +6,17 @@ considered done. This is the shared handoff record between Cowork, Claude Code a
 Format:
 
 ```
+## [2026-12-20 23:59] CTA pass: outcome-led wording on five app buttons (branch `cta-pass`, DRAFT, not merged)
+
+**Goal:** owner's brief (unattended queue, item 2), app side.
+**Files:**
+- edited (words only): `components/builder/steps/ReviewStep.tsx` ("Download my CV — no watermark", "Tailor my CV to a job ad", "Write my cover letter"), `app/resume-checker/page.tsx` (the closing button: "See what ATS sees in my CV"), the "no CV yet" button on `/cover-letter`, `/linkedin-message` and `/jd-match` ("Build my UAE CV — free"), `scripts/builder-smoke.mjs` and `scripts/perf-measure.mjs` (the PDF button's new name).
+- new: `scripts/cta-inventory.mjs` (lists every call to action of a rendered page, for this repo and the site), `docs/cta-inventory-2026-12.md`.
+**Notes / risks / follow-up:**
+- NOT merged. No event, id or destination changed: the app's click ids live in handlers, and none was touched.
+- Deliberately not changed: "Continue →" and "Skip for now" (CLAUDE.md pins them and every browser check clicks them), the top bar's "Download" (one word in a crowded bar), "Download as Word" (one name in three places by rule), and "Import existing CV (PDF / DOCX)" on the first step: eleven browser checks and the held guided start (#91) depend on that name. Proposed wording for it is in the PR.
+- Conflicts to expect: 6B / 6C (#86, #99) replace the "no CV yet" cards on the three tool pages; share-first (#95) and 4A stack edit `ReviewStep.tsx` near these lines.
+**Suggested commit:** feat(cta): outcome-led wording on the Review step and the tools' empty states
 ## [2026-12-20 13:45] The cookie banner no longer covers the Continue bar
 
 **Goal:** owner's brief of 20 Dec (Muse's first-load check of 18 Dec): on a first visit the consent banner sat on top of the builder's sticky Continue bar and only "Con…" could be read until the banner was answered. Layout only; consent is not changed.

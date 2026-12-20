@@ -579,7 +579,7 @@ export const ReviewStep = ({
               ) : (
                 <>
                   <Icon name="download" size={15} />
-                  Download CV as PDF
+                  Download my CV — no watermark
                 </>
               )}
             </button>
@@ -648,7 +648,7 @@ export const ReviewStep = ({
               style={{ width: "100%", textDecoration: "none" }}
             >
               <Icon name="lightbulb" size={14} />
-              Tailor to a job
+              Tailor my CV to a job ad
             </Link>
             {/* Cover letter v1 (WP-9) — the second product, introduced
                 in-flow as a peer offer. The page discloses what leaves the
@@ -659,7 +659,7 @@ export const ReviewStep = ({
               style={{ width: "100%", textDecoration: "none" }}
             >
               <Icon name="edit" size={14} />
-              Write a cover letter
+              Write my cover letter
             </Link>
             {/* LinkedIn recruiter message (product #3, 2026-10-31) — same
                 peer offer, same disclosure-before-send pattern on its page. */}
@@ -677,7 +677,7 @@ export const ReviewStep = ({
 
             {/* Backup / restore — deliberately separated from the export
                 actions above. A .json backup is not something you send to an
-                employer, and grouping it with "Download CV as PDF" would
+                employer, and grouping it with "Download my CV — no watermark" would
                 invite exactly that mistake. */}
             <div
               style={{

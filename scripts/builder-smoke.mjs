@@ -233,7 +233,7 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "mmcv-smoke-"));
 try {
   const [download] = await Promise.all([
     page.waitForEvent("download", { timeout: 45000 }),
-    page.getByRole("button", { name: "Download CV as PDF" }).click(),
+    page.getByRole("button", { name: "Download my CV — no watermark" }).click(),
   ]);
   const file = path.join(tmp, download.suggestedFilename());
   await download.saveAs(file);

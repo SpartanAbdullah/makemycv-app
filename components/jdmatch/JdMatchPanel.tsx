@@ -1672,7 +1672,7 @@ const JdEmptyGuide = ({ onBuild, below }: { onBuild: () => void; below?: React.R
           style={{ width: "100%", maxWidth: 280 }}
         >
           <Icon name="plus" size={14} />
-          Build my CV
+          Build my UAE CV — free
         </button>
         <button
           type="button"
