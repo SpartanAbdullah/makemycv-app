@@ -78,6 +78,10 @@ either way, 6 change.
   lines. This branch adds no conflict of its own with 3A; all 1,532 unit tests pass on
   the merge of the three.
 
-## Not done
+## Browser check (390px, a local production build, 21 Dec)
 
-- The 390px screenshots of the panel: the local server needs an approval at the computer.
+Four files dropped on `/resume-checker` at 390px: the two-column PDF and the Word layout
+table show "columns read", the three-zone PDF shows "mixed", the one-column PDF with
+dates at the right shows no note; nothing is wider than the phone. Pictures are in
+`_cowork/import-5a-2026-12-20/` (`20-checker-*.png`) in the parent folder. The report page
+was not opened: the local build has no model key, so the upload stops after the panel.

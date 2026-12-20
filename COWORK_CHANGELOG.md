@@ -17,7 +17,7 @@ Format:
 - `lib/scoreEngine.ts` and `lib/resumeChecker/parseReply.ts` are not touched. The January prompt (`YYYY-01`) is not touched.
 - The scoring script called the real model 72 times with made-up CVs (the six files, twice over for the two rubrics); `ai_usage` was not written because no Supabase variable was set.
 - 3A and 5A conflict with each other in two one-line places (keep both); this branch adds none.
-- Not run: a browser check and the 390px pictures (the local server needs an approval at the computer).
+- Browser check at 390px on a local build (21 Dec): the panel shows the right note for four files and nothing is wider than the phone. The report page was not opened (no model key locally).
 **Suggested commit:** feat(checker): read two-column PDFs and Word tables the way the import does (held)
 
 ## [2026-12-20 23:30] Import 5B: two columns are read as two columns (NOT released: draft PR on top of 5A, waits for the owner after the 28 Dec read)
