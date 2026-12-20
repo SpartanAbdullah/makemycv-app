@@ -6,6 +6,21 @@ considered done. This is the shared handoff record between Cowork, Claude Code a
 Format:
 
 ```
+## [2026-12-20 13:45] The cookie banner no longer covers the Continue bar
+
+**Goal:** owner's brief of 20 Dec (Muse's first-load check of 18 Dec): on a first visit the consent banner sat on top of the builder's sticky Continue bar and only "Con…" could be read until the banner was answered. Layout only; consent is not changed.
+**Files:**
+- new: `lib/consentClearance.ts` (`consentClearance()`: how much of the bottom of the window the banner takes), `lib/consentClearance.test.ts` (11 tests), `components/layout/ConsentClearance.tsx` (measures the banner and sets `--mmcv-consent-clear` on `<html>` while it shows), `scripts/banner-overlap-smoke.mjs` (`npm run smoke:banner`).
+- edited: `app/layout.tsx` (mounts it beside the banner), `app/globals.css` (`.cv-nav-bar` adds the property to its bottom padding, also in the short-window rule), `components/ui/SegmentedViewToggle.tsx` (the Edit | Preview pill sits above the banner), `app/resume-checker/report/[reportId]/page.tsx` (the phone "Fix" bar pads the same way), `package.json` (`smoke:banner`), `CLAUDE.md`.
+**Notes / risks / follow-up:**
+- `components/consent/*` and `lib/consent.ts` are untouched, so nothing changes in makemycv-site: same wording, same two buttons, same defaults, same cookie, and Clarity and Google Analytics load on the same condition as before. The banner itself is in the same place.
+- With the banner showing, the Continue bar is taller (on a 390px phone its buttons sit at 571 to 616px, the banner starts at 658px); after a choice it is its usual height. No Step 1 wording, validation, event or parameter changed.
+- `smoke:banner` (49 checks, phone 390 and desktop 1440, Personal and Experience steps, the preview pill, then a choice and a reload) passed against a local server. It needs `NEXT_PUBLIC_GTM_ID` on the server, or no banner is drawn. Pictures: `_cowork/banner-overlap-2026-12-20/` in the parent folder.
+- Not checked in a browser: the checker report's phone bar (it needs a stored report); the unit test pins that it uses the property.
+- Not changed: the toast and JD Match's own bars were not looked at for the same overlap.
+- The property is set after the page hydrates. The Continue bar is drawn after that, so it does not jump.
+**Suggested commit:** fix(layout): keep the Continue bar and other bottom bars clear of the cookie banner
+
 ## [2026-12-18 15:30] Step 1 experiment 1B: Continue always advances; the email is asked once before a download
 
 **Goal:** owner + Muse brief after the 18 Dec read (1A kept: 60.5% vs 55.9%; `error_shown` on 13.2% of Continue presses, the email in 45 of 50). Remove the hard block on the first screen, ask for the email where it matters, and make downloads without an email readable. Not built: 1C (rewording), checker 3A, title/meta, score or template-preview changes.

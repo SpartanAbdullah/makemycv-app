@@ -696,7 +696,10 @@ body {
   bottom: 0;
   z-index: 20;
   margin: 16px calc(-1 * var(--ff-col-pad-r, 0px)) 0 calc(-1 * var(--ff-col-pad-l, 0px));
-  padding: 12px var(--ff-col-pad-r, 0px) calc(10px + env(safe-area-inset-bottom, 0px)) var(--ff-col-pad-l, 0px);
+  /* --mmcv-consent-clear: the room the cookie banner takes at the bottom of
+     the window while it shows (lib/consentClearance.ts). The bar grows
+     downwards behind the banner, so its buttons sit above it. */
+  padding: 12px var(--ff-col-pad-r, 0px) calc(10px + env(safe-area-inset-bottom, 0px) + var(--mmcv-consent-clear, 0px)) var(--ff-col-pad-l, 0px);
   background: var(--ff-paper);
   border-top: 1px solid var(--border-soft);
 }
@@ -717,7 +720,7 @@ body {
 }
 /* A short window (a phone on its side): the bar gives its room back. */
 @media (max-height: 480px) {
-  .cv-nav-bar { padding-top: 8px; padding-bottom: 8px; }
+  .cv-nav-bar { padding-top: 8px; padding-bottom: calc(8px + var(--mmcv-consent-clear, 0px)); }
   .cv-nav-saved { display: none; }
 }
 .cv-nav-row { gap: 12px; flex-wrap: wrap; }
