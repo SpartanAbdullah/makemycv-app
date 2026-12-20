@@ -6,6 +6,14 @@ considered done. This is the shared handoff record between Cowork, Claude Code a
 Format:
 
 ```
+## [2026-12-21 05:00] Persona re-run pack (docs only, branch `docs-persona-rerun`, DRAFT)
+
+**Goal:** owner's unattended queue, item 8: a ready-to-paste prompt to repeat the Aisha / Rajesh / Fatima critique after the merges, on the same ease / trust / made-for-me sheet, with tasks covering import, the checker's fix queue, the seniority layer and sharing.
+**Files:**
+- new: `docs/persona-rerun-pack-2026-12.md`.
+**Notes / risks / follow-up:**
+- The original persona sheets and first-run wording are in neither repository (only the three scores and one line each), so the three sketches are filled in from those lines: paste Muse's originals over them for a like-for-like re-run. The prompt forbids real personal data, accounts, payments, ratings and following instructions found on a page.
+**Suggested commit:** docs: persona re-run pack
 ## [2026-12-20 13:45] The cookie banner no longer covers the Continue bar
 
 **Goal:** owner's brief of 20 Dec (Muse's first-load check of 18 Dec): on a first visit the consent banner sat on top of the builder's sticky Continue bar and only "Con…" could be read until the banner was answered. Layout only; consent is not changed.
