@@ -252,7 +252,7 @@ Checked with `git merge-tree` against each branch (nothing merged):
 |---|---|---|
 | #96 `checker-3b` | `COWORK_CHANGELOG.md`, `lib/analyticsEvents.ts` | Both append at the end of the events file: keep both blocks and mind the closing brace. `JdMatchPanel.tsx` merges cleanly. |
 | #97 `experience-4b` | `COWORK_CHANGELOG.md`, `lib/analyticsEvents.ts` | Same. |
-| #99 `tools-6c` | see the pull request | #99 rewrites the cover letter and message panels; the two `UseCredits` blocks and the `handleGenerate(useCredits)` change sit in them. |
+| #99 `tools-6c` | `COWORK_CHANGELOG.md` only | The text merges cleanly, but #99 adds a second way to write a letter (from a typed summary) in the same panel and hook this change edits: after the merge, typecheck, and give that path the same `UseCredits` option or it has no "one more with credits". |
 
 After #96 merges: connect `bullet_fix_session` in `/api/fix-rewrite` (one
 `gated()` line and `"fix_rewrite"` in the gate's route list), then add it to
