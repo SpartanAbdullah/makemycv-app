@@ -19,9 +19,13 @@ export async function GET(request: Request) {
     if (!supabaseConfigured()) return json({ signedIn: false, providers });
     const user = await currentUser(request);
     if (!user) return clearSessionCookie(json({ signedIn: false, providers }));
+    // A payment that was still pending when the person came back: ask the
+    // provider again now, so it ends without a webhook. Never fatal.
+    const justPaid = await checkout.settleRecent(user.id).catch(() => false);
     const b = await credits.balance(user.id);
     return json({
       signedIn: true,
+      justPaid,
       balance: b.balance,
       nextExpiry: b.nextExpiry ? { credits: b.nextExpiry.credits, days: daysToExpiry(b, new Date()) } : null,
       providers,

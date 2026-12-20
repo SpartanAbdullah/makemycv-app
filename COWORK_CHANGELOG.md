@@ -6,6 +6,14 @@ considered done. This is the shared handoff record between Cowork, Claude Code a
 Format:
 
 ```
+## [2026-12-21 23:50] Karak Credits: Ziina checked against the spec Ziina sent, pending payments end without a webhook, end-to-end tests against a stand-in (branch `karak-credits`, DRAFT #108, switch OFF)
+
+**Goal:** owner's brief of 21 Dec: he holds the Ziina key (never pasted, committed or logged); adapter per the spec; grant only on a server-fetched completed status with a matching amount, idempotent on the intent; plain cancel / pending / failure states with a retry; mocked tests for success, cancel, pending, replay and mismatch; the exact environment variables.
+**Files:**
+- `lib/server/checkout.ts` (`settleRecent`, one intent per payment), `app/api/credits/route.ts` (`justPaid`), `lib/payments/ziina.ts` (header only), `lib/payments/payments.test.ts` (14 new tests), `docs/karak-credits-2026-12.md` (section 5a).
+**Notes / risks / follow-up:**
+- The adapter already matched the spec; no request shape changed. New: the balance page asks Ziina again about a person's open payments of the last day (three at most), so 'pending' ends with no webhook. The key is read in one file and goes only into the Authorization header; a test checks addresses, bodies, errors, rows and log lines. Still never done: a real call to Ziina. Nothing switched on.
+**Suggested commit:** feat(credits): Ziina end-to-end tests and a re-check for pending payments (held, off)
 ## [2026-12-21 14:00] Karak Credits: ledger, pricing, Ziina (primary) and PayPal (secondary) checkout, the /credits page (branch `karak-credits`, DRAFT, switch OFF, test mode only)
 
 **Goal:** owner's payment update of 21 Dec: Ziina primary, PayPal secondary, provider-agnostic ledger; verify fees, caps, payout and refund terms from official pages; a net-per-pack table; test mode only, no live keys, no account creation, switch off.

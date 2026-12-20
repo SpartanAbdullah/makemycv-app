@@ -16,7 +16,18 @@
  * `test: true` is sent on every request this file makes. There is no code
  * path that sends `test: false`.
  *
- * NOT VERIFIED AGAINST A REAL ACCOUNT (no account was created): whether test
+ * This is also the spec Ziina sent the owner on 21 Dec 2026 (server-side POST
+ * /payment_intent in fils with success and cancel addresses, `redirect_url`
+ * in the answer, GET /payment_intent/{id} for the status, `test: true` for
+ * test intents, a Bearer header). payments.test.ts runs this file against a
+ * stand-in for that API.
+ *
+ * THE KEY is ZIINA_API_TOKEN, read from the environment here and nowhere
+ * else. The owner sets it in the hosting environment. It goes into the
+ * Authorization header only: never an address, a body, a row, an error or a
+ * log line (a test checks each).
+ *
+ * NOT VERIFIED AGAINST THE REAL API (this code has never called it): whether test
  * payments call the webhook, and the exact key encoding of the signature.
  * The checkout does not depend on either: it asks for the status itself.
  */

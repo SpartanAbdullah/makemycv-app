@@ -144,6 +144,58 @@ and the live host does not appear in the file. A unit test fails on either
 changing. Going live is a small code change, reviewed on its own, after the
 checklist below: it should never be possible by editing a setting.
 
+## 5a. Ziina: what Abdullah sets, and what happens then (added 21 Dec, late)
+
+Abdullah has a Ziina account and holds the API key. **The key is never
+pasted into a chat, a file, a commit or a log.** It goes into the hosting
+environment (Vercel → the app project → Settings → Environment Variables),
+for **Preview** first.
+
+| Variable | Value | Needed for |
+|---|---|---|
+| `ZIINA_API_TOKEN` | The Ziina API key. Server-side, NOT `NEXT_PUBLIC_`. Mark it Sensitive in Vercel. | Ziina to be offered at all |
+| `PAYMENTS_MODE` | `test` (the only value that does anything) | any checkout to start |
+| `NEXT_PUBLIC_KARAK_CREDITS` | `1` | the pages and routes to exist (leave unset until the owner's yes) |
+| `NEXT_PUBLIC_PRO_ACCOUNTS`, `NEXT_PUBLIC_APPLICATION_PACK` | `1` (already set in production) | sign-in |
+| `ZIINA_WEBHOOK_SECRET` | optional. A secret of your choosing, the same one given to Ziina when a webhook is registered | only if a webhook is registered; not needed for payments to work |
+| `ZIINA_ENFORCE_WEBHOOK_IPS` | optional, `1` | refuse webhooks from addresses not on Ziina's list |
+| `NEXT_PUBLIC_KARAK_LAUNCH_START` | optional, `YYYY-MM-DD` | the launch offer (part 2) |
+
+Changing a `NEXT_PUBLIC_` variable needs a new deployment; the others take
+effect on the next deployment too. With `ZIINA_API_TOKEN` unset, Ziina is
+simply not offered and nothing is sent (tested).
+
+**What the code does with the key.** Every request to Ziina is made by the
+server with `Authorization: Bearer <key>` and `test: true`. The amount is
+the pack's price in fils from `lib/credits/pricing.ts` (2900, 5900, 9900;
+half during a dated offer). The person is sent to Ziina's `redirect_url`.
+
+**When credits are granted.** Only when this server has itself fetched
+`GET /payment_intent/{id}` and the answer is `completed` with the amount and
+currency this server asked for. Coming back to the success address grants
+nothing by itself (tested: five visits, no credits). The grant is one ledger
+line per payment, and one Ziina intent can belong to only one payment of
+ours, so the success address, the re-check and any webhook together grant
+once (tested).
+
+**The states a person sees** (all on `/credits`, none grants anything):
+
+| What happened at Ziina | The page says | Then |
+|---|---|---|
+| completed, right amount | "Payment received. Your credits are in your balance." | |
+| still pending | "Your payment is still being confirmed…" with a **Check again** button | The balance page asks Ziina again each time it loads (payments of the last day, three at most), so it ends with no webhook |
+| cancelled | "You left the payment page. Nothing was charged." | The pay buttons are right there |
+| failed | "The payment did not go through and you were not charged. You can try again." | same |
+| completed for another amount or currency | treated as failed; nothing granted, however often asked | |
+| Ziina unreachable | "still being confirmed"; found on the next look | |
+
+**Still never done:** a real call to Ziina. The first one is step 4 of the
+checklist, on a Preview deployment, with a Ziina test card. Two things to
+watch on that first run: that the status of a paid test intent really reads
+`completed`, and that `amount` comes back as a number in fils (the code
+refuses anything else, so the failure would be "no credits", never "wrong
+credits").
+
 ## 6. Refunds and chargebacks: the plan
 
 - **A generation fails:** its credits go back by themselves (`refundSpend`,

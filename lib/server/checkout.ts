@@ -101,6 +101,15 @@ export function makeCheckout({ db, credits, providers, now = () => new Date(), m
         returnUrl: `${origin}/api/credits/return?p=${row.id}`,
         cancelUrl: `${origin}/credits?back=cancelled`,
       });
+      // One of our payments per provider payment, ever: the grant is keyed
+      // on our row, so a provider id that came back twice must not get a
+      // second row of ours (the table's unique (provider, provider_ref) says
+      // the same; this says it without relying on the error).
+      const taken = await find(`provider=eq.${provider.id}&provider_ref=eq.${encodeURIComponent(session.providerRef)}`);
+      if (taken) {
+        await db.patch("pro_payments", `id=eq.${row.id}`, { status: "failed" }, "id");
+        return { ok: false, reason: "provider_error" };
+      }
       await db.patch("pro_payments", `id=eq.${row.id}`, { provider_ref: session.providerRef }, "id");
       return { ok: true, redirectUrl: session.redirectUrl, paymentId: row.id };
     } catch (err) {
@@ -167,7 +176,30 @@ export function makeCheckout({ db, credits, providers, now = () => new Date(), m
     return { accepted: true, outcome: await act(payment) };
   }
 
-  return { start, settle, webhook, available };
+  /**
+   * Ask again about this person's payments that were started in the last day
+   * and have no answer yet. This is what makes "pending" end without a
+   * webhook: the balance page calls it, so a payment the provider finished a
+   * minute after the person came back is found the next time they look. At
+   * most three questions to the provider per call. True when one of them
+   * granted credits just now.
+   */
+  async function settleRecent(userId: string): Promise<boolean> {
+    if (mode() !== "test") return false;
+    const since = new Date(now().getTime() - 86_400_000).toISOString();
+    const open = await db.select<PaymentRow>(
+      "pro_payments",
+      `user_id=eq.${userId}&status=eq.created&created_at=gt.${encodeURIComponent(since)}&order=created_at.desc&limit=3&select=${COLUMNS}`,
+    );
+    let granted = false;
+    for (const payment of open) {
+      if (!payment.provider_ref) continue;
+      if ((await act(payment)) === "paid") granted = true;
+    }
+    return granted;
+  }
+
+  return { start, settle, settleRecent, webhook, available };
 }
 
 export type Checkout = ReturnType<typeof makeCheckout>;
