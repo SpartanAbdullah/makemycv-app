@@ -300,3 +300,26 @@ export function trackStep1ActionOnce(
     ...(detail.error ? { error_reason: detail.error } : {}),
   });
 }
+
+// ── Karak Credits (2026-12-21, held; none of these is in GTM) ───────────────
+// pricing_view; checkout_started { variant, rail }; checkout_completed,
+// checkout_pending, checkout_failed { rail?, outcome }. `variant` is the pack
+// id, `rail` the provider, `outcome` the word the return page was given.
+// Never an amount, a payment id, an email address or anything from a CV.
+export const CREDITS_EVENTS = ["pricing_view", "checkout_started", "checkout_completed", "checkout_pending", "checkout_failed"] as const;
+export type CreditsEvent = (typeof CREDITS_EVENTS)[number];
+export const CHECKOUT_BACKS = ["paid", "pending", "failed", "cancelled", "signed_out", "unknown"] as const;
+export type CheckoutBack = (typeof CHECKOUT_BACKS)[number];
+export const CREDIT_PACK_IDS = ["starter", "job_hunter", "pro"] as const;
+export const CREDIT_RAILS = ["ziina", "paypal"] as const;
+
+export function trackCredits(
+  event: CreditsEvent,
+  params: { variant?: (typeof CREDIT_PACK_IDS)[number]; rail?: (typeof CREDIT_RAILS)[number]; outcome?: CheckoutBack } = {},
+): void {
+  track(event, {
+    ...(params.variant && (CREDIT_PACK_IDS as readonly string[]).includes(params.variant) ? { variant: params.variant } : {}),
+    ...(params.rail && (CREDIT_RAILS as readonly string[]).includes(params.rail) ? { rail: params.rail } : {}),
+    ...(params.outcome && (CHECKOUT_BACKS as readonly string[]).includes(params.outcome) ? { outcome: params.outcome } : {}),
+  });
+}

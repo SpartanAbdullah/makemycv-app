@@ -6,6 +6,14 @@ considered done. This is the shared handoff record between Cowork, Claude Code a
 Format:
 
 ```
+## [2026-12-21 14:00] Karak Credits: ledger, pricing, Ziina (primary) and PayPal (secondary) checkout, the /credits page (branch `karak-credits`, DRAFT, switch OFF, test mode only)
+
+**Goal:** owner's payment update of 21 Dec: Ziina primary, PayPal secondary, provider-agnostic ledger; verify fees, caps, payout and refund terms from official pages; a net-per-pack table; test mode only, no live keys, no account creation, switch off.
+**Files:**
+- new: `lib/credits/pricing.ts`, `ledger.ts`, `credits.test.ts`; `lib/payments/provider.ts`, `mode.ts`, `ziina.ts`, `paypal.ts`, `fees.ts`, `payments.test.ts`; `lib/server/credits.ts`, `checkout.ts`, `creditsHttp.ts`; `lib/config/karakCredits.ts`; `app/api/credits/*` (balance, checkout, return, webhook); `app/credits/page.tsx`, `components/credits/CreditsPage.tsx`; `supabase/migrations/20261221_karak_credits.sql`; `scripts/credits-smoke.mjs`; `docs/karak-credits-2026-12.md`. Edited: `lib/server/accountTestDb.ts`, `lib/analyticsEvents.ts`, `.env.example`, `package.json`.
+**Notes / risks / follow-up:**
+- NOT released. `NEXT_PUBLIC_KARAK_CREDITS` is off; payments need `PAYMENTS_MODE=test` and there is no live mode in the code. No provider account was created, no terms accepted, no key is in the repository, and neither adapter has ever been run against the real provider. Findings: PayPal cannot charge in AED (charged in USD at the peg); PayPal's UAE fee page could not be read (bot check, not worked around), so its figures are unverified; Ziina's Professional account needs no trade licence, is capped at AED 50,000 a month, and Ziina should be asked in writing whether prepaid credits are allowed. NOT built: spend gates on the AI tools, the free tailor trial, the dashboard, a magic link (the existing 6-digit code is reused), data export. Credits must not be sold before the gates exist.
+**Suggested commit:** feat(credits): ledger, pricing and a test-mode checkout with Ziina and PayPal (held, off)
 ## [2026-12-20 13:45] The cookie banner no longer covers the Continue bar
 
 **Goal:** owner's brief of 20 Dec (Muse's first-load check of 18 Dec): on a first visit the consent banner sat on top of the builder's sticky Continue bar and only "Con…" could be read until the banner was answered. Layout only; consent is not changed.

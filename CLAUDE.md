@@ -302,6 +302,27 @@ credit ledger (`pro_credit_ledger`, read by `creditBalance()`; nothing writes
 to it until payments exist). Credits and payments are not built. See "Pro
 accounts" under "Checks before shipping".
 
+**Karak Credits (built 2026-12-21, held, `NEXT_PUBLIC_KARAK_CREDITS` off;
+`docs/karak-credits-2026-12.md`).** One-time credit packs on the existing
+ledger. Prices, credits, spends and the dated offer live in
+`lib/credits/pricing.ts` and nowhere else; a crossed-out price is drawn only
+from `quote()`, which has one only inside a dated offer. The balance is
+never stored: `balanceAt()` in `lib/credits/ledger.ts` works it out from the
+lines (lots with their own 12-month expiry; a refund cancels its spend; a
+reversal takes only what is left; never below zero). Every write is one
+insert with a unique `ref`, so a payment grants once however often it is
+delivered. Providers sit behind `lib/payments/provider.ts`: Ziina first,
+PayPal second (PayPal cannot charge in AED: US dollars at the peg). Credits
+are granted in one place, `settle()` in `lib/server/checkout.ts`, and only
+after this server has asked the provider and the amount and currency match;
+a webhook or a return address is only a reason to ask. **Test mode only:**
+`PAYMENTS_MODE` must be `test`, Ziina requests carry `test: true` from one
+line, PayPal has only the sandbox host, and `payments.test.ts` fails if any
+of that changes. Going live is a reviewed code change, never a setting. No
+provider key is ever committed. Nothing about a card or a payer is stored
+or logged. Not built: the spend gates on the AI tools and the dashboard, so
+credits must not be sold yet.
+
 `canTailorByDomain()` in `lib/utils/entitlements.ts` is the single checkpoint
 for the free-vs-Pro line on domain personalisation. Every tailoring branch calls
 it, so the gate is flipped in one place rather than hunted for. Route new gated
