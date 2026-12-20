@@ -12,6 +12,7 @@
 // PDF text extraction happens in the browser — see pdfAdapter.ts — to avoid
 // the Next.js Turbopack + pdfjs worker incompatibility.
 
+import { keepStatedPrecision } from "./datePrecision";
 import {
   ANTHROPIC_PARSE_TIMEOUT_MS,
   PARSE_MAX_TOKENS,
@@ -206,7 +207,9 @@ export async function parseCvText(rawText: string): Promise<ParseResult> {
   let usedFallback = false;
   try {
     const out = await callClaude(rawText);
-    parsed = out.parsed;
+    // A year the CV wrote alone stays a year, whatever came back
+    // (lib/resumeChecker/datePrecision.ts).
+    parsed = keepStatedPrecision(out.parsed, rawText).parsed;
     signals = out.signals;
     usedFallback = out.usedFallback;
   } catch (err) {
