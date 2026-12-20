@@ -30,12 +30,12 @@ tests say will happen, not something seen on Ziina yet.
 | The Supabase project used by Preview | See the warning below |
 | An email inbox you can open | for the 6-digit sign-in code |
 
-**Warning: which database does Preview use?** Check first: Vercel →
-Settings → Environment Variables → `SUPABASE_URL`, and see whether the
-Preview value is the same as the Production one. I could not see this from
-here. Pro accounts are on in both, so it is probably the same project. If it
-is, the two migrations below are applied to the **production** database.
-They only add tables and columns
+**Checked 22 Dec: Preview uses the PRODUCTION database.** The Preview
+deployment of this branch returns exactly what production returns from the
+ratings summary (the same 53 ratings, the same average, the same quote), so
+its `SUPABASE_URL` points at the same Supabase project. The two migrations
+below are therefore applied to the **production** database. They only add
+tables and columns
 and loosen one link; nothing existing is removed or rewritten, and with the
 switch off in production nothing reads them. It is still the owner's call:
 
@@ -97,8 +97,17 @@ full prices), `ZIINA_WEBHOOK_SECRET` (payments work without a webhook).
 Deployments → the latest deployment of branch `karak-gates` → ⋯ →
 **Redeploy** (leave "Use existing Build Cache" unticked: `NEXT_PUBLIC_`
 values are fixed when the code is built). Wait for "Ready". Open it with
-**Visit**. The address looks like
-`makemycv-app-git-karak-gates-<team>.vercel.app`. Call it PREVIEW below.
+**Visit**. The Vercel project is named **`makemycv-app-kqie`**, and in its
+Deployments list these builds show under **Preview**, not Production. The
+address that always points at the newest build of this branch is
+`https://makemycv-app-kqie-git-karak-gates-abdullahs-projects-bb81c9b3.vercel.app`.
+Call it PREVIEW below.
+
+(22 Dec: the five variables were set by Abdullah for all Preview branches,
+and a build made after them is live at that address. It answers with the
+credits switch on, Ziina offered and the free trial available, so the key,
+`PAYMENTS_MODE` and `TRIAL_HASH_SECRET` reached it. The migrations of 1a
+still have to be applied before signing in there.)
 
 If Vercel asks you to log in to see the preview, that is Vercel's own
 protection for preview deployments: log in with the Vercel account.
