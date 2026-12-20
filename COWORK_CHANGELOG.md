@@ -6,6 +6,14 @@ considered done. This is the shared handoff record between Cowork, Claude Code a
 Format:
 
 ```
+## [2026-12-21 06:00] Arabic, NOC, licence and visa fit audit (branch `arabic-noc-audit`, DRAFT; report, one doc correction, no visible change)
+
+**Goal:** owner's unattended queue, item 6: audit Arabic name and header rendering and the NOC, licence and visa fields across the builder, checker and templates; list the gaps; fix only unambiguous rendering bugs.
+**Files:**
+- new: `docs/arabic-noc-licence-audit-2026-12.md`, `scripts/arabic-header-audit.mjs`; edited: `CLAUDE.md` (one stale sentence).
+**Notes / risks / follow-up:**
+- 42 headers (three made-up Arabic and Urdu personas on all 14 templates): nothing outside the page, nothing cut off, no missing letter; `smoke:arabic` 98 of 98. No unambiguous rendering bug, so no template changed. Gaps listed for decision: no NOC field anywhere; JD Match treats visa wording in an ad as a skill; the printed licence does not say UAE; no licence number; the CV root is always `lang=en`; a mixed English-then-Arabic paragraph needs a native reader's eye. `CLAUDE.md` said every template root carries `.cv-print`; six do, all carry `.cv-bidi`.
+**Suggested commit:** docs: Arabic, NOC and licence fit audit
 ## [2026-12-20 13:45] The cookie banner no longer covers the Continue bar
 
 **Goal:** owner's brief of 20 Dec (Muse's first-load check of 18 Dec): on a first visit the consent banner sat on top of the builder's sticky Continue bar and only "Con…" could be read until the banner was answered. Layout only; consent is not changed.

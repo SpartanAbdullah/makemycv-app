@@ -733,9 +733,12 @@ alternation — the exposure test depends on it; leave it alone.
 - `lib/templates/theme.ts` consumes **only** `--cv-font-*`, never the raw
   `--font-*` variables. This decoupling is load-bearing: restyling the app
   chrome must never silently restyle the CV documents themselves.
-- Every rendered template root carries `.cv-print`, which remaps generic
-  typography inside a CV. Check `.cv-print` and its print-media block in
-  `globals.css` when changing global type rules.
+- Every rendered template root carries `.cv-bidi` (all 14). Only six also
+  carry `.cv-print`, which remaps generic typography inside a CV and has a
+  print-media block that must not reach the others. Check both in
+  `globals.css` when changing global type rules; select a CV on a page by
+  `.cv-bidi`, not `.cv-print` (corrected 2026-12-21: this line said all
+  roots carry `.cv-print`).
 - **Arabic (2026-10-31, `docs/arabic-pdf.md`).** The PDF cannot use a font
   stack and cannot take raw Arabic letters: `components/pdf/CVDocument.tsx`
   imports `Text` / `Link` from `components/pdf/ArabicText.tsx`, which shapes
