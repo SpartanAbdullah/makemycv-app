@@ -6,6 +6,14 @@ considered done. This is the shared handoff record between Cowork, Claude Code a
 Format:
 
 ```
+## [2026-12-22 00:30] Karak Credits, part 2: the owner's nine decisions replace the defaults (branch `karak-gates`, DRAFT #109, switch OFF)
+
+**Goal:** owner's locked decisions of 21 Dec: refund in full while unspent within 30 days, pro rata after; unused credits refunded pro rata on account deletion; payment records kept 5 years after deletion; keep the 6-digit code; launch offer dated at switch-on and four weeks long; cover letter and message as built; accepting a tailoring plan must stop updating the main CV (after the merge wave); the no-account trial under a hashed address for 90 days; Ziina per its spec.
+**Files:**
+- new: `lib/server/closeOut.ts`, `lib/server/trialKey.ts`. Edited: `lib/credits/policy.ts` (rewritten: `refundDue()`, `RETENTION`), `lib/credits/pricing.ts` (`LAUNCH_DAYS`, the end date follows the start), `lib/server/gateHttp.ts` and `app/api/credits/route.ts` (hashed trial key, 90 days, `justPaid`), `app/api/account/route.ts` (close-out before delete, behind the switch), `supabase/migrations/20261222_karak_gates.sql` (payments: user link set null, `account_deleted_at`, `refund_due_minor`, `refund_done_at`), `lib/server/accountTestDb.ts`, `components/credits/CreditsPage.tsx` (Check again on a pending payment), tests, both smoke scripts, `.env.example` (`TRIAL_HASH_SECRET`), `docs/karak-credits-part2-2026-12.md`, `CLAUDE.md`. Merged `karak-credits` (the Ziina tests and re-check).
+**Notes / risks / follow-up:**
+- NOT released. Refunds are worked out by code and PAID BY HAND in the provider's dashboard: no code sends money. On deletion the refund owed is written on the kept payment row; there is no screen or reminder for it yet (a weekly look at the table). Open for the owner: Ziina refunds only within 60 days, pro-rata refunds can be asked for up to 12 months; 5 years to be confirmed with an accountant. Decision 7 (tailoring must not update the main CV) is NOT built, on his instruction, and blocks switch-on. The key was never seen, asked for, committed or logged.
+**Suggested commit:** feat(credits): the owner's refund, deletion, retention, trial and launch decisions (held, off)
 ## [2026-12-21 23:30] Karak Credits, part 2: spend gates, dashboard, pricing page (branch `karak-gates` on `karak-credits`, DRAFT, switch OFF)
 
 **Goal:** owner's brief of 21 Dec: one-screen dashboard with tap-change status; spend gates at the locked prices with one free tailoring trial and auto-refund; Job Hunter as the pricing hero with a dated launch config and no fake was-price; refund and deletion rules; categorical analytics; tests and a switch-off regression.
@@ -14,6 +22,14 @@ Format:
 **Notes / risks / follow-up:**
 - NOT released; the switch is off and no provider or model was called. The brief's 'locked decisions' text did not reach the session: refund (14 days, unspent only), deletion (unused credits lost, payment rows deleted) and sign-in (the 6-digit code) are cautious defaults in `lib/credits/policy.ts`. The cover letter and message tools stay free inside their daily allowance; credits buy one more past it (charging for them outright would paywall a free tool). Not wired: bullet-fix (its route is on held #96) and premium templates (none exist). Not done: tailoring still updates the CV in the builder on Accept, so 'main CV never overwritten' is true of the dashboard only. The no-account trial is per address and keeps that address for up to a year: it needs a policy line and the owner's yes.
 **Suggested commit:** feat(credits): spend gates, dashboard and pricing page for Karak Credits (held, off)
+## [2026-12-21 23:50] Karak Credits: Ziina checked against the spec Ziina sent, pending payments end without a webhook, end-to-end tests against a stand-in (branch `karak-credits`, DRAFT #108, switch OFF)
+
+**Goal:** owner's brief of 21 Dec: he holds the Ziina key (never pasted, committed or logged); adapter per the spec; grant only on a server-fetched completed status with a matching amount, idempotent on the intent; plain cancel / pending / failure states with a retry; mocked tests for success, cancel, pending, replay and mismatch; the exact environment variables.
+**Files:**
+- `lib/server/checkout.ts` (`settleRecent`, one intent per payment), `app/api/credits/route.ts` (`justPaid`), `lib/payments/ziina.ts` (header only), `lib/payments/payments.test.ts` (14 new tests), `docs/karak-credits-2026-12.md` (section 5a).
+**Notes / risks / follow-up:**
+- The adapter already matched the spec; no request shape changed. New: the balance page asks Ziina again about a person's open payments of the last day (three at most), so 'pending' ends with no webhook. The key is read in one file and goes only into the Authorization header; a test checks addresses, bodies, errors, rows and log lines. Still never done: a real call to Ziina. Nothing switched on.
+**Suggested commit:** feat(credits): Ziina end-to-end tests and a re-check for pending payments (held, off)
 ## [2026-12-21 14:00] Karak Credits: ledger, pricing, Ziina (primary) and PayPal (secondary) checkout, the /credits page (branch `karak-credits`, DRAFT, switch OFF, test mode only)
 
 **Goal:** owner's payment update of 21 Dec: Ziina primary, PayPal secondary, provider-agnostic ledger; verify fees, caps, payout and refund terms from official pages; a net-per-pack table; test mode only, no live keys, no account creation, switch off.

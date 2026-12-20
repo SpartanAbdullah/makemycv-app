@@ -112,7 +112,7 @@ async function dashboard(viewport, name) {
 
   await page.getByRole("button", { name: "Delete account" }).click();
   const question = (await page.locator("[data-account-confirm] p").first().innerText()).replace(/\s+/g, " ");
-  check(/Delete your account and the 2 applications saved in it\?/.test(question) && /Your 1,300 unused credits are deleted with it and are not refunded\./.test(question), `${name} dashboard: deleting the account says what happens to unused credits`, question);
+  check(/Delete your account and the 2 applications saved in it\?/.test(question) && /Your 1,300 unused credits are refunded in proportion to what you paid, to the card or account you paid with\./.test(question) && !/not refunded/.test(question), `${name} dashboard: deleting the account says what happens to unused credits`, question);
   await ctx.close();
 
   {
@@ -164,7 +164,7 @@ async function pricing(viewport, name) {
   const spend = (await page.getByTestId("credits-spend-list").innerText()).replace(/\s+/g, " ");
   check(/1,000/.test(spend) && /1,200/.test(spend) && /300/.test(spend) && /200/.test(spend) && !/bullet|template/i.test(spend), `${name} pricing: prices are listed only for what can be bought today`, spend);
   const refund = await page.getByTestId("credits-refund").innerText();
-  check(/within 14 days/.test(refund) && /never stops you building or downloading your CV/.test(refund), `${name} pricing: the refund rule and the free promise are on the page`, refund);
+  check(/in full within 30 days/.test(refund) && /in proportion to what you paid/.test(refund) && /never stops you building or downloading your CV/.test(refund), `${name} pricing: the refund rule and the free promise are on the page`, refund);
   check((await page.getByRole("link", { name: "My applications" }).getAttribute("href")) === "/dashboard", `${name} pricing: a link to the dashboard`);
   await noSideScroll(page, `${name} pricing`);
   await axe(page, `${name} pricing`, '[data-testid="credits-page"]');

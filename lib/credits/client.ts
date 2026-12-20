@@ -15,6 +15,8 @@ import type { ProviderId } from "../payments/provider";
 
 export type CreditsInfo = {
   signedIn: boolean;
+  /** True when this very read found a payment that had been pending and granted its credits. */
+  justPaid?: boolean;
   balance?: number;
   nextExpiry?: { credits: number; days: number | null } | null;
   providers: ProviderId[];

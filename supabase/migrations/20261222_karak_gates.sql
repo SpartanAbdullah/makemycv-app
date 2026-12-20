@@ -30,3 +30,19 @@ create table if not exists pro_application_tracking (
 );
 alter table pro_application_tracking enable row level security;
 revoke all on pro_application_tracking from anon, authenticated;
+
+-- Owner's decisions 2 and 3 (21 Dec 2026): a payment record outlives its
+-- account by 5 years, with no link to the person, and carries the refund
+-- owed for unused credits. (20261221 made these rows go with the account.)
+alter table public.pro_payments alter column user_id drop not null;
+alter table public.pro_payments drop constraint if exists pro_payments_user_id_fkey;
+alter table public.pro_payments
+  add constraint pro_payments_user_id_fkey foreign key (user_id) references public.pro_users (id) on delete set null;
+alter table public.pro_payments
+  add column if not exists account_deleted_at timestamptz,
+  add column if not exists refund_due_minor   integer not null default 0 check (refund_due_minor >= 0),
+  add column if not exists refund_done_at     timestamptz;
+comment on table public.pro_payments is
+  'Karak Credits checkouts. What was bought and the provider''s id for it. No card or payer details. When the account is deleted the row is kept 5 years for accounting with user_id null; refund_due_minor is what is owed for unused credits, refunded by hand.';
+comment on column public.pro_payments.refund_due_minor is
+  'Owed to the payer for unused credits when the account was deleted, in the row''s own minor unit. Refund by provider_ref, then set refund_done_at.';

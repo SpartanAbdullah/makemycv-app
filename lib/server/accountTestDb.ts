@@ -21,12 +21,14 @@ const DEFAULTS: Record<string, () => Row> = {
   pro_sessions: () => ({ created_at: new Date().toISOString() }),
   pro_applications: () => ({}),
   pro_credit_ledger: () => ({ created_at: new Date().toISOString(), ref: null, expires_at: null, action: null }),
-  pro_payments: () => ({ created_at: new Date().toISOString(), status: "created", provider_ref: null, offer_id: null, paid_at: null, test: true }),
+  pro_payments: () => ({ created_at: new Date().toISOString(), status: "created", provider_ref: null, offer_id: null, paid_at: null, test: true, account_deleted_at: null, refund_due_minor: 0, refund_done_at: null }),
   pro_credit_marks: () => ({ created_at: new Date().toISOString() }),
   pro_application_tracking: () => ({ updated_at: new Date().toISOString(), status: null, company: null, score_before: null, score_after: null }),
 };
 
-const CASCADE_FROM_USER = ["pro_sessions", "pro_applications", "pro_credit_ledger", "pro_payments", "pro_credit_marks", "pro_application_tracking"];
+const CASCADE_FROM_USER = ["pro_sessions", "pro_applications", "pro_credit_ledger", "pro_credit_marks", "pro_application_tracking"];
+/** on delete set null: a payment record outlives its account (migration 20261222). */
+const KEEP_WITHOUT_USER = ["pro_payments"];
 const MODIFIERS = new Set(["select", "order", "limit", "offset", "on_conflict"]);
 
 function matches(row: Row, params: URLSearchParams): boolean {
@@ -155,6 +157,7 @@ export function makeTestDb(): TestDb {
       if (name === "pro_users") {
         const ids = new Set(gone.map((r) => r.id));
         for (const child of CASCADE_FROM_USER) tables[child] = table(child).filter((r) => !ids.has(r.user_id));
+        for (const child of KEEP_WITHOUT_USER) for (const r of table(child)) if (ids.has(r.user_id)) r.user_id = null;
       }
       return gone.length;
     },

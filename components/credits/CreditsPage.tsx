@@ -24,11 +24,11 @@ import { trackCredits, type CheckoutBack } from "../../lib/analyticsEvents";
  * Nothing here blocks anything that is free: the builder, the downloads and
  * the checker never ask for credits.
  */
-type Info = { signedIn: boolean; balance?: number; nextExpiry?: { credits: number; days: number | null } | null; providers: ProviderId[] };
+type Info = { signedIn: boolean; justPaid?: boolean; balance?: number; nextExpiry?: { credits: number; days: number | null } | null; providers: ProviderId[] };
 
 const BACK: Record<CheckoutBack, { tone: "good" | "plain" | "warn"; text: string }> = {
   paid: { tone: "good", text: "Payment received. Your credits are in your balance." },
-  pending: { tone: "plain", text: "Your payment is still being confirmed. Your credits appear here as soon as it is; nothing more is needed from you." },
+  pending: { tone: "plain", text: "Your payment is still being confirmed. No credits have been added yet. This page checks again each time it opens, or you can check now." },
   failed: { tone: "warn", text: "The payment did not go through and you were not charged. You can try again." },
   cancelled: { tone: "plain", text: "You left the payment page. Nothing was charged." },
   signed_out: { tone: "warn", text: "Sign in again to see your balance. If you paid, your credits are safe in your account." },
@@ -56,6 +56,7 @@ export default function CreditsPage() {
   // and the first client render agree and a price cannot change mid-page.
   const [now, setNow] = useState<Date | null>(null);
   const [tick, setTick] = useState(0);
+  const [checking, setChecking] = useState(false);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -75,7 +76,11 @@ export default function CreditsPage() {
     fetch("/api/credits", { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : null))
       .then((d: Info | null) => {
-        if (alive && d) setInfo(d);
+        if (!alive || !d) return;
+        setInfo(d);
+        setChecking(false);
+        // The server asked the provider again and the payment had gone through.
+        if (d.justPaid) setBack((b) => (b === "pending" || b === null ? "paid" : b));
       })
       .catch(() => {});
     return () => {
@@ -131,6 +136,23 @@ export default function CreditsPage() {
       {back && (
         <div role="status" data-testid="credits-back" data-back={back} style={{ ...card, boxShadow: "none", border: "1px solid var(--ff-line)", fontSize: 14, lineHeight: 1.5, color: BACK[back].tone === "warn" ? "var(--ff-warn)" : "var(--ff-ink)", background: BACK[back].tone === "good" ? "var(--ff-accent-soft)" : "var(--ff-card)" }}>
           {BACK[back].text}
+          {back === "pending" && (
+            <div style={{ marginTop: 10 }}>
+              <button
+                type="button"
+                className="cv-btn-secondary cv-btn--sm"
+                style={{ minHeight: 44, width: "auto" }}
+                disabled={checking}
+                data-testid="credits-check-again"
+                onClick={() => {
+                  setChecking(true);
+                  setTick((t) => t + 1);
+                }}
+              >
+                {checking ? "Checking…" : "Check again"}
+              </button>
+            </div>
+          )}
         </div>
       )}
 

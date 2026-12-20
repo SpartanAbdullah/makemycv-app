@@ -10,20 +10,24 @@ import { Ratelimit } from "@upstash/ratelimit";
 import { currentUser } from "./accountHttp";
 import { credits, logCreditsError } from "./creditsHttp";
 import { getClientIp, makeLimiter } from "./rateLimit";
+import { trialKey } from "./trialKey";
+import { RETENTION } from "../credits/policy";
 import { makeSpendGate, readGateHeaders, skipsFreeAllowance, type GateRefusal, type GateRoute, type Trial } from "./spendGate";
 import { sbDelete, sbInsert, sbInsertNew, sbPatch, sbSelect, sbUpsert, supabaseConfigured } from "./supabase";
 
 /**
- * The trial for someone with no account: one per address per year, kept in
- * the same short-lived store as the rate limits (the address is the key, as
- * it is for those; nothing else is stored). Honest limits: people behind one
- * shared address share one trial, and a new address gets a new one. When the
- * store cannot be reached there is no trial: it fails closed.
+ * The trial for someone with no account (owner's decision 8): one per
+ * address per 90 days, remembered in the rate limiter's store under a keyed
+ * HASH of the address (lib/server/trialKey.ts). The address itself is never
+ * written for this. Honest limits: people behind one shared address share
+ * one trial, and a new address gets a new one. With no key, or when the
+ * store cannot be reached, there is no trial: it fails closed.
  */
-const trialLimiter = makeLimiter({ limiter: Ratelimit.fixedWindow(1, "365 d"), prefix: "mmcv_trial_tailor" });
+const trialLimiter = makeLimiter({ limiter: Ratelimit.fixedWindow(1, `${RETENTION.trialDays} d`), prefix: "mmcv_trial_tailor" });
 
 const trial: Trial = {
   async available(key) {
+    if (!key) return false;
     try {
       return (await trialLimiter.getRemaining(key)).remaining > 0;
     } catch {
@@ -31,6 +35,7 @@ const trial: Trial = {
     }
   },
   async take(key) {
+    if (!key) return false;
     try {
       const r = await trialLimiter.limit(key);
       return r.success && (r as { reason?: string }).reason !== "timeout";
@@ -39,6 +44,7 @@ const trial: Trial = {
     }
   },
   async giveBack(key) {
+    if (!key) return;
     try {
       await trialLimiter.resetUsedTokens(key);
     } catch {
@@ -80,7 +86,7 @@ export async function gated(
   let opened;
   try {
     const userId = supabaseConfigured() ? ((await currentUser(request))?.id ?? null) : null;
-    opened = await gate.open({ route, userId, ip: getClientIp(request), ...headers });
+    opened = await gate.open({ route, userId, ip: trialKey(getClientIp(request)) ?? "", ...headers });
   } catch {
     logCreditsError(`gate/${route}`, "open_failed");
     return NextResponse.json({ error: "credits_unavailable" }, { status: 503, headers: noStore });

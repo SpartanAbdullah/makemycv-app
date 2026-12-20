@@ -42,9 +42,9 @@ export const isSpendAction = (v: unknown): v is SpendAction => typeof v === "str
 export const JOB_PACK_SEPARATE = SPEND.tailor + SPEND.cover_letter + SPEND.linkedin_message;
 
 /**
- * The launch offer. PROPOSED dates: the owner sets the start on the day the
- * switch goes on. `startsOn` is null until then, which means "no offer": the
- * code cannot show a launch price before someone has written its first day.
+ * The launch offer (owner, 21 Dec 2026): 50% off for four weeks from a first
+ * day he sets at switch-on. Until a first day is set there is no offer: the
+ * code cannot show a launch price before someone has written its date.
  */
 const isDay = (v: unknown): v is string => typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v));
 
@@ -57,13 +57,18 @@ const isDay = (v: unknown): v is string => typeof v === "string" && /^\d{4}-\d{2
  */
 export const launchStartFrom = (raw: string | undefined): string | null => (isDay(raw) ? raw : null);
 
+/** The launch offer runs four weeks (owner, 21 Dec 2026): the first day and the 27 after it. */
+export const LAUNCH_DAYS = 28;
+export const launchEndFrom = (startsOn: string | null): string | null =>
+  startsOn ? new Date(Date.parse(`${startsOn}T00:00:00Z`) + (LAUNCH_DAYS - 1) * 86_400_000).toISOString().slice(0, 10) : null;
+
 export const LAUNCH_OFFER = {
   id: "launch_50",
   percentOff: 50,
   /** First day of the offer, "YYYY-MM-DD" in Dubai time, or null while it has not been set. */
   startsOn: launchStartFrom(process.env.NEXT_PUBLIC_KARAK_LAUNCH_START),
-  /** Last day of the offer (inclusive), Dubai time. */
-  endsOn: "2027-01-31",
+  /** Last day of the offer (inclusive), Dubai time: four weeks from the first day. Null while there is no first day. */
+  endsOn: launchEndFrom(launchStartFrom(process.env.NEXT_PUBLIC_KARAK_LAUNCH_START)),
 };
 
 /**
@@ -96,8 +101,8 @@ export type Offer = { id: string; percentOff: number; endsOn: string };
 const dubaiDay = (now: Date): string => new Date(now.getTime() + 4 * 3600_000).toISOString().slice(0, 10);
 
 /** The offer in force at `now`, or null. `launch` lets a test or a preview pass its own dates. */
-export function offerFor(now: Date, launch: { id: string; percentOff: number; startsOn: string | null; endsOn: string } = LAUNCH_OFFER): Offer | null {
-  if (!launch.startsOn) return null;
+export function offerFor(now: Date, launch: { id: string; percentOff: number; startsOn: string | null; endsOn: string | null } = LAUNCH_OFFER): Offer | null {
+  if (!launch.startsOn || !launch.endsOn) return null;
   const today = dubaiDay(now);
   if (today < launch.startsOn || today > launch.endsOn) return null;
   return { id: launch.id, percentOff: launch.percentOff, endsOn: launch.endsOn };

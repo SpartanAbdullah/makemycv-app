@@ -9,7 +9,10 @@ import { makeTracking } from "./tracking";
 import { parseTrackingPatch, scoreMove } from "../dashboard/tracking";
 import { FREE_LIST, HERO_PACK, PACKS, SPEND, SPEND_ON_SALE, launchStartFrom } from "../credits/pricing";
 import { balanceBand, readCreditsRefusal } from "../credits/client";
-import { DELETION_POLICY, REFUND_POLICY, deletionCreditsWarning, refundSentence } from "../credits/policy";
+import { REFUND_POLICY, RETENTION, deletionCreditsWarning, refundDue, refundSentence } from "../credits/policy";
+import { makeCloseOut } from "./closeOut";
+import { trialKey } from "./trialKey";
+import { LAUNCH_DAYS, launchEndFrom, offerFor } from "../credits/pricing";
 
 const ROOT = path.resolve(__dirname, "..", "..");
 const read = (...p: string[]) => fs.readFileSync(path.join(ROOT, ...p), "utf8");
@@ -352,18 +355,168 @@ describe("the pricing page's config", () => {
   });
 });
 
-describe("refund and deletion wording comes from one place", () => {
-  test("the sentences follow the policy values", () => {
-    assert.ok(refundSentence().includes(`${REFUND_POLICY.windowDays} days`));
-    assert.equal(deletionCreditsWarning(0), "");
-    assert.equal(deletionCreditsWarning(1300), DELETION_POLICY.unusedCredits === "forfeited" ? " Your 1,300 unused credits are deleted with it and are not refunded." : " Your 1,300 unused credits are refunded to the way you paid.");
+describe("refunds (owner's decisions 1 and 2, 21 Dec 2026)", () => {
+  const paid = (daysAgo: number) => new Date(T0.getTime() - daysAgo * 86_400_000).toISOString();
+  test("in full while nothing is spent and within 30 days", () => {
+    assert.equal(REFUND_POLICY.fullWindowDays, 30);
+    assert.equal(refundDue({ amountMinor: 5900, credits: 12000, paidAt: paid(0), remaining: 12000 }, T0), 5900);
+    assert.equal(refundDue({ amountMinor: 5900, credits: 12000, paidAt: paid(30), remaining: 12000 }, T0), 5900);
   });
-  test("deleting an account takes its credits, marks and tracking with it", async () => {
-    const { db, gate, ask, user } = await setup(3000);
-    await gate.open(ask({}));
-    await db.insert("pro_application_tracking", { user_id: user, client_id: "app-1", status: "applied" });
+  test("in proportion to the unused credits once any is spent, or after 30 days", () => {
+    // 1,000 of 12,000 spent on day 3: 11/12 of AED 59, rounded down to a fil.
+    assert.equal(refundDue({ amountMinor: 5900, credits: 12000, paidAt: paid(3), remaining: 11000 }, T0), 5408);
+    // Untouched, but day 31: the unused share is all of it, so the same sum. The rule changes; the figure does not.
+    assert.equal(refundDue({ amountMinor: 5900, credits: 12000, paidAt: paid(31), remaining: 12000 }, T0), 5900);
+    assert.equal(refundDue({ amountMinor: 2900, credits: 3000, paidAt: paid(200), remaining: 1800 }, T0), 1740);
+    assert.equal(refundDue({ amountMinor: 1450, credits: 3000, paidAt: paid(10), remaining: 100 }, T0), 48, "a launch-price pack refunds from what was paid, not the full price");
+  });
+  test("never for credits that were used or expired, and never more than was paid", () => {
+    assert.equal(refundDue({ amountMinor: 5900, credits: 12000, paidAt: paid(5), remaining: 0 }, T0), 0);
+    assert.equal(refundDue({ amountMinor: 5900, credits: 12000, paidAt: paid(5), remaining: -50 }, T0), 0);
+    assert.equal(refundDue({ amountMinor: 5900, credits: 12000, paidAt: paid(5), remaining: 99999 }, T0), 5900);
+    assert.equal(refundDue({ amountMinor: 0, credits: 12000, paidAt: paid(5), remaining: 12000 }, T0), 0);
+  });
+  test("the sentences say the rule as it is", () => {
+    assert.ok(refundSentence().includes("in full within 30 days") && refundSentence().includes("in proportion to what you paid"));
+    assert.equal(deletionCreditsWarning(0), "");
+    const warning = deletionCreditsWarning(1300);
+    assert.ok(warning.includes("Your 1,300 unused credits are refunded in proportion to what you paid"));
+    assert.ok(!/not refunded|are deleted with it|lost/.test(warning));
+  });
+});
+
+describe("deleting an account (owner's decisions 2 and 3)", () => {
+  const withPayments = async () => {
+    const s = await setup();
+    const pay = async (status: string, amount: number, credits: number, daysAgo: number, grant = true) => {
+      const at = new Date(T0.getTime() - daysAgo * 86_400_000).toISOString();
+      const row = await s.db.insert<{ id: string }>("pro_payments", { user_id: s.user, provider: "ziina", pack_id: "job_hunter", credits, amount_minor: amount, currency: "AED", status, provider_ref: `pi_${status}_${daysAgo}`, created_at: at, paid_at: status === "created" ? null : at });
+      if (grant) await s.db.insert("pro_credit_ledger", { user_id: s.user, delta: credits, reason: "purchase", ref: `pay:${row.id}`, created_at: at, expires_at: new Date(Date.parse(at) + 365 * 86_400_000).toISOString() });
+      return row.id;
+    };
+    return { ...s, pay, close: makeCloseOut(s.db, s.credits, () => T0) };
+  };
+  test("a paid payment is KEPT without the person, with the refund owed written on it", async () => {
+    const { db, pay, close, user, credits } = await withPayments();
+    const fresh = await pay("paid", 5900, 12000, 3);
+    const older = await pay("paid", 2900, 3000, 100);
+    await credits.spend(user, "tailor", "gen-00000001"); // takes from the lot that expires first: the older one
+    const out = await close.closeOut(user);
     await db.remove("pro_users", `id=eq.${user}`);
-    for (const t of ["pro_credit_ledger", "pro_credit_marks", "pro_application_tracking", "pro_payments"]) assert.equal(db.tables[t].length, 0, t);
+    assert.deepEqual(out, { kept: 2, refundsOwed: 2 });
+    const rows = db.tables.pro_payments;
+    assert.equal(rows.length, 2);
+    assert.ok(rows.every((r) => r.user_id === null && r.account_deleted_at === T0.toISOString()));
+    assert.equal(rows.find((r) => r.id === fresh)?.refund_due_minor, 5900, "untouched and inside 30 days: in full");
+    assert.equal(rows.find((r) => r.id === older)?.refund_due_minor, 1933, "2,000 of 3,000 unused: two thirds of AED 29");
+    // What is left names no one.
+    assert.ok(!JSON.stringify(rows).includes("sample.person") && !JSON.stringify(rows).includes(user));
+    assert.deepEqual(Object.keys(rows[0]).sort(), ["account_deleted_at", "amount_minor", "created_at", "credits", "currency", "id", "offer_id", "pack_id", "paid_at", "provider", "provider_ref", "refund_done_at", "refund_due_minor", "status", "test", "user_id"]);
+  });
+  test("THE ACCOUNT, ITS CREDITS, MARKS AND NOTES ARE DELETED AT ONCE; only the payment record stays", async () => {
+    const { db, pay, close, user, gate, ask } = await withPayments();
+    await pay("paid", 5900, 12000, 3);
+    await gate.open(ask({}));
+    await db.insert("pro_applications", { user_id: user, client_id: "app-1", title: "Accountant", job_text: "ad", changes: 1, cv: {} });
+    await db.insert("pro_application_tracking", { user_id: user, client_id: "app-1", status: "applied" });
+    await close.closeOut(user);
+    await db.remove("pro_users", `id=eq.${user}`);
+    for (const t of ["pro_users", "pro_credit_ledger", "pro_credit_marks", "pro_application_tracking", "pro_applications", "pro_sessions"]) assert.equal(db.tables[t].length, 0, t);
+    assert.equal(db.tables.pro_payments.length, 1);
+  });
+  test("a checkout that never became a payment is not a record: it goes with the account", async () => {
+    const { db, pay, close, user } = await withPayments();
+    for (const status of ["created", "failed", "cancelled"]) await pay(status, 5900, 12000, 1, false);
+    const kept = await pay("refunded", 5900, 12000, 40, false);
+    assert.deepEqual(await close.closeOut(user), { kept: 1, refundsOwed: 0 });
+    assert.deepEqual(db.tables.pro_payments.map((r) => [r.id, r.refund_due_minor]), [[kept, 0]]);
+  });
+  test("nothing is owed for credits that were spent or have expired", async () => {
+    const { db, pay, close, user, credits } = await withPayments();
+    await pay("paid", 2900, 3000, 400); // expired 35 days ago
+    const spent = await pay("paid", 2900, 3000, 5);
+    for (const n of [1, 2, 3]) await credits.spend(user, "tailor", `gen-0000000${n}`);
+    assert.deepEqual(await close.closeOut(user), { kept: 2, refundsOwed: 0 });
+    assert.equal(db.tables.pro_payments.find((r) => r.id === spent)?.refund_due_minor, 0);
+  });
+  test("a kept record is removed five years after the deletion, and not a day before", async () => {
+    assert.equal(RETENTION.paymentRecordYears, 5);
+    const { db, pay, user } = await withPayments();
+    await pay("paid", 5900, 12000, 3);
+    await makeCloseOut(db, makeCredits(db, () => T0), () => T0).closeOut(user);
+    await db.remove("pro_users", `id=eq.${user}`);
+    const at = (years: number, days = 0) => () => new Date(T0.getTime() + years * 365.25 * 86_400_000 + days * 86_400_000);
+    assert.equal(await makeCloseOut(db, makeCredits(db), at(5, -1)).sweep(), 0);
+    assert.equal(db.tables.pro_payments.length, 1);
+    assert.equal(await makeCloseOut(db, makeCredits(db), at(5, 1)).sweep(), 1);
+    assert.equal(db.tables.pro_payments.length, 0);
+  });
+  test("the delete route closes out before it deletes, and only while the switch is on", () => {
+    const route = read("app", "api", "account", "route.ts");
+    const del = route.slice(route.indexOf("export async function DELETE"));
+    assert.ok(del.indexOf("if (KARAK_CREDITS_ON) await closeOut(user.id);") > 0);
+    assert.ok(del.indexOf("await closeOut(user.id)") < del.indexOf("await accounts.deleteAccount(user)"));
+    const sql = read("supabase", "migrations", "20261222_karak_gates.sql");
+    assert.ok(/on delete set null/.test(sql) && /refund_due_minor/.test(sql) && /account_deleted_at/.test(sql));
+    assert.ok(!/payer_email|card_|billing|payer_name|email/.test(sql.replace(/--.*$/gm, "")), "the kept record has no column for a person");
+  });
+});
+
+describe("the free trial is remembered by a hash, for 90 days (owner's decision 8)", () => {
+  const ENV = { TRIAL_HASH_SECRET: "a-secret-that-exists-only-in-this-test" };
+  test("the key is not the address and does not contain it", () => {
+    const key = trialKey("203.0.113.7", ENV);
+    assert.ok(key && /^h1_[0-9a-f]{40}$/.test(key));
+    assert.ok(!key.includes("203.0.113.7") && key.length === 43);
+  });
+  test("the same address gives the same key; another address, or another secret, gives another", () => {
+    assert.equal(trialKey("203.0.113.7", ENV), trialKey("203.0.113.7", ENV));
+    assert.notEqual(trialKey("203.0.113.7", ENV), trialKey("203.0.113.8", ENV));
+    assert.notEqual(trialKey("203.0.113.7", ENV), trialKey("203.0.113.7", { TRIAL_HASH_SECRET: "another-secret-of-enough-length" }));
+  });
+  test("with no secret there is no key, so no trial rather than a guessable hash", () => {
+    assert.equal(trialKey("203.0.113.7", {}), null);
+    assert.equal(trialKey("203.0.113.7", { TRIAL_HASH_SECRET: "short" }), null);
+    assert.equal(trialKey("", ENV), null);
+    assert.ok(trialKey("203.0.113.7", { SUPABASE_SERVICE_ROLE_KEY: "the-database-key-stands-in-when-unset" }));
+  });
+  test("the gate and the balance route hand the hash to the trial, never the address; the window is 90 days", () => {
+    assert.equal(RETENTION.trialDays, 90);
+    const http = read("lib", "server", "gateHttp.ts");
+    assert.ok(http.includes('ip: trialKey(getClientIp(request)) ?? ""'));
+    assert.ok(http.includes("Ratelimit.fixedWindow(1, `${RETENTION.trialDays} d`)"));
+    assert.equal((http.match(/getClientIp\(request\)/g) ?? []).length, 1, "the raw address is read once, straight into the hash");
+    const route = read("app", "api", "credits", "route.ts");
+    assert.ok(route.includes('const ip = trialKey(getClientIp(request)) ?? "";'));
+    assert.equal((route.match(/getClientIp\(request\)/g) ?? []).length, 1);
+  });
+  test("with no key the gate gives no trial and asks for credits", async () => {
+    const { gate, ask } = await setup();
+    const strict = { available: async (k: string) => Boolean(k), take: async (k: string) => Boolean(k), giveBack: async () => {} };
+    const db = makeTestDb();
+    const g = makeSpendGate({ db, credits: makeCredits(db), trial: strict });
+    const r = await g.open(ask({ userId: null, ip: "" }));
+    assert.ok(!r.ok && r.refusal.status === 402);
+    void gate;
+  });
+});
+
+describe("the launch offer runs four weeks from the day it is switched on (owner's decision 5)", () => {
+  test("28 days: the first day and the 27 after it", () => {
+    assert.equal(LAUNCH_DAYS, 28);
+    assert.equal(launchEndFrom("2027-01-04"), "2027-01-31");
+    assert.equal(launchEndFrom("2027-02-15"), "2027-03-14");
+    assert.equal(launchEndFrom(null), null);
+  });
+  test("on from the first morning to the last night in Dubai, and not a day either side", () => {
+    const launch = { id: "launch_50", percentOff: 50, startsOn: "2027-01-04", endsOn: launchEndFrom("2027-01-04") };
+    const on = (iso: string) => offerFor(new Date(iso), launch) !== null;
+    assert.equal(on("2027-01-03T19:59:00Z"), false); // 23:59 on the 3rd in Dubai
+    assert.equal(on("2027-01-03T20:00:00Z"), true); // 00:00 on the 4th in Dubai
+    assert.equal(on("2027-01-31T19:59:00Z"), true);
+    assert.equal(on("2027-01-31T20:00:00Z"), false);
+    assert.equal(offerFor(new Date("2027-01-10T08:00:00Z"), { ...launch, endsOn: null }), null);
+    assert.equal(offerFor(new Date("2027-01-10T08:00:00Z"), { ...launch, startsOn: null }), null);
   });
 });
 

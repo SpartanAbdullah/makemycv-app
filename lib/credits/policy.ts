@@ -1,35 +1,64 @@
 /**
- * Karak Credits: the refund and deletion rules, in one place (2026-12-21).
+ * Karak Credits: the refund, deletion and retention rules, in one place.
+ * OWNER'S DECISIONS of 21 Dec 2026 (they replace the defaults this file
+ * first shipped with). Every sentence a person reads about these rules is
+ * built from the values here.
  *
- * THESE ARE DEFAULTS, NOT THE OWNER'S WORDS. The brief for this build says
- * the refund and deletion decisions are locked, but their text did not reach
- * this session. Each rule below is the cautious reading; each is one line to
- * change, and every sentence a person sees is built from these values.
+ *  1. Refund: in full while none of the pack's credits is spent and within
+ *     30 days of buying it; otherwise in proportion to the unused credits.
+ *  2. Deleting an account: unused credits are refunded in proportion, not
+ *     lost.
+ *  3. Payment records are kept for 5 years after the account is deleted
+ *     (tax and accounting), with no link to the person. The account, the
+ *     applications and the CVs saved in them are deleted at once.
+ *  8. The free tailoring without an account is remembered by a hash of the
+ *     address, for 90 days.
  */
 export const REFUND_POLICY = {
-  /** A pack can be refunded in full while none of its credits has been spent… */
-  rule: "unspent_only" as "unspent_only" | "pro_rata",
-  /** …and within this many days of buying it (Ziina itself allows 60). */
-  windowDays: 14,
+  /** Days from the purchase in which an untouched pack is refunded in full. */
+  fullWindowDays: 30,
 } as const;
 
-export const DELETION_POLICY = {
-  /** Unused credits when an account is deleted: lost, after a plain warning. */
-  unusedCredits: "forfeited" as "forfeited" | "refunded",
-  /** Our own payment records go with the account. See docs: an accountant may require otherwise. */
-  paymentRecords: "deleted_with_account" as "deleted_with_account" | "kept_without_identity",
+export const RETENTION = {
+  /** Years a payment record is kept after its account is deleted. */
+  paymentRecordYears: 5,
+  /** Days the free tailoring is remembered for someone with no account. */
+  trialDays: 90,
 } as const;
+
+const DAY_MS = 86_400_000;
+
+export type RefundInput = {
+  /** What was paid, in the payment's own minor unit (fils or cents). */
+  amountMinor: number;
+  /** The credits the pack gave. */
+  credits: number;
+  /** ISO time the payment was made. */
+  paidAt: string;
+  /** Credits of THIS pack that are still unspent and unexpired. */
+  remaining: number;
+};
+
+/**
+ * What a pack's refund comes to at `now`, in the payment's minor unit.
+ * In full when nothing of it is spent and it is inside the window; otherwise
+ * the unused share, rounded DOWN to a whole fil (never more than was paid,
+ * never for credits that were used or have expired).
+ */
+export function refundDue(p: RefundInput, now: Date): number {
+  if (!(p.amountMinor > 0) || !(p.credits > 0)) return 0;
+  const remaining = Math.max(0, Math.min(p.remaining, p.credits));
+  if (remaining === 0) return 0;
+  const age = now.getTime() - new Date(p.paidAt).getTime();
+  if (remaining === p.credits && age <= REFUND_POLICY.fullWindowDays * DAY_MS) return p.amountMinor;
+  return Math.floor((p.amountMinor * remaining) / p.credits);
+}
 
 export const refundSentence = (): string =>
-  REFUND_POLICY.rule === "unspent_only"
-    ? `You can have a pack refunded in full within ${REFUND_POLICY.windowDays} days of buying it, as long as none of its credits has been used. Email us and we do it by hand.`
-    : `You can have the unused part of a pack refunded within ${REFUND_POLICY.windowDays} days of buying it. Email us and we do it by hand.`;
+  `Refunds: in full within ${REFUND_POLICY.fullWindowDays} days if you have not used any of the pack's credits; otherwise for the credits you have not used, in proportion to what you paid. Email us and we do it by hand, to the card or account you paid with.`;
 
 /** Added to the delete-account question when the account holds credits. Empty when it holds none. */
 export function deletionCreditsWarning(balance: number): string {
   if (!(balance > 0)) return "";
-  const n = balance.toLocaleString("en-US");
-  return DELETION_POLICY.unusedCredits === "forfeited"
-    ? ` Your ${n} unused credits are deleted with it and are not refunded.`
-    : ` Your ${n} unused credits are refunded to the way you paid.`;
+  return ` Your ${balance.toLocaleString("en-US")} unused credits are refunded in proportion to what you paid, to the card or account you paid with. We do this by hand after the account is deleted.`;
 }

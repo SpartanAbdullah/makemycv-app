@@ -75,7 +75,7 @@ export type GateInput = {
   route: GateRoute;
   /** The signed-in person, or null. */
   userId: string | null;
-  /** The caller's address, for the trial. */
+  /** What the trial is remembered under: a keyed hash of the caller's address (lib/server/trialKey.ts), "" when there is none. Never the address. */
   ip: string;
   ref: string | null;
   action: string | null;

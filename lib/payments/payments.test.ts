@@ -275,3 +275,237 @@ describe("switched off, nothing exists", () => {
     for (const f of [["lib", "server", "checkout.ts"], ["lib", "payments", "ziina.ts"], ["lib", "payments", "paypal.ts"]]) assert.ok(!/console\.(log|error|warn)/.test(read(...f)), f.join("/"));
   });
 });
+
+// ── Ziina, end to end, against a stand-in for its API ───────────────────────
+// The REAL adapter (lib/payments/ziina.ts) and the REAL checkout, with only
+// the network replaced. The stand-in follows the spec Ziina sent the owner:
+// POST /payment_intent (amount in fils, success and cancel addresses, test)
+// answers { id, redirect_url }; GET /payment_intent/{id} answers the status.
+describe("Ziina, end to end against a stand-in for its API", () => {
+  const KEY = "zk_test_ONLY_IN_THIS_TEST_0000";
+  const ORIGIN = "https://app.example";
+  function fakeZiina() {
+    const intents = new Map<string, { status: string; amount: number; currency_code: string }>();
+    const calls: Array<{ method: string; url: string; auth: string | null; body: Record<string, unknown> | null }> = [];
+    let n = 0;
+    let down = false;
+    let sameId = false;
+    const fetcher: Fetch = async (url, init) => {
+      const u = String(url);
+      const headers = new Headers(init?.headers);
+      const body = init?.body ? (JSON.parse(String(init.body)) as Record<string, unknown>) : null;
+      calls.push({ method: init?.method ?? "GET", url: u, auth: headers.get("authorization"), body });
+      const json = (data: unknown, status = 200) => new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json" } });
+      if (down) return json({ message: "unavailable" }, 503);
+      if (headers.get("authorization") !== `Bearer ${KEY}`) return json({ message: "unauthorized" }, 401);
+      if (init?.method === "POST" && u === "https://api-v2.ziina.com/api/payment_intent") {
+        const id = sameId ? "pi_same" : `pi_${(n += 1)}`;
+        intents.set(id, { status: "requires_payment_instrument", amount: Number(body?.amount), currency_code: String(body?.currency_code) });
+        return json({ id, redirect_url: `https://pay.ziina.com/payment_intent/${id}`, status: "requires_payment_instrument" });
+      }
+      const m = /^https:\/\/api-v2\.ziina\.com\/api\/payment_intent\/([A-Za-z0-9_-]+)$/.exec(u);
+      if ((init?.method ?? "GET") === "GET" && m && intents.has(m[1])) return json({ id: m[1], ...intents.get(m[1]) });
+      return json({ message: "not found" }, 404);
+    };
+    return { fetcher, intents, calls, setDown: (v: boolean) => (down = v), setSameId: (v: boolean) => (sameId = v) };
+  }
+  const setup = async (env: Record<string, string | undefined> = { ZIINA_API_TOKEN: KEY }) => {
+    const db = makeTestDb();
+    let clock = new Date("2027-03-01T08:00:00.000Z");
+    const now = () => clock;
+    const credits = makeCredits(db, now);
+    const api = fakeZiina();
+    const checkout = makeCheckout({ db, credits, providers: { ziina: makeZiina(env, api.fetcher) }, now, mode: () => "test" });
+    const user = { id: (await db.insert<{ id: string }>("pro_users", { email: "sample.person@example.com", disclosure_version: "1" })).id, email: "sample.person@example.com" };
+    const balance = async () => (await credits.balance(user.id)).balance;
+    const buy = async (pack = "job_hunter") => {
+      const started = await checkout.start(user, pack, "ziina", ORIGIN);
+      assert.ok(started.ok);
+      return started;
+    };
+    return { db, credits, api, checkout, user, balance, buy, tick: (ms: number) => (clock = new Date(clock.getTime() + ms)) };
+  };
+
+  test("THE REQUEST: server-side POST /payment_intent, Bearer key, the pack's price in fils, both addresses, test: true", async () => {
+    const { api, buy } = await setup();
+    const started = await buy("job_hunter");
+    assert.equal(started.redirectUrl, "https://pay.ziina.com/payment_intent/pi_1");
+    const [post] = api.calls;
+    assert.equal(post.method, "POST");
+    assert.equal(post.url, "https://api-v2.ziina.com/api/payment_intent");
+    assert.equal(post.auth, `Bearer ${KEY}`);
+    assert.equal(post.body?.amount, 5900, "AED 59 is 5900 fils, from the pack config");
+    assert.equal(post.body?.currency_code, "AED");
+    assert.equal(post.body?.test, true);
+    assert.equal(post.body?.success_url, `${ORIGIN}/api/credits/return?p=${started.paymentId}`);
+    assert.equal(post.body?.cancel_url, `${ORIGIN}/credits?back=cancelled`);
+    // Nothing about the person goes to Ziina.
+    assert.ok(!JSON.stringify(post.body).includes("sample.person"));
+  });
+  test("each pack sends its own price in fils", async () => {
+    const { api, buy } = await setup();
+    await buy("starter");
+    await buy("job_hunter");
+    await buy("pro");
+    assert.deepEqual(api.calls.filter((c) => c.method === "POST").map((c) => c.body?.amount), [2900, 5900, 9900]);
+  });
+  test("SUCCESS: the status is fetched from Ziina, it says completed for our amount, and the credits are granted once", async () => {
+    const { api, checkout, user, balance, buy } = await setup();
+    const started = await buy();
+    api.intents.get("pi_1")!.status = "completed";
+    const before = api.calls.length;
+    assert.equal((await checkout.settle(started.paymentId, user.id)).outcome, "paid");
+    assert.equal(api.calls[before].method, "GET");
+    assert.equal(api.calls[before].url, "https://api-v2.ziina.com/api/payment_intent/pi_1");
+    assert.equal(await balance(), 12000);
+  });
+  test("THE REDIRECT ALONE NEVER GRANTS: coming back to the success address while Ziina has not said completed gives nothing", async () => {
+    const { checkout, user, balance, buy, db } = await setup();
+    const started = await buy();
+    // The person (or anyone with the address) opens the success address five times.
+    for (let i = 0; i < 5; i++) assert.equal((await checkout.settle(started.paymentId, user.id)).outcome, "pending");
+    assert.equal(await balance(), 0);
+    assert.equal(db.tables.pro_credit_ledger.length, 0);
+  });
+  test("PENDING, then completed a minute later: the balance page's own re-check grants it, with no webhook", async () => {
+    const { api, checkout, user, balance, buy, tick } = await setup();
+    const started = await buy();
+    api.intents.get("pi_1")!.status = "pending";
+    assert.equal((await checkout.settle(started.paymentId, user.id)).outcome, "pending");
+    assert.equal(await checkout.settleRecent(user.id), false);
+    assert.equal(await balance(), 0);
+    tick(60_000);
+    api.intents.get("pi_1")!.status = "completed";
+    assert.equal(await checkout.settleRecent(user.id), true);
+    assert.equal(await balance(), 12000);
+    assert.equal(await checkout.settleRecent(user.id), false, "a settled payment is not asked about again");
+  });
+  test("the re-check looks only at this person's payments, of the last day, three at most", async () => {
+    const { api, checkout, user, db, buy, tick } = await setup();
+    for (let i = 0; i < 5; i++) await buy();
+    const other = (await db.insert<{ id: string }>("pro_users", { email: "other.person@example.com", disclosure_version: "1" })).id;
+    let before = api.calls.length;
+    await checkout.settleRecent(other);
+    assert.equal(api.calls.length, before, "another person's payments are not theirs to ask about");
+    await checkout.settleRecent(user.id);
+    assert.equal(api.calls.length - before, 3);
+    tick(25 * 3600_000);
+    before = api.calls.length;
+    await checkout.settleRecent(user.id);
+    assert.equal(api.calls.length, before, "a day-old open payment is left alone");
+  });
+  test("CANCEL and FAILURE: no credits, the payment is closed, and the person can start another", async () => {
+    for (const [status, outcome] of [["canceled", "cancelled"], ["failed", "failed"]] as const) {
+      const { api, checkout, user, balance, buy, db } = await setup();
+      const started = await buy();
+      api.intents.get("pi_1")!.status = status;
+      assert.equal((await checkout.settle(started.paymentId, user.id)).outcome, outcome);
+      assert.equal(await balance(), 0);
+      assert.equal(db.tables.pro_payments[0].status, outcome);
+      // Retry: a new payment, a new intent, and this one pays.
+      const again = await buy();
+      assert.notEqual(again.paymentId, started.paymentId);
+      api.intents.get("pi_2")!.status = "completed";
+      assert.equal((await checkout.settle(again.paymentId, user.id)).outcome, "paid");
+      assert.equal(await balance(), 12000);
+      // The closed one stays closed for as long as Ziina says so.
+      assert.equal((await checkout.settle(started.paymentId, user.id)).outcome, outcome === "cancelled" ? "cancelled" : "failed");
+    }
+  });
+  test("REPLAY: the success address, the re-check and a second settle together grant once (idempotent on the intent)", async () => {
+    const { api, checkout, user, balance, buy, db } = await setup();
+    const started = await buy();
+    api.intents.get("pi_1")!.status = "completed";
+    const outcomes = await Promise.all([
+      checkout.settle(started.paymentId, user.id),
+      checkout.settle(started.paymentId, user.id),
+      checkout.settle(started.paymentId),
+    ]);
+    await checkout.settleRecent(user.id);
+    for (let i = 0; i < 10; i++) await checkout.settle(started.paymentId, user.id);
+    assert.equal(outcomes.filter((o) => o.outcome === "paid").length, 1);
+    assert.equal(await balance(), 12000);
+    assert.equal(db.tables.pro_credit_ledger.filter((l) => l.reason === "purchase").length, 1);
+  });
+  test("one Ziina intent can never belong to two of our payments", async () => {
+    const { api, checkout, user, balance, buy } = await setup();
+    api.setSameId(true);
+    const first = await buy();
+    const second = await checkout.start(user, "pro", "ziina", ORIGIN);
+    assert.deepEqual(second, { ok: false, reason: "provider_error" });
+    api.intents.get("pi_same")!.status = "completed";
+    // (the stand-in overwrote the amount with the second request's; put the first's back)
+    api.intents.get("pi_same")!.amount = 5900;
+    assert.equal((await checkout.settle(first.paymentId, user.id)).outcome, "paid");
+    assert.equal(await balance(), 12000, "the 12,000 of the pack that was paid, not the 30,000 of the other");
+  });
+  test("MISMATCH: completed for another amount or currency grants nothing, however often it is asked", async () => {
+    for (const change of [{ amount: 100 }, { amount: 2900 }, { amount: 5901 }, { currency_code: "USD" }, { amount: "5900" as unknown as number }]) {
+      const { api, checkout, user, balance, buy } = await setup();
+      const started = await buy();
+      Object.assign(api.intents.get("pi_1")!, { status: "completed", ...change });
+      for (let i = 0; i < 3; i++) assert.equal((await checkout.settle(started.paymentId, user.id)).outcome, "mismatch", JSON.stringify(change));
+      assert.equal(await checkout.settleRecent(user.id), false);
+      assert.equal(await balance(), 0);
+    }
+  });
+  test("Ziina unreachable: nothing starts, nothing is granted, and it reads as 'pending', not as paid or failed", async () => {
+    const { api, checkout, user, balance, buy } = await setup();
+    const started = await buy();
+    api.intents.get("pi_1")!.status = "completed";
+    api.setDown(true);
+    assert.equal((await checkout.settle(started.paymentId, user.id)).outcome, "provider_error");
+    assert.deepEqual(await checkout.start(user, "starter", "ziina", ORIGIN), { ok: false, reason: "provider_error" });
+    assert.equal(await balance(), 0);
+    api.setDown(false);
+    assert.equal(await checkout.settleRecent(user.id), true);
+    assert.equal(await balance(), 12000);
+  });
+  test("with no key set, Ziina is not offered and nothing is sent", async () => {
+    for (const env of [{}, { ZIINA_API_TOKEN: "" }]) {
+      const { api, checkout, user } = await setup(env);
+      assert.deepEqual(checkout.available(PROVIDER_ORDER), []);
+      assert.deepEqual(await checkout.start(user, "starter", "ziina", ORIGIN), { ok: false, reason: "provider_unavailable" });
+      assert.equal(api.calls.length, 0);
+    }
+  });
+  test("a wrong key is an error from Ziina, and still nothing is granted", async () => {
+    const { checkout, user, balance } = await setup({ ZIINA_API_TOKEN: "not-the-key" });
+    assert.deepEqual(await checkout.start(user, "starter", "ziina", ORIGIN), { ok: false, reason: "provider_error" });
+    assert.equal(await balance(), 0);
+  });
+  test("THE KEY goes in the Authorization header and nowhere else: not an address, a body, an error, a row or a log line", async () => {
+    const { api, checkout, user, buy, db } = await setup();
+    const logged: string[] = [];
+    const original = { log: console.log, error: console.error, warn: console.warn, info: console.info };
+    console.log = console.error = console.warn = console.info = (...a: unknown[]) => void logged.push(a.map(String).join(" "));
+    try {
+      const started = await buy();
+      api.setDown(true);
+      await checkout.settle(started.paymentId, user.id);
+      await checkout.start(user, "pro", "ziina", ORIGIN);
+      let thrown = "";
+      try {
+        await makeZiina({ ZIINA_API_TOKEN: KEY }, api.fetcher).status("pi_1");
+      } catch (err) {
+        thrown = `${String(err)} ${JSON.stringify(err, Object.getOwnPropertyNames(err as object))}`;
+      }
+      assert.ok(thrown.length > 0 && !thrown.includes(KEY), "an error from the adapter never carries the key");
+    } finally {
+      Object.assign(console, original);
+    }
+    for (const c of api.calls) assert.ok(!c.url.includes(KEY) && !JSON.stringify(c.body ?? {}).includes(KEY));
+    assert.ok(!JSON.stringify(db.tables).includes(KEY), "no table holds the key");
+    assert.ok(!logged.join("\n").includes(KEY), "no log line holds the key");
+    // And in the source: the key is read from the environment in one file, and no credits file prints.
+    for (const f of [["lib", "payments", "ziina.ts"], ["lib", "payments", "paypal.ts"], ["lib", "server", "checkout.ts"], ["lib", "server", "credits.ts"]]) {
+      assert.ok(!/console\.(log|error|warn|info|debug)/.test(read(...f)), f.join("/"));
+    }
+    const readers = ["lib", "app", "components", "hooks", "scripts"].flatMap((dir) => {
+      const walk = (d: string): string[] => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? (e.name === "node_modules" ? [] : walk(path.join(d, e.name))) : [path.join(d, e.name)]));
+      return walk(path.join(process.cwd(), dir));
+    }).filter((f) => /\.(ts|tsx|mjs|cjs|js)$/.test(f) && !/\.test\.ts$/.test(f) && /ZIINA_API_TOKEN/.test(fs.readFileSync(f, "utf8")));
+    assert.deepEqual(readers.map((f) => path.relative(process.cwd(), f).replace(/\\/g, "/")), ["lib/payments/ziina.ts"]);
+    assert.ok(!/NEXT_PUBLIC_[A-Z_]*ZIINA/.test(read(".env.example")), "the key is never a public variable");
+  });
+});
