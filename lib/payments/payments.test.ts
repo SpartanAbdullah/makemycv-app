@@ -245,7 +245,24 @@ describe("switched off, nothing exists", () => {
   test("no free screen imports anything from credits or payments", () => {
     const walk = (dir: string): string[] => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)]));
     const free = [...walk(path.join(process.cwd(), "components")), ...walk(path.join(process.cwd(), "hooks"))].filter((f) => /\.(ts|tsx)$/.test(f) && !f.includes(`${path.sep}credits${path.sep}`));
+    // Part 2 (spend gates): these files read the switch, each behind
+    // KARAK_CREDITS_ON (spendGate.test.ts checks that, and that no builder,
+    // export or checker file is among them). Every other screen stays clean.
+    const gated = new Set(
+      [
+        "components/jdmatch/ApplicationPack.tsx",
+        "components/jdmatch/JdMatchPanel.tsx",
+        "components/coverletter/CoverLetterPanel.tsx",
+        "components/linkedin/LinkedinMessagePanel.tsx",
+        "components/dashboard/Dashboard.tsx",
+        "hooks/useTailorPlan.ts",
+        "hooks/useCoverLetter.ts",
+        "hooks/useLinkedinMessage.ts",
+        "hooks/useCredits.ts",
+      ].map((f) => path.join(process.cwd(), ...f.split("/"))),
+    );
     for (const f of free) {
+      if (gated.has(f)) continue;
       const src = fs.readFileSync(f, "utf8");
       assert.ok(!/from "[^"]*(\/credits\/|\/payments\/|karakCredits)[^"]*"/.test(src), path.relative(process.cwd(), f));
     }

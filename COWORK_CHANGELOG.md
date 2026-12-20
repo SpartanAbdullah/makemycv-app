@@ -6,6 +6,14 @@ considered done. This is the shared handoff record between Cowork, Claude Code a
 Format:
 
 ```
+## [2026-12-21 23:30] Karak Credits, part 2: spend gates, dashboard, pricing page (branch `karak-gates` on `karak-credits`, DRAFT, switch OFF)
+
+**Goal:** owner's brief of 21 Dec: one-screen dashboard with tap-change status; spend gates at the locked prices with one free tailoring trial and auto-refund; Job Hunter as the pricing hero with a dated launch config and no fake was-price; refund and deletion rules; categorical analytics; tests and a switch-off regression.
+**Files:**
+- new: `lib/server/spendGate.ts` (+test), `gateHttp.ts`, `tracking.ts`; `lib/credits/client.ts`, `policy.ts`; `lib/dashboard/tracking.ts`, `client.ts`; `hooks/useCredits.ts`; `components/credits/TailorCost.tsx`, `UseCredits.tsx`; `components/dashboard/Dashboard.tsx`, `app/dashboard/page.tsx`; `app/api/account/applications/tracking/route.ts`; `supabase/migrations/20261222_karak_gates.sql`; `scripts/gates-smoke.mjs`, `gates-smoke-lib.mjs`; `docs/karak-credits-part2-2026-12.md`. Edited: the three AI routes (one gate line each, a paid rate-limit window), `app/api/credits/route.ts`, `hooks/useTailorPlan.ts`, `useCoverLetter.ts`, `useLinkedinMessage.ts`, `ApplicationPack.tsx`, `JdMatchPanel.tsx` (score before/after), `CoverLetterPanel.tsx`, `LinkedinMessagePanel.tsx`, `AccountEntry.tsx` (optional delete warning), `CreditsPage.tsx`, `lib/credits/pricing.ts`, `lib/analyticsEvents.ts`, `lib/server/accountTestDb.ts`, `scripts/credits-smoke.mjs`, three test pins, `.env.example`, `package.json`, `CLAUDE.md`.
+**Notes / risks / follow-up:**
+- NOT released; the switch is off and no provider or model was called. The brief's 'locked decisions' text did not reach the session: refund (14 days, unspent only), deletion (unused credits lost, payment rows deleted) and sign-in (the 6-digit code) are cautious defaults in `lib/credits/policy.ts`. The cover letter and message tools stay free inside their daily allowance; credits buy one more past it (charging for them outright would paywall a free tool). Not wired: bullet-fix (its route is on held #96) and premium templates (none exist). Not done: tailoring still updates the CV in the builder on Accept, so 'main CV never overwritten' is true of the dashboard only. The no-account trial is per address and keeps that address for up to a year: it needs a policy line and the owner's yes.
+**Suggested commit:** feat(credits): spend gates, dashboard and pricing page for Karak Credits (held, off)
 ## [2026-12-21 14:00] Karak Credits: ledger, pricing, Ziina (primary) and PayPal (secondary) checkout, the /credits page (branch `karak-credits`, DRAFT, switch OFF, test mode only)
 
 **Goal:** owner's payment update of 21 Dec: Ziina primary, PayPal secondary, provider-agnostic ledger; verify fees, caps, payout and refund terms from official pages; a net-per-pack table; test mode only, no live keys, no account creation, switch off.

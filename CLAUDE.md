@@ -320,8 +320,31 @@ a webhook or a return address is only a reason to ask. **Test mode only:**
 line, PayPal has only the sandbox host, and `payments.test.ts` fails if any
 of that changes. Going live is a reviewed code change, never a setting. No
 provider key is ever committed. Nothing about a card or a payer is stored
-or logged. Not built: the spend gates on the AI tools and the dashboard, so
-credits must not be sold yet.
+or logged.
+
+**Karak Credits, part 2 (built 2026-12-21, held, same switch;
+`docs/karak-credits-part2-2026-12.md`).** The spend gate
+(`lib/server/spendGate.ts`) is the one place that decides free, trial, paid,
+covered by a pack or refused, and the one place that gives back what was
+taken: `/api/tailor`, `/api/cover-letter` and `/api/linkedin-message` each
+call `gated()` behind `KARAK_CREDITS_ON` and are otherwise untouched. Rules
+that must hold: the browser sends an action and an id, never a price; a
+route may charge only its own actions; anything but a 200 refunds before the
+answer leaves; a used id is refused, never honoured (it could be replayed
+into a refund); **no builder, export or checker file imports credits code**
+(`spendGate.test.ts` fails on one), so not having credits can never stop a
+download. The cover letter and message tools stay free inside their daily
+allowance: credits only buy one more past it, and a job pack covers one of
+each. Tailoring is one free trial, then paid. The refund and deletion rules
+and every sentence about them come from `lib/credits/policy.ts` (defaults:
+the owner's decisions did not reach the session that built it). The
+dashboard (`/dashboard`) keeps statuses on the server only
+(`pro_application_tracking`) and never writes the CV in the builder or the
+saved application. A price is shown only for what can be bought
+(`SPEND_ON_SALE`); the launch offer starts only on
+`NEXT_PUBLIC_KARAK_LAUNCH_START`. Not built: the bullet-fix gate (its route
+is on held draft #96), premium templates, and "tailoring saves a copy only":
+accepting a plan still updates the CV in the builder.
 
 `canTailorByDomain()` in `lib/utils/entitlements.ts` is the single checkpoint
 for the free-vs-Pro line on domain personalisation. Every tailoring branch calls

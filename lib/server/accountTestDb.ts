@@ -22,9 +22,11 @@ const DEFAULTS: Record<string, () => Row> = {
   pro_applications: () => ({}),
   pro_credit_ledger: () => ({ created_at: new Date().toISOString(), ref: null, expires_at: null, action: null }),
   pro_payments: () => ({ created_at: new Date().toISOString(), status: "created", provider_ref: null, offer_id: null, paid_at: null, test: true }),
+  pro_credit_marks: () => ({ created_at: new Date().toISOString() }),
+  pro_application_tracking: () => ({ updated_at: new Date().toISOString(), status: null, company: null, score_before: null, score_after: null }),
 };
 
-const CASCADE_FROM_USER = ["pro_sessions", "pro_applications", "pro_credit_ledger", "pro_payments"];
+const CASCADE_FROM_USER = ["pro_sessions", "pro_applications", "pro_credit_ledger", "pro_payments", "pro_credit_marks", "pro_application_tracking"];
 const MODIFIERS = new Set(["select", "order", "limit", "offset", "on_conflict"]);
 
 function matches(row: Row, params: URLSearchParams): boolean {

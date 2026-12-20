@@ -4,6 +4,8 @@ import { checkout, credits, logCreditsError } from "@/lib/server/creditsHttp";
 import { supabaseConfigured } from "@/lib/server/supabase";
 import { PROVIDER_ORDER } from "@/lib/payments/provider";
 import { daysToExpiry } from "@/lib/credits/ledger";
+import { gate } from "@/lib/server/gateHttp";
+import { getClientIp } from "@/lib/server/rateLimit";
 
 /**
  * GET: the signed-in person's balance, worked out from the ledger, with the
@@ -16,12 +18,16 @@ export async function GET(request: Request) {
   if (!KARAK_CREDITS_ON) return notFound();
   try {
     const providers = checkout.available(PROVIDER_ORDER);
-    if (!supabaseConfigured()) return json({ signedIn: false, providers });
+    const ip = getClientIp(request);
+    const trialFor = (userId: string | null) =>
+      gate.trialOpen({ route: "tailor", userId, ip, ref: null, action: null, pack: null }).catch(() => false);
+    if (!supabaseConfigured()) return json({ signedIn: false, providers, tailorTrial: false });
     const user = await currentUser(request);
-    if (!user) return clearSessionCookie(json({ signedIn: false, providers }));
+    if (!user) return clearSessionCookie(json({ signedIn: false, providers, tailorTrial: await trialFor(null) }));
     const b = await credits.balance(user.id);
     return json({
       signedIn: true,
+      tailorTrial: await trialFor(user.id),
       balance: b.balance,
       nextExpiry: b.nextExpiry ? { credits: b.nextExpiry.credits, days: daysToExpiry(b, new Date()) } : null,
       providers,
