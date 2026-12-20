@@ -145,30 +145,34 @@ const count = (review, section) => review.locator(`[data-entry="${section}"]`).c
   check(/two columns/i.test((await warning.textContent()) ?? ""), "two-column: it says what it saw");
   check((await review.locator('[data-entry="experience"] [data-flag-reason="from_two_columns"]').count()) >= 1, "two-column: each role is marked");
   check((await review.getByTestId("import-check-count").count()) === 1, "two-column: the banner counts the marked places");
-  const unplaced = review.getByTestId("import-unplaced");
-  if ((await unplaced.count()) === 1) {
-    check((await unplaced.getAttribute("data-prominent")) === "true", "two-column: unplaced text is up beside the warning");
-    const above = await review.evaluate((el) => {
-      const u = el.querySelector('[data-testid="import-unplaced"]');
-      const firstInput = el.querySelector("input");
-      return Boolean(u && firstInput && (u.compareDocumentPosition(firstInput) & Node.DOCUMENT_POSITION_FOLLOWING));
-    });
-    check(above, "two-column: it is above the first field");
-    const text = await unplaced.locator("textarea").inputValue();
-    await unplaced.getByRole("button", { name: "Copy this text" }).click();
-    await unplaced.getByRole("button", { name: "Copied" }).waitFor({ timeout: 3000 }).catch(() => {});
-    const clip = await page.evaluate(() => navigator.clipboard.readText()).catch(() => null);
-    check(clip === text && text.length > 0, "two-column: the button copies all of the unplaced text");
-    check((await pushes(page)).some((e) => e.action === "unplaced_copied"), "analytics: the copy is counted");
-  } else {
-    check(false, "two-column: there is unplaced text to copy", "none in this build's reading of the file");
-  }
+  // Since 5B "Contact" is a section, so this file leaves nothing unplaced:
+  // the copy button is checked on the three-zone page below, which does.
+  if ((await review.getByTestId("import-unplaced").count()) === 1) await unplacedCopy(page, review, "two-column");
   check(await noSideScroll(page), "two-column: nothing wider than the phone");
   await shot(page, "03-two-column-warning");
   await review.locator('[data-entry="experience"]').first().scrollIntoViewIfNeeded();
   await shot(page, "04-two-column-entry-flags");
   check((await pushes(page)).some((e) => e.action === "warning_two_columns"), "analytics: the warning is counted");
   await ctx.close();
+}
+
+/** Unplaced text under a whole-file warning: up top, and the button copies all of it. */
+async function unplacedCopy(page, review, label) {
+  const unplaced = review.getByTestId("import-unplaced");
+  check((await unplaced.getAttribute("data-prominent")) === "true", `${label}: unplaced text is up beside the warning`);
+  const above = await review.evaluate((el) => {
+    const u = el.querySelector('[data-testid="import-unplaced"]');
+    const firstInput = el.querySelector("input");
+    return Boolean(u && firstInput && (u.compareDocumentPosition(firstInput) & Node.DOCUMENT_POSITION_FOLLOWING));
+  });
+  check(above, `${label}: it is above the first field`);
+  const text = await unplaced.locator("textarea").inputValue();
+  await unplaced.getByRole("button", { name: "Copy this text" }).click();
+  await unplaced.getByRole("button", { name: "Copied" }).waitFor({ timeout: 3000 }).catch(() => {});
+  const clip = await page.evaluate(() => navigator.clipboard.readText()).catch(() => null);
+  // Windows hands the clipboard back with CRLF line ends.
+  check(typeof clip === "string" && clip.replace(/\r\n/g, "\n") === text && text.length > 0, `${label}: the button copies all of the unplaced text`);
+  check((await pushes(page)).some((e) => e.action === "unplaced_copied"), "analytics: the copy is counted");
 }
 
 // ── messy ────────────────────────────────────────────────────────────────
@@ -225,6 +229,8 @@ for (const [name, role, company, email] of [
   const { ctx, page, review } = await open("three-zone");
   check((await review.getByTestId("import-warning-two_columns").count()) === 1, "three-zone: not read by columns, and the warning says so");
   check((await review.getByTestId("import-columns-read").count()) === 0, "three-zone: no claim that the columns were read");
+  if ((await review.getByTestId("import-unplaced").count()) === 1) await unplacedCopy(page, review, "three-zone");
+  else check(false, "three-zone: there is unplaced text to copy", "none in this build's reading of the file");
   await shot(page, "09-three-zone-warning");
   await ctx.close();
 }
