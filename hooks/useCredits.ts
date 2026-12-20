@@ -31,5 +31,5 @@ export function useCredits() {
       window.removeEventListener(CREDITS_CHANGED, read);
     };
   }, [account.status]);
-  return { info, refresh, account, signedIn: account.status === "in", balance: info?.signedIn ? (info.balance ?? 0) : null };
+  return { info, refresh, account, signedIn: account.status === "in", balance: info?.signedIn ? (info.balance ?? 0) : null, refundableCredits: info?.signedIn ? (info.refundableCredits ?? 0) : 0 };
 }

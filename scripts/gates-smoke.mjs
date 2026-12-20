@@ -112,7 +112,7 @@ async function dashboard(viewport, name) {
 
   await page.getByRole("button", { name: "Delete account" }).click();
   const question = (await page.locator("[data-account-confirm] p").first().innerText()).replace(/\s+/g, " ");
-  check(/Delete your account and the 2 applications saved in it\?/.test(question) && /Your 1,300 unused credits are refunded in proportion to what you paid, to the card or account you paid with\./.test(question) && !/not refunded/.test(question), `${name} dashboard: deleting the account says what happens to unused credits`, question);
+  check(/Delete your account and the 2 applications saved in it\?/.test(question) && /Your 1,300 unused credits are refunded in proportion to what you paid, to the card or account you paid with\./.test(question) && !/cannot be refunded/.test(question), `${name} dashboard: deleting the account says what happens to unused credits`, question);
   await ctx.close();
 
   {
@@ -132,6 +132,118 @@ async function dashboard(viewport, name) {
     await signIn.waitFor({ timeout: 8000 }).catch(() => {});
     check((await signIn.count()) === 1 && (await s.page.locator("[data-application], [data-balance]").count()) === 0, `${name} dashboard: signed out, it offers the sign-in and shows no one's data`);
     check((await s.page.getByTestId("dashboard-tailor").count()) === 1, `${name} dashboard: signed out, tailoring is still one tap away`);
+    await s.ctx.close();
+  }
+}
+
+// ── Deleting an account: what the question says about credits ─────────
+async function deleteQuestion(viewport, name) {
+  for (const [label, init, want, notWant] of [
+    ["all older than 60 days", { balance: 1300, refundable: 0 }, /Your 1,300 unused credits were bought more than 60 days ago, so they cannot be refunded: they are deleted with the account\. Use them first if you want to\./, /are refunded/],
+    ["some of each", { balance: 13000, refundable: 12000 }, /Of your 13,000 unused credits, 12,000 are refunded in proportion to what you paid.*The other 1,000 were bought more than 60 days ago, so they cannot be refunded: they are deleted with the account\./, null],
+    ["no credits", { balance: 0, refundable: 0 }, /Delete your account and the 2 applications saved in it\? This cannot be undone\. The CV in your builder is not touched\.$/, /credits/],
+  ]) {
+    const s = await open(viewport, init);
+    await s.page.goto(`${BASE}/dashboard`, { waitUntil: "networkidle" });
+    await s.page.locator("[data-balance]").waitFor({ timeout: 20000 });
+    await s.page.waitForFunction((b) => document.querySelector("[data-balance]")?.textContent === b, init.balance.toLocaleString("en-US"), { timeout: 8000 }).catch(() => {});
+    await s.page.getByRole("button", { name: "Delete account" }).click();
+    const q = (await s.page.locator("[data-account-confirm] p").first().innerText()).replace(/\s+/g, " ").trim();
+    check(want.test(q) && !(notWant && notWant.test(q)), `${name} delete question, ${label}: says exactly what happens to the credits`, q);
+    if (label === "all older than 60 days") {
+      await s.page.locator("[data-account-confirm]").scrollIntoViewIfNeeded();
+      await shot(s.page, `delete-question-expired-${name}`);
+    }
+    await s.ctx.close();
+  }
+}
+
+// ── The owner's refunds list ───────────────────────────────────────────
+const REFUNDS = () => ({
+  open: [
+    { id: "11111111-1111-4111-8111-111111111111", provider: "ziina", reference: "pi_synthetic_soon_0001", packId: "job_hunter", paidMinor: 5900, dueMinor: 2950, currency: "AED", paidAt: new Date(Date.now() - 57 * 86_400_000).toISOString(), accountDeletedAt: new Date(Date.now() - 2 * 86_400_000).toISOString(), refundBy: new Date(Date.now() + 3 * 86_400_000 + 3_600_000).toISOString(), doneAt: null, test: false },
+    { id: "22222222-2222-4222-8222-222222222222", provider: "ziina", reference: "pi_synthetic_test_0002", packId: "starter", paidMinor: 2900, dueMinor: 2900, currency: "AED", paidAt: new Date(Date.now() - 5 * 86_400_000).toISOString(), accountDeletedAt: new Date(Date.now() - 86_400_000).toISOString(), refundBy: new Date(Date.now() + 55 * 86_400_000 + 3_600_000).toISOString(), doneAt: null, test: true },
+    { id: "33333333-3333-4333-8333-333333333333", provider: "paypal", reference: "SYNTHETIC-CAPTURE-0003", packId: "pro", paidMinor: 2696, dueMinor: 1348, currency: "USD", paidAt: new Date(Date.now() - 30 * 86_400_000).toISOString(), accountDeletedAt: new Date(Date.now() - 86_400_000).toISOString(), refundBy: new Date(Date.now() + 30 * 86_400_000 + 3_600_000).toISOString(), doneAt: null, test: false },
+  ],
+  done: [],
+});
+
+async function adminList(viewport, name) {
+  // 1. The real route, with no session: the 404 of a route that does not exist.
+  {
+    const s = await open(viewport, {});
+    const real = await s.page.evaluate(async () => {
+      const get = await fetch("/api/admin/refunds");
+      const post = await fetch("/api/admin/refunds", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: "11111111-1111-4111-8111-111111111111", paid: true }) });
+      const missing = await fetch("/api/this-route-does-not-exist");
+      return { get: [get.status, await get.text()], post: [post.status, await post.text()], missing: missing.status };
+    });
+    check(real.get[0] === 404 && real.post[0] === 404, `${name} admin: the real route answers 404 to a visitor, for a read and for a change`, real);
+    check(real.get[1] === '{"error":"not_found"}' && real.post[1] === real.get[1] && !/refund|admin|sign|allowed|forbidden/i.test(real.get[1]), `${name} admin: and the answer says nothing about what is there`, real.get[1]);
+    await s.page.goto(`${BASE}/admin/refunds`, { waitUntil: "domcontentloaded" });
+    const root = s.page.getByTestId("admin-refunds");
+    await s.page.waitForFunction(() => document.querySelector('[data-testid="admin-refunds"]')?.getAttribute("data-state") === "denied", null, { timeout: 15000 }).catch(() => {});
+    check((await root.getAttribute("data-state")) === "denied" && (await root.innerText()).trim() === "Not found", `${name} admin: the page shows "Not found" and nothing else to someone not on the list`, await root.innerText());
+    await shot(s.page, `admin-refunds-denied-${name}`);
+    await s.ctx.close();
+  }
+
+  // 2. Signed in as an ordinary person (the server's answer to them is the same 404).
+  {
+    const s = await open(viewport, { mockAdmin: true, refunds: null, balance: 3000 });
+    await s.page.goto(`${BASE}/admin/refunds`, { waitUntil: "domcontentloaded" });
+    await s.page.waitForFunction(() => document.querySelector('[data-testid="admin-refunds"]')?.getAttribute("data-state") === "denied", null, { timeout: 15000 }).catch(() => {});
+    check((await s.page.getByTestId("admin-refunds").innerText()).trim() === "Not found" && (await s.page.locator("[data-refund]").count()) === 0, `${name} admin: a signed-in person who is not on the list sees "Not found"`);
+    await s.ctx.close();
+  }
+
+  // 3. On the list.
+  {
+    const s = await open(viewport, { mockAdmin: true, refunds: REFUNDS() });
+    await s.page.goto(`${BASE}/admin/refunds`, { waitUntil: "domcontentloaded" });
+    const root = s.page.getByTestId("admin-refunds");
+    await s.page.locator("[data-refund]").first().waitFor({ timeout: 15000 });
+    const rows = s.page.locator("[data-refund]");
+    check((await rows.count()) === 3, `${name} admin: one row per refund owed`);
+    const first = rows.nth(0);
+    const t = (await first.innerText()).replace(/\s+/g, " ");
+    check(/AED 29\.50 of AED 59\.00 paid/.test(t) && /Ziina reference: pi_synthetic_soon_0001/.test(t) && /Paid \d+ \w+ \d{4} · account deleted \d+ \w+ \d{4}/.test(t), `${name} admin: a row has the amount owed, what was paid, the Ziina reference and both dates`, t);
+    check(/refund by \d+ \w+ \d{4} \(3 days left\)/.test(t), `${name} admin: and the last day the provider can still refund it`, t);
+    check(/Test payment: no real money was taken/.test(await rows.nth(1).innerText()), `${name} admin: a test payment says there is nothing to send`);
+    check(/USD 13\.48 of USD 26\.96 paid/.test(await rows.nth(2).innerText()) && /PayPal reference/.test(await rows.nth(2).innerText()), `${name} admin: a PayPal row is in dollars`);
+    const text = await root.innerText();
+    check(!/@|example\.com|Accountant|Senior|applicant|name:/i.test(text), `${name} admin: NO EMAIL, NAME OR CV on the page`, text.slice(0, 200));
+    check(/Marking it paid sends no money/.test(text), `${name} admin: it says that marking paid sends no money`);
+
+    await first.locator("[data-mark-paid]").click();
+    const confirm = first.locator("[data-confirm-paid]");
+    check((await confirm.innerText()) === "Yes, I refunded AED 29.50" && s.state.refundPosts.length === 0, `${name} admin: "Mark as paid" asks first, with the amount, and has sent nothing yet`, await confirm.innerText());
+    await shot(s.page, `admin-refunds-${name}`);
+    await first.getByRole("button", { name: "Not yet" }).click();
+    check((await first.locator("[data-mark-paid]").count()) === 1 && s.state.refundPosts.length === 0, `${name} admin: "Not yet" backs out`);
+    await first.locator("[data-mark-paid]").click();
+    await first.locator("[data-confirm-paid]").click();
+    await s.page.locator("[data-refund-done]").waitFor({ timeout: 8000 });
+    check(JSON.stringify(s.state.refundPosts) === JSON.stringify([{ id: "11111111-1111-4111-8111-111111111111", paid: true }]), `${name} admin: confirming sends the id and "paid", nothing else`, s.state.refundPosts);
+    check((await s.page.locator("[data-refund]").count()) === 2 && (await s.page.locator("[data-refund-done]").count()) === 1, `${name} admin: the row moves to "Marked as paid"`);
+    await s.page.locator("[data-undo]").click();
+    await s.page.waitForFunction(() => document.querySelectorAll("[data-refund]").length === 3, null, { timeout: 8000 }).catch(() => {});
+    check((await s.page.locator("[data-refund]").count()) === 3 && s.state.refundPosts.at(-1).paid === false, `${name} admin: Undo puts it back`);
+
+    const small = await root.evaluate((el) => [...el.querySelectorAll("button")].map((e) => [e.textContent.trim().slice(0, 20), Math.round(e.getBoundingClientRect().height)]).filter(([, h]) => h > 0 && h < 44));
+    check(small.length === 0, `${name} admin: every button is at least 44px tall`, small);
+    await noSideScroll(s.page, `${name} admin`);
+    await axe(s.page, `${name} admin`, '[data-testid="admin-refunds"]');
+    const ev = await events(s.page);
+    check(!JSON.stringify(ev).includes("pi_synthetic") && !ev.some((e) => /refund|admin/i.test(e.event)), `${name} admin: no event is sent from this page, and no reference is in any event`, ev.map((e) => e.event));
+    check(!s.page.url().includes("pi_") && !s.page.url().includes("1111"), `${name} admin: nothing about a payment is in the address`);
+    await s.ctx.close();
+  }
+  {
+    const s = await open(viewport, { mockAdmin: true, refunds: { open: [], done: [] } });
+    await s.page.goto(`${BASE}/admin/refunds`, { waitUntil: "domcontentloaded" });
+    await s.page.getByTestId("admin-refunds-empty").waitFor({ timeout: 15000 }).catch(() => {});
+    check((await s.page.getByTestId("admin-refunds-empty").innerText()) === "Nothing is owed.", `${name} admin: an empty list says so`);
     await s.ctx.close();
   }
 }
@@ -164,7 +276,7 @@ async function pricing(viewport, name) {
   const spend = (await page.getByTestId("credits-spend-list").innerText()).replace(/\s+/g, " ");
   check(/1,000/.test(spend) && /1,200/.test(spend) && /300/.test(spend) && /200/.test(spend) && !/bullet|template/i.test(spend), `${name} pricing: prices are listed only for what can be bought today`, spend);
   const refund = await page.getByTestId("credits-refund").innerText();
-  check(/in full within 30 days/.test(refund) && /in proportion to what you paid/.test(refund) && /never stops you building or downloading your CV/.test(refund), `${name} pricing: the refund rule and the free promise are on the page`, refund);
+  check(/for 60 days after you buy a pack/.test(refund) && /in full in the first 30 days/.test(refund) && /After 60 days there is no refund/.test(refund) && /never stops you building or downloading your CV/.test(refund), `${name} pricing: the refund rule and the free promise are on the page`, refund);
   check((await page.getByRole("link", { name: "My applications" }).getAttribute("href")) === "/dashboard", `${name} pricing: a link to the dashboard`);
   await noSideScroll(page, `${name} pricing`);
   await axe(page, `${name} pricing`, '[data-testid="credits-page"]');
@@ -320,6 +432,8 @@ async function off(viewport, name) {
     (await fetch("/api/account/applications/tracking", { method: "PUT", headers: { "content-type": "application/json" }, body: "{}" })).status,
   ]);
   check(codes.every((c) => c === 404), `${name} off: the tracking route answers 404`, codes);
+  const adminOff = await page.evaluate(async () => [(await fetch("/api/admin/refunds")).status, (await fetch("/admin/refunds")).status]);
+  check(adminOff.every((c) => c === 404), `${name} off: the refunds list and its route answer 404`, adminOff);
   await page.goto(`${BASE}/jd-match`, { waitUntil: "domcontentloaded" });
   await analyse(page);
   check((await page.locator("[data-tailor-cost]").count()) === 0, `${name} off: the tailor card has no cost line`);
@@ -344,7 +458,7 @@ async function off(viewport, name) {
 }
 
 for (const [viewport, size] of [[{ width: 1280, height: 900 }, "laptop"], [{ width: 390, height: 844 }, "phone"]]) {
-  for (const part of OFF ? [off] : [dashboard, pricing, tailorCard]) {
+  for (const part of OFF ? [off] : [dashboard, deleteQuestion, adminList, pricing, tailorCard]) {
     try {
       await part(viewport, size);
     } catch (err) {

@@ -136,7 +136,7 @@ function ApplicationCard({
 }
 
 export default function Dashboard() {
-  const { info, account, signedIn, balance } = useCredits();
+  const { info, account, signedIn, balance, refundableCredits } = useCredits();
   const [tracking, setTracking] = useState<Record<string, Omit<Tracking, "id">>>({});
   const applications = account.applications;
 
@@ -206,7 +206,7 @@ export default function Dashboard() {
           </p>
         )}
         {signedIn && info?.tailorTrial && <p style={quiet}>Your first tailored CV is free.</p>}
-        <AccountEntry deviceCount={0} totalCount={applications.length} deleteWarning={deletionCreditsWarning(balance ?? 0)} />
+        <AccountEntry deviceCount={0} totalCount={applications.length} deleteWarning={deletionCreditsWarning(balance ?? 0, refundableCredits)} />
       </section>
 
       {signedIn && applications.length === 0 && (

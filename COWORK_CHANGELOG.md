@@ -6,6 +6,14 @@ considered done. This is the shared handoff record between Cowork, Claude Code a
 Format:
 
 ```
+## [2026-12-22 03:00] Karak Credits: refunds stop at 60 days, the owner's refunds list, the Preview test pack (branch `karak-gates`, DRAFT #109, switch OFF)
+
+**Goal:** owner's brief of 22 Dec: cap refunds at 60 days in copy and logic; on deletion pro-rata only inside 60 days, otherwise a plain warning; an admin list of refunds owed behind the safest existing auth (amount, Ziina reference, date, mark paid; no email, name or CV); a Preview test pack; boundary and admin-denial tests.
+**Files:**
+- new: `lib/server/adminRefunds.ts`, `app/api/admin/refunds/route.ts`, `app/admin/refunds/page.tsx`, `components/admin/AdminRefunds.tsx`, `docs/karak-preview-test-pack-2026-12.md`. Edited: `lib/credits/policy.ts` (`lastDay: 60`, `refundable()`, three delete warnings), `lib/credits/ledger.ts` (a lot's purchase date), `app/api/credits/route.ts` (`refundableCredits`), `hooks/useCredits.ts`, `Dashboard.tsx`, `CreditsPage.tsx`, `lib/server/spendGate.test.ts` (65 tests), both gates smoke files, `.env.example` (`ADMIN_EMAILS`), `docs/karak-credits-part2-2026-12.md`, `CLAUDE.md`.
+**Notes / risks / follow-up:**
+- NOT released. The refunds list is behind the existing email-code sign-in plus a server-side allowlist (`ADMIN_EMAILS`); there was no admin system and this does not start one, so it is as safe as the owner's mailbox. Marking paid sends no money. The Preview test pack has never been run: it is the first real call to Ziina, and it says where I could not check something from here (whether Preview shares production's database; what Ziina's test page shows). Privacy wording stays unpublished until the accountant confirms 5 years. The key was never seen, asked for, committed or logged.
+**Suggested commit:** feat(credits): 60-day refund cap, the owner's refunds list and the Preview test pack (held, off)
 ## [2026-12-22 00:30] Karak Credits, part 2: the owner's nine decisions replace the defaults (branch `karak-gates`, DRAFT #109, switch OFF)
 
 **Goal:** owner's locked decisions of 21 Dec: refund in full while unspent within 30 days, pro rata after; unused credits refunded pro rata on account deletion; payment records kept 5 years after deletion; keep the 6-digit code; launch offer dated at switch-on and four weeks long; cover letter and message as built; accepting a tailoring plan must stop updating the main CV (after the merge wave); the no-account trial under a hashed address for 90 days; Ziina per its spec.

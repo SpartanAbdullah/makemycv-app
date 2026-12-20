@@ -18,6 +18,8 @@ export type CreditsInfo = {
   /** True when this very read found a payment that had been pending and granted its credits. */
   justPaid?: boolean;
   balance?: number;
+  /** Of the balance, the credits bought in the last 60 days (still refundable). */
+  refundableCredits?: number;
   nextExpiry?: { credits: number; days: number | null } | null;
   providers: ProviderId[];
   /** True while this person can still use the one free tailoring. */

@@ -24,7 +24,7 @@ import { trackCredits, type CheckoutBack } from "../../lib/analyticsEvents";
  * Nothing here blocks anything that is free: the builder, the downloads and
  * the checker never ask for credits.
  */
-type Info = { signedIn: boolean; justPaid?: boolean; balance?: number; nextExpiry?: { credits: number; days: number | null } | null; providers: ProviderId[] };
+type Info = { signedIn: boolean; justPaid?: boolean; balance?: number; refundableCredits?: number; nextExpiry?: { credits: number; days: number | null } | null; providers: ProviderId[] };
 
 const BACK: Record<CheckoutBack, { tone: "good" | "plain" | "warn"; text: string }> = {
   paid: { tone: "good", text: "Payment received. Your credits are in your balance." },
@@ -187,7 +187,7 @@ export default function CreditsPage() {
           ) : (
             <p style={{ margin: "0 0 8px", fontSize: 14, color: "var(--ff-ink-2)" }}>Sign in to buy credits or see your balance. Credits live in your account, so they follow you to any device.</p>
           )}
-          <AccountEntry deviceCount={0} totalCount={account.applications.length} deleteWarning={deletionCreditsWarning(balance ?? 0)} />
+          <AccountEntry deviceCount={0} totalCount={account.applications.length} deleteWarning={deletionCreditsWarning(balance ?? 0, info?.refundableCredits ?? 0)} />
           {signedIn && (
             <p style={{ margin: "8px 0 0", fontSize: 13 }}>
               <Link href="/dashboard" style={{ color: "var(--ff-accent-dark)", fontWeight: 600 }}>

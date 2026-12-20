@@ -54,6 +54,11 @@ export async function open(viewport, init) {
     tailor: [],
     letters: [],
     letterFreeUsed: false,
+    // Of the balance, the credits bought in the last 60 days. Null: all of it.
+    refundable: null,
+    // The owner's refunds list: null answers as the server does to anyone not on the list (404).
+    refunds: null,
+    refundPosts: [],
     ...init,
   };
   const ctx = await browser.newContext({ viewport, hasTouch: viewport.width < 600, isMobile: viewport.width < 600, acceptDownloads: true });
@@ -81,10 +86,26 @@ export async function open(viewport, init) {
     json(
       r,
       state.signedIn
-        ? { signedIn: true, balance: state.balance, nextExpiry: state.nextExpiry, providers: ["ziina", "paypal"], tailorTrial: state.trial }
+        ? { signedIn: true, balance: state.balance, refundableCredits: state.refundable ?? state.balance, nextExpiry: state.nextExpiry, providers: ["ziina", "paypal"], tailorTrial: state.trial }
         : { signedIn: false, providers: ["ziina", "paypal"], tailorTrial: state.trial },
     ),
   );
+  if (init?.mockAdmin) {
+    await ctx.route("**/api/admin/refunds", (r) => {
+      if (!state.refunds) return json(r, { error: "not_found" }, 404);
+      if (r.request().method() === "POST") {
+        const body = r.request().postDataJSON();
+        state.refundPosts.push(body);
+        const row = [...state.refunds.open, ...state.refunds.done].find((x) => x.id === body.id);
+        if (!row) return json(r, { error: "not_found" }, 404);
+        row.doneAt = body.paid ? "2026-12-22T09:00:00.000Z" : null;
+        const all = [...state.refunds.open, ...state.refunds.done];
+        state.refunds = { open: all.filter((x) => !x.doneAt), done: all.filter((x) => x.doneAt) };
+        return json(r, { ok: true, ...state.refunds });
+      }
+      return json(r, state.refunds);
+    });
+  }
   await ctx.route("**/api/jd-match", (r) => json(r, { requirements: REQUIREMENTS }));
   await ctx.route("**/api/tailor", (r) => {
     const h = r.request().headers();

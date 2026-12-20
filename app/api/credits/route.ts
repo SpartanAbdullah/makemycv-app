@@ -3,7 +3,8 @@ import { clearSessionCookie, currentUser, json, notFound } from "@/lib/server/ac
 import { checkout, credits, logCreditsError } from "@/lib/server/creditsHttp";
 import { supabaseConfigured } from "@/lib/server/supabase";
 import { PROVIDER_ORDER } from "@/lib/payments/provider";
-import { daysToExpiry } from "@/lib/credits/ledger";
+import { PAY_PREFIX, daysToExpiry } from "@/lib/credits/ledger";
+import { refundable } from "@/lib/credits/policy";
 import { gate } from "@/lib/server/gateHttp";
 import { getClientIp } from "@/lib/server/rateLimit";
 import { trialKey } from "@/lib/server/trialKey";
@@ -35,6 +36,8 @@ export async function GET(request: Request) {
       justPaid,
       tailorTrial: await trialFor(user.id),
       balance: b.balance,
+      // How many of them were bought in the last 60 days, for the delete question. A count, like the balance.
+      refundableCredits: b.lots.filter((lot) => lot.ref.startsWith(PAY_PREFIX) && refundable(lot.grantedAt, new Date())).reduce((sum, lot) => sum + lot.remaining, 0),
       nextExpiry: b.nextExpiry ? { credits: b.nextExpiry.credits, days: daysToExpiry(b, new Date()) } : null,
       providers,
     });

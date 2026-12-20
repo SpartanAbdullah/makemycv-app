@@ -12,9 +12,9 @@ These replaced the defaults the first version of this branch shipped with.
 
 | # | Decision | Where it is in the code | State |
 |---|---|---|---|
-| 1 | Refund in full while unspent within 30 days; pro rata for unused credits otherwise | `refundDue()` and `REFUND_POLICY` in `lib/credits/policy.ts`; the sentence on the pricing page | Built, tested |
-| 2 | Deleting an account refunds unused credits pro rata; they are not lost | `lib/server/closeOut.ts` writes `refund_due_minor` on each kept payment; the delete question says so | Built, tested. **The refund itself is made by hand** (section 5) |
-| 3 | Payment records kept 5 years after deletion; account and CV data deleted | `closeOut()` keeps paid rows with `user_id` null; the migration changes the link to "set null"; a sweep removes them after 5 years | Built, tested |
+| 1 | Refund in full while unspent within 30 days; pro rata for unused credits otherwise; **nothing after 60 days** (added 22 Dec) | `refundDue()`, `refundable()` and `REFUND_POLICY` in `lib/credits/policy.ts`; the sentence on the pricing page | Built, tested at both edges |
+| 2 | Deleting an account refunds unused credits pro rata, **for packs bought in the last 60 days**; older credits are deleted with the account and the question says so plainly (22 Dec) | `lib/server/closeOut.ts` writes `refund_due_minor` on each kept payment; `deletionCreditsWarning()` | Built, tested. **The refund itself is made by hand**, from the list at `/admin/refunds` (section 5) |
+| 3 | Payment records kept 5 years after deletion (**the period is pending the accountant; the privacy wording is not to be published until then**); account and CV data deleted | `closeOut()` keeps paid rows with `user_id` null; the migration changes the link to "set null"; a sweep removes them after 5 years | Built, tested |
 | 4 | Sign-in stays the 6-digit email code | nothing to change | |
 | 5 | Launch offer: date set at switch-on, runs 4 weeks, Job Hunter is the hero | `NEXT_PUBLIC_KARAK_LAUNCH_START`; `LAUNCH_DAYS = 28` in `lib/credits/pricing.ts`; `HERO_PACK` | Built, tested |
 | 6 | Cover letter and message: free inside the daily allowance, credits buy extra, a job pack includes one each | as built | No change |
@@ -174,41 +174,46 @@ from `{q.offer.percentOff}% off`. The crossed-out figure is the pack's real pric
 
 ## 5. Refund, deletion, retention, privacy (decisions 1, 2, 3, 8)
 
-### Refund
+### Refund (30 days in full, 60 days at all)
 
-`refundDue()` in `lib/credits/policy.ts`:
+`refundDue()` in `lib/credits/policy.ts`, counted from the payment to the
+millisecond:
 
-- nothing of the pack spent and within 30 days of buying: **the full
-  amount paid**;
-- otherwise: **amount paid × unused credits ÷ credits in the pack**, rounded
-  down to a whole fil;
-- nothing for credits that were used or have expired; never more than was
-  paid; a launch-price pack refunds from what was actually paid.
+- up to day 30 with nothing of the pack spent: **the full amount paid**;
+- otherwise, up to day 60: **amount paid × unused credits ÷ credits in the
+  pack**, rounded down to a whole fil;
+- **after day 60: nothing.** The credits stay usable until they expire at
+  12 months. The reason is practical: Ziina cannot send a refund after 60
+  days, so a later promise could not be kept through the card;
+- never for credits that were used; never more than was paid; a
+  launch-price pack refunds from what was actually paid.
 
 | Example | Refund |
 |---|---|
 | Job Hunter, AED 59, untouched, day 3 | AED 59.00 |
+| Job Hunter, AED 59, untouched, day 30 | AED 59.00 |
 | Job Hunter, AED 59, 1,000 of 12,000 used, day 3 | AED 54.08 |
-| Starter, AED 29, 1,200 of 3,000 used, day 200 | AED 17.40 |
-| Starter at the launch price AED 14.50, 2,900 of 3,000 used | AED 0.48 |
-| Any pack, all credits used, or bought more than 12 months ago | nothing |
+| Job Hunter, AED 59, half used, day 60 | AED 29.50 |
+| Starter, AED 29, 1,200 of 3,000 used, day 59 | AED 17.40 |
+| Starter at the launch price AED 14.50, 2,900 of 3,000 used, day 10 | AED 0.48 |
+| Any pack, day 61 or later, used or not | nothing |
+| Any pack, all credits used | nothing |
 
-The pricing page says: "Refunds: in full within 30 days if you have not
-used any of the pack's credits; otherwise for the credits you have not used,
-in proportion to what you paid. Email us and we do it by hand, to the card
-or account you paid with."
+The pricing page says: "Refunds are possible for 60 days after you buy a
+pack: in full in the first 30 days if you have not used any of its credits;
+otherwise for the credits you have not used, in proportion to what you paid.
+After 60 days there is no refund, and your credits stay yours to use until
+they expire. Email us and we do it by hand, to the card or account you paid
+with."
 
 **Refunds are made by hand** in the provider's dashboard. No code sends a
 refund (that would be a live money call). When the provider then reports the
 payment as refunded, the next status check takes the remaining credits back.
 
-Two things for the owner to know:
-- Ziina keeps its fee on a refund (part 1), so a full refund of AED 59 costs
-  about AED 2.53; on a pro-rata refund the fee was on the whole payment.
-- Ziina's terms allow refunds within 60 days. A pro-rata refund asked for
-  later than that (credits are valid 12 months) cannot go back through
-  Ziina's refund button and would need a bank transfer. Either accept that,
-  or cap refund requests at 60 days: an owner decision, not made here.
+For the owner to know: Ziina keeps its fee on a refund (part 1), so a full
+refund of AED 59 costs about AED 2.53. And a deletion on day 59 leaves one
+day to send the refund: the refunds list sorts by that deadline and shows it
+in amber inside the last week, red once it has passed.
 
 ### Deleting an account
 
@@ -226,17 +231,51 @@ copies in them), status notes, credit ledger and marks are deleted, at once,
 as today. If step 1 fails the account is not deleted and the person sees the
 usual "try again": a deletion that silently dropped a refund would be worse.
 
-The delete question now reads: "…Your 1,300 unused credits are refunded in
-proportion to what you paid, to the card or account you paid with. We do
-this by hand after the account is deleted."
+The delete question says one of three things about credits (the page asks
+the server how many of the balance were bought in the last 60 days):
 
-**How the owner pays those refunds.** In Supabase, table `pro_payments`:
-rows with `refund_due_minor > 0` and `refund_done_at` empty. Each has the
-provider and the provider's own reference (`provider_ref`), which is what
-the refund is made against in Ziina or PayPal. After refunding, set
-`refund_done_at`. There is no screen or reminder for this yet: until one
-exists it is a manual check (suggest weekly). Test-mode payments also get a
-figure; they are test money and need no refund.
+| The credits | The question adds |
+|---|---|
+| All bought in the last 60 days | "Your 1,300 unused credits are refunded in proportion to what you paid, to the card or account you paid with. We do this by hand after the account is deleted." |
+| All older | "Your 1,300 unused credits were bought more than 60 days ago, so they cannot be refunded: they are deleted with the account. Use them first if you want to." |
+| Some of each | "Of your 13,000 unused credits, 12,000 are refunded in proportion to what you paid… The other 1,000 were bought more than 60 days ago, so they cannot be refunded: they are deleted with the account." |
+| None | nothing |
+
+### The owner's refunds list (`/admin/refunds`)
+
+One page: each refund owed after a deletion, with the amount, what was paid,
+the provider and its reference (with a Copy button), the payment date, the
+deletion date and the last day the provider can still refund it. "Mark as
+paid" asks first ("Yes, I refunded AED 29.50"), records the date and moves
+the row to "Marked as paid", where Undo brings it back. **Marking paid sends
+no money**: the refund is made in Ziina's or PayPal's dashboard against the
+reference. A test payment is labelled as such: nothing to send.
+
+**Who can open it.** There is no admin system in the app, and this does not
+start one. It uses the sign-in that exists (the emailed 6-digit code and
+its HttpOnly session) and one more check: the signed-in address must be on
+`ADMIN_EMAILS`, a list in the hosting environment, server-side only. An
+empty or missing list admits nobody. Everyone else, signed in or not, gets
+the same 404 as a route that does not exist, with a body that says nothing
+about refunds; the page shows "Not found". A change must also come from the
+app's own pages and is rate-limited. Nothing is logged about who asked.
+
+That makes the list as safe as the owner's mailbox: whoever can read the
+6-digit code sent to an address on the list can open it. What they could do
+there is see amounts and provider references and mark rows paid or unpaid.
+They could not move money, and there is no person's name, address or CV to
+see. If more is wanted later (a second factor, an audit trail of who marked
+what), that is a new piece of work; none exists in the app today.
+
+**What it shows:** eleven named columns of `pro_payments` and nothing else.
+No email address, name, user id or CV: the account is gone, and the code
+reads no other table (a test pins the column list). No analytics event is
+sent from the page.
+
+**What it does not cover:** a refund someone asks for by email while keeping
+their account. That one is made in the provider's dashboard as before; the
+app notices it at the next status check and takes the remaining credits
+back. It never appears on this list.
 
 ### What a kept payment record holds (5 years, then removed)
 
@@ -249,7 +288,7 @@ after the deletion by a sweep that runs whenever any account is deleted
 (there is no scheduled job; with very few deletions a row can outstay its
 date until the next one. A scheduled sweep is the fix if that matters).
 
-### Privacy wording (draft for the owner; NOT published)
+### Privacy wording (draft for the owner; NOT published, and NOT TO BE PUBLISHED until the accountant has confirmed the 5 years)
 
 > **Buying credits.** Credits are optional and bought once; nothing renews.
 > To buy them you sign in with your email address. We store: your email
@@ -267,15 +306,18 @@ date until the next one. A scheduled sweep is the fix if that matters).
 > and after tailoring. These are deleted with the application or with your
 > account.
 >
-> **Refunds.** You can have a pack refunded in full within 30 days if you
-> have not used any of its credits. Otherwise we refund the credits you have
-> not used, in proportion to what you paid. Email us; refunds go to the card
-> or account you paid with.
+> **Refunds.** Refunds are possible for 60 days after you buy a pack. In
+> the first 30 days, if you have not used any of its credits, the refund is
+> in full. Otherwise we refund the credits you have not used, in proportion
+> to what you paid. After 60 days there is no refund; your credits stay
+> yours to use until they expire. Email us; refunds go to the card or
+> account you paid with.
 >
 > **Deleting your account.** Deleting your account deletes your email
 > address, your saved applications and the CVs in them, your notes and your
-> credits, straight away. Unused credits are refunded in proportion to what
-> you paid. We keep a record of each payment (the pack, the amount, the
+> credits, straight away. Unused credits you bought in the last 60 days are
+> refunded in proportion to what you paid; older ones are deleted with the
+> account, and we tell you so before you confirm. We keep a record of each payment (the pack, the amount, the
 > dates and the payment provider's reference number) for 5 years after the
 > deletion, because tax and accounting rules require it. That record no
 > longer carries your email address or anything else from your account.
@@ -315,7 +357,7 @@ it is the only way to see how many people met the price and stopped.
 ## 7. Checks
 
 - typecheck clean; lint at the cap (11); `npm test` 6 suites pass. New:
-  `lib/server/spendGate.test.ts`, 52 tests (the trial, each price, refund,
+  `lib/server/spendGate.test.ts`, 65 tests (the trial, each price, refund,
   replay, the pack, the free tools, no download path knows credits, the
   was-price search, the refund sums, what deletion keeps and removes,
   the hashed trial key, the four-week offer, the dashboard's notes, switched
@@ -325,7 +367,7 @@ it is the only way to see how many people met the price and stopped.
   (`tailor/route.test.ts` to the new rate-limit line; #108's own "no free
   screen imports credits" now names the nine gated files and still fails on
   any other).
-- `npm run smoke:gates`: **152 checks** with the switch on at 1280 and 390
+- `npm run smoke:gates`: **202 checks** (22 Dec: the three delete questions and the refunds list, allowed and denied, were added) with the switch on at 1280 and 390
   px (dashboard, pricing, trial, not enough credits, signed out, paid pack
   and its covered letter, the cover letter tool free and then with credits;
   with not enough credits the builder's PDF still downloads).
@@ -365,16 +407,16 @@ After #96 merges: connect `bullet_fix_session` in `/api/fix-rewrite` (one
    then #108, then #109. Resolve the conflicts of section 8.
 4. Apply both migrations, in order: `20261221_karak_credits.sql`,
    `20261222_karak_gates.sql`.
-5. In Vercel, **Preview only**: `ZIINA_API_TOKEN` (the owner pastes it into
-   Vercel himself, marked Sensitive; never into a chat or a file),
-   `PAYMENTS_MODE=test`, `TRIAL_HASH_SECRET` (any long random string),
-   `NEXT_PUBLIC_KARAK_CREDITS=1`. Redeploy the preview.
-6. On that preview, with a Ziina test card, one payment end to end (never
-   done): pay, come back, see the credits; open the success address again,
-   nothing changes; cancel one; let one sit pending and press "Check again".
-   Then the trial, a refusal, a paid tailoring, a forced failure (see the
-   refund), the dashboard, and deleting a test account (see the kept payment
-   row with no user and a refund figure). On a real phone too.
+5. **The Preview test, as written out step by step in
+   `docs/karak-preview-test-pack-2026-12.md`**: the five Preview-only
+   variables (`ZIINA_API_TOKEN` pasted into Vercel by the owner himself,
+   `PAYMENTS_MODE=test`, `NEXT_PUBLIC_KARAK_CREDITS=1`, `TRIAL_HASH_SECRET`,
+   `ADMIN_EMAILS`), a redeploy of the branch, the test flow with a Ziina
+   test card, the ledger it should leave, twelve screenshots for Muse, and
+   the rollback. This can be done **before** the merges of step 3, on the
+   `karak-gates` preview, and is the first real call to Ziina.
+6. After the merges, repeat the same pack on the merged preview, on a real
+   phone too.
 7. **Decision 7: accepting a tailoring plan stops updating the main CV.**
    Built after the merge wave that touches the JD Match panel, as its own
    change with its own check. **Not before switch-on is not an option: do
@@ -384,8 +426,9 @@ After #96 merges: connect `bullet_fix_session` in `/api/fix-rewrite` (one
    `SPEND_ON_SALE`; give #99's "letter from a typed summary" the same
    credits option. Run `smoke:gates`, `smoke:credits`, `smoke:pack`,
    `smoke:account`, `smoke:builder` on the merged tree.
-9. Privacy policy on www (section 5), a terms and refund page, and the
-   accountant's word on the 5 years. Decide the 60-day point (section 5).
+9. The accountant's word on the 5 years. **Until then the privacy wording
+   of section 5 is not published.** After it: the privacy policy on www, and
+   a terms and refund page saying the 30 and 60 days.
 10. PayPal, only if wanted: a sandbox app; read PayPal's UAE fee page in a
     browser and replace the unverified figures.
 11. GTM: the trigger and tag of section 6.
@@ -394,8 +437,10 @@ After #96 merges: connect `bullet_fix_session` in `/api/fix-rewrite` (one
     refusal). The home page card on www and the intro line on `/jd-match`
     say nothing about price: with the switch on tailoring has one, so they
     need a truthful sentence in the same release.
-13. A weekly look at `pro_payments` for refunds owed (section 5), until a
-    screen exists. The daily re-check of recent Ziina payments for disputes
+13. `ADMIN_EMAILS` in production (one address), and a weekly look at
+    `/admin/refunds`: a refund has to be sent within 60 days of the payment,
+    so one owed after a late deletion can have only days left. There is no
+    reminder; the page sorts by deadline. The daily re-check of recent Ziina payments for disputes
     (part 1, section 6).
 14. Production: the same variables, plus `NEXT_PUBLIC_KARAK_LAUNCH_START`
     set to the launch day (the offer then runs four weeks). Still test mode.

@@ -38,7 +38,7 @@ export type LedgerLine = {
   expires_at?: string | null;
 };
 
-export type Lot = { ref: string; granted: number; remaining: number; expiresAt: string | null };
+export type Lot = { ref: string; granted: number; remaining: number; expiresAt: string | null; /** ISO time the lot was granted (the purchase). */ grantedAt: string };
 
 export type Balance = {
   /** Credits that can be spent now. Never negative. */
@@ -76,7 +76,7 @@ export function balanceAt(lines: readonly LedgerLine[], now: Date): Balance {
   for (const line of ordered) {
     const at = line.created_at;
     if (isGrant(line)) {
-      lots.push({ ref: line.ref ?? "", granted: line.delta, remaining: line.delta, expiresAt: line.expires_at ?? null });
+      lots.push({ ref: line.ref ?? "", granted: line.delta, remaining: line.delta, expiresAt: line.expires_at ?? null, grantedAt: at });
       continue;
     }
     if (isSpend(line)) {

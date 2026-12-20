@@ -9,7 +9,8 @@ import { makeTracking } from "./tracking";
 import { parseTrackingPatch, scoreMove } from "../dashboard/tracking";
 import { FREE_LIST, HERO_PACK, PACKS, SPEND, SPEND_ON_SALE, launchStartFrom } from "../credits/pricing";
 import { balanceBand, readCreditsRefusal } from "../credits/client";
-import { REFUND_POLICY, RETENTION, deletionCreditsWarning, refundDue, refundSentence } from "../credits/policy";
+import { REFUND_POLICY, RETENTION, deletionCreditsWarning, refundDue, refundSentence, refundable } from "../credits/policy";
+import { adminEmails, isAdmin, makeAdminRefunds } from "./adminRefunds";
 import { makeCloseOut } from "./closeOut";
 import { trialKey } from "./trialKey";
 import { LAUNCH_DAYS, launchEndFrom, offerFor } from "../credits/pricing";
@@ -355,33 +356,79 @@ describe("the pricing page's config", () => {
   });
 });
 
-describe("refunds (owner's decisions 1 and 2, 21 Dec 2026)", () => {
-  const paid = (daysAgo: number) => new Date(T0.getTime() - daysAgo * 86_400_000).toISOString();
-  test("in full while nothing is spent and within 30 days", () => {
+describe("refunds: 30 days in full, 60 days at all (owner, 21 and 22 Dec 2026)", () => {
+  const DAY = 86_400_000;
+  const at = (ms: number) => new Date(T0.getTime() - ms).toISOString();
+  const paid = (daysAgo: number) => at(daysAgo * DAY);
+  const pack = (paidAt: string, remaining: number) => ({ amountMinor: 5900, credits: 12000, paidAt, remaining });
+  test("the two numbers", () => {
     assert.equal(REFUND_POLICY.fullWindowDays, 30);
-    assert.equal(refundDue({ amountMinor: 5900, credits: 12000, paidAt: paid(0), remaining: 12000 }, T0), 5900);
-    assert.equal(refundDue({ amountMinor: 5900, credits: 12000, paidAt: paid(30), remaining: 12000 }, T0), 5900);
+    assert.equal(REFUND_POLICY.lastDay, 60);
   });
-  test("in proportion to the unused credits once any is spent, or after 30 days", () => {
-    // 1,000 of 12,000 spent on day 3: 11/12 of AED 59, rounded down to a fil.
-    assert.equal(refundDue({ amountMinor: 5900, credits: 12000, paidAt: paid(3), remaining: 11000 }, T0), 5408);
-    // Untouched, but day 31: the unused share is all of it, so the same sum. The rule changes; the figure does not.
-    assert.equal(refundDue({ amountMinor: 5900, credits: 12000, paidAt: paid(31), remaining: 12000 }, T0), 5900);
-    assert.equal(refundDue({ amountMinor: 2900, credits: 3000, paidAt: paid(200), remaining: 1800 }, T0), 1740);
-    assert.equal(refundDue({ amountMinor: 1450, credits: 3000, paidAt: paid(10), remaining: 100 }, T0), 48, "a launch-price pack refunds from what was paid, not the full price");
+  test("BOUNDARY, day 30: untouched is in full up to the 30th day to the millisecond", () => {
+    assert.equal(refundDue(pack(paid(0), 12000), T0), 5900);
+    assert.equal(refundDue(pack(paid(30), 12000), T0), 5900);
+    // One millisecond later the rule is pro rata. Untouched, pro rata is still everything: the figure does not jump.
+    assert.equal(refundDue(pack(at(30 * DAY + 1), 12000), T0), 5900);
   });
-  test("never for credits that were used or expired, and never more than was paid", () => {
-    assert.equal(refundDue({ amountMinor: 5900, credits: 12000, paidAt: paid(5), remaining: 0 }, T0), 0);
-    assert.equal(refundDue({ amountMinor: 5900, credits: 12000, paidAt: paid(5), remaining: -50 }, T0), 0);
-    assert.equal(refundDue({ amountMinor: 5900, credits: 12000, paidAt: paid(5), remaining: 99999 }, T0), 5900);
+  test("pro rata for the unused credits once any is spent, rounded down to a fil", () => {
+    assert.equal(refundDue(pack(paid(3), 11000), T0), 5408);
+    assert.equal(refundDue(pack(paid(45), 11000), T0), 5408);
+    assert.equal(refundDue({ amountMinor: 2900, credits: 3000, paidAt: paid(59), remaining: 1800 }, T0), 1740);
+    assert.equal(refundDue({ amountMinor: 1450, credits: 3000, paidAt: paid(10), remaining: 100 }, T0), 48, "a launch-price pack refunds from what was paid");
+  });
+  test("BOUNDARY, day 60: a refund on the 60th day to the millisecond, nothing one millisecond after", () => {
+    assert.equal(refundable(paid(60), T0), true);
+    assert.equal(refundable(at(60 * DAY + 1), T0), false);
+    assert.equal(refundDue(pack(at(60 * DAY - 1), 12000), T0), 5900);
+    assert.equal(refundDue(pack(paid(60), 12000), T0), 5900);
+    assert.equal(refundDue(pack(paid(60), 6000), T0), 2950);
+    assert.equal(refundDue(pack(at(60 * DAY + 1), 12000), T0), 0);
+    assert.equal(refundDue(pack(at(60 * DAY + 1), 6000), T0), 0);
+    assert.equal(refundDue(pack(paid(61), 12000), T0), 0);
+    assert.equal(refundDue(pack(paid(200), 12000), T0), 0);
+  });
+  test("never for credits that were used, never more than was paid, never from a date that cannot be read", () => {
+    assert.equal(refundDue(pack(paid(5), 0), T0), 0);
+    assert.equal(refundDue(pack(paid(5), -50), T0), 0);
+    assert.equal(refundDue(pack(paid(5), 99999), T0), 5900);
     assert.equal(refundDue({ amountMinor: 0, credits: 12000, paidAt: paid(5), remaining: 12000 }, T0), 0);
+    assert.equal(refundDue(pack("not a date", 12000), T0), 0);
+    assert.equal(refundable("not a date", T0), false);
   });
-  test("the sentences say the rule as it is", () => {
-    assert.ok(refundSentence().includes("in full within 30 days") && refundSentence().includes("in proportion to what you paid"));
-    assert.equal(deletionCreditsWarning(0), "");
-    const warning = deletionCreditsWarning(1300);
-    assert.ok(warning.includes("Your 1,300 unused credits are refunded in proportion to what you paid"));
-    assert.ok(!/not refunded|are deleted with it|lost/.test(warning));
+  test("the sentence on the pricing page says 60 days, 30 days, and that there is nothing after", () => {
+    const t = refundSentence();
+    assert.ok(t.includes("for 60 days after you buy a pack") && t.includes("in full in the first 30 days") && t.includes("in proportion to what you paid"));
+    assert.ok(t.includes("After 60 days there is no refund") && t.includes("until they expire"));
+  });
+  test("THE DELETE QUESTION says which credits are refunded and which are simply lost", () => {
+    assert.equal(deletionCreditsWarning(0, 0), "");
+    const all = deletionCreditsWarning(1300, 1300);
+    assert.ok(all.includes("Your 1,300 unused credits are refunded in proportion to what you paid") && !/cannot be refunded/.test(all));
+    const none = deletionCreditsWarning(1300, 0);
+    assert.equal(none, " Your 1,300 unused credits were bought more than 60 days ago, so they cannot be refunded: they are deleted with the account. Use them first if you want to.");
+    assert.ok(!/are refunded/.test(none));
+    const mixed = deletionCreditsWarning(13000, 12000);
+    assert.ok(mixed.startsWith(" Of your 13,000 unused credits, 12,000 are refunded in proportion to what you paid"));
+    assert.ok(mixed.includes("The other 1,000 were bought more than 60 days ago, so they cannot be refunded: they are deleted with the account."));
+    // A figure the server could never send still reads sensibly.
+    assert.equal(deletionCreditsWarning(500, 9999), deletionCreditsWarning(500, 500));
+    assert.equal(deletionCreditsWarning(500, -3), deletionCreditsWarning(500, 0));
+  });
+  test("the balance route counts refundable credits from the ledger's own purchase dates", async () => {
+    const { credits, db, user } = await setup();
+    const lot = async (id: string, daysAgo: number, n: number) =>
+      db.insert("pro_credit_ledger", { user_id: user, delta: n, reason: "purchase", ref: `pay:${id}`, created_at: paid(daysAgo), expires_at: new Date(T0.getTime() + (365 - daysAgo) * DAY).toISOString() });
+    await lot("old", 61, 3000);
+    await lot("edge", 60, 12000);
+    await lot("new", 2, 30000);
+    await db.insert("pro_credit_ledger", { user_id: user, delta: 500, reason: "grant", ref: "grant:goodwill", created_at: paid(1), expires_at: null });
+    const b = await credits.balance(user);
+    const count = b.lots.filter((l) => l.ref.startsWith("pay:") && refundable(l.grantedAt, T0)).reduce((sum, l) => sum + l.remaining, 0);
+    assert.equal(b.balance, 45500);
+    assert.equal(count, 42000, "the 60-day lot counts, the 61-day lot and the free grant do not");
+    const route = read("app", "api", "credits", "route.ts");
+    assert.ok(route.includes("lot.ref.startsWith(PAY_PREFIX) && refundable(lot.grantedAt, new Date())"));
   });
 });
 
@@ -399,7 +446,7 @@ describe("deleting an account (owner's decisions 2 and 3)", () => {
   test("a paid payment is KEPT without the person, with the refund owed written on it", async () => {
     const { db, pay, close, user, credits } = await withPayments();
     const fresh = await pay("paid", 5900, 12000, 3);
-    const older = await pay("paid", 2900, 3000, 100);
+    const older = await pay("paid", 2900, 3000, 45);
     await credits.spend(user, "tailor", "gen-00000001"); // takes from the lot that expires first: the older one
     const out = await close.closeOut(user);
     await db.remove("pro_users", `id=eq.${user}`);
@@ -408,7 +455,7 @@ describe("deleting an account (owner's decisions 2 and 3)", () => {
     assert.equal(rows.length, 2);
     assert.ok(rows.every((r) => r.user_id === null && r.account_deleted_at === T0.toISOString()));
     assert.equal(rows.find((r) => r.id === fresh)?.refund_due_minor, 5900, "untouched and inside 30 days: in full");
-    assert.equal(rows.find((r) => r.id === older)?.refund_due_minor, 1933, "2,000 of 3,000 unused: two thirds of AED 29");
+    assert.equal(rows.find((r) => r.id === older)?.refund_due_minor, 1933, "2,000 of 3,000 unused, day 45: two thirds of AED 29");
     // What is left names no one.
     assert.ok(!JSON.stringify(rows).includes("sample.person") && !JSON.stringify(rows).includes(user));
     assert.deepEqual(Object.keys(rows[0]).sort(), ["account_deleted_at", "amount_minor", "created_at", "credits", "currency", "id", "offer_id", "pack_id", "paid_at", "provider", "provider_ref", "refund_done_at", "refund_due_minor", "status", "test", "user_id"]);
@@ -430,6 +477,16 @@ describe("deleting an account (owner's decisions 2 and 3)", () => {
     const kept = await pay("refunded", 5900, 12000, 40, false);
     assert.deepEqual(await close.closeOut(user), { kept: 1, refundsOwed: 0 });
     assert.deepEqual(db.tables.pro_payments.map((r) => [r.id, r.refund_due_minor]), [[kept, 0]]);
+  });
+  test("BOUNDARY at deletion: a pack bought 60 days ago is refunded pro rata, one bought 61 days ago is not", async () => {
+    const { db, pay, close, user } = await withPayments();
+    const inside = await pay("paid", 5900, 12000, 60);
+    const outside = await pay("paid", 5900, 12000, 61);
+    assert.deepEqual(await close.closeOut(user), { kept: 2, refundsOwed: 1 });
+    assert.equal(db.tables.pro_payments.find((r) => r.id === inside)?.refund_due_minor, 5900);
+    assert.equal(db.tables.pro_payments.find((r) => r.id === outside)?.refund_due_minor, 0);
+    // The older record is still kept for the 5 years: it is an accounting record either way.
+    assert.ok(db.tables.pro_payments.every((r) => r.user_id === null));
   });
   test("nothing is owed for credits that were spent or have expired", async () => {
     const { db, pay, close, user, credits } = await withPayments();
@@ -459,6 +516,103 @@ describe("deleting an account (owner's decisions 2 and 3)", () => {
     const sql = read("supabase", "migrations", "20261222_karak_gates.sql");
     assert.ok(/on delete set null/.test(sql) && /refund_due_minor/.test(sql) && /account_deleted_at/.test(sql));
     assert.ok(!/payer_email|card_|billing|payer_name|email/.test(sql.replace(/--.*$/gm, "")), "the kept record has no column for a person");
+  });
+});
+
+describe("the owner's refunds list: who gets in", () => {
+  const LIST = { ADMIN_EMAILS: "owner@example.com, Second.Admin@Example.com ,not-an-address,,@x" };
+  test("only an address on the list, whatever its capitals", () => {
+    assert.deepEqual([...adminEmails(LIST)].sort(), ["owner@example.com", "second.admin@example.com"]);
+    assert.equal(isAdmin("owner@example.com", LIST), true);
+    assert.equal(isAdmin("OWNER@Example.com", LIST), true);
+    assert.equal(isAdmin("second.admin@example.com", LIST), true);
+  });
+  test("DENIED: everyone else, however close the address looks", () => {
+    for (const email of ["sample.person@example.com", "owner@example.com.evil.test", "xowner@example.com", "owner@example.co", "owner", "not-an-address", "", " ", "owner@example.com,sample.person@example.com", null, undefined]) {
+      assert.equal(isAdmin(email as string, LIST), false, String(email));
+    }
+  });
+  test("DENIED: with no list, an empty list or a list of junk, nobody gets in", () => {
+    for (const env of [{}, { ADMIN_EMAILS: "" }, { ADMIN_EMAILS: " , ,, " }, { ADMIN_EMAILS: "*" }, { ADMIN_EMAILS: "not-an-address" }]) {
+      assert.equal(adminEmails(env).size, 0);
+      assert.equal(isAdmin("owner@example.com", env), false);
+      assert.equal(isAdmin("", env), false);
+    }
+  });
+  test("the route answers 404 before anything else: switch off, no session, or not on the list; and logs nobody", () => {
+    const route = read("app", "api", "admin", "refunds", "route.ts");
+    for (const verb of ["GET", "POST"]) {
+      const body = route.slice(route.indexOf(`export async function ${verb}`));
+      const off = body.indexOf("if (!KARAK_CREDITS_ON) return notFound();");
+      const denied = body.search(/if \(!(who|\(await admin\(request\)\))\) return notFound\(\);/);
+      const work = body.search(/refunds\.(list|setPaid)\(|request\.json\(\)/);
+      assert.ok(off > 0 && off < denied && denied < work, verb);
+    }
+    assert.ok(route.includes("return user && isAdmin(user.email) ? user.id : null;"));
+    assert.ok(route.includes("if (!sameOrigin(request))"), "a change must come from our own page");
+    assert.ok(!/console\./.test(route) && !/logAccountError|user\.email\)\s*;|\$\{[^}]*email/.test(route.replace("isAdmin(user.email)", "")), "nothing about who asked is logged");
+    assert.ok(read("app", "admin", "refunds", "page.tsx").includes("if (!KARAK_CREDITS_ON) notFound();"));
+    // The list is read in one place and is never a public variable.
+    assert.ok(!/NEXT_PUBLIC_[A-Z_]*ADMIN/.test(read(".env.example")));
+    assert.ok(/^ADMIN_EMAILS=$/m.test(read(".env.example").replace(/\r/g, "")));
+  });
+});
+
+describe("the owner's refunds list: what it shows and does", () => {
+  const seeded = async () => {
+    const s = await setup();
+    const row = (over: Record<string, unknown>) =>
+      s.db.insert<{ id: string }>("pro_payments", { user_id: null, provider: "ziina", pack_id: "job_hunter", credits: 12000, amount_minor: 5900, currency: "AED", status: "paid", test: false, ...over });
+    const soon = await row({ provider_ref: "pi_soon", paid_at: "2026-10-25T08:00:00.000Z", account_deleted_at: "2026-12-20T08:00:00.000Z", refund_due_minor: 2950 });
+    const later = await row({ provider_ref: "pi_later", paid_at: "2026-12-10T08:00:00.000Z", account_deleted_at: "2026-12-21T08:00:00.000Z", refund_due_minor: 5900, test: true });
+    await row({ provider_ref: "pi_nothing_owed", paid_at: "2026-09-01T08:00:00.000Z", account_deleted_at: "2026-12-21T08:00:00.000Z", refund_due_minor: 0 });
+    await row({ user_id: s.user, provider_ref: "pi_live_account", paid_at: "2026-12-15T08:00:00.000Z", refund_due_minor: 0 });
+    return { ...s, admin: makeAdminRefunds(s.db, () => T0), soon: soon.id, later: later.id };
+  };
+  test("only refunds that are owed, the nearest deadline first, with the provider's reference and the last day to refund", async () => {
+    const { admin, soon, later } = await seeded();
+    const { open, done } = await admin.list();
+    assert.deepEqual(open.map((r) => r.id), [soon, later]);
+    assert.deepEqual(done, []);
+    assert.deepEqual(open[0], { id: soon, provider: "ziina", reference: "pi_soon", packId: "job_hunter", paidMinor: 5900, dueMinor: 2950, currency: "AED", paidAt: "2026-10-25T08:00:00.000Z", accountDeletedAt: "2026-12-20T08:00:00.000Z", refundBy: "2026-12-24T08:00:00.000Z", doneAt: null, test: false });
+    assert.equal(open[1].test, true);
+  });
+  test("NO EMAIL, NAME, USER ID OR CV: not in what it returns, not in what it asks the database for", async () => {
+    const { admin, db, user } = await seeded();
+    await db.insert("pro_applications", { user_id: user, client_id: "app-1", title: "Accountant at Sample Trading", job_text: "ad", changes: 1, cv: { personal: { firstName: "Sample" } } });
+    const out = JSON.stringify(await admin.list());
+    assert.ok(!out.includes("sample.person") && !out.includes(user) && !out.includes("Sample") && !out.includes("user_id"));
+    const src = read("lib", "server", "adminRefunds.ts");
+    const columns = /const COLUMNS = "([^"]+)"/.exec(src)?.[1].split(",") ?? [];
+    assert.deepEqual(columns, ["id", "provider", "provider_ref", "pack_id", "amount_minor", "refund_due_minor", "currency", "paid_at", "account_deleted_at", "refund_done_at", "test"]);
+    assert.ok(!/select=\*/.test(src));
+    assert.deepEqual([...src.matchAll(/"pro_[a-z_]+"/g)].map((m) => m[0]), ['"pro_payments"'], "it reads one table");
+    const page = read("components", "admin", "AdminRefunds.tsx");
+    assert.ok(!/track\(|analytics|email|localStorage|sessionStorage/.test(page.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, "")), "the page sends no event and stores nothing");
+  });
+  test("mark as paid moves it to the paid list and changes nothing else; undo brings it back", async () => {
+    const { admin, db, soon } = await seeded();
+    const before = { ...db.tables.pro_payments.find((r) => r.id === soon) };
+    assert.equal(await admin.setPaid(soon, true), true);
+    const after = db.tables.pro_payments.find((r) => r.id === soon)!;
+    assert.deepEqual({ ...after, refund_done_at: null }, before);
+    assert.equal(after.refund_done_at, T0.toISOString());
+    let lists = await admin.list();
+    assert.ok(!lists.open.some((r) => r.id === soon) && lists.done[0].id === soon);
+    assert.equal(await admin.setPaid(soon, true), false, "marking it twice does nothing");
+    assert.equal(await admin.setPaid(soon, false), true);
+    lists = await admin.list();
+    assert.ok(lists.open.some((r) => r.id === soon) && lists.done.length === 0);
+    assert.equal(await admin.setPaid(soon, false), false);
+  });
+  test("it cannot mark a payment with nothing owed, one that does not exist, or anything that is not an id", async () => {
+    const { admin, db } = await seeded();
+    const nothingOwed = db.tables.pro_payments.find((r) => r.provider_ref === "pi_nothing_owed")!.id as string;
+    const live = db.tables.pro_payments.find((r) => r.provider_ref === "pi_live_account")!.id as string;
+    for (const id of [nothingOwed, live, "00000000-0000-4000-8000-000000000000", "", "x", "pi_soon", `${nothingOwed}&refund_due_minor=gte.0`, null, 5, {}]) {
+      assert.equal(await admin.setPaid(id, true), false, String(id));
+    }
+    assert.ok(db.tables.pro_payments.every((r) => r.refund_done_at === null));
   });
 });
 

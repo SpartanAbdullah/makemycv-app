@@ -340,9 +340,18 @@ account the trial is remembered for 90 days under a keyed hash of the
 address (`lib/server/trialKey.ts`), never the address. The refund, deletion
 and retention rules are the owner's of 21 Dec 2026 and live in
 `lib/credits/policy.ts`, with every sentence about them: a refund is in full
-while unspent within 30 days, pro rata for unused credits otherwise
-(`refundDue()`), and is made BY HAND in the provider's dashboard: no code
-sends one. Deleting an account runs `closeOut()` first
+while unspent within 30 days, pro rata for unused credits up to day 60,
+and nothing after day 60 (`refundDue()`; the provider cannot refund later),
+and is made BY HAND in the provider's dashboard: no code sends one. The
+delete question says which credits are refunded and which are simply
+deleted (`deletionCreditsWarning(balance, refundableCredits)`). Refunds owed
+after deletions are listed for the owner at `/admin/refunds`
+(`lib/server/adminRefunds.ts`): the existing email-code sign-in plus the
+server-side `ADMIN_EMAILS` list, a 404 to everyone else, eleven named
+columns of `pro_payments` and no other table. It is not an admin system:
+anything else an owner needs to see gets the same treatment, column list
+and test included, or it is not built. The privacy wording about payments
+is NOT published until an accountant confirms the 5 years. Deleting an account runs `closeOut()` first
 (`lib/server/closeOut.ts`): paid payment rows are kept 5 years with
 `user_id` null and the refund owed written on them; everything else of the
 account is deleted at once. A column that could name a person never goes on
