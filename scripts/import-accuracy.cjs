@@ -44,6 +44,11 @@ const DIR = path.join(__dirname, "..", "__fixtures__", "import-accuracy");
 const CASES = [
   "clean", "two-column", "messy", "scanned", "docx", "year-only", "arabic-name",
   "two-column-pdf", "canva-style", "three-zone", "dates-right", "table-docx", "textbox-docx",
+  // 5C checks: real scans (scripts/make-scan-fixtures.mjs). A scan can only be
+  // read in a browser, so `npm run check:ocr` reads each one with the
+  // product's OCR and keeps the text beside it (scan-*.ocr.txt); this script
+  // scores that text. No .ocr.txt means the OCR gave up on the file.
+  "scan-clean", "scan-photo", "scan-two-column", "scan-low-contrast", "scan-arabic-name",
 ];
 const { pathToFileURL } = require("node:url");
 const root = path.join(__dirname, "..");
@@ -60,6 +65,14 @@ let workerSrc = null;
 
 /** One CV through the real import: the text parser, or pdf.js / mammoth and the adapter. */
 async function parseCase(name) {
+  if (name.startsWith("scan-")) {
+    const ocr = path.join(DIR, `${name}.ocr.txt`);
+    if (!fs.existsSync(ocr)) return null;
+    // The road parsePdfBytes takes after the OCR fallback.
+    const parsed = parseTextToDocument(fs.readFileSync(ocr, "utf8"), { softWrapped: true });
+    parsed.viaOcr = true;
+    return parsed;
+  }
   const pdf = path.join(DIR, `${name}.pdf`);
   const docx = path.join(DIR, `${name}.docx`);
   if (fs.existsSync(pdf)) {
@@ -135,6 +148,12 @@ let broken = 0;
 for (const name of CASES) {
   const truth = JSON.parse(fs.readFileSync(path.join(DIR, `${name}.truth.json`), "utf8"));
   let parsed = await parseCase(name); // also warms pdf.js and mammoth
+  if (!parsed) {
+    // Not read at all: the import stops with a sentence, so nothing is wrong in silence.
+    const n = Object.keys(truth.fields).length;
+    rows.push({ name, ms: 0, columns: "", fields: n, right: 0, wrong: n, pointed: 0, warned: n, silent: 0, falseFlags: 0, fileWarnings: ["not read"], unplaced: 0, monthsInvented: 0, wrongKeys: [], falseFlagPaths: [] });
+    continue;
+  }
   // Parse time: the median of seven runs of the whole import of this file.
   const times = [];
   for (let k = 0; k < 7; k++) {

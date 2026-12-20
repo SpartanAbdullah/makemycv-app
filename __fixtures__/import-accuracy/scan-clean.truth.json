@@ -1,0 +1,50 @@
+{
+  "note": "A flatbed scan of the clean CV (200 dpi, grey).",
+  "viaOcr": true,
+  "twin": "clean",
+  "fields": {
+    "personal.name": "Farah Nasser",
+    "personal.headline": "Senior Accountant",
+    "personal.email": "farah.nasser@example.test",
+    "personal.phone": "+971 50 111 2233",
+    "personal.location": "Dubai, UAE",
+    "personal.nationality": "Pakistani",
+    "personal.visaStatus": "Employment visa",
+    "personal.availability": [
+      "30 days",
+      "30 days notice"
+    ],
+    "personal.drivingLicense": [
+      "UAE light vehicle",
+      "Light Vehicle"
+    ],
+    "experience.count": 2,
+    "experience.0.role": "Senior Accountant",
+    "experience.0.company": "Harbour Retail Group",
+    "experience.0.startDate": "Mar 2020",
+    "experience.0.isCurrent": true,
+    "experience.0.bullets": 3,
+    "experience.1.role": "Accountant",
+    "experience.1.company": "Desert Line Logistics",
+    "experience.1.startDate": "Jun 2016",
+    "experience.1.endDate": "Feb 2020",
+    "experience.1.bullets": 2,
+    "education.count": 1,
+    "education.0.degree": "Bachelor of Commerce",
+    "education.0.school": "University of Karachi",
+    "education.0.startDate": "2011",
+    "education.0.endDate": "2015",
+    "skills.count": 5,
+    "skills.has": [
+      "VAT returns",
+      "SAP FICO"
+    ],
+    "languages.has": [
+      "English",
+      "Urdu",
+      "Arabic"
+    ],
+    "certifications.count": 1,
+    "certifications.0.name": "ACCA"
+  }
+}

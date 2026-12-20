@@ -6,6 +6,21 @@ considered done. This is the shared handoff record between Cowork, Claude Code a
 Format:
 
 ```
+## [2026-12-21 03:30] 5C: OCR checks for scanned CVs (NOT released: draft PR on top of 5B; the switch stays off)
+
+**Goal:** owner + Muse brief of 20 Dec: before any switch-on of `NEXT_PUBLIC_OCR_IMPORT`, measure the OCR import on synthetic scans (accuracy against the 13% row), its download, time and memory, confirm the privacy claims, and say go or no-go.
+**Files:**
+- new: `scripts/make-scan-fixtures.mjs`, `scripts/ocr-check.mjs` (`npm run check:ocr`), `__fixtures__/import-accuracy/scan-{clean,photo,two-column,low-contrast,arabic-name}.{pdf,truth.json,ocr.txt}`, `docs/import-5c-ocr-checks-2026-12.md`.
+- edited: `scripts/import-accuracy.cjs` (five scan rows), `lib/importers/reviewFlags.ts` + test (on a scan, a name with no capital letter is marked), `components/builder/BuilderShell.tsx` (one sentence in the scan notice: read on this device, not uploaded), `package.json`, `CLAUDE.md`.
+**Notes / risks / follow-up:**
+- Accuracy: clean scan, photo of a printout and low contrast 30 of 30 fields each; Arabic name line 26 of 27 (the name, now marked); two-column scan 8 of 27 (all marked or under a warning). Silent wrong 0. The 13% row is a typed stand-in, not an OCR read, and is unchanged.
+- Download 2.98 MB for a first scan, none after. One page: 1.2 to 1.5 s on this computer, 4.5 to 5.5 s with the tab held to a quarter of a core (measured 7 to 9 times slower). Tab memory peaks near 390 MB. No request to another origin in ten runs.
+- NOT measured: a real phone, Safari, in-app browsers. One real-device check is the condition for a switch-on.
+- There is no paste-text fallback in the product; the doc says so and prices one.
+- The scans are clean typed pages. Creases, stamps, steep angles and second pages were not tested.
+- Not run: `SMOKE_OCR=1 npm run smoke:import` and the 390px pictures (the local server needs an approval at the computer).
+**Suggested commit:** test(import): OCR checks on five synthetic scans, with size, time and memory (5C checks, held)
+
 ## [2026-12-20 23:30] Import 5B: two columns are read as two columns (NOT released: draft PR on top of 5A, waits for the owner after the 28 Dec read)
 
 **Goal:** owner + Muse brief of 20 Dec after 5A (silent wrong 55 to 0, two-column still 44% right). Read a PDF with a sidebar column by column, read Word tables and text boxes in reading order, keep 5A's marks, and fall back to the old reading plus 5A's warning where the layout cannot be read safely.
