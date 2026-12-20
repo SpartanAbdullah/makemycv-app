@@ -6,6 +6,14 @@ considered done. This is the shared handoff record between Cowork, Claude Code a
 Format:
 
 ```
+## [2026-12-21 02:00] Real-device test pack (docs only, branch `docs-device-pack`, DRAFT)
+
+**Goal:** owner's unattended queue, item 4: a checklist he can run in about 30 minutes on an iPhone and an Android for the things only a real phone can show.
+**Files:**
+- new: `docs/real-device-test-pack-2026-12.md`.
+**Notes / risks / follow-up:**
+- Five tests on the held drafts' preview addresses: Experience keyboard and Continue, first screen and cookie bar, share sheet, JD Match, and OCR with its switch-on bar. OCR cannot be tested until the owner sets the switch on the `ocr-5c` preview only; I did not switch anything on. The preview addresses may ask for a Vercel sign-in.
+**Suggested commit:** docs: real-device test pack
 ## [2026-12-20 13:45] The cookie banner no longer covers the Continue bar
 
 **Goal:** owner's brief of 20 Dec (Muse's first-load check of 18 Dec): on a first visit the consent banner sat on top of the builder's sticky Continue bar and only "Con…" could be read until the banner was answered. Layout only; consent is not changed.
