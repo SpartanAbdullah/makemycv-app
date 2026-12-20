@@ -413,6 +413,28 @@ the date of birth has a Remove button. Until then the date of birth was
 imported unseen and ten templates printed it. A new field the mapper fills
 gets a field in the review in the same change.
 
+**The import review says where it is not sure (5A, built 2026-12-20, branch
+`import-5a`; NOT released: it waits for the owner's word after the 28 Dec
+read; `docs/import-5a-2026-12.md`).** `reviewFlags(parsed, edited)`
+(`lib/importers/reviewFlags.ts`) returns marks for a field or an entry
+("Check this" and a reason) and warnings about the whole file (two columns,
+a scan, much unplaced text, a main section not found). Rules: a flag never
+changes a value; it describes the document and asks for a look, never says
+the value is wrong; it needs a sign that is rare in a correct import
+(`npm run accuracy:import` counts false flags on the corpus in
+`__fixtures__/import-accuracy/`: a new flag is run against it); its reason
+is a word on a closed list. "Move to…" is `moveEntry()` (pure); the review
+keeps the lists from before the move for Undo, and ANY other edit ends the
+Undo, because it would discard the edit. `looksInterleaved()` in
+`textParser.ts` decides the two-column warning: a false alarm on a tidy CV
+is the costly error there, so a single-line section is never a sign.
+Analytics: `import_review_action` with an action from
+`IMPORT_REVIEW_ACTIONS` and a count, never text; it is not in GTM until the
+release. `npm run smoke:review` is the browser check (390px). The builder
+import never adds a month to a year; the checker's AI prompt does
+(`YYYY-01`), and the review marks such a date: changing that prompt is the
+owner's call.
+
 **A sentence cannot become a role (2026-12-13, `parseExperienceBlock`).**
 mammoth drops Word's list markers and a PDF can lose its glyphs, so bullets
 arrive as plain lines. A line opens a role only on positive evidence: two

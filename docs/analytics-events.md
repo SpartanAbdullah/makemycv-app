@@ -206,6 +206,20 @@ Continue on the first screen no longer stops on an empty name or email, so
 No new event name and no new trigger: the new values ride on
 `builder_step1_action`. One new parameter key, `email_present`.
 
+### Import review 5A (built 20 Dec 2026, NOT released, NOT in GTM)
+
+| Event | When | Parameters |
+|---|---|---|
+| `import_review_action` | see `action` | `action`, `changes` |
+
+`action`: `flags_shown` (the review opened with places marked "Check this";
+`changes` is how many, capped at 99), `warning_two_columns`, `warning_scan`,
+`warning_much_unplaced`, `warning_sections_not_found` (a warning about the
+whole file was shown), `entry_moved`, `move_undone`, `unplaced_copied`.
+No field, no reason per field, no text. Both keys already have their Data
+Layer Variables. At release the event name goes on the
+`CE - builder funnel events` trigger; not before the owner's yes.
+
 ## Rename mapping
 
 Nothing was renamed. Where an event already existed it was kept:

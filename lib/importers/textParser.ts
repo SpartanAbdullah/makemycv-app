@@ -223,7 +223,9 @@ const SECTION_PATTERNS: Array<{ key: string; re: RegExp }> = [
   { key: "languages", re: /^languages?(?:\s+spoken|\s+known)?$/i },
   {
     key: "certifications",
-    re: /^(?:certif(?:ications?|icates?)|licens(?:es?|ures?)|accreditations?|professional\s+development|trainings?)$/i,
+    // "Licences and Certifications" (British spelling, joined pairs) was not a
+    // heading until 5A: its lines fell into the section above it.
+    re: /^(?:(?:professional\s+)?(?:certif(?:ications?|icates?)|licen[sc](?:es?|ures?)|accreditations?|trainings?)(?:\s*(?:and|&|\/)\s*(?:certif(?:ications?|icates?)|licen[sc](?:es?|ures?)|accreditations?|trainings?|courses?))?|professional\s+development|courses?\s*(?:and|&)\s*certifications?)$/i,
   },
   {
     key: "projects",
@@ -1647,7 +1649,11 @@ function harvestUaeFields(lines: string[]): {
    *  option (e.g. "Driving Licence: Valid"), plus unlabeled segments sharing a
    *  consumed line. Surfaced in MappingReview — never silently dropped. */
   leftovers: string[];
+  /** The file's own words for a field whose value was changed to a list
+   *  option (5A): shown beside the option in the review. */
+  raw: Partial<Record<keyof ParsedUaeFields, string>>;
 } {
+  const raw: Partial<Record<keyof ParsedUaeFields, string>> = {};
   const uae: ParsedUaeFields = {};
   const consumed = new Set<number>();
   const leftovers: string[] = [];
@@ -1676,8 +1682,11 @@ function harvestUaeFields(lines: string[]): {
         if (!m) continue;
         hit = true;
         const mapped = normalizeUaeValue(key, m[1]);
-        if (mapped && !uae[key]) uae[key] = mapped;
-        else if (!mapped) leftovers.push(seg);
+        if (mapped && !uae[key]) {
+          uae[key] = mapped;
+          const written = m[1].trim();
+          if (written.toLowerCase() !== mapped.toLowerCase()) raw[key] = written;
+        } else if (!mapped) leftovers.push(seg);
         break;
       }
       if (hit) matchedAny = true;
@@ -1689,7 +1698,74 @@ function harvestUaeFields(lines: string[]): {
       if (segments.length > 1) leftovers.push(...unmatched);
     }
   }
-  return { uae, consumedLines: consumed, leftovers };
+  return { uae, consumedLines: consumed, leftovers, raw };
+}
+
+/**
+ * Do these lines read like two columns woven together? (5A, 2026-12-20.)
+ *
+ * pdf.js reads a page line by line across its full width, so a sidebar beside
+ * a main column comes out as alternating lines: "SKILLS", "EXPERIENCE",
+ * "AutoCAD", "Site Engineer", … The section parsers then file a skill as a job
+ * title. This does not untangle anything (that is the column engine, 5B). It
+ * only notices, from the headings, that the order cannot be trusted, so the
+ * review can say so before the person reads a single field.
+ *
+ * Three signs, each rare in a one-column CV:
+ *   - two section headings back to back, nothing between them;
+ *   - an email address or a phone number under a heading that is not about
+ *     contact or personal details (the sidebar's line fell into the profile);
+ *   - two headings on one line ("EXPERIENCE SKILLS").
+ * One merged line is enough; the other two need a file with four or more
+ * headings. A section with a single line under it is NOT a sign: a skills
+ * list on one line is ordinary. A missed two-column file is the cheap error
+ * (the review reads as it did before); a false alarm on a tidy CV would teach
+ * people to ignore the warning.
+ */
+export function looksInterleaved(lines: readonly string[]): boolean {
+  const content = lines.map((l) => l.trim()).filter(Boolean);
+  const sections = content.map((l) => detectSection(l));
+  const headingCount = sections.filter((k) => k !== null).length;
+
+  // Two headings on one line: every word run is itself a heading.
+  const merged = content.some((line, i) => {
+    if (line.length > 60 || sections[i] !== null) return false;
+    // Split at wide gaps first ("WORK EXPERIENCE    TECHNICAL SKILLS"), then
+    // word by word ("Languages Certifications").
+    for (const parts of [line.split(/\s{2,}/), line.split(/\s+/)]) {
+      const words = parts.map((w) => w.trim()).filter(Boolean);
+      if (words.length < 2 || words.length > 3) continue;
+      const keys = new Set(words.map((w) => detectSection(w)));
+      if (!keys.has(null) && keys.size === words.length) return true;
+    }
+    return false;
+  });
+  if (merged) return true;
+  if (headingCount < 4) return false;
+
+  let current: string | null = null;
+  let previousWasHeading = false;
+  for (let i = 0; i < content.length; i++) {
+    const key = sections[i];
+    if (key !== null) {
+      if (previousWasHeading) return true;
+      current = key;
+      previousWasHeading = true;
+      continue;
+    }
+    const firstUnderHeading = previousWasHeading;
+    previousWasHeading = false;
+    if (current === null || current === "personal" || current === "contact") continue;
+    const line = content[i];
+    // The first line of a profile is a sentence, not a bare place name: a
+    // "Abu Dhabi, UAE" there is the sidebar's address.
+    if (firstUnderHeading && current === "summary" && line.split(/\s+/).length <= 4 && looksLikeLocation(line)) return true;
+    // A line that is only an email address or only a phone number.
+    // (Nine digits or more: "2011 - 2015" is a pair of years, not a phone.)
+    const digits = line.replace(/\D/g, "").length;
+    if (/^[\w.+-]+@[\w-]+(?:\.[\w-]+)+$/.test(line) || (digits >= 9 && /^\+?\d[\d\s()-]+\d$/.test(line))) return true;
+  }
+  return false;
 }
 
 // ── Phone normalization ──────────────────────────────────────────────────────
@@ -2014,8 +2090,11 @@ export function parseTextToDocument(
     uae,
     consumedLines: uaeConsumed,
     leftovers: uaeLeftovers,
+    raw: uaeRaw,
   } = harvestUaeFields(lines);
   result.uae = uae;
+  if (Object.keys(uaeRaw).length > 0) result.uaeRaw = uaeRaw;
+  if (looksInterleaved(lines)) result.layout = { interleaved: true };
   for (const i of uaeConsumed) consumedLines.add(i);
 
   // Section routing — start AFTER the first section header (so headline /

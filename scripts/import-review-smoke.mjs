@@ -1,0 +1,202 @@
+// Import review "trust shell" smoke (5A, 2026-12-20).
+//
+// Puts three made-up CVs from __fixtures__/import-accuracy/ through the REAL
+// builder import at a phone size and checks what the review says about them:
+//   clean       nothing is warned about; the banner lists the UAE details
+//               that were mapped; an entry and a skill can be moved to
+//               another section and put back with Undo.
+//   two-column  the two-column warning is first; the text that could not be
+//               placed is up beside it with a button that copies all of it.
+//   messy       the page title read as a name is marked "Check this" with
+//               its reason, and the mark goes when the name is typed.
+// And for all three: nothing is wider than the phone, and every analytics
+// push of the review is a word from the closed list with no other content.
+//
+// Usage:
+//   npm run build && npx next start -p 3273
+//   SMOKE_BASE=http://localhost:3273 npm run smoke:review
+//   SMOKE_SHOTS=<folder> keeps pictures.
+//
+// Not a `test:*` script (needs a server and a browser).
+
+import { chromium } from "playwright";
+import { Document, Packer, Paragraph } from "docx";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const BASE = process.env.SMOKE_BASE ?? "http://localhost:3000";
+const SHOTS = process.env.SMOKE_SHOTS;
+const [VW, VH] = (process.env.SMOKE_VIEWPORT ?? "390x844").split("x").map(Number);
+const ACTIONS = new Set([
+  "flags_shown", "warning_two_columns", "warning_scan", "warning_much_unplaced",
+  "warning_sections_not_found", "entry_moved", "move_undone", "unplaced_copied",
+]);
+
+let failed = 0;
+let passed = 0;
+const check = (ok, label, detail = "") => {
+  if (ok) passed++;
+  else failed++;
+  console.log(`${ok ? "PASS" : "FAIL"}  ${label}${!ok && detail ? ` — ${detail}` : ""}`);
+};
+
+// One paragraph per line of the text file, as a Word file.
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "mmcv-review-"));
+async function docxOf(name) {
+  const text = fs.readFileSync(path.join(root, "__fixtures__", "import-accuracy", `${name}.txt`), "utf8");
+  const doc = new Document({ sections: [{ children: text.split(/\r?\n/).map((l) => new Paragraph(l)) }] });
+  const file = path.join(tmp, `${name}.docx`);
+  fs.writeFileSync(file, await Packer.toBuffer(doc));
+  return file;
+}
+
+const browser = await chromium.launch({ channel: "chrome" }).catch(() => chromium.launch());
+
+async function open(name) {
+  const ctx = await browser.newContext({ viewport: { width: VW, height: VH }, permissions: ["clipboard-read", "clipboard-write"] });
+  await ctx.route(/googletagmanager|google-analytics|clarity\.ms|sentry|vercel-insights|vercel-scripts/, (r) => r.abort());
+  const page = await ctx.newPage();
+  page.on("pageerror", (e) => console.log(`      pageerror: ${e.message.slice(0, 160)}`));
+  await page.goto(`${BASE}/builder?step=personal`, { waitUntil: "domcontentloaded" });
+  await page.getByRole("button", { name: /Import existing CV/ }).waitFor({ timeout: 30000 });
+  await page.evaluate(() => { window.dataLayer = []; });
+  let fc = null;
+  for (let i = 0; i < 6 && !fc; i++) {
+    const chooser = page.waitForEvent("filechooser", { timeout: 4000 }).catch(() => null);
+    await page.getByRole("button", { name: /Import existing CV/ }).click();
+    fc = await chooser;
+  }
+  await fc.setFiles(await docxOf(name));
+  const review = page.getByRole("dialog", { name: /Import from/ });
+  await review.waitFor({ timeout: 30000 });
+  return { ctx, page, review };
+}
+
+const shot = async (page, name) => {
+  if (!SHOTS) return;
+  fs.mkdirSync(SHOTS, { recursive: true });
+  await page.screenshot({ path: path.join(SHOTS, `${name}.png`) });
+};
+const fits = (review) =>
+  review.evaluate((el) => [...el.querySelectorAll("*")].every((n) => n.scrollWidth <= n.clientWidth + 1 || getComputedStyle(n).overflowX !== "visible" || n.tagName === "SELECT" || n.tagName === "OPTION"));
+const noSideScroll = (page) => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1);
+const pushes = (page) => page.evaluate(() => (window.dataLayer ?? []).filter((e) => e && e.event === "import_review_action"));
+const count = (review, section) => review.locator(`[data-entry="${section}"]`).count();
+
+// ── clean ────────────────────────────────────────────────────────────────
+{
+  const { ctx, page, review } = await open("clean");
+  check((await review.locator('[data-testid^="import-warning-"]').count()) === 0, "clean: no file warning");
+  const banner = (await review.getByTestId("import-uae-found").textContent()) ?? "";
+  check(/UAE details found: /.test(banner) && /Visa status: /.test(banner) && /Notice period: /.test(banner) && /Nationality: /.test(banner), "clean: the banner lists the mapped UAE details", banner);
+  for (const label of [/^Visa status$/, /notice period/i, /^Nationality$/]) {
+    check((await review.getByLabel(label).count()) === 1, `clean: a field for ${label}`);
+  }
+  check((await review.locator("[data-flagged] li").count()) <= 1, "clean: at most one place marked");
+  check(await noSideScroll(page), "clean: nothing wider than the phone");
+  await shot(page, "01-clean-top");
+
+  // Move a role to Education, then Undo.
+  const exp0 = await count(review, "experience");
+  const edu0 = await count(review, "education");
+  const firstRole = await review.locator('[data-entry="experience"]').first().getByLabel("Role").inputValue();
+  await review.locator('[data-entry="experience"]').first().getByLabel("Move this entry to another section").selectOption("education");
+  const undo = review.getByTestId("import-move-undo");
+  await undo.waitFor({ timeout: 3000 }).catch(() => {});
+  check((await count(review, "experience")) === exp0 - 1 && (await count(review, "education")) === edu0 + 1, "move: the role left Experience and is in Education");
+  check(((await undo.textContent()) ?? "").includes(firstRole) && /Education/.test((await undo.textContent()) ?? ""), "move: the notice names what moved and where");
+  check((await review.locator('[data-entry="education"]').last().getByLabel("Degree").inputValue()) === firstRole, "move: the title is the qualification's name");
+  await undo.scrollIntoViewIfNeeded();
+  await shot(page, "02-clean-moved-undo");
+  await undo.getByRole("button", { name: "Undo" }).click();
+  check((await count(review, "experience")) === exp0 && (await count(review, "education")) === edu0, "undo: both lists are as they were");
+  check((await review.locator('[data-entry="experience"]').first().getByLabel("Role").inputValue()) === firstRole, "undo: the role is first again");
+  check((await undo.count()) === 0, "undo: the notice is gone");
+
+  // Move a skill to Certifications, then edit: Undo is no longer offered.
+  const cert0 = await count(review, "certifications");
+  const moveChip = review.getByRole("button", { name: /^Move .+ to another section$/ }).first();
+  const chipName = ((await moveChip.getAttribute("aria-label")) ?? "").replace(/^Move | to another section$/g, "");
+  await moveChip.click();
+  await review.getByTestId("import-chip-move").getByLabel("Move this entry to another section").selectOption("certifications");
+  check((await count(review, "certifications")) === cert0 + 1, "chip: the skill is a certification now");
+  check((await review.locator('[data-entry="certifications"]').last().getByLabel("Name").inputValue()) === chipName, "chip: its name was kept");
+  await review.getByLabel("First name").fill("Farah ");
+  check((await undo.count()) === 0, "an edit after a move ends the Undo (it would discard the edit)");
+
+  const sent = await pushes(page);
+  check(sent.filter((e) => e.action === "entry_moved").length === 2 && sent.filter((e) => e.action === "move_undone").length === 1, "analytics: two moves and one undo", JSON.stringify(sent.map((e) => e.action)));
+  await ctx.close();
+}
+
+// ── two columns ──────────────────────────────────────────────────────────
+{
+  const { ctx, page, review } = await open("two-column");
+  const warning = review.getByTestId("import-warning-two_columns");
+  check((await warning.count()) === 1, "two-column: the warning is shown");
+  const firstBlock = await review.evaluate((el) => el.querySelector('[data-testid^="import-warning-"], [data-flagged], input')?.getAttribute("data-testid") ?? "other");
+  check(firstBlock === "import-warning-two_columns", "two-column: it comes before any field", firstBlock);
+  check(/two columns/i.test((await warning.textContent()) ?? ""), "two-column: it says what it saw");
+  check((await review.locator('[data-entry="experience"] [data-flag-reason="from_two_columns"]').count()) >= 1, "two-column: each role is marked");
+  check((await review.getByTestId("import-check-count").count()) === 1, "two-column: the banner counts the marked places");
+  const unplaced = review.getByTestId("import-unplaced");
+  if ((await unplaced.count()) === 1) {
+    check((await unplaced.getAttribute("data-prominent")) === "true", "two-column: unplaced text is up beside the warning");
+    const above = await review.evaluate((el) => {
+      const u = el.querySelector('[data-testid="import-unplaced"]');
+      const firstInput = el.querySelector("input");
+      return Boolean(u && firstInput && (u.compareDocumentPosition(firstInput) & Node.DOCUMENT_POSITION_FOLLOWING));
+    });
+    check(above, "two-column: it is above the first field");
+    const text = await unplaced.locator("textarea").inputValue();
+    await unplaced.getByRole("button", { name: "Copy this text" }).click();
+    await unplaced.getByRole("button", { name: "Copied" }).waitFor({ timeout: 3000 }).catch(() => {});
+    const clip = await page.evaluate(() => navigator.clipboard.readText()).catch(() => null);
+    check(clip === text && text.length > 0, "two-column: the button copies all of the unplaced text");
+    check((await pushes(page)).some((e) => e.action === "unplaced_copied"), "analytics: the copy is counted");
+  } else {
+    check(false, "two-column: there is unplaced text to copy", "none in this build's reading of the file");
+  }
+  check(await noSideScroll(page), "two-column: nothing wider than the phone");
+  await shot(page, "03-two-column-warning");
+  await review.locator('[data-entry="experience"]').first().scrollIntoViewIfNeeded();
+  await shot(page, "04-two-column-entry-flags");
+  check((await pushes(page)).some((e) => e.action === "warning_two_columns"), "analytics: the warning is counted");
+  await ctx.close();
+}
+
+// ── messy ────────────────────────────────────────────────────────────────
+{
+  const { ctx, page, review } = await open("messy");
+  const first = review.getByLabel("First name");
+  const nameFlag = review.locator('[data-flag-reason="name_is_page_title"]');
+  check((await nameFlag.count()) === 1, "messy: the page title read as a name is marked");
+  check(/Check this\./.test((await nameFlag.textContent()) ?? "") && /page's title/.test((await nameFlag.textContent()) ?? ""), "messy: with its reason");
+  const total = Number((((await review.getByTestId("import-check-count").textContent()) ?? "").match(/\d+/) ?? ["0"])[0]);
+  check(total >= 3 && total === (await review.locator("[data-flagged] li").count()), "messy: the banner's count is the number of marks on the screen", String(total));
+  await first.scrollIntoViewIfNeeded();
+  await shot(page, "05-messy-name-flag");
+  await review.locator('[data-entry="experience"]').first().scrollIntoViewIfNeeded();
+  await shot(page, "06-messy-entry-flags");
+  await first.fill("Grace");
+  await review.getByLabel("Last name").fill("Otieno");
+  check((await nameFlag.count()) === 0, "messy: the mark goes when the name is typed");
+  check(await noSideScroll(page), "messy: nothing wider than the phone");
+  check(await fits(review), "messy: nothing spills out of its box");
+
+  const sent = await pushes(page);
+  const shown = sent.find((e) => e.action === "flags_shown");
+  check(Boolean(shown) && shown.changes === Math.min(total, 99), "analytics: flags_shown carries the count", JSON.stringify(shown));
+  const all = await page.evaluate(() => JSON.stringify((window.dataLayer ?? []).filter((e) => e && e.event === "import_review_action")));
+  check(sent.every((e) => ACTIONS.has(e.action)), "analytics: every action is on the closed list");
+  check(!/Grace|Otieno|CURRICULUM|Bright Call|@|\+971/i.test(all), "analytics: no text of the CV in any push");
+  await ctx.close();
+}
+
+await browser.close();
+fs.rmSync(tmp, { recursive: true, force: true });
+console.log(`\n${passed} passed, ${failed} failed`);
+process.exit(failed ? 1 : 0);

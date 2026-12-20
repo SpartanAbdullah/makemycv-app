@@ -267,6 +267,7 @@ describe("the transport knows every key", () => {
       "checker_start", "cv_upload_started", "cv_upload_succeeded", "cv_upload_failed",
       "ats_report_viewed", "report_carried_to_builder", "jd_match_started", "jd_match_completed",
       "jd_match_failed", ...FIX_EVENTS, "ai_helper_used", "builder_start", "builder_step1_action",
+      "import_review_action",
     ];
     const walk = (dir: string): string[] =>
       fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => {

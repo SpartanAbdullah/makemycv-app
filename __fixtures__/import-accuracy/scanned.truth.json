@@ -1,0 +1,36 @@
+{
+  "note": "A scan read by OCR: l/1/I and O/0 are confused, headings included, so some headings are not recognised and the email and phone are subtly wrong.",
+  "viaOcr": true,
+  "fields": {
+    "personal.name": "Rajesh Kumar",
+    "personal.headline": "Electrician",
+    "personal.email": "rajesh.kumar@example.test",
+    "personal.phone": "+971 50 222 3344",
+    "personal.location": "Dubai, UAE",
+    "experience.count": 2,
+    "experience.0.role": "Electrician",
+    "experience.0.company": "Sky Line Technical Services",
+    "experience.0.startDate": "Jan 2019",
+    "experience.0.isCurrent": true,
+    "experience.0.bullets": 2,
+    "experience.1.role": "Electrical Helper",
+    "experience.1.company": "Noor Maintenance",
+    "experience.1.startDate": "2015",
+    "experience.1.endDate": "2018",
+    "experience.1.bullets": 1,
+    "education.count": 1,
+    "education.0.degree": "ITI Electrician",
+    "education.0.school": "Govt ITI Chennai",
+    "skills.count": 4,
+    "skills.has": [
+      "Wiring",
+      "Testing"
+    ],
+    "languages.has": [
+      "Hindi",
+      "Tamil",
+      "English"
+    ],
+    "education.0.year": "2014"
+  }
+}

@@ -1,0 +1,39 @@
+{
+  "note": "Home-made Word CV printed to PDF: 'Name :' labels, mixed date styles, no bullet marks, section names nobody else uses.",
+  "fields": {
+    "personal.name": "Grace Otieno",
+    "personal.email": "grace.otieno@example.test",
+    "personal.phone": "0561234567",
+    "personal.location": "Al Nahda, Sharjah",
+    "personal.nationality": "Kenyan",
+    "personal.visaStatus": [
+      "Husband's visa",
+      "Family sponsorship"
+    ],
+    "personal.dateOfBirth": "14/05/1996",
+    "experience.count": 2,
+    "experience.0.role": "Customer Service Agent",
+    "experience.0.company": "Bright Call Centre",
+    "experience.0.startDate": "03/2022",
+    "experience.0.isCurrent": true,
+    "experience.0.bullets": 3,
+    "experience.1.role": "Receptionist",
+    "experience.1.company": "Palm View Clinic",
+    "experience.1.startDate": "2019",
+    "experience.1.endDate": "2021",
+    "experience.1.bullets": 2,
+    "education.count": 1,
+    "education.0.degree": "Diploma in Business Management",
+    "education.0.school": "Nairobi Technical College",
+    "skills.count": 3,
+    "skills.has": [
+      "MS Office",
+      "Zendesk"
+    ],
+    "languages.has": [
+      "English",
+      "Swahili"
+    ],
+    "education.0.year": "2018"
+  }
+}
