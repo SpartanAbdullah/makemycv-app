@@ -826,6 +826,21 @@ These are product invariants, repeatedly re-derived; do not relax them casually.
   step's chips and paste, AI skill suggestions, and JD Match through
   `lib/jdMatch/credentialGuard.ts`). Until 2026-11 only the Skills step asked;
   a new add path without the check repeats that bug.
+- **Sample CVs name no real organisation, and a tip cites a page or
+  nothing (built 2026-12-21, branch `fictional-samples`, NOT released;
+  `docs/fictional-samples-2026-12.md`).** A real company beside invented
+  figures is a claim about that company. Every employer, client and school
+  in `lib/data/preview-profiles.ts` comes from the map in
+  `lib/data/sampleNames.ts`, each searched for before use, in Arabic and
+  Urdu script too; `sampleNames.test.ts` fails on a real name. A new sample
+  name is searched first ("NoorRide", used on www until then, turned out to
+  be a real Dubai cab app). Certificates keep their real names and issuers.
+  In `lib/data/tips.ts` a citation is a label and an https address from
+  `TIP_SOURCES`, printed as a link; a tip without one is advice in our own
+  voice and states no measured fact about recruiters or software
+  (`tips.test.ts`). Never "from our review of listings": nothing published
+  stands behind it. Before adding a source, open the page and check it says
+  what the tip says.
 - **Ready-made text leaves a blank, never a figure**: `__` and `[your …]` in
   `lib/data/ideaSuggestions.ts` and `summaryStarters.ts`. `countUnfilled()` in
   `lib/ai/placeholders.ts` has to recognise whatever blank a new line uses
