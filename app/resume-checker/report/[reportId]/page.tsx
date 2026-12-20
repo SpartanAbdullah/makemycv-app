@@ -5,7 +5,11 @@ import ScoreSidebar from "@/components/resume-checker/ScoreSidebar";
 import ChecksCard from "@/components/resume-checker/ChecksCard";
 import FixQueue from "@/components/resume-checker/FixQueue";
 import ReportJobTarget from "@/components/resume-checker/ReportJobTarget";
-import { buildChecks, buildFixQueue, type CheckGroupId } from "@/lib/resumeChecker/checks";
+import ShareWithoutCv from "@/components/resume-checker/ShareWithoutCv";
+import { CHECKER_SHARE_ON } from "@/lib/config/checkerShare";
+import { encodeShared } from "@/lib/resumeChecker/sharedSummary";
+import { buildChecks, buildFixQueue, CHECK_GROUP_LABELS, type CheckGroupId } from "@/lib/resumeChecker/checks";
+import { GRADE_CHIP_LABELS } from "@/lib/scoreEngine";
 import ShareButton from "@/components/resume-checker/ShareButton";
 import FixInBuilderButton from "@/components/resume-checker/FixInBuilderButton";
 import HumanReviewLine from "@/components/resume-checker/HumanReviewLine";
@@ -155,6 +159,28 @@ export default async function ReportPage({
             <FixQueue items={queue} total={report.total} reportId={reportId} />
             {/* 3B: the job the person is aiming for. Optional, closed until asked. */}
             <ReportJobTarget reportId={reportId} total={report.total} />
+            {/* 3C: a share that shows the score and not the CV, and the
+                report as a PDF. Behind NEXT_PUBLIC_CHECKER_SHARE. */}
+            {CHECKER_SHARE_ON && (
+              <ShareWithoutCv
+                encoded={encodeShared(report)}
+                pdf={{
+                  total: report.total,
+                  gradeLabel: GRADE_CHIP_LABELS[report.grade],
+                  madeOn: new Date().toISOString().slice(0, 10),
+                  counts: {
+                    pass: report.checks.filter((c) => c.status === "pass").length,
+                    toFix: report.checks.filter((c) => c.status === "fail" || c.status === "partial").length,
+                  },
+                  groups: groups.map((g) => ({
+                    title: CHECK_GROUP_LABELS[g],
+                    checks: report.checks
+                      .filter((c) => c.group === g)
+                      .map((c) => ({ label: c.label, status: c.status, evidence: c.evidence, fix: c.fix, group: g })),
+                  })),
+                }}
+              />
+            )}
             {groups.map((g) => (
               <ChecksCard
                 key={g}

@@ -346,3 +346,17 @@ export type FixRewriteAction = (typeof FIX_REWRITE_ACTIONS)[number];
 export function trackFixRewrite(action: FixRewriteAction, kind: string): void {
   track("fix_rewrite_action", { action, fix_type: kind });
 }
+
+/* ── Checker 3C: sharing a report without the CV (2026-12-21, held) ──────────
+ * `report_share_action { action }`: one closed-list word. Never the score as
+ * a number, the shared string, a report id or an address.
+ */
+export const REPORT_SHARE_ACTIONS = [
+  "summary_shared", "summary_copied", "pdf_downloaded", "pdf_failed",
+  "shared_page_viewed", "shared_page_invalid", "shared_page_check_cta", "email_interest",
+] as const;
+export type ReportShareAction = (typeof REPORT_SHARE_ACTIONS)[number];
+
+export function trackReportShare(action: ReportShareAction): void {
+  track("report_share_action", { action });
+}

@@ -22,6 +22,7 @@
     "smoke:builder": "node scripts/builder-smoke.mjs",
     "smoke:checker": "node scripts/checker-smoke.mjs",
     "smoke:queue": "node scripts/checker-queue-smoke.mjs",
+    "smoke:report-share": "node scripts/report-share-smoke.mjs",
     "smoke:fix-rewrite": "node scripts/fix-rewrite-smoke.mjs",
     "smoke:import": "node scripts/import-smoke.mjs",
     "smoke:pack": "node scripts/pack-smoke.mjs",
