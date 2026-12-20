@@ -27,6 +27,7 @@
     "smoke:describe": "node scripts/describe-smoke.mjs",
     "smoke:banner": "node scripts/banner-overlap-smoke.mjs",
     "smoke:carry": "node scripts/carry-smoke.mjs",
+    "smoke:tools": "node scripts/tools-6c-smoke.mjs",
     "fixtures:import": "node scripts/make-import-fixtures.mjs"
   },
   "dependencies": {

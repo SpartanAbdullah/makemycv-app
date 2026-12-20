@@ -6,6 +6,19 @@ considered done. This is the shared handoff record between Cowork, Claude Code a
 Format:
 
 ```
+## [2026-12-20 23:59] Free tools 6C: cover letter from a typed summary, JD Match landing, every tool ends with build / check and a copy (branch `tools-6c` on `carry-6b`, DRAFT, not merged)
+
+**Goal:** owner + Muse brief of 20 Dec, Part A (free tools: 354 sessions, 0 exports). No dead ends in the app's tools: a cover letter without a CV, a JD Match first screen that explains itself and takes a CV three ways with a made-up example, the same build / check pair and a copy of the result at the end of every tool, working links, categorical analytics and nothing personal in an address.
+**Files:**
+- new: `lib/coverLetter/standalone.ts` (+ test); `components/jdmatch/JdLanding.tsx`; `lib/jdMatch/sample.ts`, `returnToMatch.ts`, `resultText.ts`, `landing.test.ts`; `lib/jdMatch/carry.ts` (byte-identical copy of 3B's); `components/ui/BuildCheckPair.tsx`; `scripts/tools-6c-smoke.mjs` (`npm run smoke:tools`); `docs/tools-6c-2026-12.md`.
+- edited: `components/coverletter/CoverLetterPanel.tsx`, `components/linkedin/LinkedinMessagePanel.tsx`, `components/jdmatch/JdMatchPanel.tsx` (the landing replaces `JdEmptyGuide`; copy result and the pair at the end), `components/builder/BuilderShell.tsx` (back to JD Match after an import that started there), `scripts/carry-smoke.mjs` and `scripts/account-smoke.mjs` (new wording), `package.json`, `docs/analytics-events.md`, `CLAUDE.md`.
+**Notes / risks / follow-up:**
+- NOT released: after 6B (#86 with site #69), on the owner's yes after the 28 Dec read.
+- The cover letter's typed summary is a new way into an existing AI route. It is said above the button and contact details are removed in the browser, but the privacy policy on www should name it before release (not written). No switch was added: the cover letter is already live and the route is unchanged.
+- No change on www: its four tools already end with the pair and a copy button since 6A.
+- Browser: `smoke:tools` 84 checks (1280 and 390 px), `smoke:builder`, `smoke:import`. `smoke:carry` and `smoke:account` were edited for the new screens and not run.
+- Conflicts to expect: `JdMatchPanel.tsx` with 3B (#96) and share-first (#95); `CoverLetterPanel.tsx` with share-first; `BuilderShell.tsx` with several; `package.json`, `CLAUDE.md` and this file with most.
+**Suggested commit:** feat(tools): cover letter from a summary, JD Match landing with an example, build / check pair on every tool (6C, held)
 ## [2026-12-20 23:00] Context carry 6B: what a page of www may hand to the builder (branch `carry-6b`, DRAFT, not merged)
 
 **Goal:** owner + Muse brief of 20 Dec, Part B. Someone who worked out a notice period, read a CV example or typed their name into the resignation letter arrived at an empty builder. **Held: not to be merged or deployed before Abdullah approves after the 28 Dec read of Step 1 experiment 1B.** The site half is the draft PR on `makemycv-site` (`carry-6b`); the two go out together.

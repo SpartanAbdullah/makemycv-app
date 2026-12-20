@@ -30,6 +30,8 @@ import { ExportGateDialog } from "./ExportGateDialog";
 import { bindCvStorage, useCvStore } from "../../lib/store/cvStore";
 import { useUiStore } from "../../lib/store/uiStore";
 import dynamic from "next/dynamic";
+import { useRouter } from "next/navigation";
+import { takeJdReturn } from "../../lib/jdMatch/returnToMatch";
 import { PreviewPanel } from "../preview/PreviewPanel";
 import {
   DOCX_TIMEOUT_COPY,
@@ -805,6 +807,7 @@ export const BuilderShell = ({
   children: React.ReactNode;
   onStepChange: (stepId: string) => void;
 }) => {
+  const router = useRouter();
   const data = useCvStore((state) => state.data);
   const hydrated = useCvStore((state) => state.hydrated);
   const saveError = useCvStore((state) => state.saveError);
@@ -1567,6 +1570,9 @@ export const BuilderShell = ({
           }
         : { tone: "success", key: "import" },
     );
+    // 6C: the import was started from the JD Match landing, which is waiting
+    // for this CV. A client-side move, so the pending save is not lost.
+    if (takeJdReturn()) router.push("/jd-match");
   };
 
   const stepIsReview = stepId === "review";

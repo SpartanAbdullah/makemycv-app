@@ -291,6 +291,30 @@ implementation detail.
 
 Primary market is the UAE, so PDPL — not just GDPR — is the governing regime.
 
+## The tools with no CV in the browser (6C, built 2026-12-20, held)
+
+Branch `tools-6c` on `carry-6b`; `docs/tools-6c-2026-12.md`. Not released.
+
+- **No tool page is a dead end.** `/cover-letter` with no CV writes the
+  letter from a summary typed on the page (`lib/coverLetter/standalone.ts`:
+  the same request as the CV path, filled from three boxes, nothing made up,
+  contact details removed in the browser by `stripContact`;
+  `STANDALONE_DISCLOSURE` is the sentence above the button). `/jd-match`
+  with no CV is `JdLanding`: the ad box, three ways to bring a CV and a
+  made-up example (`lib/jdMatch/sample.ts`, matched in the browser, nothing
+  sent). A file goes through the builder's import and comes back
+  (`makemycv:jdReturn`, a "1"; the ad in `makemycv:jdCarry`); pasted text is
+  read by `parseTextToDocument` and shown in `MappingReview` before it is
+  kept. Nothing typed is ever put in an address.
+- **Every tool ends with `BuildCheckPair`** (`components/ui/`): "Build my
+  CV" / "Check my CV" at the same weight, `cta_click` ids
+  `<tool>_end_build_cv` and `<tool>_end_check_cv`. A new tool page gets one,
+  and a way to copy its result. `npm run smoke:tools` is the browser check;
+  it also follows every link on the tool pages to a 200.
+- Places that change together for the typed summary: `buildStandaloneRequest()`,
+  `STANDALONE_DISCLOSURE`, the "AI features" paragraph of the policy on www
+  (not yet written), and this note.
+
 ---
 
 ## Dormant Pro / coupon scaffolding — KEEP IT
