@@ -26,7 +26,7 @@ create table if not exists public.ai_usage (
   -- AI_ROUTES in lib/server/aiUsage.ts. The checker's labels start with "checker_".
   route          text not null check (route in (
                    'ai_improve', 'jd_match', 'jd_rewrite_bullet', 'cover_letter',
-                   'linkedin_message', 'tailor', 'describe', 'checker_parse')),
+                   'linkedin_message', 'tailor', 'describe', 'checker_parse', 'fix_rewrite')),
   -- A model id such as claude-haiku-5-5, or "unknown". The pattern keeps free text out.
   model          text not null check (model ~ '^[a-z0-9][a-z0-9.-]{0,63}$'),
   -- From the reply's `usage`. Prompt-cache tokens, if a route ever uses them,

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { stashCoverLetterSeed } from "../coverletter/CoverLetterPanel";
@@ -35,6 +35,17 @@ import { buildHeatmap } from "../../lib/jdMatch/heatmap";
 import { UAE_FIELD_LABELS, uaeFieldFor } from "../../lib/jdMatch/uaeFields";
 import { buildTailoredCv } from "../../lib/jdMatch/tailorCv";
 import { downloadCV } from "../../hooks/useDownloadCV";
+import { takeJdCarry } from "../../lib/jdMatch/carry";
+import { buildChecks } from "../../lib/resumeChecker/checks";
+import {
+  declineTerm,
+  declinedTerms,
+  declinedTermsOnServer,
+  isDeclined,
+  offerable,
+  restoreTerm,
+  subscribeDeclined,
+} from "../../lib/jdMatch/declined";
 import { exportToDocx } from "../../lib/utils/docxExport";
 import { recordCvExport, recordCvExportStarted } from "../../lib/exportRecord";
 import type { ExportAsk, ExportSentence } from "../../lib/exportAsks";
@@ -216,6 +227,9 @@ export const JdMatchPanel = () => {
   const [lastChange, setLastChange] = useState<JdChange | null>(null);
   // Brief "saved to your CV" notice after Accept all.
   const [savedCount, setSavedCount] = useState<number | null>(null);
+  // What "Accept all" replaced, for an exact Undo, with the CV score either
+  // side of it. Memory only; gone when the notice goes.
+  const [accepted, setAccepted] = useState<{ before: CvData; scoreBefore: number; scoreAfter: number } | null>(null);
   // Split on desktop; a toggle swaps work / CV below. Starts false so SSR and
   // the first client render agree (no hydration mismatch), then upgrades.
   const [isDesktop, setIsDesktop] = useState(false);
@@ -252,6 +266,10 @@ export const JdMatchPanel = () => {
   // Standalone page: hydrate the store ourselves (idempotent). See Phase A.
   useEffect(() => {
     bindCvStorage();
+    // 3B: a job ad pasted on a checker report arrives in the box. Nothing is
+    // analysed until the person presses the button.
+    const carried = takeJdCarry();
+    if (carried) setJobText(carried);
   }, []);
 
   useEffect(() => {
@@ -294,6 +312,9 @@ export const JdMatchPanel = () => {
     () => (requirements ? matchRequirementsToCv(requirements, workingCv) : null),
     [requirements, workingCv],
   );
+  // Terms the person has said are not true of them (lib/jdMatch/declined.ts).
+  // They stay listed as missing, and nothing offers to add them again.
+  const declined = useSyncExternalStore(subscribeDeclined, declinedTerms, declinedTermsOnServer);
 
   /**
    * Remember the job being targeted so the rest of the builder can rank
@@ -390,8 +411,7 @@ export const JdMatchPanel = () => {
   // What the ad asks for when the route had nothing to say about it: JD
   // Match's own gaps, as they stand now.
   const jdGaps = () =>
-    (result?.terms ?? [])
-      .filter((t) => !t.matched)
+    offerable((result?.terms ?? []).filter((t) => !t.matched), declined)
       .map((t) => t.term)
       .slice(0, TAILOR_LIMITS.missing);
 
@@ -711,6 +731,14 @@ export const JdMatchPanel = () => {
     const n = pendingChanges.length;
     trackFixBatch("fix_accepted", "jd_match", pendingChanges.map(fixTypeOf));
     notePackAccepted();
+    // 3B: the CV as it was, kept in memory so Undo can put it back exactly,
+    // and the CV score before and after, counted, never promised.
+    const signals = useCvStore.getState().parseSignals;
+    setAccepted({
+      before: cv,
+      scoreBefore: buildChecks(cv, { mode: "builder", parseSignals: signals }).total,
+      scoreAfter: buildChecks(workingCv, { mode: "builder", parseSignals: signals }).total,
+    });
     setData(workingCv); // commit → autosaves → the builder/PDF reflect it
     setPendingChanges([]);
     setLastChange(null);
@@ -785,7 +813,7 @@ export const JdMatchPanel = () => {
   );
 
   // The pack's list of what the ad also asks for, with where each term stands.
-  const packMissing: PackMissingTerm[] = pack.missing.map((term) => {
+  const packMissing: PackMissingTerm[] = offerable(pack.missing, declined).map((term) => {
     const category = missingTermCategory(term, result?.terms ?? []);
     const staged = pendingChanges.some(
       (c) => (c.kind === "skill" || c.kind === "cert") && c.term === term,
@@ -996,7 +1024,12 @@ export const JdMatchPanel = () => {
                   Paste a job description and we&apos;ll find the gaps between it
                   and your CV. Apply one-click fixes and watch them appear on your
                   live CV on the right — they&apos;re <strong style={{ color: "var(--ff-ink-2)" }}>staged for review</strong>,
-                  so nothing is saved until you <strong style={{ color: "var(--ff-ink-2)" }}>Accept all</strong>, which updates the CV in your builder.
+                  so nothing is saved until you <strong style={{ color: "var(--ff-ink-2)" }}>Accept all</strong>, which updates the CV in your builder
+                  (and <strong style={{ color: "var(--ff-ink-2)" }}>Undo</strong> then puts it back exactly as it was).
+                  Want to keep your main CV as it is? <strong style={{ color: "var(--ff-ink-2)" }}>Download for this job</strong> gives you
+                  a copy with these changes and leaves your main CV untouched.
+                  If the ad asks for something that is not true for you, press <strong style={{ color: "var(--ff-ink-2)" }}>Not mine</strong>:
+                  it will not be offered again.
                   When the AI rewords a bullet to fit the job it won&apos;t invent
                   experience — if your wording can&apos;t honestly back the keyword,
                   it declines. Your CV stays in your browser; only the job text is
@@ -1392,9 +1425,32 @@ export const JdMatchPanel = () => {
                       }}
                     >
                       <Icon name="check" size={14} color="var(--ff-accent-dark)" />
-                      <p style={{ flex: 1, fontSize: 13, color: "var(--ff-accent-dark)", fontWeight: 600, margin: 0 }}>
+                      <p data-testid="jd-saved-note" style={{ flex: 1, fontSize: 13, color: "var(--ff-accent-dark)", fontWeight: 600, margin: 0 }}>
                         Saved to your CV — these changes are now in your builder.
+                        {accepted && (
+                          <span style={{ display: "block", fontWeight: 500, color: "var(--ff-ink-2)", marginTop: 2 }}>
+                            {accepted.scoreAfter === accepted.scoreBefore
+                              ? `Your CV score is still ${accepted.scoreAfter}.`
+                              : `Your CV score went from ${accepted.scoreBefore} to ${accepted.scoreAfter}.`}{" "}
+                            Undo puts your CV back exactly as it was.
+                          </span>
+                        )}
                       </p>
+                      {accepted && (
+                        <button
+                          type="button"
+                          data-testid="jd-undo-accept"
+                          className="ff-hit-target-v"
+                          onClick={() => {
+                            setData(accepted.before);
+                            setAccepted(null);
+                            setSavedCount(null);
+                          }}
+                          style={miniBtn}
+                        >
+                          Undo
+                        </button>
+                      )}
                     </div>
                   ) : (
                     lastChange && (
@@ -2023,8 +2079,12 @@ const MissingFix = ({
   onWeave: (category: JdCategory, term: string) => void;
 }) => {
   const uaeField = uaeFieldFor(term);
-  const showAdd = !uaeField && fixable && (canAddSkill(category) || canAddCert(category));
-  const showWeave = !uaeField && fixable && canWeave(category);
+  // "Not mine": the person has said this is not true of them. It stays
+  // listed (the ad asks for it), and Add and Weave are not offered for it.
+  const declinedList = useSyncExternalStore(subscribeDeclined, declinedTerms, declinedTermsOnServer);
+  const notMine = isDeclined(term, declinedList);
+  const showAdd = !notMine && !uaeField && fixable && (canAddSkill(category) || canAddCert(category));
+  const showWeave = !notMine && !uaeField && fixable && canWeave(category);
   const addTitle = canAddCert(category)
     ? `Add “${term}” to your certifications`
     : `Add “${term}” to your skills`;
@@ -2045,8 +2105,31 @@ const MissingFix = ({
           : "1px dashed var(--ff-line-strong)",
       }}
     >
-      <span>{term}</span>
-      {!fixable ? (
+      <span style={notMine ? { color: "var(--ff-muted)" } : undefined}>{term}</span>
+      {notMine ? (
+        <button
+          type="button"
+          title={`You said “${term}” is not true for you, so it is not offered again. Press to bring it back.`}
+          className="ff-hit-target-v"
+          data-declined
+          onClick={() => restoreTerm(term)}
+          style={miniBtn}
+        >
+          Not mine · undo
+        </button>
+      ) : !uaeField && fixable ? (
+        <button
+          type="button"
+          title={`“${term}” is not true for me: do not offer to add it`}
+          className="ff-hit-target-v"
+          data-decline
+          onClick={() => declineTerm(term)}
+          style={miniBtn}
+        >
+          Not mine
+        </button>
+      ) : null}
+      {notMine ? null : !fixable ? (
         <Icon name="lock" size={11} color="var(--ff-faint)" />
       ) : (
         <span style={{ display: "inline-flex", gap: 4 }}>

@@ -51,6 +51,7 @@ describe("Start a new CV (reset)", () => {
       "makemycv:linkedinMessageSeed": ["components", "linkedin", "LinkedinMessagePanel.tsx"],
       "makemycv:fixQueue": ["lib", "fixQueueState.ts"],
       "makemycv:fixStart": ["lib", "fixQueueState.ts"],
+      "makemycv:jdCarry": ["lib", "jdMatch", "carry.ts"],
     };
     for (const key of CV_SESSION_KEYS) {
       assert.ok(read(...owners[key]).includes(`"${key}"`), `${key} not found at its owner`);

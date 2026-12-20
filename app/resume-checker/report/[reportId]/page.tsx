@@ -4,6 +4,7 @@ import { getReport } from "@/lib/resumeChecker/storage";
 import ScoreSidebar from "@/components/resume-checker/ScoreSidebar";
 import ChecksCard from "@/components/resume-checker/ChecksCard";
 import FixQueue from "@/components/resume-checker/FixQueue";
+import ReportJobTarget from "@/components/resume-checker/ReportJobTarget";
 import { buildChecks, buildFixQueue, type CheckGroupId } from "@/lib/resumeChecker/checks";
 import ShareButton from "@/components/resume-checker/ShareButton";
 import FixInBuilderButton from "@/components/resume-checker/FixInBuilderButton";
@@ -152,6 +153,8 @@ export default async function ReportPage({
                 tab that uploaded the file (sessionStorage carry-over). */}
             <ReportAtsTextPreview reportId={reportId} />
             <FixQueue items={queue} total={report.total} reportId={reportId} />
+            {/* 3B: the job the person is aiming for. Optional, closed until asked. */}
+            <ReportJobTarget reportId={reportId} total={report.total} />
             {groups.map((g) => (
               <ChecksCard
                 key={g}

@@ -20,8 +20,13 @@ export const NUMBER_PLACEHOLDER = "{{number}}";
 export const PLACEHOLDER_RE = /\{\{\s*[a-z][a-z _-]*\s*\}\}|\[\s*x\s*\]/gi;
 
 export function hasPlaceholder(text: string): boolean {
+  // The pattern is global, so `test` leaves its position behind. Reset it
+  // before AND after: `matchAll` below starts from wherever it was left,
+  // and a text with two placeholders lost its first one (2026-12).
   PLACEHOLDER_RE.lastIndex = 0;
-  return PLACEHOLDER_RE.test(text);
+  const found = PLACEHOLDER_RE.test(text);
+  PLACEHOLDER_RE.lastIndex = 0;
+  return found;
 }
 
 export function countPlaceholders(text: string): number {
@@ -37,7 +42,8 @@ export type TextPart = { text: string; placeholder: boolean };
 export function splitPlaceholders(text: string): TextPart[] {
   const parts: TextPart[] = [];
   let last = 0;
-  for (const m of text.matchAll(PLACEHOLDER_RE)) {
+  // A fresh pattern each time: never the shared one's remembered position.
+  for (const m of text.matchAll(new RegExp(PLACEHOLDER_RE.source, "gi"))) {
     const start = m.index ?? 0;
     if (start > last) parts.push({ text: text.slice(last, start), placeholder: false });
     parts.push({ text: m[0], placeholder: true });
@@ -92,4 +98,76 @@ const UNFILLED_RE = new RegExp(`${PLACEHOLDER_RE.source}|${BLANK_RE.source}`, "g
 export function countUnfilled(text: string | undefined | null): number {
   if (!text) return 0;
   return (text.match(UNFILLED_RE) ?? []).length;
+}
+
+/* ── Accepting a suggestion without a number (seniority layer, 2026-12) ──────
+ *
+ * Until now a suggestion that still carried {{number}} could not be accepted
+ * at all: the person had to open an editor and rewrite the token. Many did
+ * not know the figure, or had none, and the suggestion was lost. Now each
+ * token is a small "How many?" box, and a box left empty takes its number
+ * phrase out of the sentence instead of printing a placeholder.
+ *
+ * The rule that matters is unchanged: nothing fabricated lands on a CV. A
+ * sentence with its number phrase removed claims less than the suggestion
+ * did, never more.
+ */
+
+const TOKEN = String.raw`(?:\{\{\s*[a-z][a-z _-]*\s*\}\}|\[\s*x\s*\])`;
+const CUR = String.raw`(?:(?:AED|USD|SAR|QAR|EUR|GBP|PKR|INR|Dhs?\.?|\$|£|€)\s*)`;
+/** A token with the money sign in front of it and the unit glued behind it. */
+const AMOUNT = String.raw`${CUR}?${TOKEN}(?:\s?(?:%|percent\b|\+|x\b|[kKmM]\b|bn\b|million\b|billion\b|thousand\b))*`;
+/** Words that only exist to introduce a figure. */
+const LEAD = String.raw`(?:by|of|to|at|over|under|above|below|around|about|approximately|roughly|nearly|almost|up\s+to|more\s+than|less\s+than|at\s+least|worth|totall?ing|exceeding|averaging|reaching|within|in)`;
+const TIME = String.raw`(?:(?:working|business|calendar)\s+)?(?:seconds?|minutes?|hours?|days?|weeks?|months?|quarters?|years?)`;
+const END = String.raw`(?=\s*(?:[,.;:)]|$|\band\b|\bwhile\b|\bthrough\b|\bvia\b|\busing\b|\bwith\b|\bacross\b|\bfor\b|\bin\b|\bon\b|\bby\b))`;
+
+const DROP_RULES: Array<[RegExp, string]> = [
+  // "from {{n}} to {{n}}" (with units): the whole range goes.
+  [new RegExp(String.raw`\s*\bfrom\s+${AMOUNT}(?:\s+${TIME})?\s+to\s+${AMOUNT}(?:\s+${TIME})?`, "gi"), ""],
+  // "{{n}} years of experience" -> "experience"; "{{n}}+ years' experience" too.
+  [new RegExp(String.raw`${AMOUNT}\s+years?['’]?(?:\s+of)?\s+(?=experience)`, "gi"), ""],
+  // "in {{n}} months", "within {{n}} days", "over {{n}} years": the phrase goes.
+  [new RegExp(String.raw`\s*\b(?:in|within|over|for|under|after|every)\s+${AMOUNT}\s+${TIME}\b`, "gi"), ""],
+  // "{{n}} days" with nothing in front: the unit cannot stand alone.
+  [new RegExp(String.raw`\s*${AMOUNT}\s+${TIME}\b`, "gi"), ""],
+  // "by {{n}}%", "to AED {{n}}M", "of {{n}}" at the end of its clause.
+  [new RegExp(String.raw`\s*\b${LEAD}\s+${AMOUNT}${END}`, "gi"), ""],
+  // ", saving AED {{n}} a year": a clause that exists only for its figure.
+  [new RegExp(String.raw`,?\s*\b(?:saving|generating|earning|recovering|adding|recouping)\s+${AMOUNT}(?:\s+(?:(?:a|per|each|every)\s+${TIME}|annually|monthly|weekly|daily|yearly))?(?:\s+in\s+(?:revenue|savings|sales|costs?))?`, "gi"), ""],
+  // "worth AED {{n}}M" anywhere: money never stays behind as "worth".
+  [new RegExp(String.raw`\s*\b(?:worth|totall?ing|valued\s+at)\s+${AMOUNT}`, "gi"), ""],
+  // Anything left: "a team of {{n}} staff" -> "a team of staff".
+  [new RegExp(String.raw`${AMOUNT}\s*`, "gi"), ""],
+];
+
+/** A sentence with every placeholder's number phrase taken out, tidied. */
+export function dropPlaceholders(text: string): string {
+  let out = text;
+  for (const [re, to] of DROP_RULES) out = out.replace(re, to);
+  out = out
+    .replace(/\(\s*\)/g, "")
+    .replace(/\s+([,.;:)])/g, "$1")
+    .replace(/([,;:])(?=[,.;:])/g, "")
+    .replace(/\s{2,}/g, " ")
+    // "a team of , " and "by ." : a lead word left hanging before punctuation.
+    .replace(new RegExp(String.raw`\s+\b(?:by|of|to|at|over|worth|about|around)(?=\s*[,.;:]|\s*$)`, "gi"), "")
+    .replace(/\s+([,.;:)])/g, "$1")
+    .replace(/^[\s,;:–—-]+/, "")
+    .trim();
+  return out ? out.charAt(0).toUpperCase() + out.slice(1) : out;
+}
+
+/**
+ * The sentence as it will be inserted. `fills[i]` is what was typed into the
+ * i-th "How many?" box; a filled box replaces its token, an empty one takes
+ * its number phrase out. Never returns a placeholder.
+ */
+export function resolvePlaceholders(text: string, fills: readonly string[] = []): string {
+  let i = 0;
+  const withNumbers = text.replace(PLACEHOLDER_RE, (token) => {
+    const typed = (fills[i++] ?? "").trim();
+    return typed || token;
+  });
+  return hasPlaceholder(withNumbers) ? dropPlaceholders(withNumbers) : withNumbers.trim();
 }

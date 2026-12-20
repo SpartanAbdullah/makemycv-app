@@ -119,8 +119,16 @@ dimension: `action`, `fix_type`, `surface` and `changes` exist).
 |---|---|---|
 | `fix_queue_viewed` | the queue came on screen: on a report when the list is scrolled to, in the builder when the panel is drawn. Once per tab and surface | `surface`, `changes` (how many fixes the queue holds: a count, capped at 40) |
 | `fix_queue_action` | a press on a queue card | `action`, `fix_type`, `surface` |
+| `fix_rewrite_action` | checker 3B (held, not in GTM): what was done with an AI rewrite in the fix queue | `action`, `fix_type` |
 
 `surface`: `checker_report`, `builder`.
+
+`fix_rewrite_action`: `action` is `consented`, `requested`, `nothing`,
+`rate_limited`, `error`, `accepted`, `accepted_edited`, `skipped`, `undone`;
+`fix_type` is the finding: `action_verbs`, `metrics`, `bullet_length`,
+`filler`, `summary`. Never the text, before or after. The report's job panel
+sends `cta_click` only (`cta_id` `report_job_target_open`,
+`report_tailor_to_job`; `cta_location` `checker_report`).
 
 `action`: `opened` ("Fix this in the builder", a top fix on the report, "Take
 me to it" in the builder), `done` ("Done" and the check now passes or scores
@@ -177,7 +185,8 @@ stands in for "went away".
 | `ai_helper_used` | one AI request came back or failed | `helper`, `outcome` |
 
 - `helper`: `improve_bullets`, `improve_summary`, `suggest_skills`,
-  `bullet_rewrite`, `describe`, `tailor`, `cover_letter`, `linkedin_message`.
+  `bullet_rewrite`, `describe`, `tailor`, `cover_letter`, `linkedin_message`,
+  `fix_rewrite` (checker 3B, held).
 - `outcome`, read from the HTTP status only: `ok`, `nothing` (the route's
   honest decline, 422), `rate_limited` (429), `error`.
 

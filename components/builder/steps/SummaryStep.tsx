@@ -6,6 +6,7 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { summarySchema } from "../../../lib/schemas/cvSchemas";
 import { useCvStore } from "../../../lib/store/cvStore";
+import { onExternalWrite } from "../../../lib/externalWrite";
 import { Field } from "../../forms/Field";
 import { NavigationButtons } from "../NavigationButtons";
 import { StepHeader } from "../StepHeader";
@@ -95,6 +96,17 @@ export const SummaryStep = ({
   useEffect(() => {
     if (!isDirty) reset({ summary });
   }, [summary, reset, isDirty]);
+
+  // An accepted AI rewrite of the summary (or its Undo): see ExperienceStep.
+  useEffect(
+    () =>
+      onExternalWrite(() => {
+        const personal = useCvStore.getState().data.personal;
+        lastSerializedRef.current = JSON.stringify(personal);
+        reset({ summary: personal.summary });
+      }),
+    [reset],
+  );
 
   useEffect(() => {
     lastSerializedRef.current = JSON.stringify({
