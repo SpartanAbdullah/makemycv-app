@@ -376,11 +376,15 @@ try {
   // A date of birth first, so the notice below has something to report.
   await page.goto(`${BASE}/builder?step=uaeEssentials`, { waitUntil: "domcontentloaded" });
   await page.waitForTimeout(600);
-  const dob = page.getByLabel("Date of birth");
+  // The box, not the "Print date of birth on my CV" switch beside it.
+  const dob = page.getByRole("textbox", { name: "Date of birth" });
   if (!(await dob.isVisible().catch(() => false))) {
     await page.getByRole("button", { name: /Extras/ }).first().click();
   }
   await dob.fill("12/03/1994");
+  // A date of birth prints only once its switch is on (seniority layer,
+  // 2026-12); the notice below is about a date that would have printed.
+  await page.getByRole("switch", { name: "Print date of birth on my CV" }).click();
   await page.getByLabel("Visa status").focus();
   await page.waitForTimeout(1200); // debounced form → store → localStorage
 

@@ -271,6 +271,34 @@ export function step1Error(failed: readonly string[], emailEmpty: boolean): Step
   return "other";
 }
 
+/* ── Seniority layer (2026-12, held) ─────────────────────────────────────────
+ *
+ * One event, `builder_layer_action`, with one word from a closed list. It
+ * says THAT something was used, never what was typed or chosen: not the
+ * career stage, not a board seat's organisation, not a date of birth. The
+ * stage itself stays in the browser (lib/seniority.ts). Not in GTM until the
+ * release.
+ */
+export const LAYER_ACTIONS = [
+  // Career stage: the control was used (never which stage).
+  "stage_chosen",
+  // Board & Advisory on the Experience step.
+  "board_opened", "board_added", "board_removed",
+  // A "print on my CV" switch was flipped.
+  "print_dob_on", "print_dob_off", "print_nationality_on", "print_nationality_off",
+  // An AI suggestion was accepted with every "How many?" box filled, or
+  // with at least one left empty (the number phrase was taken out).
+  "ai_accept_numbers_filled", "ai_accept_number_dropped",
+] as const;
+export type LayerAction = (typeof LAYER_ACTIONS)[number];
+
+export function trackLayerAction(action: LayerAction): void {
+  track("builder_layer_action", { action });
+}
+
+export const trackBoardAction = (what: "opened" | "added" | "removed") =>
+  trackLayerAction(`board_${what}` as LayerAction);
+
 export const trackBuilderStart = (entryPath: EntryPath) =>
   trackOncePerSession("mmcv_evt_builder_start", "builder_start", { entry_path: entryPath });
 

@@ -3,6 +3,7 @@ import type { CvData, PlanTier } from "../types/cv";
 import { formatLanguageLevel } from "../language";
 import { formatDateRange, normalizeHref } from "../utils/format";
 import { meaningfulProjects } from "../utils/projects";
+import { titledBlocks } from "../utils/board";
 import { meaningfulExperience } from "../utils/experience";
 import {
   attestedLabel,
@@ -127,7 +128,6 @@ export const OnyxTemplate = ({
   const hasCertifications = data.certifications.length > 0;
   const hasExperience = experience.length > 0;
   const hasEducation = education.length > 0;
-  const hasProjects = projects.length > 0;
   const showPhoto = Boolean(
     data.personal.photo && data.personal.showPhoto && theme.photoVisible,
   );
@@ -420,14 +420,14 @@ export const OnyxTemplate = ({
           </section>
         )}
 
-        {hasProjects && (
-          <section>
+        {titledBlocks(data.board, projects).map(([blockTitle, projects]) => (
+          <section key={blockTitle}>
             <MainHeading
               accent={accentText}
               theme={theme}
               isFirst={!hasExperience && !hasEducation && !hasSkills && !hasCertifications}
             >
-              Projects
+              {blockTitle}
             </MainHeading>
             <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
               {projects.map((project) => {
@@ -456,7 +456,7 @@ export const OnyxTemplate = ({
               })}
             </div>
           </section>
-        )}
+        ))}
       </div>
     </div>
   );

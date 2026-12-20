@@ -25,6 +25,9 @@ import {
   type FieldGroup,
 } from "../../../lib/analyticsEvents";
 import { readEntryPath } from "../../../lib/entryPath";
+import { HEADLINE_EXAMPLES, SENIORITIES, SENIORITY_HINTS, SENIORITY_LABELS, readSeniority } from "../../../lib/seniority";
+import { trackLayerAction } from "../../../lib/analyticsEvents";
+import type { CvSettings, Seniority } from "../../../lib/types/cv";
 import {
   sanitizeName,
   sanitizeNameLive,
@@ -46,14 +49,8 @@ import {
 
 const ICON_INPUT_PAD = 40;
 
-// Example headlines offered as chips while the field is empty (Step 1
-// experiment 1A, 2026-12-11). A tap writes the text into the field like
-// typing would; it is an example to edit, never a claim about the person.
-const HEADLINE_EXAMPLES = [
-  "Operations Executive",
-  "Sales Executive — Dubai",
-  "Registered Nurse",
-] as const;
+// The example headlines offered as chips while the field is empty now
+// depend on the career stage: lib/seniority.ts (HEADLINE_EXAMPLES).
 
 // Emirate options for the location select (audit UX-9). Values are the
 // exact strings written into personal.location — emirate is a primary
@@ -337,6 +334,22 @@ export const PersonalStep = ({ onNext }: { onNext: () => void }) => {
   }, []);
 
   const headlineTyped = (watch("headline") ?? "").trim() !== "";
+  // Career stage (seniority layer). The person's choice is written to the
+  // CV's settings; with no choice it is read from the headline, and nothing
+  // is written for that reading.
+  // Read from the headline AS TYPED, not from the saved CV: the save lags
+  // the keyboard by a quarter of a second and the control would lag with it.
+  const chosenStage = useCvStore((state) => state.data.settings.seniority);
+  const stage = readSeniority({
+    personal: { headline: watch("headline") ?? "" } as CvPersonal,
+    settings: { seniority: chosenStage } as CvSettings,
+  });
+  const chooseStage = (next: Seniority) => {
+    const settings = useCvStore.getState().data.settings;
+    // A second tap on the chosen stage clears the choice.
+    updateSection("settings", { ...settings, seniority: settings.seniority === next ? undefined : next });
+    trackLayerAction("stage_chosen");
+  };
   // A chip fills the field the way typing does: through the form, so the
   // debounced write above carries it to the store and the preview, and the
   // job field is guessed from it as on blur.
@@ -527,6 +540,34 @@ export const PersonalStep = ({ onNext }: { onNext: () => void }) => {
             }}
           />
         </Field>
+        {/* Career stage: one row across both columns, always drawn. */}
+        <div style={{ gridColumn: "1 / -1" }} data-testid="career-stage">
+          <p id="career-stage-label" style={{ margin: 0, fontFamily: "var(--font-body)", fontSize: 13, fontWeight: 500, color: "var(--ff-ink-2)" }}>
+            Where are you in your career?
+            <span style={{ color: "var(--ff-muted)", marginLeft: 6, fontSize: 12, fontWeight: 400 }}>optional</span>
+          </p>
+          <div role="group" aria-labelledby="career-stage-label" style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 8 }}>
+            {SENIORITIES.map((s) => (
+              <button
+                key={s}
+                type="button"
+                className="ff-chip-quiet"
+                aria-pressed={stage.seniority === s && stage.source !== "default"}
+                data-stage={s}
+                onClick={() => chooseStage(s)}
+              >
+                {SENIORITY_LABELS[s]}
+              </button>
+            ))}
+          </div>
+          <p className="ff-field-help" style={{ marginTop: 6 }}>
+            {stage.source === "chosen"
+              ? `${SENIORITY_HINTS[stage.seniority]}. Examples and advice follow this; tap it again to clear. It stays in this browser.`
+              : stage.source === "headline"
+                ? `Read from your headline as ${SENIORITY_LABELS[stage.seniority].toLowerCase()}. Tap another to change it. It stays in this browser.`
+                : "Examples and advice follow this. It stays in this browser and is not printed."}
+          </p>
+        </div>
         <Field
           label="Headline"
           optional
@@ -571,7 +612,7 @@ export const PersonalStep = ({ onNext }: { onNext: () => void }) => {
                   aria-label="Example headlines"
                   style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 8 }}
                 >
-                  {HEADLINE_EXAMPLES.map((example) => (
+                  {HEADLINE_EXAMPLES[stage.seniority].map((example) => (
                     <button
                       key={example}
                       type="button"

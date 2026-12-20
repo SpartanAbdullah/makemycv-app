@@ -4,9 +4,9 @@ import { useState, useEffect, useCallback, useRef } from "react";
 import type { AIError, AIImproveType } from "../hooks/useAIImprove";
 import { useBodyScrollLock } from "../hooks/useBodyScrollLock";
 import { ModalCloseButton } from "./ui/ModalCloseButton";
-import { hasPlaceholder } from "../lib/ai/placeholders";
+import { hasPlaceholder, resolvePlaceholders } from "../lib/ai/placeholders";
 import { describeRetryAfter } from "../lib/ai/improveOutcome";
-import { PlaceholderText, PLACEHOLDER_HINT } from "./ai/PlaceholderText";
+import { NumberFills, WithoutNumberNote } from "./ai/NumberFills";
 import { trackFix, type FixType } from "../lib/analyticsEvents";
 
 /** The fix kind each sort of suggestion is counted as (lib/analyticsEvents.ts). */
@@ -34,9 +34,9 @@ const TITLES: Record<AIImproveType, string> = {
 };
 
 const SUBTITLES: Record<AIImproveType, string> = {
-  bullets: "Select the ones you want to add. Suggestions never invent figures - fill in any {{number}} first",
+  bullets: "Select the ones you want to add. Suggestions never invent figures: add your own where a box asks, or leave it empty",
   skills: "Select the skills you want to add to your CV",
-  summary: "Pick the variation that best represents you - fill in any {{number}} first",
+  summary: "Pick the variation that best represents you. Add your own figure where a box asks, or leave it empty",
 };
 
 /* ─── Bullets sub-view ─────────────────────────────────────── */
@@ -48,10 +48,12 @@ function BulletsView({
   results: string[];
   onApply: (s: string[]) => void;
 }) {
-  // Cards carrying a {{number}} placeholder open in edit mode; the apply
-  // button stays disabled until every SELECTED card is placeholder-free.
+  // Apply is always available (seniority layer, 2026-12). A {{number}} is a
+  // "How many?" box in the card: filled, the person's figure goes in; left
+  // empty, the number phrase comes out (resolvePlaceholders). Nothing with a
+  // placeholder in it is ever handed to onApply.
   const toCards = (rs: string[]) =>
-    rs.map((r) => ({ selected: true, editing: hasPlaceholder(r), text: r }));
+    rs.map((r) => ({ selected: true, editing: false, text: r, fills: [] as string[] }));
   const [cards, setCards] = useState(() => toCards(results));
 
   // Reset when a new batch of suggestions arrives. Adjusting state DURING
@@ -72,8 +74,13 @@ function BulletsView({
   const setText = (i: number, t: string) =>
     setCards((p) => p.map((c, j) => (j === i ? { ...c, text: t } : c)));
 
-  const selected = cards.filter((c) => c.selected).map((c) => c.text);
-  const blocked = selected.some((t) => hasPlaceholder(t));
+  const setFills = (i: number, fills: string[]) =>
+    setCards((p) => p.map((c, j) => (j === i ? { ...c, fills } : c)));
+
+  const selected = cards
+    .filter((c) => c.selected)
+    .map((c) => resolvePlaceholders(c.text, c.editing ? [] : c.fills))
+    .filter((t) => t.trim());
 
   return (
     <>
@@ -92,7 +99,7 @@ function BulletsView({
               />
               {!card.editing && (
                 <span className="text-sm text-[var(--ff-ink-2)] flex-1">
-                  <PlaceholderText text={card.text} />
+                  <NumberFills text={card.text} fills={card.fills} onChange={(f) => setFills(i, f)} />
                 </span>
               )}
             </label>
@@ -104,6 +111,7 @@ function BulletsView({
                 className="mt-2 w-full rounded-lg border border-[var(--ff-line-strong)] px-3 py-2 text-sm focus:border-[var(--ff-accent)] focus:outline-none"
               />
             )}
+            {!card.editing && hasPlaceholder(card.text) && <WithoutNumberNote text={card.text} fills={card.fills} />}
             <button
               type="button"
               onClick={() => toggleEdit(i)}
@@ -114,14 +122,9 @@ function BulletsView({
           </div>
         ))}
       </div>
-      {blocked && (
-        <p className="mt-3 text-xs leading-relaxed text-[var(--ff-warn)]">
-          {PLACEHOLDER_HINT}
-        </p>
-      )}
       <button
         type="button"
-        disabled={selected.length === 0 || blocked}
+        disabled={selected.length === 0}
         onClick={() => onApply(selected.map((t) => t.trim()))}
         className="cv-btn-primary mt-4 w-full"
       >
@@ -203,6 +206,8 @@ function SummaryView({
   const [selectedIdx, setSelectedIdx] = useState(0);
   const [texts, setTexts] = useState(results);
   const [editingIdx, setEditingIdx] = useState<number | null>(null);
+  // One set of "How many?" boxes per variation (see BulletsView).
+  const [fills, setFills] = useState<string[][]>(() => results.map(() => []));
 
   // Reset on a new batch — see the note in BulletsView.
   const [prevResults, setPrevResults] = useState(results);
@@ -211,11 +216,12 @@ function SummaryView({
     setTexts(results);
     setSelectedIdx(0);
     setEditingIdx(null);
+    setFills(results.map(() => []));
   }
 
   const setText = (i: number, t: string) =>
     setTexts((p) => p.map((v, j) => (j === i ? t : v)));
-  const blocked = hasPlaceholder(texts[selectedIdx] ?? "");
+  const chosen = resolvePlaceholders(texts[selectedIdx] ?? "", editingIdx === selectedIdx ? [] : fills[selectedIdx] ?? []);
 
   return (
     <>
@@ -247,9 +253,16 @@ function SummaryView({
                 className="w-full rounded-lg border border-[var(--ff-line-strong)] px-3 py-2 text-sm focus:border-[var(--ff-accent)] focus:outline-none"
               />
             ) : (
-              <p className="text-sm leading-relaxed text-[var(--ff-ink-2)]">
-                <PlaceholderText text={text} />
-              </p>
+              <>
+                <p className="text-sm leading-relaxed text-[var(--ff-ink-2)]">
+                  <NumberFills
+                    text={text}
+                    fills={fills[i] ?? []}
+                    onChange={(f) => setFills((p) => p.map((v, j) => (j === i ? f : v)))}
+                  />
+                </p>
+                {hasPlaceholder(text) && <WithoutNumberNote text={text} fills={fills[i] ?? []} />}
+              </>
             )}
             <button
               type="button"
@@ -264,15 +277,10 @@ function SummaryView({
           </div>
         ))}
       </div>
-      {blocked && (
-        <p className="mt-3 text-xs leading-relaxed text-[var(--ff-warn)]">
-          {PLACEHOLDER_HINT} Use &ldquo;Edit this variation&rdquo; to fill it in.
-        </p>
-      )}
       <button
         type="button"
-        disabled={blocked}
-        onClick={() => onApply([texts[selectedIdx].trim()])}
+        disabled={!chosen.trim()}
+        onClick={() => onApply([chosen.trim()])}
         className="cv-btn-primary mt-4 w-full"
       >
         Use This Summary

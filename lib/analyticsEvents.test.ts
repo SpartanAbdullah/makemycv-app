@@ -264,6 +264,7 @@ describe("the transport knows every key", () => {
 
   it("no call site outside lib/analyticsEvents.ts fires these events by name", () => {
     const names = [
+      "builder_layer_action",
       "checker_start", "cv_upload_started", "cv_upload_succeeded", "cv_upload_failed",
       "ats_report_viewed", "report_carried_to_builder", "jd_match_started", "jd_match_completed",
       "jd_match_failed", ...FIX_EVENTS, "ai_helper_used", "builder_start", "builder_step1_action",

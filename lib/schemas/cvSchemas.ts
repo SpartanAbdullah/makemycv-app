@@ -16,6 +16,8 @@ export const personalSchema = z.object({
   nationality: z.string().optional(),
   country: z.string().optional(),
   dateOfBirth: z.string().optional(),
+  dateOfBirthHeld: z.string().optional(),
+  nationalityHeld: z.string().optional(),
   drivingLicense: z.string().optional(),
   visaStatus: z.string().optional(),
   availability: z.string().optional(),
@@ -119,11 +121,26 @@ export const projectsSchema = z.object({
   ),
 });
 
+export const boardSchema = z.object({
+  board: z.array(
+    z.object({
+      id: z.string(),
+      organisation: z.string(),
+      role: z.string(),
+      startDate: z.string().optional().or(z.literal("")),
+      endDate: z.string().optional().or(z.literal("")),
+      isCurrent: z.boolean().optional(),
+      bullets: z.array(z.string()),
+    }),
+  ),
+});
+
 export const settingsSchema = z.object({
   templateId: z.string().min(1),
   accentColor: z.string().optional(),
   domain: z.enum(ROLE_FAMILIES).optional(),
   domainSource: z.enum(["inferred", "user"]).optional(),
+  seniority: z.enum(["entry", "mid", "senior"]).optional(),
   fontScale: z.number().optional(),
   pageMargins: z.number().optional(),
   fontSize: z.number().optional(),
@@ -140,5 +157,6 @@ export const cvSchema = z.object({
   languages: languagesSchema.shape.languages,
   certifications: certificationsSchema.shape.certifications,
   projects: projectsSchema.shape.projects,
+  board: boardSchema.shape.board.optional(),
   settings: settingsSchema,
 });

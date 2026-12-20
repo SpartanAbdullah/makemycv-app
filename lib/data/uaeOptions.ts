@@ -46,6 +46,9 @@ export const AVAILABILITY_OPTIONS = [
   "30 days notice",
   "60 days notice",
   "90 days notice",
+  // Senior contracts run past three months (seniority layer, 2026-12).
+  "4 months notice",
+  "6 months notice",
 ] as const;
 
 export const DRIVING_LICENCE_OPTIONS = [
@@ -117,7 +120,9 @@ export function normalizeAvailability(raw: string): AvailabilityOption | null {
   if (days <= 16) return "2 weeks notice";
   if (days <= 45) return "30 days notice";
   if (days <= 75) return "60 days notice";
-  if (days <= 120) return "90 days notice";
+  if (days <= 105) return "90 days notice";
+  if (days <= 150) return "4 months notice";
+  if (days <= 195) return "6 months notice";
   return null;
 }
 

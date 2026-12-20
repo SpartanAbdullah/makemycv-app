@@ -61,7 +61,10 @@ export function PhotoUpload({
     try {
       const base64 = await resizeAndCropToSquare(file, 200);
       onPhotoChange(base64);
-      if (!showPhoto) onToggleChange(true);
+      // The photo is NOT switched on by the upload any more (seniority
+      // layer, 2026-12): it prints only when the person says so, like date
+      // of birth and nationality. The switch is right below, with a line
+      // that says the photo is not on the CV yet.
     } catch {
       setError("Could not process image. Please try another file.");
     } finally {
@@ -286,6 +289,12 @@ export function PhotoUpload({
           ariaLabel="Show photo on CV"
         />
       </div>
+      {/* Always drawn, so the row below never moves when the switch flips. */}
+      <p className="ff-field-help" style={{ marginTop: 6 }} data-testid="photo-print-note">
+        {photo && !showPhoto
+          ? "Your photo is saved but not on your CV. Switch this on to print it."
+          : "A photo is common on UAE CVs but can be used to judge an application unfairly. It prints only while this is on."}
+      </p>
 
       {/* Photo shape segmented */}
       <div

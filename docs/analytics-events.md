@@ -272,3 +272,19 @@ output tokens, outcome, duration band, estimated cost. No text, no IP
 address, no user, session or request id. Kept 12 months. Views:
 `ai_usage_daily` and `ai_usage_per_report`; the migration ends with the
 cost-per-export query.
+
+## Seniority layer (built 2026-12-20, NOT released)
+
+One new event, `builder_layer_action`, with one parameter, `action`, from the closed list
+`LAYER_ACTIONS` in `lib/analyticsEvents.ts`. It is **not in GTM**: the trigger and tag are
+added only at release, on the owner's yes. `action` already has its Data Layer Variable.
+
+| `action` | When |
+|---|---|
+| `stage_chosen` | the career-stage control was used. Never which stage: the stage stays in the browser |
+| `board_opened`, `board_added`, `board_removed` | the Board & advisory roles row on the Experience step |
+| `print_dob_on`, `print_dob_off`, `print_nationality_on`, `print_nationality_off` | a "print on my CV" switch was flipped. Never the value |
+| `ai_accept_numbers_filled` | an AI suggestion was accepted with every "How many?" box filled |
+| `ai_accept_number_dropped` | an AI suggestion was accepted with at least one box left empty |
+
+No text, no organisation, no date and no stage is ever a parameter.

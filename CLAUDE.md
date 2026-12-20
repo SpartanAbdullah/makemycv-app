@@ -717,6 +717,39 @@ alternation — the exposure test depends on it; leave it alone.
   longer sent. The labels still say "required" and `personalSchema` still
   requires the three fields for anything else that reads it: rewording the
   screen is 1C, not built.
+- **Seniority layer (built 2026-12-20, branch `seniority-layer`, NOT
+  released; `docs/seniority-layer-2026-12.md`).** Five rules.
+  *AI text.* A suggestion can always be accepted. Each `{{number}}` is a
+  "How many?" box (`NumberFills`); `resolvePlaceholders()` puts the person's
+  figure in or, for an empty box, takes the number phrase out. Nothing with
+  a placeholder is ever inserted and the AI never supplies a figure; a new
+  sentence shape that comes out clumsy gets a rule and a line in
+  `resolvePlaceholders.test.ts` (which also checks that removing a number
+  never adds a word). The cover letter and the LinkedIn message still hold
+  back a copy until their numbers are filled. `PLACEHOLDER_RE` is global:
+  never call `matchAll` on it directly (it remembers its position).
+  *Career stage.* `lib/seniority.ts` is the one place that says what the
+  stage changes: headline chips, Summary advice, suggested templates,
+  length advice. The person's choice is `settings.seniority`; with none it
+  is READ from the headline (`readSeniority`) and never written, because an
+  automatic write ends an import's Undo. It is not an analytics value, no
+  AI route gets it, and it changes no score and nothing printed.
+  *Board & Advisory.* `cv.board` (optional). All 30 renderers draw it
+  through `titledBlocks(data.board, projects)` (`lib/utils/board.ts`): the
+  template's own Projects block, under a second heading. A new renderer
+  maps over `titledBlocks`, never over `projects` alone; `smoke:pdf`
+  renders `<id>-board.pdf` for every template and fails when the section is
+  missing from the text.
+  *Print switches.* Date of birth and nationality print only while their
+  switch is on. Off MOVES the text to `dateOfBirthHeld` / `nationalityHeld`
+  (`lib/utils/printChoice.ts`), out of the field the templates read, so no
+  renderer has to know; nothing may read the held fields except that file
+  and the UAE Essentials form (`seniorityLayer.test.ts`). A value the CV
+  already prints stays on; a newly typed one starts off; an uploaded photo
+  no longer switches itself on.
+  *Analytics.* `builder_layer_action` with a word from `LAYER_ACTIONS`,
+  never the stage, a value or an organisation. `npm run smoke:seniority` is
+  the browser check (three made-up people, laptop and 390px).
 - **The Design panel says so when a control changes little**
   (2026-12-11). `accentNote()` in `capabilities.ts` is the sentence under
   the colour swatches for a template that, with Highlights off, draws one

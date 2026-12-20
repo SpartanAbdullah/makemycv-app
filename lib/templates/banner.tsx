@@ -3,6 +3,7 @@ import type { CvData, CvPersonal, PlanTier } from "../types/cv";
 import { formatLanguageLevel } from "../language";
 import { formatDateRange, normalizeHref } from "../utils/format";
 import { meaningfulProjects } from "../utils/projects";
+import { titledBlocks } from "../utils/board";
 import { meaningfulExperience } from "../utils/experience";
 import { educationTitle, meaningfulEducation } from "../utils/education";
 import { getEssentialChips, type EssentialKey } from "../utils/essentials";
@@ -184,7 +185,8 @@ export const BannerTemplate = ({ data }: { data: CvData; plan?: PlanTier }) => {
   const hasLanguages = data.languages.length > 0;
   const hasCertifications = data.certifications.length > 0;
   const hasEducation = education.length > 0;
-  const hasProjects = projects.length > 0;
+  // Any section above the titled blocks (Board & Advisory, Projects)?
+  const sectionsBefore = hasSummary || hasExperience || hasSkills || hasLanguages || hasCertifications || hasEducation;
   const showPhoto = Boolean(
     data.personal.photo && data.personal.showPhoto && theme.photoVisible,
   );
@@ -553,9 +555,20 @@ export const BannerTemplate = ({ data }: { data: CvData; plan?: PlanTier }) => {
           </section>
         )}
 
-        {hasProjects && (
-          <section className="cv-section">
-            {heading("Projects")}
+        {titledBlocks(data.board, projects).map(([blockTitle, projects], blockIndex) => (
+          <section key={blockTitle} className="cv-section">
+            {/* Drawn here, not through heading(): these blocks sit in a loop,
+                where the running section count cannot be touched. */}
+            <SectionHeading
+              accent={accentText}
+              rule={headingRule}
+              isFirst={blockIndex === 0 && !sectionsBefore}
+              fontScale={fs}
+              lineScale={ls}
+              spaceScale={sp}
+            >
+              {blockTitle}
+            </SectionHeading>
             <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
               {projects.map((project) => {
                 const showLink = shouldShowProjectLink(project.link);
@@ -580,7 +593,7 @@ export const BannerTemplate = ({ data }: { data: CvData; plan?: PlanTier }) => {
               })}
             </div>
           </section>
-        )}
+        ))}
       </div>
     </div>
   );

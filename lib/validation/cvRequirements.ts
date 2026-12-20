@@ -253,7 +253,9 @@ export function isSectionComplete(
         filled(p.visaStatus) ||
           filled(p.availability) ||
           filled(p.drivingLicense) ||
-          filled(p.nationality),
+          filled(p.nationality) ||
+          // Typed but not printed (lib/utils/printChoice.ts): still filled in.
+          filled(p.nationalityHeld ?? ""),
       );
     }
     case "summary":

@@ -1,6 +1,7 @@
 import type { CvData, PlanTier } from "../types/cv";
 import { formatDateRange, normalizeHref } from "../utils/format";
 import { meaningfulProjects } from "../utils/projects";
+import { titledBlocks } from "../utils/board";
 import { meaningfulExperience } from "../utils/experience";
 import {
   attestedLabel,
@@ -37,7 +38,6 @@ export const ClassicTemplate = ({ data }: { data: CvData; plan?: PlanTier }) => 
   const hasCertifications = data.certifications.length > 0;
   const hasLanguages = data.languages.length > 0;
   const projects = meaningfulProjects(data.projects);
-  const hasProjects = projects.length > 0;
 
   const sectionClass = "cv-section mt-[calc(1.5rem*var(--sp))]";
   const headingWrapClass = "avoid-orphan border-b border-slate-200 pb-1 [break-after:avoid]";
@@ -418,8 +418,8 @@ export const ClassicTemplate = ({ data }: { data: CvData; plan?: PlanTier }) => 
           </section>
         )}
 
-        {hasProjects && (
-          <section className={sectionClass}>
+        {titledBlocks(data.board, projects).map(([blockTitle, projects]) => (
+          <section key={blockTitle} className={sectionClass}>
             {projects.map((project, index) => {
               const bullets = (project.bullets ?? []).map((bullet) => bullet.trim()).filter(Boolean);
               const [firstBullet, ...remainingBullets] = bullets;
@@ -448,7 +448,7 @@ export const ClassicTemplate = ({ data }: { data: CvData; plan?: PlanTier }) => 
                   <div key={project.id}>
                     <div className="keep-with-next">
                       <div className={headingWrapClass}>
-                        <h2 className={headingClass} style={headingStyle}>Projects</h2>
+                        <h2 className={headingClass} style={headingStyle}>{blockTitle}</h2>
                       </div>
                       {titleRow}
                       {firstBullet && (
@@ -489,7 +489,7 @@ export const ClassicTemplate = ({ data }: { data: CvData; plan?: PlanTier }) => 
               );
             })}
           </section>
-        )}
+        ))}
       </div>
     </div>
   );

@@ -6,6 +6,21 @@ considered done. This is the shared handoff record between Cowork, Claude Code a
 Format:
 
 ```
+## [2026-12-20 23:45] Seniority layer: accept without a number, career stage, Board & Advisory, longer notice, print switches (NOT released: draft PR, waits for the owner after the 28 Dec read)
+
+**Goal:** owner + Muse brief of 20 Dec. An AI bullet could not be accepted until its `{{number}}` was filled; the builder assumed a mid-level professional; there was no Board section; notice stopped at 90 days; date of birth, nationality and photo printed without being asked.
+**Files:**
+- new: `lib/seniority.ts`, `lib/utils/board.ts`, `lib/utils/printChoice.ts`, `hooks/useSeniority.ts`, `components/ai/NumberFills.tsx`, `components/builder/BoardRolesEditor.tsx`, `lib/seniorityLayer.test.ts`, `lib/ai/resolvePlaceholders.test.ts`, `scripts/seniority-smoke.mjs` (`npm run smoke:seniority`), `docs/seniority-layer-2026-12.md`.
+- edited: `lib/ai/placeholders.ts` (`resolvePlaceholders()`, `dropPlaceholders()`; the shared pattern no longer remembers its position), `components/builder/steps/ExperienceStep.tsx` and `components/AIResultsModal.tsx` ("How many?" boxes, Accept always available), `components/builder/steps/PersonalStep.tsx` (career stage row, chips by stage), `SummaryStep.tsx`, `ReviewStep.tsx` (advice by stage), `UAEEssentialsStep.tsx` (print switches, the note), `components/builder/PhotoUpload.tsx` (an upload no longer switches the photo on), all 13 files in `lib/templates/`, `components/pdf/CVDocument.tsx` and `lib/utils/docxExport.ts` (Board & Advisory through the Projects block), `lib/types/cv.ts`, `lib/schemas/cvSchemas.ts`, `lib/data/roleFamily.ts` (Executive & General Management), `lib/data/uaeOptions.ts` (4 and 6 months notice), `lib/store/cvStore.ts`, `lib/utils/cvContent.ts`, `lib/validation/cvRequirements.ts`, `lib/analyticsEvents.ts` (`builder_layer_action`), `scripts/pdf-smoke.tsx`, `scripts/pdf-ops-check.mjs`, `scripts/builder-smoke.mjs`, `app/globals.css`, `package.json`, `CLAUDE.md`, `docs/analytics-events.md`.
+**Notes / risks / follow-up:**
+- `lib/scoreEngine.ts` is not touched. The stage changes advice and examples only.
+- "Off by default" is for what is newly typed or uploaded. A saved CV and an imported file keep printing what they printed.
+- Board & Advisory prints just before Projects, with a seat's dates in its title line.
+- `builder_layer_action` is NOT in GTM. Add it only at release.
+- Conflicts: 4A (#85) in `ExperienceStep.tsx`, `analyticsEvents.ts`, `package.json`; 6B (#86) in `package.json`. 5A's "Move to…" needs `board` added at merge.
+- Checks: tsc, lint 11, `npm test`, build, `smoke:pdf` (14 of 14 with board seats), `smoke:seniority` 84 of 84 at desktop and 390px, `smoke:builder`. The AI route was mocked.
+**Suggested commit:** feat(builder): accept AI text without a number, career stage, Board & Advisory, longer notice, print switches (held)
+
 ## [2026-12-20 13:45] The cookie banner no longer covers the Continue bar
 
 **Goal:** owner's brief of 20 Dec (Muse's first-load check of 18 Dec): on a first visit the consent banner sat on top of the builder's sticky Continue bar and only "Con…" could be read until the banner was answered. Layout only; consent is not changed.

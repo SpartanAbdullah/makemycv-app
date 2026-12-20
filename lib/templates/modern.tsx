@@ -2,6 +2,7 @@ import type { CvData } from "../types/cv";
 import { formatLanguageLevel } from "../language";
 import { formatDateRange, normalizeHref } from "../utils/format";
 import { meaningfulProjects } from "../utils/projects";
+import { titledBlocks } from "../utils/board";
 import { meaningfulExperience } from "../utils/experience";
 import {
   attestedLabel,
@@ -280,8 +281,8 @@ export const ModernTemplate = ({
             </section>
           )}
 
-          {projects.length > 0 && (
-            <section>
+          {titledBlocks(data.board, projects).map(([blockTitle, projects]) => (
+            <section key={blockTitle}>
               {projects.map((project, index) => {
                 const bullets = (project.bullets ?? []).filter(Boolean);
                 const [firstBullet, ...remainingBullets] = bullets;
@@ -309,7 +310,7 @@ export const ModernTemplate = ({
                     <div key={project.id}>
                       <div className="keep-with-next">
                         <h2 className="avoid-orphan text-[calc(0.75rem*var(--fs))] leading-[calc(1rem*var(--lh))] font-semibold uppercase tracking-[0.2em] text-slate-500" style={headingStyle}>
-                          Projects
+                          {blockTitle}
                         </h2>
                         {titleRow}
                         {firstBullet && (
@@ -350,7 +351,7 @@ export const ModernTemplate = ({
                 );
               })}
             </section>
-          )}
+          ))}
         </div>
 
         <aside className="space-y-[calc(1.5rem*var(--sp))]" style={{ width: "200px", flexShrink: 0 }}>
