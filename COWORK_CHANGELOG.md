@@ -6,6 +6,22 @@ considered done. This is the shared handoff record between Cowork, Claude Code a
 Format:
 
 ```
+## [2026-12-20 23:55] Experience 4B: tips under a bullet, improve-this-bullet, examples, number chips; JD Match states no uplift (branch `experience-4b` on `base-3b-4a`, DRAFT, not merged)
+
+**Goal:** owner + Muse brief of 20 Dec. Part A: remove every percentage that reads as a promise from the JD Match coach and gaps. Part B: on the Experience step, an inline tip on a weak bullet (dismissible, never blocks), an AI rewrite of the actual bullet with 3B's guards (Accept replaces, Edit, exact Undo, "How many?" boxes), example bullets on the first job with no made-up figures, and chips that insert the person's own number only.
+**Files:**
+- new: `lib/bulletCoach.ts`, `lib/bulletCoach.test.ts`, `components/builder/BulletCoach.tsx`, `scripts/bullet-coach-smoke.mjs` (`npm run smoke:bullet-coach`), `docs/experience-4b-2026-12.md`.
+- edited: `components/builder/steps/ExperienceStep.tsx` (the tip under each bullet, the examples on the first job), `components/jdmatch/JdCoach.tsx` (the "+N%" chip is now the kind of requirement), `app/globals.css` (`.ff-bullet-coach*`), `lib/analyticsEvents.ts` (`bullet_coach_action`), `package.json`, `docs/analytics-events.md`, `CLAUDE.md`.
+- the base branch `base-3b-4a` is the merge of `checker-3b` and `experience-4a` and nothing else (three conflicts, all "keep both": `CLAUDE.md`, this file, `lib/analyticsEvents.test.ts`).
+**Notes / risks / follow-up:**
+- NOT released. Release order: 3A (#83), 3B (#96), 4A (#85), then this, each on the owner's yes after the 28 Dec read.
+- "Improve this bullet" is behind `NEXT_PUBLIC_AI_FIXES` (off), with 3B's release list. The tips, examples and number chips are NOT behind a switch: they go live with the merge. They send nothing.
+- The cost log label is `fix_rewrite`, shared with 3B, so the log cannot tell the fix queue from the Experience step. A second label is a migration and the owner's call.
+- The tip can change the height under a bullet while the person types (it follows the value). It never appears or goes on blur, so a click on Continue is not moved; `smoke:builder` and `smoke:experience` pass.
+- Browser: `smoke:bullet-coach` 116 checks with the switch on, 62 without; `smoke:experience` 105, `smoke:fix-rewrite` 120, `smoke:queue` and `smoke:builder` pass on this branch. The AI route is answered by the check itself. No real screen reader, no real phone.
+- Not done: the Projects step's bullets get no tip. The existing tip box ("Start each line with an action verb…") and the "Need ideas?" panel are unchanged.
+- Expected conflicts: `ExperienceStep.tsx` and `app/globals.css` with the seniority layer (#94); `lib/analyticsEvents.ts`, `package.json`, `CLAUDE.md`, this file with several held drafts.
+**Suggested commit:** feat(experience): tips under a bullet, improve-this-bullet, examples and number chips; JD Match states no uplift (4B, held)
 ## [2026-12-20 23:30] Checker 3B: AI-guided fixing, the report's job panel, "Not mine" and an exact Undo (branch `checker-3b` on `checker-3a`, DRAFT, not merged)
 
 **Goal:** owner + Muse brief of 20 Dec. On top of 3A's fix queue: an AI rewrite of the person's own bullet per finding (Accept, Edit, Skip, Undo, "How many?" boxes, Accept never blocked, no invented figures, employers or dates), a summary rewrite from the person's facts only, a target role and optional job ad on the report with a keyword heatmap, never offering again what the person said is not true, tailoring with an exact Undo of the main CV, the anonymous cost log on every call, and consent before the first call.

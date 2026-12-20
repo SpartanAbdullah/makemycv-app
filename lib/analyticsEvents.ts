@@ -386,3 +386,22 @@ export type FixRewriteAction = (typeof FIX_REWRITE_ACTIONS)[number];
 export function trackFixRewrite(action: FixRewriteAction, kind: string): void {
   track("fix_rewrite_action", { action, fix_type: kind });
 }
+
+/* ── Experience 4B: coaching on a bullet (2026-12-20, held) ──────────────────
+ * `bullet_coach_action { action, fix_type }`: what was done with the tip
+ * under a bullet on the Experience step. `fix_type` is the kind of finding
+ * (a FixKind) or "none". Never the bullet, the number typed or the rewrite.
+ * `nudge_shown` is sent once per page load, not once per bullet.
+ */
+export const BULLET_COACH_ACTIONS = [
+  "nudge_shown", "nudge_dismissed", "number_inserted", "starter_inserted",
+  "consented", "requested", "nothing", "rate_limited", "error",
+  "accepted", "accepted_edited", "skipped", "undone",
+] as const;
+export type BulletCoachAction = (typeof BULLET_COACH_ACTIONS)[number];
+export const BULLET_COACH_KINDS = ["action_verbs", "metrics", "bullet_length", "filler", "none"] as const;
+export type BulletCoachKind = (typeof BULLET_COACH_KINDS)[number];
+
+export function trackBulletCoach(action: BulletCoachAction, kind: BulletCoachKind): void {
+  track("bullet_coach_action", { action, fix_type: kind });
+}

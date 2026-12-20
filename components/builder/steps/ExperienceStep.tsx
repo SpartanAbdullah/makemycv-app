@@ -1,7 +1,7 @@
 "use client";
 
 import { useFixFocusRequest } from "@/hooks/useFixFocusRequest";
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { useFieldArray, useForm, type FieldErrors, type Resolver } from "react-hook-form";
 import { createEmptyItems, useCvStore } from "../../../lib/store/cvStore";
 import { onExternalWrite } from "../../../lib/externalWrite";
@@ -16,6 +16,8 @@ import { Icon } from "../Icon";
 import { countUnfilled, hasPlaceholder } from "../../../lib/ai/placeholders";
 import { PlaceholderText, PLACEHOLDER_HINT } from "../../ai/PlaceholderText";
 import { BulletRow } from "../BulletRow";
+import BulletCoach, { StarterBullets } from "../BulletCoach";
+import { starterExamples } from "../../../lib/bulletCoach";
 import { CardIconBtn } from "./shared";
 import { AiDisclosure } from "../AiDisclosure";
 import { MAX_BULLETS, splitPastedBulletText } from "../../../lib/utils/bullets";
@@ -773,13 +775,23 @@ export const ExperienceStep = ({
                     (%, AED, headcount, project count).
                   </div>
 
+                  {/* 4B: examples for a first job, while it has a title and
+                      no bullet yet. Blanks, never figures. */}
+                  {index === 0 && role.trim() && filledBullets === 0 && roleSuggestions.length === 0 && (
+                    <StarterBullets
+                      examples={starterExamples(suggestionsForRole(role).bullets)}
+                      roleLabel={role.trim()}
+                      onUse={(text) => insertIdeaBullet(index, text)}
+                    />
+                  )}
+
                   {/* Bullets list */}
                   <div
                     style={{ display: "flex", flexDirection: "column", gap: 8 }}
                   >
                     {bullets.map((_, bulletIndex) => (
+                      <Fragment key={bulletIndex}>
                       <BulletRow
-                        key={bulletIndex}
                         showMarker
                       >
                         <AutoGrowTextarea
@@ -815,6 +827,17 @@ export const ExperienceStep = ({
                           <Icon name="trash" size={12} />
                         </button>
                       </BulletRow>
+                      {/* 4B: one quiet tip under the bullet. It follows what is
+                          in the box, never blur, and never blocks anything. */}
+                      <BulletCoach
+                        text={bullets[bulletIndex] ?? ""}
+                        role={role}
+                        label={`Achievement ${bulletIndex + 1}`}
+                        onReplace={(next) =>
+                          setValue(`experience.${index}.bullets.${bulletIndex}`, next, { shouldDirty: true })
+                        }
+                      />
+                      </Fragment>
                     ))}
 
                     {/* AI suggestions */}

@@ -894,6 +894,23 @@ cost table and the release list are in `docs/checker-3b-2026-12.md`.
   `npm run smoke:fix-rewrite`; then a build without the switch and
   `SMOKE_FIXES=off npm run smoke:fix-rewrite`.
 
+- **Experience 4B (built 2026-12-20, held; `docs/experience-4b-2026-12.md`).**
+  Branch `experience-4b` on `base-3b-4a` (the merge of 3B and 4A). Under each
+  bullet of the Experience step, `BulletCoach` draws one plain tip
+  (`bulletNudge()` in `lib/bulletCoach.ts`): it follows the VALUE, never
+  blur, never marks the box as an error and never blocks. "Improve this
+  bullet" is the 3B rewrite of that bullet (same route, guards, consent and
+  switch); it writes through the form's `setValue`, so no `announceWrite()`
+  is needed there. Number chips add a phrase with the person's OWN number
+  (`withNumber()`; nothing without one, and no phrase may hold a figure).
+  The first job shows up to three examples from the idea bank, and
+  `starterExamples()` drops any that holds a digit: an example leaves a
+  blank, never a figure. `npm run smoke:bullet-coach` is the browser check.
+- **JD Match states no uplift (Part A, same branch).** The coach's chip
+  beside a gap names the kind of requirement; until 2026-12-20 it read
+  "+13%". `bulletCoach.test.ts` fails on a "+N%" or a word like "boost" in
+  any file of `components/jdmatch/` or the report's job panel.
+
 ---
 
 ## Fonts and print
