@@ -16,6 +16,7 @@ import { CONSENT_DEFAULT_SCRIPT } from "@/lib/consent";
 import { CLARITY_ID_PATTERN } from "@/lib/clarity";
 import { PAGE_LOCATION_SCRIPT } from "@/lib/pageLocation";
 import { ConsentBanner } from "@/components/consent/ConsentBanner";
+import { ConsentClearance } from "@/components/layout/ConsentClearance";
 
 /* GTM container ID — the SAME container the marketing site loads (GA4 audit,
    10 Aug 2026). Deliberately one container and one data stream, not two:
@@ -227,6 +228,11 @@ export default function RootLayout({
           </Script>
         )}
         {GTM_ID && <ConsentBanner />}
+        {/* Layout only (2026-12-20): measures the banner so the Continue bar
+            and the other controls pinned to the bottom of the window sit
+            above it. It reads and writes nothing about consent. See
+            lib/consentClearance.ts. */}
+        {GTM_ID && <ConsentClearance />}
         {/* Microsoft Clarity. Under the same condition as the banner: with no
             banner there is no way to say no, so there is no recording. */}
         {GTM_ID && CLARITY_ID && <Clarity projectId={CLARITY_ID} />}

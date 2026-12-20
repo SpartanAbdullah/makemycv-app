@@ -41,7 +41,8 @@ export const SegmentedViewToggle = <T extends string>({
     style={{
       position: "fixed",
       left: "50%",
-      bottom: 20,
+      // Above the cookie banner while it shows (lib/consentClearance.ts).
+      bottom: "calc(20px + var(--mmcv-consent-clear, 0px))",
       transform: "translateX(-50%)",
       zIndex: 50,
       padding: 4,

@@ -188,7 +188,12 @@ export default async function ReportPage({
       </footer>
 
       {/* Mobile sticky Fix CTA (hidden on lg+ where sidebar is visible) */}
-      <div className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-paper/95 p-3 backdrop-blur lg:hidden">
+      {/* The bottom padding makes room for the cookie banner while it shows
+          (lib/consentClearance.ts); 0.75rem is p-3. */}
+      <div
+        className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-paper/95 p-3 backdrop-blur lg:hidden"
+        style={{ paddingBottom: "calc(0.75rem + var(--mmcv-consent-clear, 0px))" }}
+      >
         <FixInBuilderButton reportId={reportId} total={report.total} />
       </div>
 

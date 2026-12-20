@@ -656,6 +656,18 @@ alternation — the exposure test depends on it; leave it alone.
   pressed with the pointer never moves mid-click. The bar is found by
   `data-sticky-nav`, the Edit | Preview pill by `data-view-toggle`. JD Match
   has the same pill and no such rule yet.
+- **The cookie banner never covers a control pinned to the bottom of the
+  window** (2026-12-20, `lib/consentClearance.ts`). On a first visit the
+  banner sat on the Continue bar and only "Con…" could be read.
+  `ConsentClearance` (mounted beside the banner in `app/layout.tsx`)
+  measures the banner and sets `--mmcv-consent-clear` on `<html>` while it
+  shows; `.cv-nav-bar`, the Edit | Preview pill and the checker report's
+  phone bar add it to their bottom padding or offset. The banner and the
+  consent files are not touched (they are shared with the site). A new
+  control pinned to the bottom of the window uses
+  `var(--mmcv-consent-clear, 0px)` too, and goes into
+  `consentClearance.test.ts`. `npm run smoke:banner` is the browser check
+  (the server needs `NEXT_PUBLIC_GTM_ID`, or there is no banner).
 - **The Continue bar is sticky on every step (Step 1 experiment 1A,
   released 2026-12-11; 1B released 2026-12-18, see the next item; 1C is NOT
   built).** `NavigationButtons` is the bar: `.cv-nav-bar` in `globals.css`,
