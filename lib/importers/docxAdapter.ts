@@ -40,8 +40,8 @@ export async function extractDocxText(
   mammoth: MammothModule,
   /**
    * `layout` (5B, docxLayout.ts): read tables and text boxes in reading
-   * order. The builder import passes it. The ATS checker does not: its text,
-   * and so its score, stay as they were. `onColumns` is told when a layout
+   * order. The builder import passes it, and since 2026-12-20 the ATS checker
+   * does too (branch checker-columns, held). `onColumns` is told when a layout
    * table or text boxes were put in column order.
    */
   opts: { layout?: boolean; onColumns?: () => void } = {},
@@ -109,11 +109,16 @@ export async function extractDocxText(
  * the checker accepted PDF only although this adapter had existed since
  * June — Word is the most common CV format among UAE job seekers).
  */
-export async function extractDocxTextInBrowser(input: File): Promise<string> {
+export async function extractDocxTextInBrowser(
+  input: File,
+  /** Passed straight to `extractDocxText` (tables and text boxes in reading
+   *  order). The ATS checker passes `layout` since 2026-12-20. */
+  opts: { layout?: boolean; onColumns?: () => void } = {},
+): Promise<string> {
   const deadlineAt = Date.now() + DOCX_TIMEOUT_MS;
   const mammoth = await loadMammoth(deadlineAt);
   return withDeadline(
-    input.arrayBuffer().then((buf) => extractDocxText(buf, mammoth)),
+    input.arrayBuffer().then((buf) => extractDocxText(buf, mammoth, opts)),
     deadlineAt,
     undefined,
     DOCX_TIMEOUT_COPY,

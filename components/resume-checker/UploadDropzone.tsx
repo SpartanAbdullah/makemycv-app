@@ -23,12 +23,20 @@ import {
 } from "@/lib/analyticsEvents";
 import {
   saveExtractionPreview,
+  type ColumnsRead,
   type ExtractionKind,
 } from "@/lib/resumeChecker/extractionPreview";
+import { columnsVerdict } from "@/lib/resumeChecker/columnsVerdict";
 
 /** The text the browser pulled out of the file — shown as "What the ATS
  *  sees" (B3) and the very same string that is posted for the report. */
-type Extracted = { text: string; kind: ExtractionKind; pages?: number; fileName: string };
+type Extracted = {
+  text: string;
+  kind: ExtractionKind;
+  pages?: number;
+  fileName: string;
+  columns?: ColumnsRead;
+};
 
 type Phase =
   | "idle"
@@ -132,13 +140,24 @@ export default function UploadDropzone() {
       const kind: ExtractionKind = isDocx ? "docx" : "pdf";
       let rawText: string;
       let pages: number | undefined;
+      // The same reading as the builder import (5B): a PDF page with one
+      // sure gutter column by column, Word tables and text boxes in reading
+      // order. `columnsRead` is the reader's own verdict, never the file's
+      // content.
+      let columnsRead: "split" | "unsure" | "none" = "none";
       try {
         if (isDocx) {
-          rawText = await extractDocxTextInBrowser(file);
+          rawText = await extractDocxTextInBrowser(file, {
+            layout: true,
+            onColumns: () => {
+              columnsRead = "split";
+            },
+          });
         } else {
-          const out = await extractPdfTextInBrowserDetailed(file);
+          const out = await extractPdfTextInBrowserDetailed(file, { columns: true });
           rawText = out.text;
           pages = out.pages;
+          columnsRead = out.columns ?? "none";
         }
       } catch (err) {
         // The adapters throw a typed ImportParseError (password, damaged,
@@ -160,7 +179,13 @@ export default function UploadDropzone() {
 
       // Show what came out BEFORE anything is sent — also on the too-short
       // path, where seeing the handful of characters explains the error.
-      const preview: Extracted = { text: rawText, kind, pages, fileName: file.name };
+      const preview: Extracted = {
+        text: rawText,
+        kind,
+        pages,
+        fileName: file.name,
+        columns: columnsVerdict(columnsRead, rawText),
+      };
       setExtracted(preview);
 
       if (rawText.trim().length < MIN_TEXT_LENGTH) {
@@ -411,6 +436,7 @@ export default function UploadDropzone() {
               text={extracted.text}
               kind={extracted.kind}
               pages={extracted.pages}
+              columns={extracted.columns}
               fileName={extracted.fileName}
               surface="upload"
               defaultOpen={phase === "error"}

@@ -271,8 +271,8 @@ export type ExtractPdfOptions = {
   maxPages?: number;
   /**
    * Read a page with a sidebar column by column (5B, pdfColumns.ts). The
-   * builder import passes it. The ATS checker does not: its text, and so its
-   * score, stay exactly as they were until the owner says otherwise.
+   * builder import passes it, and since 2026-12-20 the ATS checker does too
+   * (branch checker-columns, held).
    */
   columns?: boolean;
 };
@@ -460,6 +460,9 @@ export async function extractPdfTextInBrowser(input: File): Promise<string> {
  */
 export async function extractPdfTextInBrowserDetailed(
   input: File,
+  /** `columns`: read a page with one sure gutter column by column (5B). The
+   *  builder import always does; the ATS checker passes it since 2026-12-20. */
+  opts: { columns?: boolean } = {},
 ): Promise<ExtractedPdf> {
   if (typeof window === "undefined") {
     throw new Error("extractPdfTextInBrowser must run in the browser");
@@ -467,7 +470,7 @@ export async function extractPdfTextInBrowserDetailed(
   const deadlineAt = Date.now() + PDF_TIMEOUT_MS;
   const { pdfjs, workerSrc } = await loadPdfjs(deadlineAt);
   const arrayBuffer = await input.arrayBuffer();
-  return extractPdfText(arrayBuffer, { pdfjs, workerSrc, deadlineAt });
+  return extractPdfText(arrayBuffer, { pdfjs, workerSrc, deadlineAt, columns: opts.columns });
 }
 
 /** Bytes → ParsedDocument, shared by the browser adapter and the Node fixture
