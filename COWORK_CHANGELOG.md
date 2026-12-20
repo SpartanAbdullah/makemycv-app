@@ -6,6 +6,14 @@ considered done. This is the shared handoff record between Cowork, Claude Code a
 Format:
 
 ```
+## [2026-12-21 02:00] Merge-train rehearsal for the 28 Dec read (docs only, branch `docs-merge-train`, DRAFT)
+
+**Goal:** owner's unattended queue, item 3: trial-merge every held draft locally in the planned order and write down each conflict, its rule, what GTM and the database need, and a merge-day sequence.
+**Files:**
+- new: `docs/merge-train-2026-12-28.md`.
+**Notes / risks / follow-up:**
+- Nothing was merged or pushed except one fix the rehearsal found: `CLAUDE.md` on the Education branch (#98) had Windows line endings and would have conflicted as a whole file. The combined app typechecks, lints and passes its unit suites after the listed resolutions; the build and browser checks were not run on it.
+**Suggested commit:** docs: merge-train rehearsal for the 28 Dec read
 ## [2026-12-20 13:45] The cookie banner no longer covers the Continue bar
 
 **Goal:** owner's brief of 20 Dec (Muse's first-load check of 18 Dec): on a first visit the consent banner sat on top of the builder's sticky Continue bar and only "Con…" could be read until the banner was answered. Layout only; consent is not changed.
