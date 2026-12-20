@@ -271,6 +271,46 @@ export function step1Error(failed: readonly string[], emailEmpty: boolean): Step
   return "other";
 }
 
+/* ── The Experience step (4A, 2026-12-20) ──────────────────────────────────
+ * What Continue and Skip did there, as categories. Nothing typed, no role
+ * count, no date.
+ *
+ *   continue_blocked       — Continue stopped on a role with something
+ *                            missing (error_reason says which kind of field)
+ *   empty_roles_removed    — Continue took cards nobody typed in off the list
+ *   empty_roles_restored   — the toast's Undo put them back
+ *   dates_swapped          — "Swap the dates" under an end before its start
+ *   skip_clicked           — "Skip for now" on this step
+ */
+export const EXPERIENCE_ACTIONS = [
+  "continue_blocked", "empty_roles_removed", "empty_roles_restored", "dates_swapped", "skip_clicked",
+] as const;
+export type ExperienceAction = (typeof EXPERIENCE_ACTIONS)[number];
+
+/** `error_reason` on continue_blocked: which kind of required field was missing. */
+export const EXPERIENCE_ERRORS = [
+  "title_missing", "company_missing", "start_missing", "achievements_missing", "several", "other",
+] as const;
+export type ExperienceError = (typeof EXPERIENCE_ERRORS)[number];
+
+/** The form's field names as one category. More than one kind is "several". */
+export function experienceBlockReason(fields: readonly string[]): ExperienceError {
+  const kinds = new Set(fields);
+  if (kinds.size > 1) return "several";
+  if (kinds.has("role")) return "title_missing";
+  if (kinds.has("company")) return "company_missing";
+  if (kinds.has("startDate")) return "start_missing";
+  if (kinds.has("bullets")) return "achievements_missing";
+  return "other";
+}
+
+export function trackExperienceAction(action: ExperienceAction, error?: ExperienceError): void {
+  track("builder_experience_action", {
+    action,
+    ...(action === "continue_blocked" && error ? { error_reason: error } : {}),
+  });
+}
+
 export const trackBuilderStart = (entryPath: EntryPath) =>
   trackOncePerSession("mmcv_evt_builder_start", "builder_start", { entry_path: entryPath });
 
