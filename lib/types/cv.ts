@@ -55,6 +55,8 @@ export type CvEducation = {
   startDate: string;
   endDate: string;
   notes?: string;
+  /** Where the school is (optional, free text). Printed after the school's name. */
+  location?: string;
   attested?: boolean;
   attestingBody?: string;
 };

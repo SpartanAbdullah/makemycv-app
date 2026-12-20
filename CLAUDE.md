@@ -755,7 +755,18 @@ alternation — the exposure test depends on it; leave it alone.
   the colour swatches for a template that, with Highlights off, draws one
   small thing in the colour (ATS Clean: the line under the header).
   `capabilities.test.ts` fails when that template starts using the colour
-  elsewhere without the sentence changing.
+  elsewhere without the sentence changing.
+- **The Education step follows the same rules (2026-12-20, held, branch
+  `education-4a`; `docs/education-parity-2026-12.md`).**
+  `lib/utils/educationEntries.ts` is its `experienceRoles.ts`: an untouched
+  card is never judged and leaves with an Undo, a started entry needs a
+  qualification, a school and a start date (unchanged), and the labels and
+  messages come from one list. Dates are `MonthYearField` (a year alone is
+  still a whole date). The city (`education[].location`, optional, free
+  text with suggestions) prints after the school through `schoolLine()` in
+  `lib/utils/education.ts`: no renderer reads `edu.school` directly, and
+  `educationEntries.test.ts` fails on one that does. `npm run
+  smoke:education` is the browser check.
 
 ---
 

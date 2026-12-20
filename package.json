@@ -26,6 +26,7 @@
     "smoke:account": "node scripts/account-smoke.mjs",
     "smoke:describe": "node scripts/describe-smoke.mjs",
     "smoke:banner": "node scripts/banner-overlap-smoke.mjs",
+    "smoke:education": "node scripts/education-smoke.mjs",
     "smoke:experience": "node scripts/experience-smoke.mjs",
     "fixtures:import": "node scripts/make-import-fixtures.mjs"
   },

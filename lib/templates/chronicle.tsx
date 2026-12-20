@@ -9,7 +9,7 @@ import { formatLanguageLevel } from "../language";
 import { formatDateRange, normalizeHref } from "../utils/format";
 import { meaningfulProjects } from "../utils/projects";
 import { meaningfulExperience } from "../utils/experience";
-import { educationTitle, meaningfulEducation } from "../utils/education";
+import { educationTitle, meaningfulEducation, schoolLine } from "../utils/education";
 import { getEssentialChips, type EssentialKey } from "../utils/essentials";
 import { skillNames, splitSkills } from "../utils/skills";
 import { mix } from "../utils/color";
@@ -394,7 +394,7 @@ export const ChronicleTemplate = ({ data }: { data: CvData; plan?: PlanTier }) =
       key: edu.id,
       date: formatDateRange(edu.startDate, edu.endDate),
       title: chronicleDegreeTitle(edu),
-      subtitle: companyLine(edu.school?.trim() ?? "", ""),
+      subtitle: companyLine(schoolLine(edu) ?? "", ""),
       lines,
       bullets: [],
     };

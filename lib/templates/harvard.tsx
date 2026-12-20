@@ -12,7 +12,7 @@ import { formatLanguageLevel } from "../language";
 import { formatDateRange, normalizeHref } from "../utils/format";
 import { meaningfulProjects } from "../utils/projects";
 import { meaningfulExperience } from "../utils/experience";
-import { educationTitle, meaningfulEducation } from "../utils/education";
+import { educationTitle, meaningfulEducation, schoolLine } from "../utils/education";
 import { getEssentialChips } from "../utils/essentials";
 import { skillNames, splitSkills } from "../utils/skills";
 import { getFullName, bulletLiProps } from "./utils";
@@ -420,7 +420,7 @@ export const HarvardTemplate = ({ data }: { data: CvData; plan?: PlanTier }) => 
             {heading("EDUCATION")}
             <div style={stackStyle}>
               {education.map((edu) => {
-                const school = edu.school?.trim() || "";
+                const school = schoolLine(edu) || "";
                 const notes = edu.notes?.trim() || "";
                 const attestingBody = edu.attestingBody?.trim() || "";
                 return (

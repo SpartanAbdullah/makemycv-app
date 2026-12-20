@@ -7,8 +7,7 @@ import { meaningfulExperience } from "../utils/experience";
 import {
   attestedLabel,
   educationTitle,
-  meaningfulEducation,
-} from "../utils/education";
+  meaningfulEducation, schoolLine } from "../utils/education";
 import { getEssentialChips } from "../utils/essentials";
 import { skillGroups } from "../utils/skills";
 import { resolveTheme } from "./theme";
@@ -390,7 +389,7 @@ export const CorpSidebarTemplate = ({
                         color: "#475569",
                       }}
                     >
-                      {edu.school?.trim() || ""}
+                      {schoolLine(edu) || ""}
                     </span>
                     {edu.attested && (
                       <span

@@ -7,8 +7,7 @@ import { meaningfulExperience } from "../utils/experience";
 import {
   attestedLabel,
   educationTitle,
-  meaningfulEducation,
-} from "../utils/education";
+  meaningfulEducation, schoolLine } from "../utils/education";
 import { getEssentialChips } from "../utils/essentials";
 import { skillGroups } from "../utils/skills";
 import { resolveTheme } from "./theme";
@@ -434,7 +433,7 @@ export const ExecSplitTemplate = ({
                         marginTop: "1px",
                       }}
                     >
-                      {edu.school?.trim() || ""}
+                      {schoolLine(edu) || ""}
                       {edu.attested && (
                         <span
                           style={{

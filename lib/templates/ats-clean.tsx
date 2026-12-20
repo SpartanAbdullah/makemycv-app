@@ -8,8 +8,7 @@ import { meaningfulExperience } from "../utils/experience";
 import {
   attestedLabel,
   educationTitle,
-  meaningfulEducation,
-} from "../utils/education";
+  meaningfulEducation, schoolLine } from "../utils/education";
 import { isSkillsFirst } from "../data/sectionOrder";
 import { skillNames, splitSkills } from "../utils/skills";
 import { getEssentialChips } from "../utils/essentials";
@@ -568,7 +567,7 @@ export const ATSCleanTemplate = ({
                     marginTop: "1px",
                   }}
                 >
-                  {edu.school?.trim() || ""}
+                  {schoolLine(edu) || ""}
                   {edu.attested && (
                     <span
                       style={{

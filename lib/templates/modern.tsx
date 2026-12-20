@@ -6,8 +6,7 @@ import { meaningfulExperience } from "../utils/experience";
 import {
   attestedLabel,
   educationTitle,
-  meaningfulEducation,
-} from "../utils/education";
+  meaningfulEducation, schoolLine } from "../utils/education";
 import { getFullName, bulletLiProps } from "./utils";
 import { getEssentialChips } from "../utils/essentials";
 import { skillGroups } from "../utils/skills";
@@ -363,7 +362,7 @@ export const ModernTemplate = ({
                 {education.map((edu) => (
                   <div key={edu.id}>
                     <div className="text-[calc(0.875rem*var(--fs))] leading-[calc(1.25rem*var(--lh))] font-semibold">
-                      {edu.school || "School"}
+                      {schoolLine(edu) || "School"}
                     </div>
                     <div className="text-[calc(0.75rem*var(--fs))] leading-[calc(1rem*var(--lh))] text-slate-500">
                       {educationTitle(edu.degree, edu.field, " - ")}

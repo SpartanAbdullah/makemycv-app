@@ -6,6 +6,19 @@ considered done. This is the shared handoff record between Cowork, Claude Code a
 Format:
 
 ```
+## [2026-12-20 23:58] Education step: parity with the Experience step (branch `education-4a` on `experience-4a`, DRAFT, not merged)
+
+**Goal:** owner + Muse brief of 20 Dec, Part B. Labels and wording as 4A, month and year, "Swap the dates" on reversed dates, empty cards ignored, toasts above Continue; the achievement optional with a gentle prompt that never blocks; emirate / city suggestions with free text.
+**Files:**
+- new: `lib/utils/educationEntries.ts` (+ test), `scripts/education-smoke.mjs` (`npm run smoke:education`), `docs/education-parity-2026-12.md`.
+- edited: `components/builder/steps/EducationStep.tsx`; `lib/types/cv.ts` and `lib/schemas/cvSchemas.ts` (`education[].location`, optional); `lib/utils/education.ts` (`schoolLine()`); the 13 template files, `components/pdf/CVDocument.tsx` and `lib/utils/docxExport.ts` (print the school through `schoolLine()`); `lib/validation/cvRequirements.ts` ("Start date is still empty"); `lib/analyticsEvents.ts` (`builder_education_action`); `scripts/builder-smoke.mjs` (new labels); `package.json`.
+**Notes / risks / follow-up:**
+- NOT released: after 4A (#85), on the owner's yes after the 28 Dec read.
+- No validation rule changed for a started entry (qualification, school, start date). What changed is that an untouched card is no longer judged, and is removed with an Undo.
+- The city is a new stored field printed by every renderer. With no city nothing prints differently. The import does not fill it.
+- Conflicts to expect: the describe addendum (#93) in `EducationStep.tsx` and `cvRequirements.ts` (it changes the date rule); the seniority layer (#94) and fictional samples (#92) touch the template files, on other lines; `lib/analyticsEvents.ts`, `package.json` and this file with several.
+- Browser: `smoke:education` 69 checks (1280 and 390 px), `smoke:experience` 105, `smoke:builder`. No real phone or screen reader.
+**Suggested commit:** feat(education): labels, month and year, swap, empty cards ignored, optional achievement and a city (held)
 ## [2026-12-20 19:30] Experience step 4A: empty roles, labelled messages, month and year, one AI button (branch `experience-4a`, DRAFT, not merged)
 
 **Goal:** owner + Muse brief of 20 Dec. 19.3% of people are lost between the Experience and Education steps (1,015 to 819). No-regret friction only; no coaching (4B), no restructure (4C), no AI prompt change. **Held: not to be merged or deployed before Abdullah approves after the 28 Dec read of Step 1 experiment 1B.**

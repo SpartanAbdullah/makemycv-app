@@ -7,8 +7,7 @@ import { meaningfulExperience } from "../utils/experience";
 import {
   attestedLabel,
   educationTitle,
-  meaningfulEducation,
-} from "../utils/education";
+  meaningfulEducation, schoolLine } from "../utils/education";
 import { getEssentialChips } from "../utils/essentials";
 import { skillGroups } from "../utils/skills";
 import { resolveTheme } from "./theme";
@@ -351,9 +350,9 @@ export const OnyxTemplate = ({
                       {formatDateRange(edu.startDate, edu.endDate)}
                     </span>
                   </div>
-                  {edu.school?.trim() && (
+                  {schoolLine(edu) && (
                     <div style={{ fontSize: `${11 * theme.fontScale}px`, color: accentText, fontWeight: 600, marginTop: "1px" }}>
-                      {edu.school.trim()}
+                      {schoolLine(edu)}
                     </div>
                   )}
                   {edu.attested && edu.attestingBody?.trim() && (

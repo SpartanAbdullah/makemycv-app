@@ -4,7 +4,7 @@ import { formatLanguageLevel } from "../language";
 import { formatDateRange, normalizeHref } from "../utils/format";
 import { meaningfulProjects } from "../utils/projects";
 import { meaningfulExperience } from "../utils/experience";
-import { educationTitle, meaningfulEducation } from "../utils/education";
+import { educationTitle, meaningfulEducation, schoolLine } from "../utils/education";
 import { getEssentialChips, type EssentialKey } from "../utils/essentials";
 import { skillNames, splitSkills } from "../utils/skills";
 import { mix } from "../utils/color";
@@ -511,7 +511,7 @@ export const BannerTemplate = ({ data }: { data: CvData; plan?: PlanTier }) => {
             {heading("Education")}
             <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
               {education.map((edu) => {
-                const school = edu.school?.trim();
+                const school = schoolLine(edu);
                 const notes = edu.notes?.trim();
                 const attestingBody = edu.attestingBody?.trim();
                 return (
