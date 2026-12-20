@@ -226,6 +226,14 @@ export const STEP1_ACTIONS = [
   //                    that was closed is shown minus the other two.
   "skip_clicked", "missing_shown",
   "email_prompt_shown", "email_prompt_accepted", "email_prompt_skipped",
+  // Guided start (2026-12-21, held). The first screen offers three ways to
+  // start as cards:
+  //   start_shown    — the cards were drawn (an empty CV), once per tab;
+  //   hand_clicked   — "Fill by hand" (import_clicked and describe_clicked
+  //                    above are the other two cards);
+  //   headline_chip  — an example headline was tapped (never which one);
+  //   headline_later — "Not sure yet" under the headline.
+  "start_shown", "hand_clicked", "headline_chip", "headline_later",
 ] as const;
 export type Step1Action = (typeof STEP1_ACTIONS)[number];
 

@@ -351,7 +351,7 @@ async function run() {
         let fc = null;
         for (let attempt = 0; attempt < 6 && !fc; attempt++) {
           const chooser = page.waitForEvent("filechooser", { timeout: 4000 }).catch(() => null);
-          await page.getByRole("button", { name: /Import existing CV/ }).click();
+          await page.getByRole("button", { name: /Import (existing|my) CV/ }).click();
           fc = await chooser;
         }
         if (!fc) { record("import", `${name}: chooser`, NaN); continue; }

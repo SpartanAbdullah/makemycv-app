@@ -928,9 +928,11 @@ describe("every drawn score is the report's total", () => {
   });
 
   test("the chip's number, its label read out and its popover use report.total", () => {
-    assert.match(chip, /\{pristine \? "—" : report\.total\}/);
+    // Since the guided start the number is drawn only once the basics are
+    // in (lib/scoreReadiness.ts); when it is drawn it is report.total.
+    assert.match(chip, /\{ready \? report\.total : formatBasicsShort\(readiness\)\}/);
     assert.match(chip, /CV Score: \$\{report\.total\} out of 100/);
-    assert.match(chip, /CV SCORE · \{pristine \? "—" : report\.total\}\/100/);
+    assert.match(chip, /CV SCORE · \{report\.total\}\/100/);
   });
 
   test("the Review step's live-score line and its sentence use score.total", () => {

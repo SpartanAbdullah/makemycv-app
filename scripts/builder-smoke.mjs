@@ -486,7 +486,7 @@ try {
   await page.waitForTimeout(1200);
   const focused = await page.evaluate(() => (document.activeElement?.textContent ?? "").replace(/\s+/g, " ").trim());
   const clean = !new URL(page.url()).searchParams.has("import");
-  if (/Choose your CV file to import/.test(focused) && clean) ok("?import=1 puts the keyboard on the import button and drops the parameter");
+  if (/Choose your CV file to import|Import my CV/.test(focused) && clean) ok("?import=1 puts the keyboard on the import button and drops the parameter");
   else fail("?import=1 invites the import", `focused="${focused.slice(0, 60)}", url=${page.url()}`);
 } catch (e) {
   fail("?import=1 invites the import", String(e).slice(0, 200));

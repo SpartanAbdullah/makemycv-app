@@ -7,7 +7,7 @@
     "postinstall": "node scripts/patch-react-pdf-textkit.mjs && node scripts/copy-ocr-assets.mjs",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint . --max-warnings=11",
+    "lint": "eslint . --max-warnings=10",
     "test": "node scripts/run-all-tests.mjs",
     "test:unit": "tsc -p tsconfig.test.json && node --test \".test-build/**/*.test.js\"",
     "test:parser": "tsc -p tsconfig.test.json && node scripts/parser-fixtures.test.cjs",
@@ -25,6 +25,7 @@
     "smoke:pack": "node scripts/pack-smoke.mjs",
     "smoke:account": "node scripts/account-smoke.mjs",
     "smoke:describe": "node scripts/describe-smoke.mjs",
+    "smoke:start": "node scripts/start-smoke.mjs",
     "smoke:banner": "node scripts/banner-overlap-smoke.mjs",
     "fixtures:import": "node scripts/make-import-fixtures.mjs"
   },

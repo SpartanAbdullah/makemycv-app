@@ -1,5 +1,6 @@
 import { builderSteps } from "../../lib/utils/steps";
 import type { BuilderStep } from "../../lib/utils/steps";
+import { BUILDER_PHASES, formatPhaseCounter, phaseIndexOf } from "../../lib/builderPhases";
 
 /**
  * Step title block mounted at the top of every builder step (audit
@@ -11,7 +12,8 @@ import type { BuilderStep } from "../../lib/utils/steps";
  * "Step 06 / 10" counter that sat on the h1's right is gone (detail sweep
  * F08): the progress bar's context line prints the same counter a few
  * lines above it on every screen size, so one screen said it twice. The
- * count is still read out after the heading for screen readers.
+ * part ("Part 1 of 4: About you") is still read out after the heading for
+ * screen readers.
  *
  * The h1 carries tabIndex={-1} so BuilderShell can move focus here on
  * step change (keyboard/SR users land on the new step's heading instead
@@ -37,7 +39,9 @@ export const StepHeader = ({ stepId }: { stepId: BuilderStep["id"] }) => {
           {step.title}
         </h1>
         <p className="sr-only">
-          Step {index + 1} of {builderSteps.length}
+          {/* The same words the progress bar prints (guided start): the
+              part, never a count of ten. */}
+          {formatPhaseCounter(phaseIndexOf(stepId))}: {BUILDER_PHASES[phaseIndexOf(stepId)].label}
         </p>
       </div>
       {step.subtitle && (

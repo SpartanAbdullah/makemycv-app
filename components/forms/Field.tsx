@@ -42,6 +42,13 @@ type Props = {
   required?: boolean;
   /** Inline "· optional" label next to the field name. */
   optional?: boolean;
+  /**
+   * Inline "needed on your CV" (guided start, 2026-12-21). For a field the
+   * screen does not insist on but a CV cannot do without: the first screen's
+   * name and email since 1B, where Continue never stops. "required" there
+   * said something the screen no longer does.
+   */
+  needed?: boolean;
   /** Left-anchored icon name shown inside the input pill. */
   leftIcon?: IconName;
   /**
@@ -110,6 +117,7 @@ export const Field = ({
   score,
   required,
   optional,
+  needed,
   leftIcon,
   feedback,
   filledTint = true,
@@ -247,7 +255,7 @@ export const Field = ({
         {label}
         {/* One style for both marks (detail sweep F57): "required" was
             12px muted and "optional" 11px, paler, behind a dot. */}
-        {(required || optional) && (
+        {(required || optional || needed) && (
           <span
             style={{
               color: "var(--ff-muted)",
@@ -256,7 +264,7 @@ export const Field = ({
               fontWeight: 400,
             }}
           >
-            {required ? "required" : "optional"}
+            {needed ? "needed on your CV" : required ? "required" : "optional"}
           </span>
         )}
       </label>

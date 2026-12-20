@@ -6,6 +6,21 @@ considered done. This is the shared handoff record between Cowork, Claude Code a
 Format:
 
 ```
+## [2026-12-21 06:30] Guided start: three start cards, four parts, a score that waits (NOT released: draft PR, waits for the owner after the 28 Dec read)
+
+**Goal:** owner + Muse brief of 20 Dec: starters keep 75 to 89%, and the non-import 49% includes people who do nothing. Make the first screen offer the ways in, describe the journey as four parts, stop judging an empty CV with a number, and bring the "required" labels in line with 1B.
+**Files:**
+- new: `components/builder/StartCards.tsx`, `components/builder/ScoreBasics.tsx`, `lib/startPaths.ts`, `lib/builderPhases.ts`, `lib/scoreReadiness.ts`, `lib/startPaths.test.ts`, `lib/builderPhases.test.ts`, `scripts/start-smoke.mjs` (`npm run smoke:start`), `docs/guided-start-2026-12.md`.
+- edited: `components/builder/steps/PersonalStep.tsx` (cards for an empty CV, "needed on your CV", chip taps counted), `components/builder/StepBeads.tsx` and `StepHeader.tsx` (parts), `components/builder/ScoreChip.tsx`, `BuilderShell.tsx` and `steps/ReviewStep.tsx` (the list until the basics are in), `components/forms/Field.tsx` (`needed`), `app/globals.css`, `lib/analyticsEvents.ts` (four words on `builder_step1_action`), `lib/scoreEngine.test.ts` (the pinned strings), `scripts/builder-smoke.mjs`, `import-smoke.mjs`, `describe-smoke.mjs`, `perf-measure.mjs` (the import control's name), `package.json` (lint cap 11 to 10), `CLAUDE.md`, `docs/analytics-events.md`.
+**Notes / risks / follow-up:**
+- `lib/scoreEngine.ts`, `personalSchema` and every validation rule are untouched. The checker and JD Match are untouched.
+- The times on the cards are estimates, not measurements.
+- On a phone the name field now starts about a screen down, under the cards.
+- It changes the screen 1B measures: not before the 28 Dec read.
+- `smoke:start` 78 of 78 (desktop and 390px, keyboard, accessibility tree, axe); `smoke:builder` and `smoke:import` pass. `smoke:describe` not run. No real screen reader.
+- Conflicts with held drafts: one line of `CLAUDE.md` with 3A and with 4A; 5A's review smoke needs one word.
+**Suggested commit:** feat(builder): guided start cards, four-part progress, score after the basics, "needed" wording (held)
+
 ## [2026-12-20 13:45] The cookie banner no longer covers the Continue bar
 
 **Goal:** owner's brief of 20 Dec (Muse's first-load check of 18 Dec): on a first visit the consent banner sat on top of the builder's sticky Continue bar and only "Con…" could be read until the banner was answered. Layout only; consent is not changed.

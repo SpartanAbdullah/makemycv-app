@@ -11,6 +11,9 @@ import { DESCRIBE_CV_ON } from "../../../lib/config/describeCv";
 import { StepHeader } from "../StepHeader";
 import { NavigationButtons } from "../NavigationButtons";
 import { DomainChip } from "../DomainChip";
+import { StartCards } from "../StartCards";
+import { startPaths, type StartPathId } from "../../../lib/startPaths";
+import { hasUserEnteredData } from "../../../lib/utils/cvContent";
 import { inferRoleFamily } from "../../../lib/data/roleFamily";
 import { canTailorByDomain } from "../../../lib/utils/entitlements";
 import { Field } from "../../forms/Field";
@@ -123,6 +126,22 @@ export const PersonalStep = ({ onNext }: { onNext: () => void }) => {
       new URLSearchParams(window.location.search).get("import") === "1",
   );
   const importButtonRef = useRef<HTMLButtonElement | null>(null);
+  // Guided start (2026-12-21): someone whose CV is still empty is shown the
+  // three ways to start as cards. Decided ONCE, when this screen opens: if
+  // it followed the values the cards would vanish at the first letter typed
+  // and every field would jump up under the person's hands.
+  // "Opens" means once the saved CV has been read: this screen can be on the
+  // page a moment before that, and a returning visitor's CV looked empty.
+  // Until then the cards are drawn, which is right for a first visit.
+  const hydrated = useCvStore((state) => state.hydrated);
+  const [startDecision, setStartDecision] = useState<boolean | null>(null);
+  if (startDecision === null && hydrated) {
+    setStartDecision(!hasUserEnteredData(useCvStore.getState().data));
+  }
+  const showStartCards = startDecision ?? true;
+  useEffect(() => {
+    if (startDecision === true) trackStep1ActionOnce("start_shown", readEntryPath());
+  }, [startDecision]);
   useEffect(() => {
     if (!importInvited) return;
     const url = new URL(window.location.href);
@@ -343,6 +362,23 @@ export const PersonalStep = ({ onNext }: { onNext: () => void }) => {
   const pickHeadline = (example: string) => {
     setValue("headline", example, { shouldDirty: true });
     maybeInferDomain(example);
+    // That a chip was tapped, never which one or what it says.
+    trackStep1Action("headline_chip", readEntryPath());
+  };
+  const pickStart = (id: StartPathId) => {
+    if (id === "import") {
+      trackStep1Action("import_clicked", readEntryPath());
+      handleImport();
+    } else if (id === "describe") {
+      trackStep1Action("describe_clicked", readEntryPath());
+      handleDescribe();
+    } else {
+      trackStep1Action("hand_clicked", readEntryPath());
+      // The form was there all along: put the keyboard on its first field.
+      // (Field wraps the input, so the form library's own setFocus has no
+      // handle on it.)
+      document.querySelector<HTMLInputElement>('input[name="firstName"]')?.focus();
+    }
   };
 
   const initials = `${personal.firstName?.charAt(0) ?? ""}${
@@ -368,6 +404,9 @@ export const PersonalStep = ({ onNext }: { onNext: () => void }) => {
           BuilderShell (the DOCX adapter was unreachable until the 2026-06
           wave-3 work). LinkedIn paste-import was a dead placeholder (see
           git history for removal). */}
+      {showStartCards ? (
+        <StartCards paths={startPaths(DESCRIBE_CV_ON)} onPick={pickStart} importRef={importButtonRef} />
+      ) : (
       <div>
         <ImportButton
           icon="upload"
@@ -376,10 +415,7 @@ export const PersonalStep = ({ onNext }: { onNext: () => void }) => {
               ? "Choose your CV file to import (PDF / DOCX)"
               : "Import existing CV (PDF / DOCX)"
           }
-          onClick={() => {
-            trackStep1Action("import_clicked", readEntryPath());
-            handleImport();
-          }}
+          onClick={() => pickStart("import")}
           invited={importInvited}
           buttonRef={importButtonRef}
         />
@@ -402,10 +438,7 @@ export const PersonalStep = ({ onNext }: { onNext: () => void }) => {
             <ImportButton
               icon="edit"
               label="No CV yet? Describe yourself in your own words"
-              onClick={() => {
-                trackStep1Action("describe_clicked", readEntryPath());
-                handleDescribe();
-              }}
+              onClick={() => pickStart("describe")}
             />
             <p
               style={{
@@ -421,6 +454,7 @@ export const PersonalStep = ({ onNext }: { onNext: () => void }) => {
           </div>
         )}
       </div>
+      )}
 
       {/* OR divider */}
       <div
@@ -452,7 +486,7 @@ export const PersonalStep = ({ onNext }: { onNext: () => void }) => {
             textTransform: "uppercase",
           }}
         >
-          Or fill by hand
+          {showStartCards ? "Your details" : "Or fill by hand"}
         </span>
       </div>
 
@@ -479,7 +513,7 @@ export const PersonalStep = ({ onNext }: { onNext: () => void }) => {
         >
         <Field
           label="First name"
-          required
+          needed
           feedback={{ state: softState(fieldState("firstName")) }}
         >
           <input
@@ -487,7 +521,6 @@ export const PersonalStep = ({ onNext }: { onNext: () => void }) => {
             placeholder="e.g. Muhammad"
             autoComplete="given-name"
             spellCheck={false}
-            aria-required="true"
             {...register("firstName")}
             onChange={(e) => {
               e.target.value = sanitizeNameLive(e.target.value);
@@ -504,7 +537,7 @@ export const PersonalStep = ({ onNext }: { onNext: () => void }) => {
         </Field>
         <Field
           label="Last name"
-          required
+          needed
           feedback={{ state: softState(fieldState("lastName")) }}
         >
           <input
@@ -512,7 +545,6 @@ export const PersonalStep = ({ onNext }: { onNext: () => void }) => {
             placeholder="e.g. Al-Rashidi"
             autoComplete="family-name"
             spellCheck={false}
-            aria-required="true"
             {...register("lastName")}
             onChange={(e) => {
               e.target.value = sanitizeNameLive(e.target.value);
@@ -584,7 +616,10 @@ export const PersonalStep = ({ onNext }: { onNext: () => void }) => {
                   <button
                     type="button"
                     className="ff-chip-quiet ff-chip-quiet--plain"
-                    onClick={() => setHeadlineLater(true)}
+                    onClick={() => {
+                      setHeadlineLater(true);
+                      trackStep1Action("headline_later", readEntryPath());
+                    }}
                   >
                     Not sure yet
                   </button>
@@ -678,7 +713,7 @@ export const PersonalStep = ({ onNext }: { onNext: () => void }) => {
         <Field
           label="Email"
           leftIcon="mail"
-          required
+          needed
           feedback={{ state: softState(fieldState("email")) }}
           // Judged when the field is left, never while typing, and it stops
           // nothing: an amber line, no red border. Its room is always there
@@ -697,7 +732,6 @@ export const PersonalStep = ({ onNext }: { onNext: () => void }) => {
             inputMode="email"
             autoComplete="email"
             spellCheck={false}
-            aria-required="true"
             style={{ paddingLeft: ICON_INPUT_PAD }}
             {...register("email")}
             onChange={(e) => {
