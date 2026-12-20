@@ -18,7 +18,7 @@ Format:
 - NOT measured: a real phone, Safari, in-app browsers. One real-device check is the condition for a switch-on.
 - There is no paste-text fallback in the product; the doc says so and prices one.
 - The scans are clean typed pages. Creases, stamps, steep angles and second pages were not tested.
-- Not run: `SMOKE_OCR=1 npm run smoke:import` and the 390px pictures (the local server needs an approval at the computer).
+- Run on 21 Dec on a local build with the switch on: `SMOKE_OCR=1 npm run smoke:import` passed, and three scans imported at 390px with their warnings and no sideways scroll. `npm run smoke:review` (5A and 5B screens, 390px): 72 of 72 after one stale expectation was fixed on `import-5b`.
 **Suggested commit:** test(import): OCR checks on five synthetic scans, with size, time and memory (5C checks, held)
 
 ## [2026-12-20 23:30] Import 5B: two columns are read as two columns (NOT released: draft PR on top of 5A, waits for the owner after the 28 Dec read)

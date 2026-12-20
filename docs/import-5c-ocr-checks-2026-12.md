@@ -103,8 +103,10 @@ and the language model.
 - **In the browser: confirmed.** In all ten runs (five scans, two speeds) Chrome asked for
   six files, all from the page's own origin, and made **no request to any other origin**
   (`check:ocr` aborts and fails on one). The page pictures and the text never leave the
-  device. `smoke:import` with `SMOKE_OCR=1` makes the same check against a running build;
-  it was not run here (the local server needs an approval at the computer).
+  device. `SMOKE_OCR=1 npm run smoke:import` makes the same check against a running build
+  with the switch on: run on 21 Dec on a local build, all cases passed (the scan imports,
+  the notice and the review note show, nothing is requested off the origin, the three
+  files come from `/ocr/`).
 - **What downloads from where:** the three files in the table above, from `/ocr/` on
   app.makemycv.ae itself. The worker and the core are copied from `node_modules` at
   install; the English model is in the repository. No CDN. No change to the security
@@ -139,7 +141,7 @@ Before the switch:
 | What | Effort |
 |---|---|
 | One scan on a real mid-range Android and an iPhone, on a preview build (needs the owner's phone or a borrowed one) | 1 hour |
-| `SMOKE_OCR=1 npm run smoke:import` and the 390px pictures (needs the computer) | 1 hour |
+| `SMOKE_OCR=1 npm run smoke:import` and the 390px pictures | done 21 Dec on a local build: passed; three scans imported at 390px with their warnings and no sideways scroll (`_cowork/import-5a-2026-12-20/11-scan-*.png` in the parent folder) |
 | GTM: nothing new. `import_path` and `ocr_outcome` have been in the container since November | none |
 
 Worth doing, not blocking:
