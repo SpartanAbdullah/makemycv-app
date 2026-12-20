@@ -1,0 +1,43 @@
+{
+  "note": "A designed two-column page: the name in the wide left column, a narrow sidebar on the right, dates at the right of the role lines.",
+  "fields": {
+    "personal.name": "Hana Yusuf",
+    "personal.headline": "Marketing Executive",
+    "personal.email": "hana.yusuf@example.test",
+    "personal.phone": "+971 50 222 3344",
+    "personal.location": "Dubai, UAE",
+    "personal.nationality": "Jordanian",
+    "personal.visaStatus": "Employment visa",
+    "experience.count": 2,
+    "experience.0.role": "Marketing Executive",
+    "experience.0.company": [
+      "Palm Retail Group",
+      "Palm Retail Group, Dubai"
+    ],
+    "experience.0.startDate": "Mar 2022",
+    "experience.0.isCurrent": true,
+    "experience.0.bullets": 3,
+    "experience.1.role": "Marketing Coordinator",
+    "experience.1.company": [
+      "Creek Hospitality LLC",
+      "Creek Hospitality LLC, Dubai"
+    ],
+    "experience.1.startDate": "Jun 2019",
+    "experience.1.endDate": "Feb 2022",
+    "experience.1.bullets": 2,
+    "education.count": 1,
+    "education.0.degree": "BA Mass Communication",
+    "education.0.school": "University of Jordan",
+    "education.0.year": "2019",
+    "skills.count": 5,
+    "skills.has": [
+      "Meta Ads Manager",
+      "Mailchimp",
+      "Canva"
+    ],
+    "languages.has": [
+      "Arabic",
+      "English"
+    ]
+  }
+}

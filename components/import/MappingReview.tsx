@@ -126,6 +126,7 @@ export const MappingReview = ({ source, parsed, onConfirm, onCancel }: Props) =>
     const first = reviewFlags(parsed, mapParsedToCv(parsed));
     if (first.fields.length > 0) trackImportReview("flags_shown", first.fields.length);
     for (const f of first.file) trackImportReview(`warning_${f.reason}`);
+    if (parsed.layout?.columns === "split") trackImportReview("columns_read");
   }, [parsed]);
   // The personal details the file held, as they were read. Kept from the
   // first render so a field does not vanish while its text is being cleared,
@@ -540,6 +541,13 @@ export const MappingReview = ({ source, parsed, onConfirm, onCancel }: Props) =>
                   {unplacedLines.length > 0 &&
                     ` ${unplacedLines.length} ${unplacedLines.length === 1 ? "line" : "lines"} of the file could not be placed: see “Text we could not place”.`}
                 </span>
+                {/* 5B: said only when the file's columns were read one after
+                    the other, so the person knows why the order is right. */}
+                {parsed.layout?.columns === "split" && (
+                  <span className="mt-1 block" data-testid="import-columns-read">
+                    This file has two columns. They were read one after the other, not line by line.
+                  </span>
+                )}
                 {flags.fields.length > 0 && (
                   <span className="mt-1 block font-semibold" style={{ color: "var(--ff-warn)" }} data-testid="import-check-count">
                     {flags.fields.length} {flags.fields.length === 1 ? "place" : "places"} marked &ldquo;Check this&rdquo; below.

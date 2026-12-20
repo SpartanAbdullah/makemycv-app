@@ -1,0 +1,40 @@
+{
+  "note": "Word: a three-row layout table (sidebar cell | main cell on each row) and a label | value table of personal details.",
+  "fields": {
+    "personal.name": "Omar Farouk",
+    "personal.headline": "Accountant",
+    "personal.email": "omar.farouk@example.test",
+    "personal.phone": "+971 56 333 4455",
+    "personal.location": "Dubai, UAE",
+    "personal.nationality": "Egyptian",
+    "personal.visaStatus": "Employment visa",
+    "personal.availability": [
+      "30 days",
+      "30 days notice"
+    ],
+    "experience.count": 2,
+    "experience.0.role": "Accountant",
+    "experience.0.company": "Harbour Foods Trading LLC",
+    "experience.0.startDate": "Feb 2020",
+    "experience.0.isCurrent": true,
+    "experience.0.bullets": 2,
+    "experience.1.role": "Junior Accountant",
+    "experience.1.company": "Red Dune General Trading",
+    "experience.1.startDate": "Jul 2017",
+    "experience.1.endDate": "Jan 2020",
+    "experience.1.bullets": 1,
+    "education.count": 1,
+    "education.0.degree": "B.Com Accounting",
+    "education.0.school": "Cairo University",
+    "education.0.year": "2017",
+    "skills.count": 4,
+    "skills.has": [
+      "Tally ERP",
+      "Zoho Books"
+    ],
+    "languages.has": [
+      "Arabic",
+      "English"
+    ]
+  }
+}

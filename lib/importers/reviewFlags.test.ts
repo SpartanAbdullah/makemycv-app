@@ -60,6 +60,10 @@ describe("check this: what the corpus gets wrong is pointed at", () => {
     const { flags } = run("year-only");
     assert.ok(reasons(flags, "education.0").includes("school_and_degree_swapped"));
   });
+  it("only a qualification read: the mark is on the entry, not on the empty box", () => {
+    const { flags } = run("docx");
+    assert.ok(reasons(flags, "education.0").includes("one_of_two_missing"));
+  });
   it("a flag goes when its field is corrected", () => {
     const { parsed, cv } = run("messy");
     const fixed = { ...cv, personal: { ...cv.personal!, firstName: "Grace", lastName: "Otieno" } };

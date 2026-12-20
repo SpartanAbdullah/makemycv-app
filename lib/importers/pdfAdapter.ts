@@ -26,7 +26,8 @@ import {
   runOcrFallback,
   type OcrFallback,
 } from "./ocr";
-import { parseTextToDocument } from "./textParser";
+import { isColumnAnchorLine, parseTextToDocument } from "./textParser";
+import { readColumns, type ColumnVerdict } from "./pdfColumns";
 
 type PdfTextItemLike = {
   str: string;
@@ -268,6 +269,12 @@ export type ExtractPdfOptions = {
    *  so the time spent loading pdf.js and probing the worker counts (D10). */
   deadlineAt?: number;
   maxPages?: number;
+  /**
+   * Read a page with a sidebar column by column (5B, pdfColumns.ts). The
+   * builder import passes it. The ATS checker does not: its text, and so its
+   * score, stay exactly as they were until the owner says otherwise.
+   */
+  columns?: boolean;
 };
 
 export type ExtractedPdf = {
@@ -278,6 +285,12 @@ export type ExtractedPdf = {
   pagesRead: number;
   /** True when pages past `maxPages` were skipped (D7a, session 6). */
   truncated: boolean;
+  /**
+   * With `columns`: "split" when at least one page was read column by column,
+   * "unsure" when a page has columns that could not be read safely (and none
+   * was split), otherwise "none". Absent without `columns`.
+   */
+  columns?: ColumnVerdict;
 };
 
 /**
@@ -320,14 +333,24 @@ export async function extractPdfText(
     const pages = pdf.numPages;
     const pagesRead = Math.min(pages, maxPages);
     const pageTexts: string[] = [];
+    let columns: ColumnVerdict = "none";
     for (let pageNum = 1; pageNum <= pagesRead; pageNum++) {
       const page = await pdf.getPage(pageNum);
       const content = await page.getTextContent();
       // D7b (session 5): "Page 2 of 3" footers sat inside the Experience
       // section and became phantom roles; a page-number line carries nothing.
-      const lines = reconstructLines(content.items as PdfTextItemLike[]).filter(
-        (l) => !PAGE_FOOTER_RE.test(l),
-      );
+      const items = content.items as PdfTextItemLike[];
+      // One block, read as always, unless the page has two sure columns.
+      let blocks = [items];
+      if (opts.columns) {
+        const reading = readColumns(items, isColumnAnchorLine);
+        blocks = reading.blocks;
+        if (reading.verdict === "split") columns = "split";
+        else if (reading.verdict === "unsure" && columns === "none") columns = "unsure";
+      }
+      const lines = blocks
+        .flatMap((block) => reconstructLines(block))
+        .filter((l) => !PAGE_FOOTER_RE.test(l));
       pageTexts.push(lines.join("\n"));
     }
     return {
@@ -335,6 +358,7 @@ export async function extractPdfText(
       pages,
       pagesRead,
       truncated: pages > pagesRead,
+      ...(opts.columns ? { columns } : {}),
     };
   };
 
@@ -486,6 +510,15 @@ export async function parsePdfBytes(
   } else if (truncated) {
     parsed.pagesSkipped = { read: pagesRead, total: pages };
   }
+  // 5B. A page read column by column keeps whatever the text itself says
+  // about looking woven (it should say nothing). A page whose columns could
+  // not be read safely gets 5A's two-column warning whatever the text looks
+  // like.
+  if (!viaOcr && extracted.columns === "split") {
+    parsed.layout = { interleaved: parsed.layout?.interleaved === true, columns: "split" };
+  } else if (!viaOcr && extracted.columns === "unsure") {
+    parsed.layout = { interleaved: true, columns: "unsure" };
+  }
   return parsed;
 }
 
@@ -539,6 +572,7 @@ export const pdfAdapter: ImportAdapter = {
       pdfjs,
       workerSrc,
       deadlineAt,
+      columns: true,
       ocr: browserOcrFallback(pdfjs, opts?.onOcr),
     });
   },

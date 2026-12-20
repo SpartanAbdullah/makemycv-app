@@ -6,11 +6,25 @@ considered done. This is the shared handoff record between Cowork, Claude Code a
 Format:
 
 ```
+## [2026-12-20 23:30] Import 5B: two columns are read as two columns (NOT released: draft PR on top of 5A, waits for the owner after the 28 Dec read)
+
+**Goal:** owner + Muse brief of 20 Dec after 5A (silent wrong 55 to 0, two-column still 44% right). Read a PDF with a sidebar column by column, read Word tables and text boxes in reading order, keep 5A's marks, and fall back to the old reading plus 5A's warning where the layout cannot be read safely.
+**Files:**
+- new: `lib/importers/pdfColumns.ts` (`readColumns()`: gutter detection, "none" / "split" / "unsure"), `lib/importers/docxLayout.ts` (`readDocxLayout()`, `coversText()`), `lib/importers/columns.test.ts` (21 tests), `scripts/make-accuracy-fixtures.mjs` and six files with answer keys in `__fixtures__/import-accuracy/` (two-column PDF, Canva-style PDF, three-zone PDF, dates at the right margin, Word layout table, Word text boxes), `docs/import-5b-2026-12.md`.
+- edited: `lib/importers/pdfAdapter.ts` (`columns` option, passed only by the builder import; `ExtractedPdf.columns`), `lib/importers/docxAdapter.ts` (`layout` option, passed only by the builder import), `lib/importers/docxParts.ts` (`readDocxDocumentXml()`), `lib/importers/adapter.ts` (`layout.columns`), `lib/importers/textParser.ts` ("Contact" is a section and its lines are contact details wherever it stands; place names match whole words; `isColumnAnchorLine()`), `lib/importers/reviewFlags.ts` (`name_missing`; "only a school or only a qualification" sits on the entry), `components/import/MappingReview.tsx` (one line in the banner when columns were read), `lib/analyticsEvents.ts` (`columns_read`), `scripts/import-accuracy.cjs` (reads real PDF and Word files, prints parse time), `scripts/import-review-smoke.mjs` (six 5B cases), `CLAUDE.md`, `docs/analytics-events.md`.
+**Notes / risks / follow-up:**
+- Corpus, 13 files and 334 fields, 5A branch against this one: right 214 (64%) to 256 (77%); two-column PDF 48% to 96%, Canva-style 28% to 88%, Word table 73% to 92%, Word text boxes 57% to 96%; silent wrong 0 and 0; false flags 6 to 3; clean 100%; the seven text rows unchanged. Parse time unchanged within a millisecond.
+- The ATS checker is NOT changed: both new readings are options only the builder import passes. The same file is now read better by the import than by the checker. Owner's decision.
+- The 11 readable PDFs in `__fixtures__/import/` give byte-identical text with column reading on. `DUMP=1 npm run test:parser` before and after: three values changed, all three were wrong before ("CONTACT" unplaced, "Nationality: Indian" and "Jordanian" as locations).
+- The new files are made by us, not real Canva exports. Not run: `smoke:review` (the local server needs an approval at the computer).
+- Stacked on `import-5a`: merge 5A first, or both together.
+**Suggested commit:** feat(import): read a sidebar PDF column by column and Word tables and text boxes in reading order (5B, held)
+
 ## [2026-12-20 19:30] Import 5A: the review says where it is not sure (NOT released: draft PR, waits for the owner after the 28 Dec read)
 
 **Goal:** owner + Muse brief of 20 Dec. The import audit scored two-column CVs 2 of 10 with nothing on the screen to say so. 5A is the trust shell: marks with reasons, a way to move what landed in the wrong section, an accurate banner, a two-column warning, unplaced text with a copy button. Not a better parser (that is 5B, proposed only).
 **Files:**
-- new: `lib/importers/reviewFlags.ts` (field and file flags, closed lists of reasons, `uaeDetailsFound()`), `lib/importers/moveEntry.ts`, `lib/importers/reviewFlags.test.ts` (25 tests for both), `__fixtures__/import-accuracy/` (seven made-up CVs with answer keys), `scripts/import-accuracy.cjs` (`npm run accuracy:import`), `scripts/import-review-smoke.mjs` (`npm run smoke:review`), `docs/import-5a-2026-12.md` (the before/after table and the 5B / 5C proposal).
+- new: `lib/importers/reviewFlags.ts` (field and file flags, closed lists of reasons, `uaeDetailsFound()`), `lib/importers/moveEntry.ts`, `lib/importers/reviewFlags.test.ts` (24 tests for both), `__fixtures__/import-accuracy/` (seven made-up CVs with answer keys), `scripts/import-accuracy.cjs` (`npm run accuracy:import`), `scripts/import-review-smoke.mjs` (`npm run smoke:review`), `docs/import-5a-2026-12.md` (the before/after table and the 5B / 5C proposal).
 - edited: `components/import/MappingReview.tsx` (flags under fields and on cards, "Move to…" with Undo in the footer, the banner, file warnings first, the unplaced block with its copy button), `lib/importers/textParser.ts` (`looksInterleaved()`, `uaeRaw`, "Licences and Certifications" is a heading), `lib/importers/adapter.ts` (`uaeRaw`, `layout`), `lib/data/uaeOptions.ts` ("heavy vehicle (No. 4)" is no longer "no licence"), `lib/analyticsEvents.ts` + test (`import_review_action`), `package.json`, `CLAUDE.md`, `docs/analytics-events.md`.
 **Notes / risks / follow-up:**
 - Corpus, 188 fields: right 133 to 136; wrong with nothing said 55 to 0 (22 marked on the field, 30 under a warning about the whole file); 2 false flags, both "your CV says X, we matched it to Y", kept on purpose.
