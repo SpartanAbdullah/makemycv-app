@@ -2,9 +2,7 @@
 
 import { useFixFocusRequest } from "@/hooks/useFixFocusRequest";
 import { useEffect, useRef, useState } from "react";
-import { useFieldArray, useForm, type FieldErrors } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
-import { experienceSchema } from "../../../lib/schemas/cvSchemas";
+import { useFieldArray, useForm, type FieldErrors, type Resolver } from "react-hook-form";
 import { createEmptyItems, useCvStore } from "../../../lib/store/cvStore";
 import { onExternalWrite } from "../../../lib/externalWrite";
 import { useUiStore } from "../../../lib/store/uiStore";
@@ -36,9 +34,40 @@ import {
   sanitizePlainText,
 } from "../../../lib/sanitize";
 import type { CvExperience } from "../../../lib/types/cv";
-import { END_BEFORE_START_HINT, endsBeforeStart } from "../../../lib/utils/dateOrder";
+import { endsBeforeStart } from "../../../lib/utils/dateOrder";
+import {
+  ROLE_FIELD_LABELS,
+  ROLE_FIELD_MESSAGES,
+  pruneUntouchedRoles,
+  restoreRoles,
+  roleProblems,
+} from "../../../lib/utils/experienceRoles";
+import { MonthYearField } from "../../forms/MonthYearField";
+import { experienceBlockReason, trackExperienceAction } from "../../../lib/analyticsEvents";
 
 type ExperienceForm = { experience: CvExperience[] };
+
+/**
+ * What Continue checks (4A, 2026-12-20): lib/utils/experienceRoles.ts. A card
+ * nobody typed in is not judged; a role with something in it needs a job
+ * title, a company, a start date and one achievement, and each message names
+ * its field by the label on the screen. The shared zod schema for this list
+ * is not used here any more: it failed an untouched second card, in words
+ * that named the field "Role" where the screen says "Job title", and an
+ * empty achievement row, with nothing drawn for the row.
+ */
+const experienceResolver: Resolver<ExperienceForm> = async (values) => {
+  const byRole: Record<number, Record<string, { type: string; message: string }>> = {};
+  (values.experience ?? []).forEach((role, index) => {
+    const missing = roleProblems(role);
+    if (missing.length === 0) return;
+    byRole[index] = Object.fromEntries(
+      missing.map((field) => [field, { type: "required", message: ROLE_FIELD_MESSAGES[field] }]),
+    );
+  });
+  if (Object.keys(byRole).length === 0) return { values, errors: {} };
+  return { values: {}, errors: { experience: byRole } as unknown as FieldErrors<ExperienceForm> };
+};
 
 export const ExperienceStep = ({
   onNext,
@@ -74,10 +103,11 @@ export const ExperienceStep = ({
     control,
     watch,
     getValues,
+    setValue,
     reset,
     formState: { errors, isDirty },
   } = useForm<ExperienceForm>({
-    resolver: zodResolver(experienceSchema),
+    resolver: experienceResolver,
     defaultValues: { experience },
   });
 
@@ -309,13 +339,6 @@ export const ExperienceStep = ({
     setOpenIndex(fields.length);
   };
 
-  // Generates suggestions for the FIRST role only — the label must say so.
-  // Looping every role would burn the user's whole daily AI quota (10/24h).
-  const suggestBulletsWithAI = () => {
-    if (fields.length === 0) return;
-    handleGenerateBullets(0);
-  };
-
   // Failed submit with errors inside a collapsed card is invisible — open
   // the first entry that has a validation error so the user can see it.
   const openFirstErroredEntry = (formErrors: FieldErrors<ExperienceForm>) => {
@@ -324,11 +347,58 @@ export const ExperienceStep = ({
       .filter(Number.isInteger)
       .sort((a, b) => a - b)[0];
     if (typeof firstErrored === "number") setOpenIndex(firstErrored);
+    // Which kind of field stopped Continue, as a category. Never what was typed.
+    const fieldsMissing = Object.values(formErrors.experience ?? {}).flatMap((role) =>
+      role && typeof role === "object" ? Object.keys(role) : [],
+    );
+    trackExperienceAction("continue_blocked", experienceBlockReason(fieldsMissing));
+  };
+
+  // Continue with every role in order (4A). Cards nobody typed in come off
+  // the list here, not before: while a role still has something to fix, the
+  // cards keep their places. The list is written to the store at once (the
+  // step unmounts on the next line and its pending debounced write holds the
+  // list WITH the empty cards, so that write is dropped), and the toast's
+  // Undo puts the cards back in the store, wherever the person is by then.
+  const continueStep = (values: ExperienceForm) => {
+    const { kept, removed } = pruneUntouchedRoles(values.experience ?? []);
+    if (removed.length > 0) {
+      if (debounceRef.current) clearTimeout(debounceRef.current);
+      debounceRef.current = null;
+      flushRef.current = null;
+      lastSerializedRef.current = JSON.stringify(kept);
+      updateSection("experience", kept);
+      trackExperienceAction("empty_roles_removed");
+      pushToast(removed.length === 1 ? "1 empty role removed" : `${removed.length} empty roles removed`, {
+        actionLabel: "Undo",
+        onAction: () => {
+          const store = useCvStore.getState();
+          store.updateSection("experience", restoreRoles(store.data.experience, removed));
+          trackExperienceAction("empty_roles_restored");
+        },
+      });
+    }
+    onNext();
+  };
+
+  const swapDates = (index: number) => {
+    const entry = getValues(`experience.${index}`);
+    if (!entry) return;
+    // Read both BEFORE writing either: `getValues` hands back the form's own
+    // object, so after the first write `entry.startDate` is already the new
+    // value and both boxes ended up with the same date.
+    const start = entry.startDate ?? "";
+    const end = entry.endDate ?? "";
+    const options = { shouldDirty: true, shouldValidate: true } as const;
+    setValue(`experience.${index}.startDate`, end, options);
+    setValue(`experience.${index}.endDate`, start, options);
+    trackExperienceAction("dates_swapped");
   };
 
   return (
     <form
-      onSubmit={handleSubmit(onNext, openFirstErroredEntry)}
+      onSubmit={handleSubmit(continueStep, openFirstErroredEntry)}
+      noValidate
       style={{ display: "flex", flexDirection: "column", gap: 22 }}
     >
       <StepHeader stepId="experience" />
@@ -355,19 +425,9 @@ export const ExperienceStep = ({
         </p>
       )}
 
-      {/* AI bullet suggestions — first (most recent) role */}
-      <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end" }}>
-        <button
-          type="button"
-          onClick={suggestBulletsWithAI}
-          disabled={aiLoading || fields.length === 0}
-          className="cv-btn-accent-outline"
-        >
-          <Icon name="sparkle" size={13} />
-          {aiLoading ? "Generating…" : "Suggest bullets with AI"}
-        </button>
-        <AiDisclosure />
-      </div>
+      {/* One AI button (4A): it used to stand here as well, for the first
+          role only, under the same words as the button inside each role. The
+          one inside the role, beside "Add bullet", is the one that is kept. */}
 
       {/* Roles list */}
       <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
@@ -491,7 +551,8 @@ export const ExperienceStep = ({
                     className="ff-exp-fields"
                   >
                     <Field
-                      label="Job title"
+                      label={ROLE_FIELD_LABELS.role}
+                      required
                       error={errors.experience?.[index]?.role?.message}
                       feedback={{
                         state: fieldState(`role-${index}`),
@@ -518,7 +579,8 @@ export const ExperienceStep = ({
                       />
                     </Field>
                     <Field
-                      label="Company"
+                      label={ROLE_FIELD_LABELS.company}
+                      required
                       error={errors.experience?.[index]?.company?.message}
                       feedback={{
                         state: fieldState(`company-${index}`),
@@ -545,49 +607,78 @@ export const ExperienceStep = ({
                         }}
                       />
                     </Field>
-                    <Field
-                      label="Start"
+                    {/* Month and year (4A): a list and a number box in place
+                        of one free-text box. What is stored is the same
+                        string as before ("Jan 2024"); see MonthYearField. */}
+                    <MonthYearField
+                      field="startDate"
+                      label={ROLE_FIELD_LABELS.startDate}
+                      required
+                      value={startDate}
                       error={errors.experience?.[index]?.startDate?.message}
-                      feedback={{
-                        state: fieldState(`startDate-${index}`),
-                        message:
-                          "Start date is still empty — you can come back anytime",
-                      }}
-                    >
-                      <input
-                        className="cv-input"
-                        placeholder="e.g. Jan 2024"
-                        {...register(`experience.${index}.startDate`)}
-                        onChange={(e) => {
-                          register(`experience.${index}.startDate`).onChange(e);
-                          changeField(`startDate-${index}`, fieldValidators.entryText(e.target.value));
-                        }}
-                        onBlur={(e) => {
-                          register(`experience.${index}.startDate`).onBlur(e);
-                          blurField(`startDate-${index}`, fieldValidators.entryText(e.target.value));
-                        }}
-                      />
-                    </Field>
-                    {/* The dates are free text and print as typed. The one
-                        thing said about them is an end that is certainly
-                        before the start (lib/utils/dateOrder.ts). It follows
-                        the two values as they are typed, never blur. */}
-                    <Field
-                      label="End"
-                      notice={
-                        !isCurrent && endsBeforeStart(startDate, endDate)
-                          ? END_BEFORE_START_HINT
-                          : undefined
+                      onChange={(next) =>
+                        setValue(`experience.${index}.startDate`, next, { shouldDirty: true, shouldValidate: Boolean(errors.experience) })
                       }
-                    >
-                      <input
-                        className="cv-input"
-                        placeholder={isCurrent ? "Present" : "e.g. Mar 2026"}
-                        disabled={isCurrent}
-                        {...register(`experience.${index}.endDate`)}
-                      />
-                    </Field>
-                    <Field label="City">
+                    />
+                    <MonthYearField
+                      field="endDate"
+                      label={ROLE_FIELD_LABELS.endDate}
+                      optional
+                      present={isCurrent}
+                      value={endDate}
+                      onChange={(next) =>
+                        setValue(`experience.${index}.endDate`, next, { shouldDirty: true })
+                      }
+                    />
+                    {/* An end that is certainly before the start
+                        (lib/utils/dateOrder.ts) is the two dates in the wrong
+                        boxes: say so and offer the fix in one press. It
+                        follows the two values, never blur, and nothing is
+                        blocked. Until it is fixed the CV prints the earlier
+                        date first (formatDateRange), never the range
+                        backwards. */}
+                    {!isCurrent && endsBeforeStart(startDate, endDate) && (
+                      <div
+                        role="status"
+                        data-testid="dates-reversed"
+                        style={{
+                          gridColumn: "1 / -1",
+                          display: "flex",
+                          flexWrap: "wrap",
+                          alignItems: "center",
+                          gap: "6px 12px",
+                          padding: "10px 12px",
+                          borderRadius: 10,
+                          background: "var(--ff-warn-soft)",
+                          border: "1px solid #F7E2A3",
+                          fontSize: 13,
+                          lineHeight: 1.5,
+                          color: "var(--ff-warn)",
+                        }}
+                      >
+                        <span>The end date is earlier than the start date.</span>
+                        <button
+                          type="button"
+                          onClick={() => swapDates(index)}
+                          className="ff-hit-target"
+                          style={{
+                            background: "none",
+                            border: "none",
+                            padding: 0,
+                            cursor: "pointer",
+                            fontFamily: "var(--font-body)",
+                            fontSize: 13,
+                            fontWeight: 700,
+                            color: "var(--ff-warn)",
+                            textDecoration: "underline",
+                            textUnderlineOffset: 2,
+                          }}
+                        >
+                          Swap the dates
+                        </button>
+                      </div>
+                    )}
+                    <Field label={ROLE_FIELD_LABELS.location} optional>
                       <input
                         className="cv-input"
                         placeholder="e.g. Dubai"
@@ -640,7 +731,7 @@ export const ExperienceStep = ({
                         color: "var(--ff-ink)",
                       }}
                     >
-                      Achievements
+                      {ROLE_FIELD_LABELS.bullets}
                     </div>
                     <div
                       style={{
@@ -663,6 +754,19 @@ export const ExperienceStep = ({
                       )}
                     </div>
                   </div>
+
+                  {/* Said by Continue only, in the field's own word. Until 4A a
+                      role with no achievement stopped Continue with nothing
+                      drawn here at all. */}
+                  {errors.experience?.[index]?.bullets?.message && (
+                    <p
+                      role="alert"
+                      data-testid="achievements-error"
+                      style={{ margin: "0 0 10px", fontSize: 12, color: "var(--ff-red)" }}
+                    >
+                      {errors.experience?.[index]?.bullets?.message}
+                    </p>
+                  )}
 
                   <div className="cv-tip-box" style={{ marginBottom: 10 }}>
                     Start each line with an action verb and quantify the impact
@@ -846,6 +950,9 @@ export const ExperienceStep = ({
                         : "Suggest bullets with AI"}
                     </button>
                   </div>
+                  {/* The sentence that says what is sent stays beside the one
+                      button that sends it. */}
+                  <AiDisclosure align="left" />
 
                   {/* UAE Idea Suggestions — instant, no AI quota used.
                       Click a ready-made, UAE-flavored bullet to insert it,
@@ -915,9 +1022,15 @@ export const ExperienceStep = ({
           is at the top of the step. */}
       <NavigationButtons
         onBack={onBack}
-        onNext={handleSubmit(onNext, openFirstErroredEntry)}
+        onNext={handleSubmit(continueStep, openFirstErroredEntry)}
         showSkip={Boolean(onSkip)}
-        onSkip={onSkip}
+        onSkip={
+          onSkip &&
+          (() => {
+            trackExperienceAction("skip_clicked");
+            onSkip();
+          })
+        }
       />
 
       <style>{`
@@ -1120,6 +1233,7 @@ const SuggestionBullet = ({
     <div
       style={{
         display: "flex",
+        flexWrap: "wrap",
         alignItems: "flex-start",
         gap: 10,
         padding: "12px 14px",
@@ -1192,73 +1306,37 @@ const SuggestionBullet = ({
           </p>
         )}
       </div>
-      <div style={{ display: "flex", gap: 6, flexShrink: 0 }}>
+      {/* Words, not signs (4A): these were three 28px circles with a tick,
+          a pencil and a cross. In a row of their own under the text, so the
+          suggestion keeps the full width on a phone. */}
+      <div style={{ flexBasis: "100%", display: "flex", flexWrap: "wrap", gap: 8, paddingLeft: 28 }}>
         <button
           type="button"
           onClick={() => onAccept(draft)}
           disabled={blocked}
-          aria-label={blocked ? "Fill in the number before accepting" : "Accept suggestion"}
-          title={blocked ? "Fill in the number first" : "Accept"}
-          className="ff-hit-target"
-          style={{
-            width: 28,
-            height: 28,
-            borderRadius: 999,
-            background: blocked ? "var(--ff-line)" : "var(--ff-accent)",
-            border: "none",
-            color: "white",
-            display: "grid",
-            placeItems: "center",
-            cursor: blocked ? "not-allowed" : "pointer",
-            padding: 0,
-          }}
+          aria-label={blocked ? "Accept: fill in the number first" : "Accept suggestion"}
+          title={blocked ? "Fill in the number first" : undefined}
+          className="cv-btn-suggestion cv-btn-suggestion--accept"
         >
-          <Icon name="check" size={13} strokeWidth={3} />
+          Accept
         </button>
         {!editing && (
           <button
             type="button"
             onClick={() => setEditing(true)}
             aria-label="Edit suggestion"
-            title="Edit"
-            className="ff-hit-target"
-            style={{
-              width: 28,
-              height: 28,
-              borderRadius: 999,
-              background: "var(--ff-card)",
-              border: "1px solid var(--ff-line)",
-              color: "var(--ff-muted)",
-              display: "grid",
-              placeItems: "center",
-              cursor: "pointer",
-              padding: 0,
-            }}
+            className="cv-btn-suggestion"
           >
-            <Icon name="edit" size={12} />
+            Edit
           </button>
         )}
         <button
           type="button"
           onClick={onReject}
           aria-label="Reject suggestion"
-          title="Reject"
-          className="ff-hit-target"
-          style={{
-            width: 28,
-            height: 28,
-            borderRadius: 999,
-            background: "var(--ff-card)",
-            border: "1px solid var(--ff-line)",
-            color: "var(--ff-muted)",
-            display: "grid",
-            placeItems: "center",
-            cursor: "pointer",
-            fontSize: 14,
-            padding: 0,
-          }}
+          className="cv-btn-suggestion"
         >
-          <Icon name="x" size={13} />
+          Reject
         </button>
       </div>
     </div>

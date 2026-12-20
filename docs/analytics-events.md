@@ -247,6 +247,27 @@ Continue on the first screen no longer stops on an empty name or email, so
 No new event name and no new trigger: the new values ride on
 `builder_step1_action`. One new parameter key, `email_present`.
 
+## The Experience step (4A, built 2026-12-20, not released)
+
+One new event, sent only through `trackExperienceAction()`:
+
+| Event | When | Parameters |
+|---|---|---|
+| `builder_experience_action` | see `action` below | `action`, `error_reason` (only on `continue_blocked`) |
+
+- `action`: `continue_blocked` (Continue stopped on a role with something
+  missing), `empty_roles_removed` (Continue took cards nobody typed in off
+  the list), `empty_roles_restored` (the toast's Undo put them back),
+  `dates_swapped` ("Swap the dates" under an end before its start),
+  `skip_clicked` ("Skip for now" on this step).
+- `error_reason` on `continue_blocked`: `title_missing`, `company_missing`,
+  `start_missing`, `achievements_missing`, `several`, `other`. The kind of
+  field, never what was typed, never how many roles.
+
+Both parameter keys already exist (`PARAM_KEYS`, and their Data Layer
+Variables in GTM). **The event needs a trigger and a tag in GTM before it
+reaches GA4**; that is left undone until the branch is approved for release.
+
 ## Rename mapping
 
 Nothing was renamed. Where an event already existed it was kept:

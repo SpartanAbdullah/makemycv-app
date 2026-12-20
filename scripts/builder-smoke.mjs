@@ -173,7 +173,9 @@ await continueOnce(page, "Continue →", "experience");
 
 await page.getByLabel("Job title").fill("Operations Manager");
 await page.getByLabel("Company").fill("Example LLC");
-await page.getByLabel("Start", { exact: true }).fill("Jan 2021");
+// The date is a month list and a year box since 4A (MonthYearField).
+await page.getByLabel("Start date, month").selectOption({ label: "Jan" });
+await page.getByLabel("Start date, year").fill("2021");
 await page.locator('input[name="experience.0.isCurrent"]').check();
 await page.getByLabel("Achievement 1").fill("Reduced delivery lead time by 18% across 3 warehouses.");
 await continueOnce(page, "Continue →", "education");
