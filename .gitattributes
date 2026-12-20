@@ -2,3 +2,7 @@
 # no NUL bytes, so git would otherwise treat it as text and CRLF-convert it on
 # a Windows checkout, shifting every xref offset (2026-10-31).
 __fixtures__/import/** binary
+
+# Made-up CV pages for the import accuracy corpus: plain-ASCII PDFs whose
+# byte offsets must not change, so no line-ending conversion.
+__fixtures__/import-accuracy/*.pdf -text
