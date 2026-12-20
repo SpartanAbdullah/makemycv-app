@@ -6,6 +6,14 @@ considered done. This is the shared handoff record between Cowork, Claude Code a
 Format:
 
 ```
+## [2026-12-21 04:00] Monetisation clarity audit (report only, branch `docs-monetisation-audit`, DRAFT)
+
+**Goal:** owner's unattended queue, item 7: inventory the paid, human-review and karak surfaces, the prices shown and the click events, and say what data exists for revenue per 1,000 exports and what is missing.
+**Files:**
+- new: `docs/monetisation-clarity-audit-2026-12.md`.
+**Notes / risks / follow-up:**
+- Report only: no price, paywall or payment code changed. No number in it is invented: GA4, Ko-fi, PayPal and the cost log were not read, and every figure that needs them is a blank with where to read it. Finding: revenue can be worked out per period by hand from two dashboards, but nothing links a payment to an export and GA4 holds no revenue.
+**Suggested commit:** docs: monetisation clarity audit
 ## [2026-12-20 13:45] The cookie banner no longer covers the Continue bar
 
 **Goal:** owner's brief of 20 Dec (Muse's first-load check of 18 Dec): on a first visit the consent banner sat on top of the builder's sticky Continue bar and only "Con…" could be read until the banner was answered. Layout only; consent is not changed.
