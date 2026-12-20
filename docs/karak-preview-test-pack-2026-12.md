@@ -20,6 +20,134 @@ tests say will happen, not something seen on Ziina yet.
 
 ---
 
+## Status on 22 Dec 2026, and the short test
+
+**Done:**
+
+- Both migrations are **applied to the production database** (Supabase
+  project `makemycv`, eu-west-1), on the owner's decision, through the
+  Supabase SQL editor. Each answered "Success. No rows returned". Checked
+  afterwards: eight `pro_*` tables, `pro_payments` with 16 columns and its
+  link to the account set to "set null", `pro_credit_ledger` with 8 columns,
+  row level security on for all of them. **Section 1a below is done; do not
+  run it again** (it is safe to, but there is no need).
+- Counts straight after: 7 accounts, 0 applications, and **0 rows** in
+  `pro_credit_ledger`, `pro_payments`, `pro_credit_marks` and
+  `pro_application_tracking`. That is the baseline for the cleanup.
+- Production, checked after the migrations: `/credits`, `/dashboard`,
+  `/admin/refunds` and `/api/credits` answer 404; the builder, the checker,
+  JD Match and the cover letter tool answer 200; `/api/account` and the
+  ratings summary answer as before.
+- The Preview has the five variables and answers with the credits switch
+  on, Ziina offered and the free trial available (section 1b and 1c are
+  done too).
+
+**Not done, and why:** nobody has signed in on the Preview yet, so the
+signed-in credits page has not been seen. Signing in needs the 6-digit code
+from an inbox, which is the owner's to read. It is step 2 of the short test
+below, and "without error" there means what step 2 says.
+
+### The short test: one Job Hunter purchase (10 minutes)
+
+PREVIEW is
+`https://makemycv-app-kqie-git-karak-gates-abdullahs-projects-bb81c9b3.vercel.app`.
+Vercel asks for the Vercel login first. Take the screenshots marked **M1 to
+M5** for Muse.
+
+1. Open `PREVIEW/credits`. Expect the amber "Test mode" line, the six-line
+   free list, Job Hunter first at AED 59, and "Sign in above to use the pay
+   buttons." **M1**: the page.
+2. "Sign in with email" → an address you can open → the 6-digit code.
+   **Use an address that is not one of your real accounts** if you want the
+   cleanup to be "Delete account" (see the cleanup). Expect, with no red
+   text anywhere: "Your balance: **0** credits", "Signed in as …", and the
+   **Pay by card** buttons no longer greyed. That is the signed-in page
+   loading without error. **M2**.
+   - If instead the page stays on "Sign in to buy credits" after the code,
+     or the balance line never appears: reload once. If it is still so,
+     stop and tell Claude: the app could not read the new tables.
+3. On **Job Hunter**, press **Pay by card**. Expect to land on Ziina's page
+   (address on ziina.com) asking for **AED 59.00**. **M3**: Ziina's page
+   before paying.
+4. Pay on Ziina's test page: any card number, expiry and CVV it accepts as a
+   test. The payment is a test (`test: true`): **no real charge**.
+5. Expect to come back to `PREVIEW/credits` (the address must begin with
+   PREVIEW) with "Payment received. Your credits are in your balance." and
+   "Your balance: **12,000** credits". **M4**.
+   - If it says "Your payment is still being confirmed. No credits have
+     been added yet.", wait ten seconds and press **Check again**. Expect
+     12,000 then. **M4** is that screen, and a second picture after.
+   - If it says "The payment did not go through and you were not charged."
+     although you paid on Ziina: stop and tell Claude. No credits are
+     granted in that case, by design: Ziina's answer did not say
+     "completed for AED 59.00".
+6. Reload the page twice. Expect **12,000** both times (never 24,000).
+   **M5**: `PREVIEW/dashboard`, showing "12,000 credits".
+
+Send Muse M1 to M5 and one line: the balance you saw, and whether step 5
+was immediate or needed "Check again". Check each picture for one thing
+first: no Vercel settings screen in it.
+
+### The rows this test creates
+
+All in the production database, all from the Preview:
+
+| Table | Rows | What |
+|---|---|---|
+| `pro_users` | 1 (none if the address already has an account) | the address you signed in with |
+| `pro_login_codes` | 1 | a hash of the 6-digit code; it removes itself within a day or two |
+| `pro_sessions` | 1 | the sign-in on that browser |
+| `pro_payments` | 1 | `ziina`, `job_hunter`, 12000 credits, `amount_minor` 5900, `AED`, status `paid`, `test` true, Ziina's intent id in `provider_ref`. One more row with status `created` or `cancelled` for each time you pressed Pay and did not finish |
+| `pro_credit_ledger` | 1 | `purchase`, `delta` +12000, `ref` `pay:` and the payment's id, `expires_at` twelve months on |
+| `pro_credit_marks`, `pro_application_tracking`, `pro_applications` | 0 | nothing, unless you also tailor a CV |
+
+Outside the database: one completed test payment in Ziina's dashboard, and
+short-lived rate-limit counters that expire by themselves.
+
+### Cleanup after the short test
+
+Supabase → project `makemycv` → SQL Editor. Run the check first, then the
+three deletes, then the check again.
+
+```sql
+-- CHECK. Before cleanup expect: ledger 1, payments 1 or more. After: 0 and 0.
+select
+  (select count(*) from public.pro_credit_ledger) as ledger_rows,
+  (select count(*) from public.pro_payments)      as payment_rows,
+  (select count(*) from public.pro_payments where test is not true) as live_payments,
+  (select count(*) from public.pro_users)         as users;
+```
+
+`live_payments` must be 0 before you go on (it cannot be anything else:
+the code only makes test payments). Then:
+
+```sql
+-- 1. The test credits. The ledger was empty before the test.
+delete from public.pro_credit_ledger where reason = 'purchase' and ref like 'pay:%';
+-- 2. The test payments. The table was empty before the test.
+delete from public.pro_payments where test = true;
+-- 3. Marks, only if you also tailored a CV while signed in.
+delete from public.pro_credit_marks;
+```
+
+Then the account you signed in with:
+
+- If it was a throwaway address: on `PREVIEW/credits` press **Delete
+  account**. (If you do this BEFORE the SQL above, the delete question will
+  say the 12,000 credits are refunded pro rata, and the payment row stays
+  with a refund figure and no user: statement 2 above removes it.)
+- If it was your real account: leave it. It holds nothing new after the
+  three statements.
+
+After cleanup the check should read `ledger_rows 0, payment_rows 0,
+live_payments 0`, and `users` 7, or 8 if a new address was used and kept.
+In Ziina nothing needs undoing: a test payment is not money.
+
+**Do not run these deletes once real customers exist.** They are written
+for today, when every row in these tables is from this test.
+
+---
+
 ## 0. Before you start (5 minutes)
 
 | Need | Where |

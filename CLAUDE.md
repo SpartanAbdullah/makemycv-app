@@ -351,7 +351,10 @@ server-side `ADMIN_EMAILS` list, a 404 to everyone else, eleven named
 columns of `pro_payments` and no other table. It is not an admin system:
 anything else an owner needs to see gets the same treatment, column list
 and test included, or it is not built. The privacy wording about payments
-is NOT published until an accountant confirms the 5 years. Deleting an account runs `closeOut()` first
+is NOT published until an accountant confirms the 5 years. Both Karak migrations
+were applied to the production Supabase project on 22 Dec 2026 (Preview
+shares it); production still has the switch off. A new environment needs
+both, in date order. Deleting an account runs `closeOut()` first
 (`lib/server/closeOut.ts`): paid payment rows are kept 5 years with
 `user_id` null and the refund owed written on them; everything else of the
 account is deleted at once. A column that could name a person never goes on

@@ -6,6 +6,14 @@ considered done. This is the shared handoff record between Cowork, Claude Code a
 Format:
 
 ```
+## [2026-12-22 03:40] Karak Credits: both migrations applied to the production database; the short Preview test and its cleanup (branch `karak-gates`, DRAFT #109, switch OFF)
+
+**Goal:** owner's decision of 22 Dec: apply the two Karak migrations to production (Preview shares that database), verify production is untouched, and write the exact test purchase, the rows it creates and the cleanup.
+**Files:**
+- `docs/karak-preview-test-pack-2026-12.md` (status, the short test, rows, cleanup SQL), `docs/karak-credits-part2-2026-12.md` (checklist steps 4 and 5), `CLAUDE.md`. No code change.
+**Notes / risks / follow-up:**
+- Applied through the Supabase SQL editor of project `makemycv`; the SQL run was checked by hash against the two files; each answered Success. Verified after: eight `pro_*` tables, `pro_payments` 16 columns with its account link 'set null', the ledger 8 columns, RLS on; 7 accounts and 0 rows in every Karak table. Production after: every credits address 404, builder, checker, JD Match and cover letter 200. NOT done: nobody has signed in on the Preview (the code is the owner's to read), so the signed-in page and the first Ziina call are still his sitting. No key was seen or logged.
+**Suggested commit:** docs(credits): migrations applied to production; the short Preview test and cleanup
 ## [2026-12-22 03:00] Karak Credits: refunds stop at 60 days, the owner's refunds list, the Preview test pack (branch `karak-gates`, DRAFT #109, switch OFF)
 
 **Goal:** owner's brief of 22 Dec: cap refunds at 60 days in copy and logic; on deletion pro-rata only inside 60 days, otherwise a plain warning; an admin list of refunds owed behind the safest existing auth (amount, Ziina reference, date, mark paid; no email, name or CV); a Preview test pack; boundary and admin-denial tests.

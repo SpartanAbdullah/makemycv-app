@@ -405,8 +405,11 @@ After #96 merges: connect `bullet_fix_session` in `/api/fix-rewrite` (one
    are allowed; read the real fee rate in the app. (The account exists.)
 3. Merge order: the held stack first (#83 → #96 → #85 → #97 and the rest),
    then #108, then #109. Resolve the conflicts of section 8.
-4. Apply both migrations, in order: `20261221_karak_credits.sql`,
-   `20261222_karak_gates.sql`.
+4. ~~Apply both migrations~~ **DONE 22 Dec 2026**: `20261221_karak_credits.sql`
+   then `20261222_karak_gates.sql`, applied to the production database
+   (Preview shares it) on the owner's decision; verified table by table.
+   Production still answers 404 on every credits address. A NEW environment
+   (another Supabase project) still needs both.
 5. **The Preview test, as written out step by step in
    `docs/karak-preview-test-pack-2026-12.md`**: the five Preview-only
    variables (`ZIINA_API_TOKEN` pasted into Vercel by the owner himself,
@@ -414,7 +417,11 @@ After #96 merges: connect `bullet_fix_session` in `/api/fix-rewrite` (one
    `ADMIN_EMAILS`), a redeploy of the branch, the test flow with a Ziina
    test card, the ledger it should leave, twelve screenshots for Muse, and
    the rollback. This can be done **before** the merges of step 3, on the
-   `karak-gates` preview, and is the first real call to Ziina.
+   `karak-gates` preview, and is the first real call to Ziina. **State on
+   22 Dec:** variables set, Preview live, migrations applied; what is left
+   is the owner's own sitting, starting with "The short test" at the top of
+   that document (one Job Hunter purchase, expected balance 12,000), and its
+   cleanup.
 6. After the merges, repeat the same pack on the merged preview, on a real
    phone too.
 7. **Decision 7: accepting a tailoring plan stops updating the main CV.**
