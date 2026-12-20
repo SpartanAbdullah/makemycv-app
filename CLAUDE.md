@@ -805,6 +805,21 @@ These are product invariants, repeatedly re-derived; do not relax them casually.
   change of meaning made of the person's own words. That is why the draft
   goes through the import review screen and is never written to the CV
   directly.
+- **What a description held and the draft does not is shown, never
+  dropped in silence (Describe addendum, built 2026-12-20, branch
+  `describe-addendum`, NOT released; `docs/describe-addendum-2026-12.md`).**
+  `withLeftovers()` (`lib/describe/leftovers.ts`) runs in the browser after
+  the draft comes back: a full date beside a birth cue goes into the date
+  of birth field, which the review shows with its Remove button, as for a
+  file; a birth year alone or an age is said to be not imported; typed
+  sentences with fewer than half their content words in the draft are
+  listed under "We couldn't place this". A date without a birth cue is
+  never a date of birth. Nothing more is sent than before. Same change:
+  a degree needs ONE year, in either box (`cvRequirements.ts`,
+  `educationSchema` and the step's hint say the same), and a required
+  section that holds content is "needs attention", never "not started"
+  (`sectionHasContent()`). `npm run smoke:describe-leftovers` is the
+  browser check (390px, mocked route).
 - The AI rewrite endpoint is **refuse-capable** — an empty result is an honest
   decline and must surface as one, not as an error or a silent no-op.
   `/api/ai-improve` reads each reply with `readImproveReply()`

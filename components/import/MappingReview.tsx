@@ -421,6 +421,22 @@ export const MappingReview = ({ source, parsed, onConfirm, onCancel }: Props) =>
                   } left out for length. Add ${
                     parsed.viaDescription.cut === 1 ? "it" : "them"
                   } yourself if you need ${parsed.viaDescription.cut === 1 ? "it" : "them"}.`}
+                {/* Said plainly, never silently (Describe addendum). */}
+                {parsed.viaDescription.notImported?.includes("date_of_birth") && (
+                  <span data-testid="import-description-dob-note">
+                    {" "}
+                    Your date of birth was not imported: we could not read a
+                    full date. Add it in the UAE Essentials step if you want
+                    it on your CV.
+                  </span>
+                )}
+                {parsed.viaDescription.notImported?.includes("age") && (
+                  <span data-testid="import-description-age-note">
+                    {" "}
+                    Your age was not imported: a CV carries a date of birth
+                    or nothing.
+                  </span>
+                )}
               </p>
             )}
             {/* D7a (session 6): the PDF adapter reads MAX_PDF_PAGES pages; say
@@ -763,8 +779,10 @@ export const MappingReview = ({ source, parsed, onConfirm, onCancel }: Props) =>
           {/* Unplaced content — never silently dropped (audit Wave 3) */}
           {(parsed.unplaced?.length ?? 0) > 0 && (
             <Section title="We couldn't place this">
-              <p className="mb-2 text-xs text-slate-500">
-                Lines we found in the file but couldn&apos;t map to a field.
+              <p className="mb-2 text-xs text-slate-500" data-testid="import-unplaced-help">
+                {parsed.viaDescription
+                  ? "Sentences from what you typed that did not end up in any field."
+                  : "Lines we found in the file but couldn't map to a field."}{" "}
                 Nothing here will be imported — copy anything you need into
                 the builder after confirming.
               </p>

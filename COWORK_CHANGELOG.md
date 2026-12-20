@@ -6,6 +6,21 @@ considered done. This is the shared handoff record between Cowork, Claude Code a
 Format:
 
 ```
+## [2026-12-20 21:30] Describe addendum: date of birth, unplaced sentences, section state, "1 role has" (NOT released: draft PR, waits for the owner after the 28 Dec read)
+
+**Goal:** owner + Muse brief of 20 Dec. Four faults seen on the describe path: a typed date of birth vanished without a word; "We couldn't place this" never appeared; imported sections read "not started" and the download said "2 required details missing" with the jobs and the degree present; "1 role have no bullets".
+**Files:**
+- new: `lib/describe/leftovers.ts` + test (`readBirth()`, `unplacedSentences()`, `withLeftovers()`), `scripts/describe-leftovers-smoke.mjs` (`npm run smoke:describe-leftovers`), `docs/describe-addendum-2026-12.md`.
+- edited: `hooks/useDescribeCv.ts` (the draft gains the date of birth and the unplaced sentences, read in the browser), `components/import/MappingReview.tsx` (two "not imported" sentences; the unplaced list's line speaks of what was typed), `lib/importers/adapter.ts` (`viaDescription.notImported`), `lib/validation/cvRequirements.ts` (a degree needs one year, in either box; `sectionHasContent()`), `lib/schemas/cvSchemas.ts` and `components/builder/steps/EducationStep.tsx` (the same rule on the step), `components/builder/BuilderShell.tsx` (a required section with content is never "not started"), `lib/scoreEngine.ts` (the sentence's verb), `package.json`, `CLAUDE.md`.
+**Notes / risks / follow-up:**
+- Root causes are in the doc. In short: the degree's single year sat in the end-year box while the rule read only the start-year box (a false "missing"); the job really had no dates (a true "missing"), but an imported section was labelled as never started.
+- The Education step's Continue now accepts an end year alone. Nothing that passed before fails.
+- The score rubric is not touched: one string in `scoreEngine.ts` changed its verb.
+- What is sent to the AI service is unchanged.
+- Likely text conflict with 5A (#87) in `MappingReview.tsx`.
+- Checks: tsc, lint 11, `npm test`, build, `smoke:describe-leftovers` 19 of 19 at 390px, `smoke:builder`.
+**Suggested commit:** fix(describe): show the date of birth, list unplaced sentences, honest section state, "1 role has" (held)
+
 ## [2026-12-20 13:45] The cookie banner no longer covers the Continue bar
 
 **Goal:** owner's brief of 20 Dec (Muse's first-load check of 18 Dec): on a first visit the consent banner sat on top of the builder's sticky Continue bar and only "Con…" could be read until the banner was answered. Layout only; consent is not changed.

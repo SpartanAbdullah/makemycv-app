@@ -324,7 +324,7 @@ export const EducationStep = ({
                           feedback={{
                             state: fieldState(`startDate-${index}`),
                             message:
-                              "Start year is still empty — you can come back anytime",
+                              "Add a start or an end year — you can come back anytime",
                           }}
                         >
                           <input
@@ -334,11 +334,12 @@ export const EducationStep = ({
                             {...register(`education.${index}.startDate`)}
                             onChange={(e) => {
                               register(`education.${index}.startDate`).onChange(e);
-                              changeField(`startDate-${index}`, fieldValidators.entryText(e.target.value));
+                              // One year is enough, in either box.
+                              changeField(`startDate-${index}`, fieldValidators.entryText(e.target.value) || fieldValidators.entryText(endDate));
                             }}
                             onBlur={(e) => {
                               register(`education.${index}.startDate`).onBlur(e);
-                              blurField(`startDate-${index}`, fieldValidators.entryText(e.target.value));
+                              blurField(`startDate-${index}`, fieldValidators.entryText(e.target.value) || fieldValidators.entryText(endDate));
                             }}
                           />
                         </Field>
