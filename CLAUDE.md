@@ -87,6 +87,25 @@ on the import button). The root redirect lives in `next.config.ts`, not in
 `app/page.tsx`, because the page version dropped every query string (campaign
 tags included). Keep it there, and keep it temporary.
 
+**What a page of www may hand to the builder (6B, built 2026-12-20, branch
+`carry-6b`; NOT released: it waits for the owner's word after the 28 Dec
+read; `lib/carry.ts`, and `lib/carry.ts` in the site repo).** Two channels,
+split by what the value is. Nothing personal (a notice period of 14, 30, 60
+or 90 days, one of ten example job titles, the city Dubai) is ONE word in
+the address, `?carry=<word>`, from a closed list; it is removed as it is
+read and is not in `KEPT_QUERY_KEYS`. What is personal (the name, job title
+and company from the resignation letter) is never in an address, a cookie,
+storage or a request: the letter page opens the builder, the builder asks
+the tab that opened it, and that tab answers with `postMessage` to this
+app's origin; the builder takes an answer only from www and only from that
+tab. A value goes only into an EMPTY field, a toast says what was added
+with Undo, and the intake fires no analytics event. A new thing to carry is
+a new word on the list (never free text in the address) with a line in
+`carry.test.ts`; anything about the person goes through the message, and
+the sentence on the letter page that says how it travels changes with it.
+`npm run smoke:carry` is the browser check (both projects' builds, served
+at their real addresses).
+
 Since 2026-12-07 the home page on www also has a card that leads to
 `/jd-match` for the application pack ("Tailor my CV to a job ad",
 `components/home/ApplyToJob.tsx` in the site repo, `cta_click` with

@@ -200,18 +200,30 @@ export const CoverLetterPanel = () => {
           </p>
         </div>
 
+        {/* No CV yet (6A item 2, built with 6B because it is an app change):
+            the letter is written from the CV, so the first thing on the page
+            is how to get one. Build and import are the same button at the
+            same weight; until 2026-12 this was one small button above a form
+            that could not be used. */}
         {hydrated && !cvUsable && (
           <div
             role="status"
-            style={{ padding: 16, borderRadius: 14, background: "var(--ff-card)", border: "1px solid var(--ff-line)", display: "flex", flexDirection: "column", gap: 10 }}
+            data-testid="cover-letter-needs-cv"
+            style={{ padding: 20, borderRadius: 16, background: "var(--ff-accent-soft)", border: "1px solid rgba(14,124,74,0.30)", display: "flex", flexDirection: "column", gap: 10 }}
           >
-            <strong style={{ fontSize: 15, color: "var(--ff-ink)" }}>Your CV is empty on this device</strong>
-            <span style={{ fontSize: 13, color: "var(--ff-muted)", lineHeight: 1.5 }}>
-              The letter is written from your CV — add at least a role, a summary or a few skills first.
+            <strong style={{ fontFamily: "var(--font-display)", fontSize: 18, color: "var(--ff-ink)" }}>Build your CV first</strong>
+            <span style={{ fontSize: 14, color: "var(--ff-ink-2)", lineHeight: 1.5 }}>
+              The letter is written from your CV, and there is no CV in this browser yet. Add at least a role, a
+              summary or a few skills, then come back: the form below is ready when you are.
             </span>
-            <button type="button" className="cv-btn-primary" style={{ alignSelf: "flex-start" }} onClick={() => router.push("/builder")}>
-              Build my CV
-            </button>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 10, marginTop: 4 }}>
+              <button type="button" className="cv-btn-primary" style={{ flex: "1 1 200px" }} onClick={() => router.push("/builder")}>
+                Build my CV
+              </button>
+              <button type="button" className="cv-btn-primary" style={{ flex: "1 1 200px" }} onClick={() => router.push("/builder?import=1")}>
+                Import my CV
+              </button>
+            </div>
           </div>
         )}
 
