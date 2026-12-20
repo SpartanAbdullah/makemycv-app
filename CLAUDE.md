@@ -756,7 +756,7 @@ alternation — the exposure test depends on it; leave it alone.
   small thing in the colour (ATS Clean: the line under the header).
   `capabilities.test.ts` fails when that template starts using the colour
   elsewhere without the sentence changing.
-- **The Education step follows the same rules (2026-12-20, held, branch
+- **The Education step follows the Experience step's rules (2026-12-20, held, branch
   `education-4a`; `docs/education-parity-2026-12.md`).**
   `lib/utils/educationEntries.ts` is its `experienceRoles.ts`: an untouched
   card is never judged and leaves with an Undo, a started entry needs a
