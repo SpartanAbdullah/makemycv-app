@@ -211,7 +211,7 @@ async function jdMatch(viewport, name) {
   await p2.waitForURL(/\/builder\?import=1|\/builder/, { timeout: 15000 });
   const marksNow = await p2.evaluate(() => [sessionStorage.getItem("makemycv:jdReturn"), Boolean(sessionStorage.getItem("makemycv:jdCarry"))]);
   check(marksNow[0] === "1" && marksNow[1], `${name}: "Upload my CV" opens the builder's import and JD Match waits`, marksNow);
-  const importBtn = p2.getByRole("button", { name: /Import existing CV|Choose your CV file to import/ }).first();
+  const importBtn = p2.getByRole("button", { name: /Import existing CV|Import my CV|Choose your CV file to import/ }).first();
   await importBtn.waitFor({ timeout: 20000 });
   const chooser = p2.waitForEvent("filechooser", { timeout: 6000 }).catch(() => null);
   await importBtn.click();

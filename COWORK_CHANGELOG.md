@@ -6,6 +6,15 @@ considered done. This is the shared handoff record between Cowork, Claude Code a
 Format:
 
 ```
+## [2026-12-22 05:35] Tools check: accepts the import button under either name
+
+**Goal:** second merge rehearsal (22 Dec): guided start (#91) names the empty-CV import button "Import my CV"; this branch's browser check waited for the old name on the JD Match path and timed out on the combined tree.
+**Files:**
+- - edited: `scripts/tools-6c-smoke.mjs` (one locator).
+**Notes / risks / follow-up:**
+- - The check script only; no product file. `smoke:tools` passes here (84 checks, 0 failed). Typecheck clean, lint at the cap, all 6 suites pass.
+- Not changed here: the same check's "Build my CV" names, which the CTA pass (#101) renames; that is fixed at #101's own merge.
+**Suggested commit:** test(tools): the tools check accepts either name of the import button
 ## [2026-12-20 23:59] Free tools 6C: cover letter from a typed summary, JD Match landing, every tool ends with build / check and a copy (branch `tools-6c` on `carry-6b`, DRAFT, not merged)
 
 **Goal:** owner + Muse brief of 20 Dec, Part A (free tools: 354 sessions, 0 exports). No dead ends in the app's tools: a cover letter without a CV, a JD Match first screen that explains itself and takes a CV three ways with a made-up example, the same build / check pair and a copy of the result at the end of every tool, working links, categorical analytics and nothing personal in an address.
