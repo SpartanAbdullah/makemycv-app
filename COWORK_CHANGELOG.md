@@ -6,6 +6,16 @@ considered done. This is the shared handoff record between Cowork, Claude Code a
 Format:
 
 ```
+## [2026-12-22 17:25] Checks follow production: the monitor's builder check, the pack check's sign-in line, a card-height check
+
+**Goal:** owner's brief of 21 Dec: the scheduled production monitor had failed every day since 22 Nov (issue #46) on a card that was right, and the pack check failed on production for a sign-in line. Checks only; no product file changes.
+**Files:**
+- - edited: `scripts/builder-smoke.mjs` (the first export's next-step check is told which build it is looking at: `SMOKE_PACK=on` expects the one button to the pack; the default still expects the two links), `.github/workflows/prod-monitor.yml` (sets `SMOKE_PACK=on`), `scripts/pack-smoke.mjs` ("no list" means no applications list; the account-only section with the sign-in line is not a list), `scripts/share-smoke.mjs` (on a phone the card without its support line is at most 412px tall, and keeps its share actions), `CLAUDE.md`.
+**Notes / risks / follow-up:**
+- - Against production with analytics blocked: builder 68 of 68, pack 384 of 384 (with `SMOKE_PRICE=on`, as production has the price question), share 54 of 54. Locally on a build with production's switches: pack 252, share 54, builder 68.
+- Each still fails when it should: the builder check told the pack is off fails on production; the card check with a limit of 380px fails; the old pack selector failed 4 checks on production an hour earlier.
+- The card: 441px tall at 390px on production with all seven share actions, of which 39px is the paid-review sentence on two lines; the karak sentence is one line, which is the 18px between production and a local build. The limit is on the card without that line, so either sentence passes and growth elsewhere does not.
+**Suggested commit:** test(monitor): checks follow production's pack button, sign-in line and card height
 ## [2026-12-22 17:40] Karak part 6 (HELD): the main CV is never overwritten, bullet-fix session, typed-summary letter, two layout fixes
 
 **Goal:** owner's brief of 21 Dec, after the release: build master-CV immutability and the remaining spend gates as a held draft, fix the Review step's banner overlap and trim the post-download card on a phone. Karak, AI fixes, OCR and the 3C share stay off in production; no charge; site #74 not merged.
