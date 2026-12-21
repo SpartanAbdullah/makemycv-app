@@ -6,6 +6,16 @@ considered done. This is the shared handoff record between Cowork, Claude Code a
 Format:
 
 ```
+## [2026-12-22 14:20] Cookie banner no longer covers the last button of the tool pages
+
+**Goal:** production check after wave 2 (21 Dec): on a first visit the consent banner sat on "Write my cover letter" and it could not be scrolled clear. The same was true of "Write my message", JD Match's sign-in line and, on a phone, the checker's "Upload your CV". Layout only; consent is not changed.
+**Files:**
+- - edited: `app/cover-letter/page.tsx`, `app/linkedin-message/page.tsx`, `app/jd-match/page.tsx`, `app/resume-checker/page.tsx` (each `<main>` pads its bottom by `--mmcv-consent-clear`), `lib/consentClearance.ts` (the note), `lib/consentClearance.test.ts` (one test), `scripts/banner-overlap-smoke.mjs` (the four tool pages, desktop and phone), `CLAUDE.md`.
+**Notes / risks / follow-up:**
+- - `components/consent/*` and `lib/consent.ts` are untouched: same banner, same two buttons, same defaults, same cookie. With no banner the property is unset and the pages are exactly as before.
+- `smoke:banner`: 73 checks pass on the fixed build (was 49). Run against production before the fix, the new part failed on all four pages at both sizes, which is what it is for.
+- The local build has no accounts switch, so JD Match's sign-in line was checked on production after the release, not before.
+**Suggested commit:** fix(layout): the tool pages leave room for the cookie banner
 ## [2026-12-21 14:10] Wave 2 released: checker 3A and 3B, Experience 4A and 4B, Education, carry 6B, tools 6C, Describe addendum
 
 **Goal:** owner's approval of 21 Dec to release the held work in waves (execution pack, draft #113). Wave 2 merges #83, #96, #85, #97, #98, #86, #99 and #93 in that order.

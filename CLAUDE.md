@@ -759,7 +759,11 @@ alternation — the exposure test depends on it; leave it alone.
   consent files are not touched (they are shared with the site). A new
   control pinned to the bottom of the window uses
   `var(--mmcv-consent-clear, 0px)` too, and goes into
-  `consentClearance.test.ts`. `npm run smoke:banner` is the browser check
+  `consentClearance.test.ts`. A page whose last button can end at the
+  bottom of the window pads its `<main>` by the same property (the four
+  tool pages since 2026-12-21: on a first visit "Write my cover letter",
+  "Write my message" and the checker's "Upload your CV" on a phone could
+  not be scrolled clear of the banner). `npm run smoke:banner` is the browser check
   (the server needs `NEXT_PUBLIC_GTM_ID`, or there is no banner).
 - **The Experience step (4A, built 2026-12-20, branch `experience-4a`; NOT
   released: it waits for the owner's word after the 28 Dec read).** Five

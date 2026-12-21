@@ -155,7 +155,7 @@ const FAQS: Array<{ q: string; a: string; aJsx?: React.ReactNode }> = [
 
 export default function ResumeCheckerPage() {
   return (
-    <main className="min-h-screen bg-paper-2">
+    <main className="min-h-screen bg-paper-2" style={{ paddingBottom: "var(--mmcv-consent-clear, 0px)" }}>
       {/* JSON-LD — emitted server-side so crawlers and AI fetchers see schema
           in the initial HTML. WebSite is this subdomain, pointing by @id at
           the Organization and the WebApplication that www.makemycv.ae owns

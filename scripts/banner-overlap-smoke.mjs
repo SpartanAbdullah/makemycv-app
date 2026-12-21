@@ -166,6 +166,46 @@ for (const [where, viewport] of [
   await ctx.close();
 }
 
+// ── The tool pages (2026-12-21) ───────────────────────────────────────────
+// On a first visit, with the banner showing and never answered, every button,
+// link and field of the page can be brought clear of the banner by scrolling:
+// the point in its middle is the control itself. Found on production: "Write
+// my cover letter" sat under the banner at the end of a short page.
+const TOOL_PAGES = ["/cover-letter", "/linkedin-message", "/jd-match", "/resume-checker"];
+for (const [viewport, where] of [[{ width: 1280, height: 800 }, "desktop"], [{ width: 390, height: 844 }, "phone"]]) {
+  for (const route of TOOL_PAGES) {
+    const ctx = await browser.newContext({ viewport, hasTouch: viewport.width < 600, isMobile: viewport.width < 600 });
+    await ctx.route(/googletagmanager\.com|google-analytics\.com|analytics\.google\.com|doubleclick\.net|clarity\.ms|sentry\.io|vercel-insights|\/_vercel\/insights/, (r) => r.abort());
+    const page = await ctx.newPage();
+    await page.goto(`${BASE}${route}`, { waitUntil: "domcontentloaded" });
+    await page.locator(BANNER).waitFor({ timeout: 30000 }).catch(() => {});
+    await page.waitForTimeout(2000);
+    const got = await page.evaluate(async (bannerSelector) => {
+      const banner = document.querySelector(bannerSelector);
+      if (!banner) return { banner: false, covered: [], checked: 0 };
+      const controls = [...document.querySelectorAll("main button, main a[href], main input, main textarea, main select")].filter((el) => !banner.contains(el) && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== "hidden" && !el.closest("[inert]"));
+      const covered = [];
+      for (const el of controls) {
+        el.scrollIntoView({ block: "center", inline: "nearest" });
+        await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+        const r = el.getBoundingClientRect();
+        if (r.width === 0 || r.height === 0) continue;
+        const hit = document.elementFromPoint(Math.min(Math.max(r.left + r.width / 2, 1), window.innerWidth - 1), r.top + r.height / 2);
+        const b = banner.getBoundingClientRect();
+        const underBanner = r.bottom > b.top && r.top < b.bottom && (banner.contains(hit));
+        if (underBanner) covered.push((el.getAttribute("aria-label") || el.textContent || el.getAttribute("name") || el.tagName).trim().slice(0, 40));
+      }
+      return { banner: true, covered, checked: controls.length, clear: document.documentElement.style.getPropertyValue("--mmcv-consent-clear") };
+    }, BANNER);
+    check(got.banner, `${where} ${route}: the banner shows on a first visit`);
+    check(got.banner && got.checked > 0 && got.covered.length === 0, `${where} ${route}: all ${got.checked} controls can be scrolled clear of the banner`, got.covered.join(" | "));
+    const cookies = await ctx.cookies();
+    check(!cookies.some((c) => c.name === "mmcv_consent"), `${where} ${route}: nothing was chosen for the visitor (no consent cookie)`);
+    if (SHOTS) { await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight)); await page.waitForTimeout(300); fs.mkdirSync(SHOTS, { recursive: true }); await page.screenshot({ path: path.join(SHOTS, `${where}${route.replace(/\//g, "-")}-end.png`) }); }
+    await ctx.close();
+  }
+}
+
 await browser.close();
 
 if (failures.length > 0) {
