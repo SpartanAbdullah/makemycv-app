@@ -119,9 +119,17 @@ dimension: `action`, `fix_type`, `surface` and `changes` exist).
 |---|---|---|
 | `fix_queue_viewed` | the queue came on screen: on a report when the list is scrolled to, in the builder when the panel is drawn. Once per tab and surface | `surface`, `changes` (how many fixes the queue holds: a count, capped at 40) |
 | `fix_queue_action` | a press on a queue card | `action`, `fix_type`, `surface` |
+| `bullet_coach_action` | Experience 4B (held, not in GTM): the tip under a bullet on the Experience step | `action`, `fix_type` |
 | `fix_rewrite_action` | checker 3B (held, not in GTM): what was done with an AI rewrite in the fix queue | `action`, `fix_type` |
 
 `surface`: `checker_report`, `builder`.
+
+`bullet_coach_action`: `action` is `nudge_shown` (once per page load),
+`nudge_dismissed`, `number_inserted`, `starter_inserted`, `consented`,
+`requested`, `nothing`, `rate_limited`, `error`, `accepted`,
+`accepted_edited`, `skipped`, `undone`; `fix_type` is `action_verbs`,
+`metrics`, `bullet_length`, `filler` or `none`. Never the bullet, the number
+typed or the rewrite.
 
 `fix_rewrite_action`: `action` is `consented`, `requested`, `nothing`,
 `rate_limited`, `error`, `accepted`, `accepted_edited`, `skipped`, `undone`;

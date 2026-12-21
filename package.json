@@ -27,6 +27,7 @@
     "smoke:review": "node scripts/import-review-smoke.mjs",
     "smoke:queue": "node scripts/checker-queue-smoke.mjs",
     "smoke:fix-rewrite": "node scripts/fix-rewrite-smoke.mjs",
+    "smoke:bullet-coach": "node scripts/bullet-coach-smoke.mjs",
     "smoke:import": "node scripts/import-smoke.mjs",
     "smoke:pack": "node scripts/pack-smoke.mjs",
     "smoke:account": "node scripts/account-smoke.mjs",
