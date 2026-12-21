@@ -109,6 +109,16 @@ for (const [width, height, tag] of [[1440, 900, "desktop"], [390, 844, "390px"]]
   await cards.nth(2).focus();
   await page.keyboard.press("Enter");
   check((await page.evaluate(() => document.activeElement?.getAttribute("name"))) === "firstName", `${tag}: "Fill by hand" puts the keyboard on First name`);
+  // Wait 1 of 2 (second merge rehearsal, 22 Dec): "Fill by hand" scrolls the
+  // form to the field. Measured while that scroll is still running, the
+  // cards read as "moved" for a reason that has nothing to do with typing.
+  // So wait until two readings 150ms apart agree, then measure.
+  for (let i = 0, last = null; i < 20; i++) {
+    const y = (await cards.nth(0).boundingBox())?.y;
+    if (last !== null && y === last) break;
+    last = y;
+    await page.waitForTimeout(150);
+  }
   const before = await cards.nth(0).boundingBox();
   await page.keyboard.type("Sana");
   const after = await cards.nth(0).boundingBox();
@@ -154,6 +164,10 @@ for (const [width, height, tag] of [[1440, 900, "desktop"], [390, 844, "390px"]]
   await shot(page, `05-${tag}-review-basics`);
 
   // ── The basics go in: one number, the same everywhere ──────────────────
+  // Wait 2 of 2: the builder saves half a second after the last change. A
+  // save still pending here lands after the lines below and puts the old CV
+  // back over them, and the chip then reads "0 of 4". Let it land first.
+  await page.waitForTimeout(1500);
   await page.evaluate(() => {
     for (let i = 0; i < localStorage.length; i++) {
       const key = localStorage.key(i);

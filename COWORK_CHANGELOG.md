@@ -6,6 +6,15 @@ considered done. This is the shared handoff record between Cowork, Claude Code a
 Format:
 
 ```
+## [2026-12-22 06:05] Guided start check: two waits so it reads a settled page
+
+**Goal:** second merge rehearsal (22 Dec): `smoke:start` failed 3 checks in one run of three on the combined tree and passed the other two. It measured a card while the form was still scrolling, and wrote a test CV while the builder's own delayed save was still pending.
+**Files:**
+- - edited: `scripts/start-smoke.mjs` (two waits, each with its reason).
+**Notes / risks / follow-up:**
+- - The check script only; no product file and no change to what is checked. Three runs in a row here: 78 checks, 0 failed, each time. Typecheck clean, all 6 suites pass.
+- Lint is at 10 warnings on this branch (the cap is 11): the cap is to be lowered to 10 in the wave that merges it, as the repo rule asks.
+**Suggested commit:** test(start): two waits so the guided-start check reads a settled page
 ## [2026-12-21 06:30] Guided start: three start cards, four parts, a score that waits (NOT released: draft PR, waits for the owner after the 28 Dec read)
 
 **Goal:** owner + Muse brief of 20 Dec: starters keep 75 to 89%, and the non-import 49% includes people who do nothing. Make the first screen offer the ways in, describe the journey as four parts, stop judging an empty CV with a number, and bring the "required" labels in line with 1B.
