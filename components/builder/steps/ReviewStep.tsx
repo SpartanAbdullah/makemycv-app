@@ -990,7 +990,11 @@ export const ReviewStep = ({
            gallery scrolls past. On short viewports the pinned columns scroll
            internally via max-height + overflow-y. align-self: start is
            mandatory — grid items stretch by default and sticky silently
-           no-ops on a stretched item. */
+           no-ops on a stretched item.
+           The pinned columns end above the cookie banner while it shows
+           (--mmcv-consent-clear, lib/consentClearance.ts): on a desktop first
+           visit the banner covered "Start a new CV" at the foot of the left
+           column, and a pinned column cannot be scrolled out from under it. */
 
         /* 2 columns at 1200px+: hero | templates, with customize joining the
            left rail under hero. Sticky left rail, gallery scrolls. */
@@ -1007,7 +1011,7 @@ export const ReviewStep = ({
             align-self: start;
             position: sticky;
             top: 0;
-            max-height: calc(100dvh - var(--topbar-h) - var(--progressbar-h) - 56px);
+            max-height: calc(100dvh - var(--topbar-h) - var(--progressbar-h) - 56px - var(--mmcv-consent-clear, 0px));
             overflow-y: auto;
             overscroll-behavior: contain;
           }
@@ -1027,7 +1031,7 @@ export const ReviewStep = ({
             align-self: start;
             position: sticky;
             top: 0;
-            max-height: calc(100dvh - var(--topbar-h) - var(--progressbar-h) - 56px);
+            max-height: calc(100dvh - var(--topbar-h) - var(--progressbar-h) - 56px - var(--mmcv-consent-clear, 0px));
             overflow-y: auto;
             overscroll-behavior: contain;
           }

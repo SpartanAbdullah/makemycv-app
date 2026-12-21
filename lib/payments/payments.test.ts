@@ -262,8 +262,18 @@ describe("switched off, nothing exists", () => {
         "hooks/useCredits.ts",
       ].map((f) => path.join(process.cwd(), ...f.split("/"))),
     );
+    // Since 21 Dec 2026 (the bullet-fix session): two builder components may
+    // import ONE credits file, the offer drawn when the free rewrites are
+    // used up, and nothing else from credits or payments.
+    const offerOnly = new Set(["components/builder/BulletCoach.tsx", "components/builder/FixRewrites.tsx"].map((f) => path.join(process.cwd(), ...f.split("/"))));
     for (const f of free) {
       if (gated.has(f)) continue;
+      if (offerOnly.has(f)) {
+        const imports = [...fs.readFileSync(f, "utf8").matchAll(/from "([^"]*(?:\/credits\/|\/payments\/|karakCredits)[^"]*)"/g)].map((m) => m[1]);
+        assert.equal(imports.length, 1, path.relative(process.cwd(), f));
+        assert.ok(/components\/credits\/FixSessionOffer$/.test(imports[0]), imports[0]);
+        continue;
+      }
       const src = fs.readFileSync(f, "utf8");
       assert.ok(!/from "[^"]*(\/credits\/|\/payments\/|karakCredits)[^"]*"/.test(src), path.relative(process.cwd(), f));
     }

@@ -77,8 +77,14 @@ describe("JD Match: not mine, and an exact undo", () => {
   });
   test("Undo after Accept all puts back the very CV that was there", () => {
     assert.ok(panel.includes("before: cv,"));
-    assert.ok(panel.includes("setData(accepted.before)"));
-    assert.ok(panel.includes("Undo puts your CV back exactly as it was."));
+    // Since 21 Dec 2026 the write goes through lib/jdMatch/jobVersion.ts: with
+    // Karak Credits off (production) Undo still writes the very CV that was
+    // there; with them on the builder's CV was never written, and Undo
+    // restores this job's version instead (jobVersion.test.ts).
+    assert.ok(panel.includes("afterUndo(ACCEPT_TARGET, { main: accepted.before, job: accepted.jobBefore })"));
+    assert.ok(panel.includes("writeMain(back);"));
+    assert.ok(read("lib", "jdMatch", "jobVersion.ts").includes('undo: "Undo puts your CV back exactly as it was."'));
+    assert.ok(panel.includes("{COPY.undo}"));
   });
   test("Start a new CV forgets what was declined", () => {
     assert.ok(read("lib", "store", "cvStore.ts").includes("clearDeclined();"));

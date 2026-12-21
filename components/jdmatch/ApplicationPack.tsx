@@ -10,6 +10,7 @@ import type { TailorPlanError } from "../../hooks/useTailorPlan";
 import type { JdCategory } from "../../lib/jdMatch/types";
 import { APPLICATIONS_HEADING_ID, ApplicationTitleField } from "./SavedApplications";
 import { KARAK_CREDITS_ON } from "../../lib/config/karakCredits";
+import { ACCEPT_COPY, acceptTarget } from "../../lib/jdMatch/jobVersion";
 import { TailorCost } from "../credits/TailorCost";
 
 /**
@@ -107,6 +108,9 @@ type Props = {
   /** One line above the offer (the thanks after the price question). */
   notice?: React.ReactNode;
 };
+
+// What accepting a plan does, in words (lib/jdMatch/jobVersion.ts): the builder's CV with Karak Credits off, a CV for this job with them on.
+const COPY = ACCEPT_COPY[acceptTarget(KARAK_CREDITS_ON)];
 
 const card: React.CSSProperties = {
   padding: 18,
@@ -377,7 +381,7 @@ export const ApplicationPack = (props: Props) => {
         <p style={body}>
           {props.items.length} change{props.items.length === 1 ? "" : "s"}, staged on your CV preview. Each one
           re-words or re-orders what is already in your CV. Read them and keep or skip each one. Nothing is saved
-          until you accept. Accepting updates the CV in your builder.
+          until you accept. {COPY.packAccepting}
         </p>
         <ol style={{ margin: 0, padding: 0, display: "flex", flexDirection: "column", gap: 10 }}>
           {props.items.map((item, i) => (
@@ -448,7 +452,7 @@ export const ApplicationPack = (props: Props) => {
           Your application pack
         </h2>
         <p style={body}>
-          {props.acceptedCount} change{props.acceptedCount === 1 ? "" : "s"} saved to the CV in your builder. Here is everything
+          {props.acceptedCount} change{props.acceptedCount === 1 ? "" : "s"} {COPY.packDone} Here is everything
           for this job in one place.
         </p>
         {props.saved ? (
@@ -538,7 +542,7 @@ export const ApplicationPack = (props: Props) => {
       </h2>
       <p style={body}>
         We can re-word and re-order what is already in your CV so it speaks to this ad: it never adds a fact, and
-        you review every change before anything is saved. Accepting the changes updates the CV in your builder.
+        you review every change before anything is saved. {COPY.packAccepting}
       </p>
       <p data-pack-disclosure style={quiet}>
         {TAILOR_DISCLOSURE}

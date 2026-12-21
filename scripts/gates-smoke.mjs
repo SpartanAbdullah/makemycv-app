@@ -850,6 +850,58 @@ async function tailorCard(viewport, name) {
 }
 
 // ── Switched off ───────────────────────────────────────────────────────
+// ── The main CV is never overwritten from JD Match (owner's decision 7) ────
+// With Karak Credits on, Accept all keeps a CV for this job. The CV in the
+// builder is read from the browser's storage before, after and after Undo:
+// the same text every time, byte for byte.
+async function masterCv(viewport, name) {
+  const { ctx, page } = await open(viewport, { signedIn: false, trial: true });
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await analyse(page);
+  const intro = (await page.locator("[data-accept-intro]").first().innerText().catch(() => "")).replace(/\s+/g, " ");
+  check(intro === "which saves them as your CV for this job. Your main CV in the builder is not changed (and Undo removes that version again).", `${name} main CV: the introduction says where Accept all saves`, intro);
+  const dl = (await page.locator("[data-accept-download]").first().innerText().catch(() => "")).replace(/\s+/g, " ");
+  check(dl === "Download for this job gives you the version on the right as a file: your main CV with the changes you kept for this job.", `${name} main CV: "Download for this job" is described as what it is`, dl);
+  await page.locator("[data-application-pack]").getByRole("button", { name: "Tailor my CV" }).click();
+  await page.locator('[data-application-pack="plan"]').waitFor({ timeout: 10000 });
+  const under = (await page.locator('[data-application-pack="plan"]').innerText()).replace(/\s+/g, " ");
+  check(under.includes("Accepting saves a CV for this job. Your main CV in the builder is not changed.") && !/updates the CV in your builder/.test(under), `${name} main CV: the plan says the same`);
+  // The builder saves on a delay: let its own last write land before reading "before".
+  await page.waitForTimeout(2500);
+  const before = await storedCv(page);
+  const appsBefore = await page.evaluate(() => window.localStorage.getItem("makemycv:applications"));
+  await page.locator('button:has-text("Accept all"):visible').first().click();
+  const saved = page.locator("[data-accept-saved]").first();
+  await saved.waitFor({ timeout: 10000 }).catch(() => {});
+  check((await saved.innerText().catch(() => "")) === "Saved as your CV for this job. Your main CV in the builder is unchanged.", `${name} main CV: the notice after Accept all says so`);
+  await page.waitForTimeout(2500); // longer than the builder's save delay
+  const after = await storedCv(page);
+  check(before !== null && after === before, `${name} main CV: THE BUILDER'S CV IS BYTE-IDENTICAL after Accept all`, [before?.length, after?.length]);
+  const apps = await page.evaluate(() => JSON.parse(window.localStorage.getItem("makemycv:applications") || "null"));
+  const list = Array.isArray(apps) ? apps : (apps?.items ?? apps?.list ?? apps?.applications ?? []);
+  check(list.length === 1 && JSON.stringify(list[0].cv) !== JSON.stringify(JSON.parse(before).data ?? JSON.parse(before)), `${name} main CV: the version for this job is kept as a saved application, and it is not the main CV`, list.length);
+  const packText = (await page.locator("[data-application-pack]").innerText()).replace(/\s+/g, " ");
+  check(/saved in your CV for this job\. Your main CV in the builder is unchanged\./.test(packText), `${name} main CV: the pack card says where the changes went`, packText.slice(0, 160));
+  // The page still shows the version: the preview is this job's CV, not the main one.
+  const noteText = (await page.locator("[data-accept-saved]").first().locator("xpath=..").innerText()).replace(/\s+/g, " ");
+  check(/Its match with this job (is still|went from) \d+/.test(noteText) && /Undo removes this version\. Your main CV was not touched either way\./.test(noteText), `${name} main CV: the match score either side, and what Undo does`, noteText.slice(0, 220));
+  await shot(page, `main-cv-accepted-${name}`);
+  // Undo: the version and its saved application go; the builder's CV is still the same text.
+  await page.getByTestId("jd-undo-accept").first().click();
+  await page.waitForTimeout(2500);
+  const undone = await storedCv(page);
+  const appsAfterUndo = await page.evaluate(() => window.localStorage.getItem("makemycv:applications"));
+  check(undone === before, `${name} main CV: BYTE-IDENTICAL after Undo as well`);
+  const left = (() => { try { const v = JSON.parse(appsAfterUndo || "null"); const l = Array.isArray(v) ? v : (v?.items ?? v?.list ?? v?.applications ?? []); return l.length; } catch { return -1; } })();
+  check(left === 0 || appsAfterUndo === appsBefore, `${name} main CV: Undo removes the saved application it made (exact)`, appsAfterUndo?.slice(0, 80));
+  // And in the builder itself: the same CV, with a working download.
+  await page.goto(`${BASE}/builder?step=review`, { waitUntil: "domcontentloaded" });
+  await page.getByRole("button", { name: /Download CV as PDF|Download my CV/ }).first().waitFor({ timeout: 30000 });
+  await page.waitForTimeout(1500);
+  check((await storedCv(page)) === before, `${name} main CV: opening the builder afterwards finds the CV as it was`);
+  await ctx.close();
+}
+
 async function off(viewport, name) {
   const { ctx, page, state } = await open(viewport, { balance: 3000, trial: true });
   const res = await page.goto(`${BASE}/dashboard`, { waitUntil: "domcontentloaded" });
@@ -913,7 +965,7 @@ async function off(viewport, name) {
 }
 
 for (const [viewport, size] of [[{ width: 1280, height: 900 }, "laptop"], [{ width: 390, height: 844 }, "phone"]]) {
-  for (const part of OFF ? [off] : [dashboard, deleteQuestion, adminList, pricing, payStates, headerPill, navigation, afterDownload, tailorCard]) {
+  for (const part of OFF ? [off] : [dashboard, deleteQuestion, adminList, pricing, payStates, headerPill, navigation, afterDownload, tailorCard, masterCv]) {
     try {
       await part(viewport, size);
     } catch (err) {

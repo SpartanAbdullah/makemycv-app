@@ -3,6 +3,7 @@
 import { useCallback } from "react";
 import { countAiCall } from "../lib/aiFetch";
 import { NOTHING_TO_REWRITE, NOTHING_TO_REWRITE_MESSAGE, type FixRequest } from "../lib/fixRewrite/shared";
+import { fixSessionHeaders, fixSessionRefusal, hasFixSession, noteFixSessionAnswer } from "../lib/fixRewrite/session";
 
 /** What one request came back as. `nothing` is an honest "no", shown in plain ink. */
 export type FixRewriteOutcome =
@@ -25,13 +26,21 @@ export function useFixRewrite() {
         "fix_rewrite",
         fetch("/api/fix-rewrite", {
           method: "POST",
-          headers: { "content-type": "application/json" },
+          // A paid session, when the person started one after the free
+          // rewrites ran out (lib/fixRewrite/session.ts). Otherwise nothing.
+          headers: { "content-type": "application/json", ...fixSessionHeaders() },
           body: JSON.stringify(request),
         }),
       );
       const data = (await res.json().catch(() => null)) as
         | { rewrite?: unknown; error?: string; message?: string; retryAfter?: number; supportUrl?: string }
         | null;
+      // A session in hand: what the server says about it, before anything else.
+      if (hasFixSession()) {
+        const refused = res.status === 400 ? null : fixSessionRefusal(res.status);
+        noteFixSessionAnswer(res.ok || res.status === 422 ? res.headers.get("x-credits-used") : null);
+        if (refused) return { kind: "error", message: refused };
+      }
       if (res.status === 429) {
         return {
           kind: "rate_limited",

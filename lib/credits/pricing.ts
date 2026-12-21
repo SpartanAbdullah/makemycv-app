@@ -13,6 +13,8 @@
  * pack's own full price, which is what it costs again the day the offer ends.
  */
 
+import { AI_FIXES_ON } from "../config/aiFixes";
+
 export const CREDIT_VALIDITY_DAYS = 365;
 
 export const PACKS = [
@@ -37,6 +39,15 @@ export const SPEND = {
 export type SpendAction = keyof typeof SPEND;
 export const SPEND_ACTIONS = Object.keys(SPEND) as SpendAction[];
 export const isSpendAction = (v: unknown): v is SpendAction => typeof v === "string" && v in SPEND;
+
+/**
+ * An AI bullet-fix session (built 2026-12-21, held): one charge of
+ * SPEND.bullet_fix_session buys this many rewrites past the free daily
+ * allowance. The first is the request that pays; the rest ride on it. The
+ * price is the owner's; the number of rewrites is a default that waits for
+ * his yes. It lives here and nowhere else.
+ */
+export const BULLET_FIX_SESSION = { rewrites: 10 } as const;
 
 /** The job pack is cheaper than its three parts bought apart. Stated on the page from these numbers. */
 export const JOB_PACK_SEPARATE = SPEND.tailor + SPEND.cover_letter + SPEND.linkedin_message;
@@ -77,7 +88,9 @@ export const LAUNCH_OFFER = {
  * draft #96; no premium template exists), so the pricing page does not list
  * them: a price is not shown for something that cannot be bought.
  */
-export const SPEND_ON_SALE = ["tailor", "job_pack", "cover_letter", "linkedin_message"] as const satisfies readonly SpendAction[];
+const ALWAYS_ON_SALE = ["tailor", "job_pack", "cover_letter", "linkedin_message"] as const satisfies readonly SpendAction[];
+/** The bullet-fix session can be bought only where the AI fixes themselves are switched on. */
+export const SPEND_ON_SALE: readonly SpendAction[] = AI_FIXES_ON ? [...ALWAYS_ON_SALE, "bullet_fix_session"] : ALWAYS_ON_SALE;
 
 /** The pack the pricing page leads with (owner, 21 Dec 2026: it nets the most per fee). */
 export const HERO_PACK: PackId = "job_hunter";

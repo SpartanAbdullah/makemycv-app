@@ -32,6 +32,8 @@ const { BULLET_COACH_ACTIONS, BULLET_COACH_KINDS } = require("../.test-build/ana
 
 const BASE = process.env.SMOKE_BASE ?? "http://localhost:3273";
 const OFF = process.env.SMOKE_FIXES === "off";
+// SMOKE_CREDITS=on when the build also had NEXT_PUBLIC_KARAK_CREDITS=1 (with the pack and accounts switches).
+const CREDITS = process.env.SMOKE_CREDITS === "on";
 const SHOTS = process.env.SMOKE_SHOTS ? path.resolve(process.env.SMOKE_SHOTS) : null;
 if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
 const failures = [];
@@ -67,10 +69,14 @@ async function newContext(viewport) {
     /googletagmanager\.com|google-analytics\.com|analytics\.google\.com|doubleclick\.net|clarity\.ms|vercel-insights\.com|sentry\.io|\/_vercel\/insights/,
     (route) => route.abort("blockedbyclient"),
   );
-  const sent = { fix: [], next: null };
+  const sent = { fix: [], next: null, headers: [] };
+  // With Karak Credits on as well (SMOKE_CREDITS=on): a signed-in person with credits.
+  await ctx.route("**/api/credits", (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ signedIn: true, justPaid: false, justPaidCredits: 0, balance: 500, refundableCredits: 500, nextExpiry: null, providers: ["ziina"], tailorTrial: false }) }));
   await ctx.route("**/api/fix-rewrite", async (route) => {
     const body = route.request().postDataJSON();
     sent.fix.push(body);
+    const h = route.request().headers();
+    sent.headers.push({ ref: h["x-credits-ref"] ?? null, action: h["x-credits-action"] ?? null, pack: h["x-credits-pack"] ?? null });
     const json = (status, payload) => route.fulfill({ status, contentType: "application/json", body: JSON.stringify(payload) });
     if (sent.next === "nothing") {
       sent.next = null;
@@ -79,6 +85,11 @@ async function newContext(viewport) {
     if (sent.next === "limit") {
       sent.next = null;
       return json(429, { error: "rate_limited", message: "You've used your AI rewrites for now. They reset gradually. Your CV is unchanged, and you can still edit each line yourself.", retryAfter: 60 });
+    }
+    // A paid session, as the server answers one (lib/server/spendGate.ts): the paying request, then the ones that name it.
+    const h2 = route.request().headers();
+    if (h2["x-credits-action"] === "bullet_fix_session" || h2["x-credits-pack"]) {
+      return route.fulfill({ status: 200, contentType: "application/json", headers: { "x-credits-used": h2["x-credits-pack"] ? "included" : "paid" }, body: JSON.stringify({ rewrite: "Led the month-end close for the trading group" }) });
     }
     return json(200, { rewrite: body.kind === "metrics" ? "Prepared {{number}} management reports a month for the finance director" : "Led the month-end close for the trading group" });
   });
@@ -270,6 +281,31 @@ async function manager(viewport, name) {
     await coach().first().locator('[data-coach-said="warn"]').waitFor();
     check((await coach().first().locator('[data-coach-said="warn"]').textContent()).includes("Your CV is unchanged"), `${name}: a limit says the CV is unchanged`);
     await shot(page, `4b-${name}-4-limit`);
+    // The free rewrites are used up. With Karak Credits on too, a paid
+    // session is offered as an extra; with them off, nothing about credits.
+    const offer = coach().first().locator("[data-fix-session-offer]");
+    if (CREDITS) {
+      await offer.waitFor({ timeout: 10000 });
+      const words = (await offer.innerText()).replace(/\s+/g, " ");
+      check(words.includes("Carry on: 10 more rewrites for 100 credits") && words.includes("Your free rewrites come back by themselves, and you can always edit the line yourself."), `${name}: past the free rewrites a session is offered, with its price, and never as a wall`, words);
+      check(!/\b500\b/.test(words) && (await page.getByTestId("credits-pill").count()) === 0, `${name}: no balance is shown in the builder`);
+      const sentBefore = sent.headers.length;
+      check(sent.headers.every((x) => x.ref === null && x.action === null && x.pack === null), `${name}: until the person chooses it, no request carries anything about credits`);
+      await offer.getByRole("button").click();
+      await coach().first().locator("[data-coach-proposal]").waitFor({ timeout: 10000 });
+      const paying = sent.headers[sentBefore];
+      check(paying && paying.action === "bullet_fix_session" && /^[a-f0-9]{32}$/.test(paying.ref ?? "") && paying.pack === null, `${name}: the first rewrite of the session names the action and an id, never a price`, paying);
+      await coach().first().locator("[data-coach-skip]").click();
+      await coach().first().locator("[data-coach-improve]").click();
+      await coach().first().locator("[data-coach-proposal]").waitFor({ timeout: 10000 });
+      const next = sent.headers[sentBefore + 1];
+      check(next && next.pack === paying.ref && next.ref === null && next.action === null, `${name}: the next rewrite names the session and is not charged again`, next);
+      await coach().first().locator("[data-coach-skip]").click();
+      await shot(page, `4b-${name}-5-session`);
+    } else {
+      check((await offer.count()) === 0 && !/credits/i.test(await coach().first().innerText()), `${name}: with Karak Credits off the limit message offers nothing and says nothing about credits`);
+      check(sent.headers.every((x) => x.ref === null && x.action === null && x.pack === null), `${name}: and no request carries anything about credits`);
+    }
     const ev = (await events(page)).filter((e) => e.event === "bullet_coach_action");
     for (const a of ["consented", "requested", "accepted", "accepted_edited", "undone", "skipped", "nothing", "rate_limited"]) check(ev.some((e) => e.action === a), `${name}: "${a}" is counted`);
     check(ev.every((e) => BULLET_COACH_ACTIONS.includes(e.action) && BULLET_COACH_KINDS.includes(e.fix_type) && Object.keys(e).length === 3), `${name}: closed-list words only`);

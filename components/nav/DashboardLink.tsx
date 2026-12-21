@@ -52,7 +52,7 @@ function Inner({ variant }: { variant: Variant }) {
     // card's own "next step" line. It is a way on, not an ask, and it never
     // stands between a person and the file: the file is already downloaded.
     return (
-      <div data-dashboard-row className="flex flex-wrap items-center gap-x-4 gap-y-0">
+      <div data-dashboard-row className="flex flex-wrap items-center gap-x-2 gap-y-0 text-[13px] sm:gap-x-4 sm:text-sm">
         <span className="font-medium">Keeping track of where you applied?</span>
         <Link href="/dashboard" data-testid="dashboard-row-link" className="inline-flex min-h-11 items-center font-semibold underline decoration-1 underline-offset-2 hover:decoration-2">
           Go to my dashboard

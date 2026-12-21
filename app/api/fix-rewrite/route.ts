@@ -14,6 +14,8 @@ import { logAiFailure } from "@/lib/server/logRouteError";
 import { FIX_MAX_TOKENS, NOTHING_TO_REWRITE, NOTHING_TO_REWRITE_MESSAGE, parseFixRequest } from "@/lib/fixRewrite/shared";
 import { buildFixPrompt } from "@/lib/fixRewrite/prompt";
 import { AI_FIXES_ON } from "@/lib/config/aiFixes";
+import { KARAK_CREDITS_ON } from "@/lib/config/karakCredits";
+import { gated } from "@/lib/server/gateHttp";
 import { readFixReply } from "@/lib/fixRewrite/reply";
 
 const ROUTE = "api/fix-rewrite";
@@ -44,6 +46,14 @@ const limits = {
   burst: makeLimiter({ limiter: Ratelimit.slidingWindow(4, "60 s"), prefix: "mmcv_fixrw_burst" }),
 };
 
+// A rewrite inside a paid session does not use up the free allowance. It
+// still has a ceiling of its own, so a stolen session cannot run up model
+// calls without limit.
+const paidLimits = {
+  daily: makeLimiter({ limiter: Ratelimit.slidingWindow(200, "24 h"), prefix: "mmcv_fixrw_paid_daily" }),
+  burst: limits.burst,
+};
+
 function rateLimited(retryAfterSeconds: number) {
   const retryAfter = Math.max(1, Math.ceil(retryAfterSeconds));
   return NextResponse.json(
@@ -59,12 +69,19 @@ function rateLimited(retryAfterSeconds: number) {
 
 export async function POST(request: Request) {
   if (!AI_FIXES_ON) return NextResponse.json({ error: "Not found" }, { status: 404 });
+  // Karak Credits (held, off): a bullet-fix session past the free allowance.
+  // With the switch off this line does not run and the route is what it was.
+  if (KARAK_CREDITS_ON) return gated(request, "fix_rewrite", (opts) => handle(request, opts));
+  return handle(request, { paid: false });
+}
+
+async function handle(request: Request, opts: { paid: boolean }): Promise<NextResponse> {
   try {
     const apiKey = process.env.ANTHROPIC_API_KEY;
     if (!apiKey || apiKey === "replace_with_your_key") {
       return NextResponse.json({ error: "This feature is temporarily unavailable. Please try again later." }, { status: 503 });
     }
-    const throttle = await checkRateLimit(getClientIp(request), limits);
+    const throttle = await checkRateLimit(getClientIp(request), opts.paid ? paidLimits : limits);
     if (!throttle.allowed) return rateLimited(throttle.retryAfterSeconds);
 
     const req = parseFixRequest(await request.json().catch(() => null));

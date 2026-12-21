@@ -10,6 +10,14 @@
  *   /api/cover-letter      FREE as before, inside its daily allowance. A
  *   /api/linkedin-message  request that carries credits is charged (300 /
  *                          200) and does not count against that allowance.
+ *   /api/fix-rewrite       FREE as before, inside its daily allowance. Past
+ *                          it, a bullet-fix SESSION is one charge (100) that
+ *                          covers BULLET_FIX_SESSION.rewrites rewrites: the
+ *                          request that pays is the first, and each later
+ *                          one names the session (x-credits-pack) and takes
+ *                          one of its places. A rewrite that fails gives its
+ *                          place back; the paying request that fails gives
+ *                          the whole charge back.
  *
  * WHAT IS NEVER TOUCHED: building a CV, every download, the checker. No
  * export path calls this file (credits.test.ts fails if one starts to).
@@ -17,8 +25,9 @@
  * A request says how it wants to pay with two headers; the body is never
  * read here:
  *   x-credits-ref     the id of this one generation (the idempotency key)
- *   x-credits-action  "tailor" | "job_pack" | "cover_letter" | "linkedin_message"
- *   x-credits-pack    the ref of a job pack already paid for (letter, message)
+ *   x-credits-action  "tailor" | "job_pack" | "cover_letter" | "linkedin_message" | "bullet_fix_session"
+ *   x-credits-pack    the ref of a job pack already paid for (letter, message),
+ *                     or of a bullet-fix session already paid for (fix-rewrite)
  *
  * AUTO-REFUND. `open()` charges before the model is called, because the call
  * costs us money either way and a charge after the fact can be dodged by
@@ -32,9 +41,9 @@
 import type { Db } from "./account";
 import { isSpendRef, type Credits } from "./credits";
 import { REFUND_PREFIX, SPEND_PREFIX } from "../credits/ledger";
-import { SPEND, type SpendAction } from "../credits/pricing";
+import { BULLET_FIX_SESSION, SPEND, type SpendAction } from "../credits/pricing";
 
-export type GateRoute = "tailor" | "cover_letter" | "linkedin_message";
+export type GateRoute = "tailor" | "cover_letter" | "linkedin_message" | "fix_rewrite";
 
 /** The one free tailoring. `key` is the caller's address; a signed-in person is also remembered by account. */
 export type Trial = {
@@ -69,6 +78,7 @@ const ALLOWED: Record<GateRoute, readonly SpendAction[]> = {
   tailor: ["tailor", "job_pack"],
   cover_letter: ["cover_letter"],
   linkedin_message: ["linkedin_message"],
+  fix_rewrite: ["bullet_fix_session"],
 };
 
 export type GateInput = {
@@ -100,14 +110,14 @@ export function makeSpendGate(deps: { db: Db; credits: Credits; trial: Trial; no
     (await db.insertNew(MARKS, [{ user_id: userId, mark, created_at: now().toISOString() }], "user_id,mark", "id")).length > 0;
   const clearMark = (userId: string, mark: string) => db.remove(MARKS, `user_id=eq.${userId}&mark=eq.${enc(mark)}`);
 
-  /** True when `packRef` is a job pack this person paid for and was not given back. */
-  async function packIsPaid(userId: string, packRef: string): Promise<boolean> {
+  /** True when `packRef` is a job pack (or, with `action`, another spend) this person paid for and was not given back. */
+  async function packIsPaid(userId: string, packRef: string, action: SpendAction = "job_pack"): Promise<boolean> {
     const full = `${SPEND_PREFIX}${packRef}`;
     const rows = await db.select<{ ref: string; action: string | null }>(
       LEDGER,
       `user_id=eq.${userId}&ref=in.(${enc(full)},${enc(REFUND_PREFIX + full)})&select=ref,action`,
     );
-    return rows.some((r) => r.ref === full && r.action === "job_pack") && !rows.some((r) => r.ref === REFUND_PREFIX + full);
+    return rows.some((r) => r.ref === full && r.action === action) && !rows.some((r) => r.ref === REFUND_PREFIX + full);
   }
 
   async function trialOpen(input: GateInput): Promise<boolean> {
@@ -117,6 +127,20 @@ export function makeSpendGate(deps: { db: Db; credits: Credits; trial: Trial; no
 
   async function open(input: GateInput): Promise<Opened> {
     const { route, userId } = input;
+
+    // A rewrite that belongs to a paid bullet-fix session: one of its places.
+    // The paying request was place 1; these are places 2 to the last.
+    if (route === "fix_rewrite" && input.pack !== null) {
+      if (!isSpendRef(input.pack)) return { ok: false, refusal: { status: 400, error: "bad_credits_request" } };
+      if (userId && (await packIsPaid(userId, input.pack, "bullet_fix_session"))) {
+        for (let place = 2; place <= BULLET_FIX_SESSION.rewrites; place++) {
+          const mark = `session:${input.pack}:${place}`;
+          if (await setMark(userId, mark)) return { ok: true, ticket: { kind: "included", userId, mark } };
+        }
+      }
+      // Not this person's session, or every place is used: carry on as if it
+      // was not sent. That is the free allowance, which is what was used up.
+    }
 
     // A cover letter or message that belongs to a paid pack: once each.
     const part = PACK_PART[route];

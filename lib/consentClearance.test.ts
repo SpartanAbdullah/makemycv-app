@@ -94,6 +94,13 @@ describe("controls pinned to the bottom of the window make room", () => {
     }
   });
 
+  it("the Review step's pinned columns end above the banner", () => {
+    const review = read("components/builder/steps/ReviewStep.tsx");
+    const rules = review.match(/max-height: calc\(100dvh[^;]*;/g) ?? [];
+    assert.equal(rules.length, 2, "the 2-column and the 3-column rule");
+    for (const rule of rules) assert.ok(usesVar(rule), rule);
+  });
+
   it("the checker report's Fix bar", () => {
     assert.ok(usesVar(read("app/resume-checker/report/[reportId]/page.tsx")));
   });
