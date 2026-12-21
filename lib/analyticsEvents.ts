@@ -430,3 +430,16 @@ export type BulletCoachKind = (typeof BULLET_COACH_KINDS)[number];
 export function trackBulletCoach(action: BulletCoachAction, kind: BulletCoachKind): void {
   track("bullet_coach_action", { action, fix_type: kind });
 }
+
+/* ── Education step (2026-12-20, held) ───────────────────────────────────────
+ * `builder_education_action { action }`: the Education step's own moments,
+ * the same words as the Experience step's. Nothing typed, no count.
+ */
+export const EDUCATION_ACTIONS = [
+  "continue_blocked", "empty_entries_removed", "empty_entries_restored", "dates_swapped", "skip_clicked",
+] as const;
+export type EducationAction = (typeof EDUCATION_ACTIONS)[number];
+
+export function trackEducationAction(action: EducationAction): void {
+  track("builder_education_action", { action });
+}

@@ -180,9 +180,9 @@ await page.locator('input[name="experience.0.isCurrent"]').check();
 await page.getByLabel("Achievement 1").fill("Reduced delivery lead time by 18% across 3 warehouses.");
 await continueOnce(page, "Continue →", "education");
 
-await page.getByRole("textbox", { name: "Degree / Qualification" }).fill("BBA");
-await page.getByRole("textbox", { name: "School / University" }).fill("Example University");
-await page.getByLabel("Start year").fill("2012");
+await page.getByRole("textbox", { name: "Qualification" }).fill("BBA");
+await page.getByRole("textbox", { name: "School or university" }).fill("Example University");
+await page.getByLabel("Start date, year").fill("2012");
 await continueOnce(page, "Continue →", "skills");
 
 const skillBox = page.getByLabel("Search skills, or describe what you do");

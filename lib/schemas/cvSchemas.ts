@@ -53,6 +53,7 @@ export const educationSchema = z.object({
         startDate: z.string().min(1, "Start date is required"),
         endDate: z.string().optional().or(z.literal("")),
         notes: z.string().optional().or(z.literal("")),
+        location: z.string().optional().or(z.literal("")),
         attested: z.boolean().optional(),
         attestingBody: z.string().optional(),
       })

@@ -42,8 +42,7 @@ import {
   attestedLabel,
   distinctField,
   educationTitle,
-  meaningfulEducation,
-} from "../../lib/utils/education";
+  meaningfulEducation, schoolLine } from "../../lib/utils/education";
 import { isSkillsFirst } from "../../lib/data/sectionOrder";
 import { skillGroups, skillListDirection, skillNames, splitSkills } from "../../lib/utils/skills";
 import { PDF_FAMILY, pdfFontPair, pdfFontsReady, type PdfFontPair } from "../../lib/pdf/fonts";
@@ -660,7 +659,7 @@ const EducationEntry = ({
 }) => {
   const degree = edu.degree?.trim() ?? "";
   const field = edu.field?.trim() ?? "";
-  const school = edu.school?.trim() ?? "";
+  const school = schoolLine(edu) ?? "";
   const notes = edu.notes?.trim() ?? "";
   const body = edu.attestingBody?.trim() ?? "";
   const showAttested =
@@ -2931,7 +2930,7 @@ const ModernPDFLayout = ({ data }: { data: CvData }) => {
                       style={{ marginTop: i > 0 ? 9 : 0 }}
                     >
                       <Text style={bodyStrong}>
-                        {edu.school?.trim() || "School"}
+                        {schoolLine(edu) || "School"}
                       </Text>
                       <Text style={small}>
                         {educationTitle(edu.degree, edu.field, " - ")}
@@ -5233,7 +5232,7 @@ const BannerPDFLayout = ({ data }: { data: CvData }) => {
           <>
             {keepWithFirst(heading("Education"),
             education.map((edu, idx) => {
-              const school = edu.school?.trim();
+              const school = schoolLine(edu);
               const notes = edu.notes?.trim();
               const attestingBody = edu.attestingBody?.trim();
               return (
@@ -5620,7 +5619,7 @@ const GulfStandardPDFLayout = ({ data }: { data: CvData }) => {
         <>
           {keepWithFirst(heading("education", "EDUCATION"),
           education.map((edu, i) => {
-            const school = edu.school?.trim() || "";
+            const school = schoolLine(edu) || "";
             const notes = edu.notes?.trim() || "";
             const attestingBody = edu.attestingBody?.trim() || "";
             return (
@@ -5953,7 +5952,7 @@ const ChroniclePDFLayout = ({ data }: { data: CvData }) => {
       key: edu.id,
       date: formatDateRange(edu.startDate, edu.endDate),
       title: chronicleDegreeTitle(edu),
-      subtitle: companyLine(edu.school?.trim() ?? "", ""),
+      subtitle: companyLine(schoolLine(edu) ?? "", ""),
       lines,
       bullets: [],
     };
@@ -6319,7 +6318,7 @@ const HarvardPDFLayout = ({ data }: { data: CvData }) => {
         <>
           {keepWithFirst(heading("education", "EDUCATION"),
           education.map((edu, i) => {
-            const school = edu.school?.trim() || "";
+            const school = schoolLine(edu) || "";
             const notes = edu.notes?.trim() || "";
             const attestingBody = edu.attestingBody?.trim() || "";
             return (

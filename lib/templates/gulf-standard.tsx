@@ -5,7 +5,7 @@ import { getFullName, bulletLiProps } from "./utils";
 import { formatDateRange, normalizeHref } from "../utils/format";
 import { meaningfulProjects } from "../utils/projects";
 import { meaningfulExperience } from "../utils/experience";
-import { educationTitle, meaningfulEducation } from "../utils/education";
+import { educationTitle, meaningfulEducation, schoolLine } from "../utils/education";
 import { skillNames, splitSkills } from "../utils/skills";
 import { getEssentialChips } from "../utils/essentials";
 import { resolveTheme } from "./theme";
@@ -557,7 +557,7 @@ export const GulfStandardTemplate = ({
             {heading("EDUCATION")}
             <div style={stackStyle}>
               {education.map((edu) => {
-                const school = edu.school?.trim() || "";
+                const school = schoolLine(edu) || "";
                 const notes = edu.notes?.trim() || "";
                 const attestingBody = edu.attestingBody?.trim() || "";
                 return (

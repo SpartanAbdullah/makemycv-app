@@ -160,7 +160,7 @@ export function getMissingItems(data: CvData): MissingItem[] {
         missing.push(item("education", `Degree is still empty${nth}`));
       }
       if (!fieldValidators.entryText(e.startDate)) {
-        missing.push(item("education", `Start year is still empty${nth}`));
+        missing.push(item("education", `Start date is still empty${nth}`));
       }
     });
   }

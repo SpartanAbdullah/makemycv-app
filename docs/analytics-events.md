@@ -277,6 +277,7 @@ One new event, sent only through `trackExperienceAction()`:
 | Event | When | Parameters |
 |---|---|---|
 | `builder_experience_action` | see `action` below | `action`, `error_reason` (only on `continue_blocked`) |
+| `builder_education_action` | Education step (held, not in GTM): `continue_blocked`, `empty_entries_removed`, `empty_entries_restored`, `dates_swapped`, `skip_clicked` | `action` |
 
 - `action`: `continue_blocked` (Continue stopped on a role with something
   missing), `empty_roles_removed` (Continue took cards nobody typed in off
