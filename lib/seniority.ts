@@ -63,7 +63,7 @@ export const HEADLINE_EXAMPLES: Record<Seniority, readonly string[]> = {
 };
 
 /** One sentence for the Summary step. */
-export const SUMMARY_GUIDANCE: Record<Seniority, string> = {
+export const STAGE_SUMMARY_GUIDANCE: Record<Seniority, string> = {
   entry:
     "Early in your career, say what you studied, one thing you built or ran (a project, an internship) and the role you want. Two or three sentences are enough.",
   mid: "Say your role and years in it, one result you can explain, and the kind of role you want next.",

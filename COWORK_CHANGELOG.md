@@ -6,6 +6,14 @@ considered done. This is the shared handoff record between Cowork, Claude Code a
 Format:
 
 ```
+## [2026-12-22 05:00] Seniority layer: its summary table is exported as STAGE_SUMMARY_GUIDANCE
+
+**Goal:** second merge rehearsal (22 Dec): checker 3A exports a sentence called SUMMARY_GUIDANCE and this branch exported a per-stage table under the same name, so the Summary step did not compile once both were merged. A rename only.
+**Files:**
+- - edited: `lib/seniority.ts`, `components/builder/steps/SummaryStep.tsx`, `lib/seniorityLayer.test.ts`.
+**Notes / risks / follow-up:**
+- - No behaviour change: the same table, the same line on the Summary step. Typecheck clean, lint at the cap, all 6 suites pass. Not re-run in a browser: an identifier rename the compiler checks.
+**Suggested commit:** refactor(seniority): export the per-stage summary table as STAGE_SUMMARY_GUIDANCE
 ## [2026-12-20 23:45] Seniority layer: accept without a number, career stage, Board & Advisory, longer notice, print switches (NOT released: draft PR, waits for the owner after the 28 Dec read)
 
 **Goal:** owner + Muse brief of 20 Dec. An AI bullet could not be accepted until its `{{number}}` was filled; the builder assumed a mid-level professional; there was no Board section; notice stopped at 90 days; date of birth, nationality and photo printed without being asked.

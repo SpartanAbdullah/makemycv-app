@@ -8,7 +8,7 @@ import { useCvStore } from "../../../lib/store/cvStore";
 import { Field } from "../../forms/Field";
 import { NavigationButtons } from "../NavigationButtons";
 import { StepHeader } from "../StepHeader";
-import { SUMMARY_GUIDANCE } from "../../../lib/seniority";
+import { STAGE_SUMMARY_GUIDANCE } from "../../../lib/seniority";
 import { useSeniority } from "../../../hooks/useSeniority";
 import { FieldError } from "../../FieldError";
 import { countUnfilled } from "../../../lib/ai/placeholders";
@@ -153,7 +153,7 @@ export const SummaryStep = ({
       {/* What a summary should lead with depends on the career stage
           (lib/seniority.ts). Always drawn; advice, never a rule. */}
       <p className="ff-field-help" data-testid="summary-stage-guidance" style={{ marginTop: -10 }}>
-        {SUMMARY_GUIDANCE[stage.seniority]}
+        {STAGE_SUMMARY_GUIDANCE[stage.seniority]}
       </p>
 
       {/* Full-width textarea on top, tip card stacked below. The previous

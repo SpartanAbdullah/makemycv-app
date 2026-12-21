@@ -8,7 +8,7 @@ import {
   LENGTH_GUIDANCE,
   SENIORITIES,
   SUGGESTED_TEMPLATES,
-  SUMMARY_GUIDANCE,
+  STAGE_SUMMARY_GUIDANCE,
   inferSeniority,
   readSeniority,
 } from "./seniority";
@@ -56,7 +56,7 @@ describe("career stage", () => {
     const index = src("lib", "templates", "index.tsx");
     for (const s of SENIORITIES) {
       assert.equal(HEADLINE_EXAMPLES[s].length, 3, s);
-      assert.ok(SUMMARY_GUIDANCE[s].length > 40, s);
+      assert.ok(STAGE_SUMMARY_GUIDANCE[s].length > 40, s);
       assert.ok(LENGTH_GUIDANCE[s].length > 20, s);
       for (const id of SUGGESTED_TEMPLATES[s]) assert.match(index, new RegExp(`id: "${id}"`), id);
     }
