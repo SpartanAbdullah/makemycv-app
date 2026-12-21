@@ -55,6 +55,13 @@ const BASE = process.env.SMOKE_BASE ?? "http://localhost:3220";
 const FLAG_ON = (process.env.SMOKE_PACK ?? "on") !== "off";
 // The build under test also has NEXT_PUBLIC_PACK_PRICE_TEST=1.
 const PRICE_ON = process.env.SMOKE_PRICE === "on";
+// A LIST of saved applications. With accounts on and their server reachable
+// (production), a signed-out person with nothing saved still gets the
+// section, holding only the sign-in line: data-saved-applications=
+// "account-only". That is not a list and never held an application, so "no
+// list" means no section of the other kind. Until 2026-12-21 these checks
+// counted every section and failed on production for the sign-in line.
+const SAVED_LIST = '[data-saved-applications]:not([data-saved-applications="account-only"])';
 const failures = [];
 const ok = (label) => console.log(`PASS  ${label}`);
 const fail = (label, detail) => {
@@ -875,7 +882,7 @@ async function flow(browser, width) {
         ? `${tag} a browser that answered the price question is not asked on its second pack`
         : `${tag} price flag off: no price question on the second pack, and no pack_price_* event`,
     );
-    check((await page.locator("[data-saved-applications]").count()) === 0, `${tag} "nothing to change" saves no application`);
+    check((await page.locator(SAVED_LIST).count()) === 0, `${tag} "nothing to change" saves no application`);
     check((await page.evaluate(() => document.activeElement?.id ?? "")) === "pack-heading", `${tag} focus moves to the note's heading`);
     await axe(page, `${tag} nothing to change`);
 
@@ -941,7 +948,7 @@ async function saveRefused(browser, width) {
       `${tag}: the card says the application could not be saved on this device`,
     );
     check(
-      (await pack.locator("[data-pack-saved]").count()) === 0 && (await page.locator("[data-saved-applications]").count()) === 0,
+      (await pack.locator("[data-pack-saved]").count()) === 0 && (await page.locator(SAVED_LIST).count()) === 0,
       `${tag}: it does not claim a save, and no list appears`,
     );
     await page.waitForTimeout(900);

@@ -115,6 +115,9 @@ jobs:
         env:
           SMOKE_BASE: ${{ env.APP_BASE }}
           SMOKE_BLOCK_ANALYTICS: "1"
+          # Production has the application pack on: the first export's card
+          # shows one button to it, not the two links of a plain build.
+          SMOKE_PACK: "on"
         run: |
           npm run smoke:builder 2>&1 | tee "$ART/smoke-builder.log" && exit 0
           echo "--- retry ---" | tee -a "$ART/smoke-builder.log"
