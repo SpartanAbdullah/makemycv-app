@@ -11,6 +11,7 @@ import ReportAtsTextPreview from "@/components/resume-checker/ReportAtsTextPrevi
 import ReportViewed from "@/components/resume-checker/ReportViewed";
 import { RatingStrip } from "@/components/feedback/RatingStrip";
 import { Logo } from "@/components/Logo";
+import { DashboardLink } from "@/components/nav/DashboardLink";
 import { SUPPORT_URL } from "@/lib/config/support";
 
 export const runtime = "nodejs";
@@ -102,6 +103,7 @@ export default async function ReportPage({
             <span className="hidden text-xs text-slate-500 sm:inline">
               Report <span className="font-mono text-slate-700">{shortReportId(reportId)}</span> · available 24h
             </span>
+            <DashboardLink />
             <ShareButton />
           </div>
         </div>

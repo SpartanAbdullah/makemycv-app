@@ -726,7 +726,7 @@ describe("the dashboard's notes", () => {
     for (const f of ["components/jdmatch/ApplicationPack.tsx", "components/jdmatch/JdMatchPanel.tsx", "components/coverletter/CoverLetterPanel.tsx", "components/linkedin/LinkedinMessagePanel.tsx"]) {
       const src = read(...f.split("/"));
       for (const m of src.matchAll(/<(TailorCost|UseCredits|CreditsPill)\b/g)) {
-        const before = src.slice(Math.max(0, m.index! - 160), m.index!);
+        const before = src.slice(Math.max(0, m.index! - 320), m.index!);
         assert.ok(before.includes("KARAK_CREDITS_ON &&"), `${f}: <${m[1]}> is drawn without the switch`);
       }
     }
@@ -849,5 +849,86 @@ describe("the redesign (22 Dec 2026): pricing compare, the thank-you screen, the
     assert.ok(src.includes("applications.filter((a) => now - Date.parse(a.createdAt) <= WEEK"), "this week is counted from this account's own applications");
     assert.ok(src.includes("applications[0]?.cv?.personal?.firstName"), "the name comes from the account's saved application, not the builder");
     assert.equal((src.match(/className="cv-btn-primary"/g) ?? []).length, 1, "one primary action on the dashboard");
+  });
+});
+
+describe("navigation between the builder, dashboard, checker, JD Match and credits (22 Dec 2026)", () => {
+  const strip = (src: string) => src.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, "");
+  const importsOf = (src: string) => [...src.matchAll(/from\s+["']([^"']+)["']/g)].map((m) => m[1]);
+  const CREDITS_CODE = /\/credits\/|lib\/credits|lib\/payments|\/payments\/|spendGate|gateHttp|creditsHttp|useCredits|karakCredits|CreditsPill|TailorCost|UseCredits/;
+
+  test("THE BUILDER AND THE CHECKER STILL IMPORT NO CREDITS CODE, through the new link or any other way", () => {
+    // The link itself: three imports, none of them credits code.
+    const link = read("components", "nav", "DashboardLink.tsx");
+    assert.deepEqual(importsOf(link).sort(), ["../../hooks/useAccount", "../../lib/config/dashboardNav", "next/link"]);
+    // What those import, one level down and two: still none.
+    const chain = [
+      ["lib", "config", "dashboardNav.ts"],
+      ["lib", "config", "proAccounts.ts"],
+      ["hooks", "useAccount.ts"],
+      ["lib", "account", "store.ts"],
+      ["lib", "account", "shared.ts"],
+      ["lib", "account", "pendingSignOut.ts"],
+    ];
+    for (const f of chain) for (const imp of importsOf(read(...f))) assert.ok(!CREDITS_CODE.test(imp), `${f.join("/")} imports ${imp}`);
+    assert.deepEqual(importsOf(read("lib", "config", "dashboardNav.ts")), ["./proAccounts"]);
+    // And the files that draw it.
+    for (const f of [["components", "builder", "BuilderShell.tsx"], ["app", "resume-checker", "page.tsx"], ["app", "resume-checker", "report", "[reportId]", "page.tsx"]]) {
+      const src = read(...f);
+      assert.ok(/<DashboardLink\b/.test(src), `${f.join("/")} draws the link`);
+      for (const imp of importsOf(src)) assert.ok(!CREDITS_CODE.test(imp), `${f.join("/")} imports ${imp}`);
+      assert.ok(!/CreditsPill|KARAK_CREDITS_ON/.test(src), `${f.join("/")}: no pill and no credits switch`);
+    }
+  });
+
+  test("the link is plain: no balance, no word about credits, no credits request, and nothing at all for a visitor or with the switch off", () => {
+    const link = read("components", "nav", "DashboardLink.tsx");
+    const code = strip(link);
+    assert.ok(!/credit|karak|balance|top up|\bAED\b/i.test(code), "no credits wording in what it draws or does");
+    assert.ok(!/fetch\(|\/api\//.test(code), "it makes no request of its own");
+    assert.ok(!/localStorage|sessionStorage|track\(/.test(code));
+    assert.ok(code.includes('if (account.status !== "in") return null;'), "a visitor sees nothing");
+    // With the switch off the inner component (the one that asks who is signed in) is never mounted.
+    const outer = code.slice(code.indexOf("export function DashboardLink"));
+    assert.ok(outer.indexOf("if (!DASHBOARD_ON) return null;") < outer.indexOf("<Inner"));
+    assert.ok(!/useAccount\(/.test(outer), "the outer component asks nothing");
+    assert.equal((code.match(/href="\/dashboard"/g) ?? []).length, 2);
+    assert.equal((code.match(/My dashboard/g) ?? []).length, 4, "the same words everywhere it is drawn (a name for screen readers, a tooltip, and the two texts)");
+  });
+
+  test("the dashboard switch is the credits switch under its own name, and nothing more", () => {
+    const nav = strip(read("lib", "config", "dashboardNav.ts"));
+    const karak = strip(read("lib", "config", "karakCredits.ts"));
+    const rhs = (src: string) => /=\s*(PRO_ACCOUNTS_ON && process\.env\.NEXT_PUBLIC_KARAK_CREDITS === "1");/.exec(src)?.[1];
+    assert.ok(rhs(nav) && rhs(nav) === rhs(karak), "the two can never disagree");
+    assert.equal((nav.match(/export /g) ?? []).length, 1);
+  });
+
+  test("the main nav: five places, the current one marked and not a link to itself", () => {
+    const nav = read("components", "nav", "AppNav.tsx");
+    const places = [...nav.matchAll(/\{ id: "(\w+)", href: "([^"]+)", label: "([^"]+)" \}/g)].map((m) => `${m[1]} ${m[2]} ${m[3]}`);
+    assert.deepEqual(places, ["dashboard /dashboard Dashboard", "builder /builder My main CV", "checker /resume-checker Check my CV", "tailor /jd-match Tailor for a job", "credits /credits Credits"]);
+    assert.ok(nav.includes('<span aria-current="page"') && nav.includes("p.id === current ?"));
+    for (const imp of importsOf(nav)) assert.ok(!CREDITS_CODE.test(imp));
+    assert.ok(read("components", "dashboard", "Dashboard.tsx").includes('current="dashboard"'));
+    assert.ok(read("components", "credits", "CreditsPage.tsx").includes('<AppNav current="credits" />'));
+    // The nav is for the two pages that exist with the switch; the free screens get the single link instead.
+    for (const f of [["components", "builder", "BuilderShell.tsx"], ["app", "resume-checker", "page.tsx"]]) assert.ok(!/AppNav/.test(read(...f)));
+  });
+
+  test("on JD Match, the cover letter and the message, the dashboard link sits beside the balance, behind the switch", () => {
+    for (const f of ["components/jdmatch/JdMatchPanel.tsx", "components/coverletter/CoverLetterPanel.tsx", "components/linkedin/LinkedinMessagePanel.tsx"]) {
+      const src = read(...f.split("/"));
+      const at = src.indexOf("<DashboardLink />");
+      assert.ok(at > 0 && src.indexOf("<CreditsPill />", at) - at < 80, `${f}: link then pill`);
+      assert.ok(src.slice(Math.max(0, at - 260), at).includes("{KARAK_CREDITS_ON && ("), `${f}: behind the switch`);
+      assert.equal((src.match(/<CreditsPill\b/g) ?? []).length, 1, `${f}: the pill is drawn once`);
+    }
+  });
+
+  test("the thank-you screen and the pricing page keep a way to the dashboard", () => {
+    const page = read("components", "credits", "CreditsPage.tsx");
+    assert.ok(/href="\/dashboard"[^>]*data-next="dashboard"/.test(page));
+    assert.ok(page.includes("{nav}"));
   });
 });
