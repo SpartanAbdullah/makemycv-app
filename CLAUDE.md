@@ -1243,6 +1243,15 @@ These are product invariants, repeatedly re-derived; do not relax them casually.
   (`tips.test.ts`). Never "from our review of listings": nothing published
   stands behind it. Before adding a source, open the page and check it says
   what the tip says.
+- **A date is never more exact than the person wrote it** (2026-12-20).
+  The checker's parse prompt asked for `YYYY-01` when a CV gave only a
+  year, and every such CV gained a January. The prompt now asks for the
+  year alone, and `keepStatedPrecision()` in
+  `lib/resumeChecker/datePrecision.ts` takes a returned `YYYY-01` back to
+  `YYYY` unless the CV's text states January for that year. Describe drops
+  a date that is not the person's own words; the browser import reads
+  dates from the text. A new prompt that returns dates says "copy as
+  written" and gets the same kind of check.
 - **Ready-made text leaves a blank, never a figure**: `__` and `[your …]` in
   `lib/data/ideaSuggestions.ts` and `summaryStarters.ts`. `countUnfilled()` in
   `lib/ai/placeholders.ts` has to recognise whatever blank a new line uses

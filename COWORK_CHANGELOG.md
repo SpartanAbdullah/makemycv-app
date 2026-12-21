@@ -336,6 +336,20 @@ Format:
 - Deliberately not changed: "Continue →" and "Skip for now" (CLAUDE.md pins them and every browser check clicks them), the top bar's "Download" (one word in a crowded bar), "Download as Word" (one name in three places by rule), and "Import existing CV (PDF / DOCX)" on the first step: eleven browser checks and the held guided start (#91) depend on that name. Proposed wording for it is in the PR.
 - Conflicts to expect: 6B / 6C (#86, #99) replace the "no CV yet" cards on the three tool pages; share-first (#95) and 4A stack edit `ReviewStep.tsx` near these lines.
 **Suggested commit:** feat(cta): outcome-led wording on the Review step and the tools' empty states
+## [2026-12-20 23:59] Checker: a year stays a year (no invented January) (branch `checker-year-only`, DRAFT, not merged)
+
+**Goal:** owner's approved fix, brief of 20 Dec. The checker's parse prompt said "If only a year is given, use YYYY-01", so a CV that read "2019 - 2021" came back as "2019-01" to "2021-01": a January nobody wrote, shown on the report and carried into the builder.
+**Files:**
+- edited: `lib/resumeChecker/parseReply.ts` (the rule now reads: a year alone is written as YYYY, and no month, day or year is ever added; the example's education dates are years), `lib/resumeChecker/parse.ts` (runs the guard on every reply), `lib/describe/reply.test.ts` (one test).
+- new: `lib/resumeChecker/datePrecision.ts` (a `YYYY-01` date is kept only when the CV's own text states January for that year), `datePrecision.test.ts` (11 tests), `scripts/checker-year-only-check.mjs` (manual, two real calls on made-up CVs).
+**Notes / risks / follow-up:**
+- NOT merged: on the owner's yes after the 28 Dec read. No rubric change. The made-up years-only CV scores 69 with the invented months and 69 with years.
+- Real model, made-up CVs: the years-only CV came back as seven bare years; the CV that states "Jan 2020" kept `2020-01`. The guard changed nothing in either, which is what it should do when the prompt is obeyed.
+- The guard judges January only, and only when the text writes the year in full. A CV that writes "Jan '19" keeps what the model returned.
+- Describe and the browser's own import were checked for the same fault and do not have it: Describe's prompt says dates are copied as written and its reply reader drops a date that is not the person's own words (new test: an added "January" empties the date); the import reads dates out of the text and cannot add one (new test).
+- Reports already stored keep their invented January until they expire (24 hours).
+- Not checked: the other AI routes do not return dates.
+**Suggested commit:** fix(checker): a year-only date stays a year
 ## [2026-12-20 13:45] The cookie banner no longer covers the Continue bar
 
 **Goal:** owner's brief of 20 Dec (Muse's first-load check of 18 Dec): on a first visit the consent banner sat on top of the builder's sticky Continue bar and only "Con…" could be read until the banner was answered. Layout only; consent is not changed.
