@@ -28,6 +28,7 @@ import {
 import { createId } from "../utils/id";
 import { hasTypedContent, sameSectionContent } from "../utils/cvContent";
 import { clearDeclined } from "../jdMatch/declined";
+import { forgetExport, forgetForChecker } from "../lastExport";
 
 const PARSE_SIGNALS_STORAGE_KEY = "makemycv:parseSignals";
 const SCORE_BASELINE_STORAGE_KEY = "makemycv:scoreBaseline";
@@ -612,6 +613,10 @@ export const useCvStore = create<CvStore>((set, get) => ({
     clearCvStorage();
     // What the person said is not true of them (lib/jdMatch/declined.ts).
     clearDeclined();
+    // The last downloaded file and a file on its way to the checker are
+    // whole CVs held in memory (lib/lastExport.ts).
+    forgetExport();
+    forgetForChecker();
     removeStorage(PARSE_SIGNALS_STORAGE_KEY);
     removeStorage(SCORE_BASELINE_STORAGE_KEY);
     // Skills the user set aside are remembered outside the document (see

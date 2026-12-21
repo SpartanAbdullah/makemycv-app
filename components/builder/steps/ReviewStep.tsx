@@ -16,7 +16,10 @@ import { getStepCompletion } from "../../../lib/utils/stepValidation";
 import { getMissingItems } from "../../../lib/validation/cvRequirements";
 import { useCvStore } from "../../../lib/store/cvStore";
 import { exportToDocx } from "../../../lib/utils/docxExport";
-import { downloadCV } from "../../../hooks/useDownloadCV";
+import { downloadCV, renderCvPdf } from "../../../hooks/useDownloadCV";
+import { useRouter } from "next/navigation";
+import { handToChecker } from "../../../lib/lastExport";
+import { buildCvFilename } from "../../../lib/utils/download";
 import { downloadCvBackup } from "../../../lib/utils/download";
 import { containsArabic, unjoinedArabicLetters } from "../../../lib/pdf/arabicText";
 import { readCvBackup } from "../../../lib/utils/localStorage";
@@ -133,6 +136,25 @@ export const ReviewStep = ({
   // Reuse BuilderShell's report instead of running the engine a second
   // time per commit (audit PERF-3). The local fallback only exists for
   // any future mount outside the shell.
+  // "Check this CV": make the PDF (or reuse the one just downloaded, if the
+  // CV has not changed since) and take it to the checker page.
+  const router = useRouter();
+  const [checking, setChecking] = useState(false);
+  const checkThisCv = async () => {
+    if (checking) return;
+    setChecking(true);
+    track("cta_click", { cta_id: "post_export_check_cv", cta_location: "review" });
+    try {
+      const cv = useCvStore.getState().data;
+      const filename = buildCvFilename(cv, "pdf");
+      // Always made fresh: a remembered download may be older than the CV.
+      const blob = await renderCvPdf(cv, "pro", cv.settings.templateId ?? "classic");
+      handToChecker(new File([blob], filename, { type: "application/pdf" }));
+      router.push("/resume-checker");
+    } catch {
+      setChecking(false);
+    }
+  };
   const sharedReport = useSharedScoreReport();
   const fallbackReport = useMemo(
     () =>
@@ -672,6 +694,21 @@ export const ReviewStep = ({
               <Icon name="lightbulb" size={14} />
               Tailor to a job
             </Link>
+            {/* "Check this CV" (share-first, 2026-12): the PDF is made here
+                and walked to the checker, so there is nothing to upload
+                again. Nothing is read or sent until the person presses
+                "Check this CV" on the checker page, which says what it sends. */}
+            <button
+              type="button"
+              className="cv-btn-secondary"
+              style={{ width: "100%" }}
+              disabled={checking}
+              data-testid="review-check-cv"
+              onClick={checkThisCv}
+            >
+              <Icon name="search" size={14} />
+              {checking ? "Preparing…" : "Check this CV in the ATS checker"}
+            </button>
             {/* Cover letter v1 (WP-9) — the second product, introduced
                 in-flow as a peer offer. The page discloses what leaves the
                 browser before anything is sent. */}

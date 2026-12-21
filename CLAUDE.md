@@ -637,6 +637,23 @@ to do all three (JD Match's "Download for this job" did none until 2026-11):
   other scripts kept, and `CV.<ext>` — never the product's name — when the CV
   has no name.
 
+**Share first (built 2026-12-20, branch `share-first`, NOT released;
+`docs/share-first-2026-12.md`).** The card after a download opens with the
+confirmation and `ShareRow` (Open CV, Share file where the browser can,
+WhatsApp, Email, two copy buttons, Tailor for a job); the support line and
+the one ask come after. Rules: the links carry ONE line that names the file
+and nothing else of the CV, and no recipient (`lib/shareCv.ts`,
+`shareCv.test.ts`); the exported file is remembered in memory only
+(`lib/lastExport.ts`; `reset()` forgets it; never storage); a tap is
+`cta_click` with a `cta_id` from `SHARE_ACTIONS`. "Check this CV" on the
+Review step makes the PDF and hands it to the checker page
+(`handToChecker`), which reads NOTHING until its own button is pressed and
+says there what checking sends. **"Email me this CV" has no backend**: the
+screen is behind `NEXT_PUBLIC_EMAIL_MY_CV` (off) and `emailCvToMe()` sends
+nothing and says so. Building the route is a privacy decision (the server
+has never received a CV file) with a policy change; do not add a route
+that accepts a CV without the owner's yes.
+
 `exportAsks.test.ts` and `fileName.test.ts` fail when a download path fires
 the event itself or sets `a.download` itself.
 
