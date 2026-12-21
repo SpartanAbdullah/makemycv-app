@@ -1,5 +1,10 @@
 # Merge-wave execution pack for the 28 Dec read (written 21 Dec 2026, rules locked 21 Dec)
 
+**CARRIED OUT on 21 Dec 2026**, on Abdullah's approval of that day, in one day
+and without waiting for the read: see `docs/release-record-2026-12-21.md` for
+what shipped, when, and what differed from this plan. The text below is the
+plan as it stood.
+
 A plan to be carried out only on Abdullah's word. Writing it merged nothing,
 switched nothing on and published nothing. Every pull request named here is
 still a held draft.

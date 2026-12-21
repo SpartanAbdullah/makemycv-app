@@ -6,6 +6,15 @@ considered done. This is the shared handoff record between Cowork, Claude Code a
 Format:
 
 ```
+## [2026-12-22 15:40] Docs: release record for 21 Dec, GTM steps and the 7-day reading plan
+
+**Goal:** owner's brief of 21 Dec: after the waves, record ship times, merged PRs, switches, checks and deviations, give the GTM publish steps and a 7-day traction plan, and list what still blocks the Karak switch-on.
+**Files:**
+- - new: `docs/release-record-2026-12-21.md`. edited: `docs/merge-wave-execution-2026-12-28.md` (a note at the top that it was carried out), this changelog (a figure corrected).
+**Notes / risks / follow-up:**
+- - Docs only. The plan itself is left as it stood.
+- Corrected: the wave 3B entry said 1,187 browser checks with Karak off; the sum is 1,087.
+**Suggested commit:** docs: release record of 21 Dec, GTM steps and the 7-day reading plan
 ## [2026-12-22 06:30] Docs: execution pack, six source-branch fixes marked done
 
 **Goal:** owner's brief of 22 Dec: the six safe fixes from the second rehearsal were made on held drafts #94, #109, #87, #99, #104, #91 and #97; section 1.8 now says which are done and which three wait for merge day.
@@ -68,7 +77,7 @@ Format:
 - the dashboard row on the card after a download now sits directly under share-first's share actions (`components/builder/DownloadSupportCard.tsx`); the order and rotation tests in `lib/server/spendGate.test.ts` and the card checks in `scripts/gates-smoke.mjs` say so; `CLAUDE.md` too.
 **Notes / risks / follow-up:**
 - - Production: `/credits`, `/dashboard`, `/admin/refunds` and every `/api/credits/*` route answer 404; no pill, no dashboard link, no price on any screen; the builder, the checker and the export files import no credits code (tests). Checked in Vercel before the merge: the Karak, payments and Ziina variables exist for Preview only.
-- Before the merge, on four builds: production's switches with Karak off 1,187 browser checks; a plain build for `smoke:builder` 68; everything on locally 667 (gates 423, credits 72, 3C share 52, AI fixes 120); production's switches with the cookie banner 73. None failed. Typecheck, lint at 10, all 6 suites, `smoke:pdf`.
+- Before the merge, on four builds: production's switches with Karak off 1,087 browser checks; a plain build for `smoke:builder` 68; everything on locally 667 (gates 423, credits 72, 3C share 52, AI fixes 120); production's switches with the cookie banner 73. None failed. Typecheck, lint at 10, all 6 suites, `smoke:pdf`.
 - NOT done and still blocking any switch-on: accepting a tailoring plan still updates the CV in the builder; the bullet-fix gate; the test rows in the database; the accountant's answer and the privacy wording; GTM; site #74 (not merged).
 **Suggested commit:** merge: wave 3B (Karak Credits code, switch off)
 ## [2026-12-21 15:05] Wave 3A released: guided start, seniority layer, share first, checker 3C (off), CTA wording, year-only dates
