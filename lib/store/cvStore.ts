@@ -27,6 +27,7 @@ import {
 } from "../utils/localStorage";
 import { createId } from "../utils/id";
 import { hasTypedContent, sameSectionContent } from "../utils/cvContent";
+import { clearDeclined } from "../jdMatch/declined";
 
 const PARSE_SIGNALS_STORAGE_KEY = "makemycv:parseSignals";
 const SCORE_BASELINE_STORAGE_KEY = "makemycv:scoreBaseline";
@@ -475,6 +476,8 @@ export const CV_SESSION_KEYS = [
   // the fix queue's progress and the fix pressed on a report (lib/fixQueueState.ts)
   "makemycv:fixQueue",
   "makemycv:fixStart",
+  // a job ad on its way from a checker report to JD Match (lib/jdMatch/carry.ts)
+  "makemycv:jdCarry",
 ] as const;
 
 const clearCvSessionKeys = (): void => {
@@ -603,6 +606,8 @@ export const useCvStore = create<CvStore>((set, get) => ({
   },
   reset: () => {
     clearCvStorage();
+    // What the person said is not true of them (lib/jdMatch/declined.ts).
+    clearDeclined();
     removeStorage(PARSE_SIGNALS_STORAGE_KEY);
     removeStorage(SCORE_BASELINE_STORAGE_KEY);
     // Skills the user set aside are remembered outside the document (see

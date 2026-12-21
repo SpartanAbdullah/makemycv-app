@@ -205,6 +205,8 @@ export const trackQueueAction = (action: QueueAction, category: IssueCategory, s
 export const AI_HELPERS = [
   "improve_bullets", "improve_summary", "suggest_skills", "bullet_rewrite",
   "describe", "tailor", "cover_letter", "linkedin_message",
+  // Checker 3B: one bullet or the summary reworded from the fix queue.
+  "fix_rewrite",
 ] as const;
 export type AiHelper = (typeof AI_HELPERS)[number];
 
@@ -353,4 +355,19 @@ export function trackImportReview(action: ImportReviewAction | string, changes?:
     action,
     ...(typeof changes === "number" && changes > 0 ? { changes: Math.min(Math.round(changes), 99) } : {}),
   });
+}
+
+/* ── Checker 3B: AI rewrites in the fix queue (2026-12-20, held) ─────────────
+ * `fix_rewrite_action { action, fix_type }`: what was done with a rewrite,
+ * and for which kind of finding. Never the text. `fix_type` is the FixKind
+ * (a closed list; the key already exists). Not in GTM until the release.
+ */
+export const FIX_REWRITE_ACTIONS = [
+  "consented", "requested", "nothing", "rate_limited", "error",
+  "accepted", "accepted_edited", "skipped", "undone",
+] as const;
+export type FixRewriteAction = (typeof FIX_REWRITE_ACTIONS)[number];
+
+export function trackFixRewrite(action: FixRewriteAction, kind: string): void {
+  track("fix_rewrite_action", { action, fix_type: kind });
 }

@@ -17,6 +17,9 @@ import {
   subscribeFixQueue,
 } from "@/lib/fixQueueState";
 import { trackQueueAction, trackQueueViewed } from "@/lib/analyticsEvents";
+import { isFixKind } from "@/lib/fixRewrite/shared";
+import FixRewrites from "./FixRewrites";
+import { AI_FIXES_ON } from "@/lib/config/aiFixes";
 
 /**
  * The fix queue in the builder (checker 3A, 2026-12-18). It appears after a
@@ -234,6 +237,15 @@ export default function FixQueuePanel({
           You went through all {queue.ids.length} fixes: {done.length} done, {skipped.length} skipped. The score went from{" "}
           <strong className="tabular-nums">{queue.startTotal}</strong> to <strong className="tabular-nums">{report.total}</strong>.
         </p>
+      )}
+
+      {/* 3B: for a finding about wording, the person's own lines with an
+          offer to reword each. Its own scroller, so a long list never pushes
+          the form off the screen. Hidden with the details on a phone. */}
+      {AI_FIXES_ON && open && current && isFixKind(current.id) && (
+        <div className="mx-auto max-h-[38vh] max-w-5xl overflow-y-auto" data-testid="fix-queue-rewrites">
+          <FixRewrites key={current.id} kind={current.id} />
+        </div>
       )}
 
       {open && (

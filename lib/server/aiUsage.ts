@@ -55,6 +55,7 @@ export const AI_ROUTES = [
   "tailor", // /api/tailor
   "describe", // /api/describe
   "checker_parse", // /api/resume-checker/parse (lib/resumeChecker/parse.ts)
+  "fix_rewrite", // /api/fix-rewrite (checker 3B; needs 20261220_ai_usage_fix_rewrite.sql)
 ] as const;
 export type AiRoute = (typeof AI_ROUTES)[number];
 

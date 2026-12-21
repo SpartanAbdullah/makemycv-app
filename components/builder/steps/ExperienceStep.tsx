@@ -6,6 +6,7 @@ import { useFieldArray, useForm, type FieldErrors } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { experienceSchema } from "../../../lib/schemas/cvSchemas";
 import { createEmptyItems, useCvStore } from "../../../lib/store/cvStore";
+import { onExternalWrite } from "../../../lib/externalWrite";
 import { useUiStore } from "../../../lib/store/uiStore";
 import { Field } from "../../forms/Field";
 import { AutoGrowTextarea } from "../../forms/AutoGrowTextarea";
@@ -210,6 +211,19 @@ export const ExperienceStep = ({
   useEffect(() => {
     if (!isDirty) reset({ experience });
   }, [experience, reset, isDirty]);
+
+  // An accepted AI rewrite (or its Undo) changed a bullet in the store on
+  // purpose: take it even when this form has been typed in, or the next
+  // keystroke would write the old line back (lib/externalWrite.ts).
+  useEffect(
+    () =>
+      onExternalWrite(() => {
+        const fresh = useCvStore.getState().data.experience;
+        lastSerializedRef.current = JSON.stringify(fresh);
+        reset({ experience: fresh });
+      }),
+    [reset],
+  );
 
   useEffect(() => {
     lastSerializedRef.current = JSON.stringify(experience);

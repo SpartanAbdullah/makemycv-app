@@ -93,6 +93,22 @@ Format:
 - The headline's old hint ("Seeded from your most recent role") is gone: the same thing is now said as a mark, and only when the file had no headline.
 **Suggested commit:** feat(import): review marks what it is not sure of, move an entry with Undo, two-column warning (5A, held)
 
+## [2026-12-20 23:30] Checker 3B: AI-guided fixing, the report's job panel, "Not mine" and an exact Undo (branch `checker-3b` on `checker-3a`, DRAFT, not merged)
+
+**Goal:** owner + Muse brief of 20 Dec. On top of 3A's fix queue: an AI rewrite of the person's own bullet per finding (Accept, Edit, Skip, Undo, "How many?" boxes, Accept never blocked, no invented figures, employers or dates), a summary rewrite from the person's facts only, a target role and optional job ad on the report with a keyword heatmap, never offering again what the person said is not true, tailoring with an exact Undo of the main CV, the anonymous cost log on every call, and consent before the first call.
+**Files:**
+- new: `lib/fixRewrite/shared.ts`, `prompt.ts`, `reply.ts`, `fixRewrite.test.ts`; `app/api/fix-rewrite/route.ts`; `hooks/useFixRewrite.ts`; `components/builder/FixRewrites.tsx`; `lib/externalWrite.ts`; `lib/config/aiFixes.ts` (`NEXT_PUBLIC_AI_FIXES`, off); `components/resume-checker/ReportJobTarget.tsx`; `lib/jdMatch/locations.ts`, `roleWords.ts`, `carry.ts`, `declined.ts`, `threeB.test.ts`; `scripts/fix-rewrite-smoke.mjs` (`npm run smoke:fix-rewrite`), `scripts/fix-rewrite-eval.mjs`; `supabase/migrations/20261220_ai_usage_fix_rewrite.sql`; `docs/checker-3b-2026-12.md`.
+- copied byte-identical from `seniority-layer` (PR #94) so the two merge cleanly: `lib/ai/placeholders.ts`, `lib/ai/resolvePlaceholders.test.ts`, `components/ai/NumberFills.tsx`, the `.ff-number-fill` block of `app/globals.css`.
+- edited: `components/builder/FixQueuePanel.tsx`, `ImportFromReportBanner.tsx`, `steps/ExperienceStep.tsx`, `steps/SummaryStep.tsx`; `components/jdmatch/JdMatchPanel.tsx`, `JdCoach.tsx`, `JdHeatmap.tsx`; `hooks/useJdMatch.ts`; the report page; `lib/analyticsEvents.ts`, `lib/server/aiUsage.ts`, `lib/store/cvStore.ts`, `startOver.test.ts`, `supabase/migrations/20261211_ai_usage.sql` (the label list), `.env.example`, `package.json`, `docs/analytics-events.md`, `CLAUDE.md`.
+**Notes / risks / follow-up:**
+- NOT released and not to be merged before the owner's yes after the 28 Dec read, and after 3A (#83). The AI rewrites are behind `NEXT_PUBLIC_AI_FIXES`, off everywhere: it is the fifth feature that sends CV text to a server, so it also needs the privacy policy on www to name it (not written) and the new migration applied.
+- Not behind the switch, because they send nothing new: the report's job panel, the place filter (JD Match's match score no longer counts "Dubai" or "UAE" as a requirement, so scores on ads that named a place can move up a little), "Not mine", the ad carried to JD Match, and the Undo after "Accept all".
+- Real-model run on made-up CVs (18 calls, USD 0.0034): about USD 0.0002 a call; a whole fix session on the weak-bullets CV USD 0.0023. The first run found every summary cut off at 600 tokens; the limits are now 1,500 / 3,000 and the second run had none. 18 calls are a smoke test, not a rate.
+- Browser: `smoke:fix-rewrite` 120 checks with the switch on, 46 without; `smoke:queue` and `smoke:builder` pass. The browser check answers the AI routes itself. No real screen reader, no real phone.
+- The check found one real fault before release: an accepted line jumped to the end of the list; the list now stays in the CV's order.
+- No rubric change, no score change, the checker's parse prompt untouched. The JD Match coach still shows its "+N%" beside a gap (there before; the owner's call).
+- Expected conflicts when the held drafts merge: `COWORK_CHANGELOG.md` with all of them; `lib/analyticsEvents.ts`, `package.json` and `CLAUDE.md` with several; `JdMatchPanel.tsx` with share-first (#95); `ExperienceStep.tsx` with 4A (#85) and the seniority layer (#94).
+**Suggested commit:** feat(checker): AI rewrites in the fix queue, a job panel on the report, "Not mine" and an exact Undo (3B, held)
 ## [2026-12-20 13:45] The cookie banner no longer covers the Continue bar
 
 **Goal:** owner's brief of 20 Dec (Muse's first-load check of 18 Dec): on a first visit the consent banner sat on top of the builder's sticky Continue bar and only "Con…" could be read until the banner was answered. Layout only; consent is not changed.

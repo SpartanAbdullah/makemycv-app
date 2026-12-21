@@ -6,6 +6,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import dynamic from "next/dynamic";
 import { useCvStore, type ImportUndo } from "@/lib/store/cvStore";
+import { hasJdCarry, takeJdCarry } from "@/lib/jdMatch/carry";
 import { hasUserEnteredData } from "@/lib/utils/cvContent";
 import {
   countSectionsFilled,
@@ -206,6 +207,13 @@ export default function ImportFromReportBanner() {
             undoRecord,
           });
           stripParam();
+          // 3B: the person pasted a job ad on the report and asked to tailor
+          // the CV to it. The CV is in the store now, so JD Match can open
+          // with the ad in its box (it takes the ad out of sessionStorage).
+          if (hasJdCarry()) {
+            router.push("/jd-match");
+            return;
+          }
           if (first) {
             if (first.target.field) requestFieldFocus(first.target.field);
             router.push(`/builder?step=${first.target.step}`);
@@ -213,6 +221,7 @@ export default function ImportFromReportBanner() {
         }}
         onCancel={() => {
           takeFixStart();
+          takeJdCarry();
           setPhase({ kind: "imported", outcome: "cancelled", missingUae: false, undoRecord: null });
           stripParam();
         }}

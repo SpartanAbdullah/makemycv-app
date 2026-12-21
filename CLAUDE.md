@@ -845,10 +845,71 @@ The two new event names are in no GTM trigger yet, on purpose.
   `app-wt-checker-3a` launch entry; never the real `.env.local`), then
   `SMOKE_BASE=http://localhost:3241 npm run smoke:queue`. It runs a phone
   and a laptop size and blocks every analytics host.
-- **Not built** (each needs its own brief): AI-guided fixing (3B), sharing
+- **Not built** (each needs its own brief; AI-guided fixing, 3B, is the next section): sharing
   or a report PDF (3C), a true word count and any other rubric change. A
   CV of weak bullets still scores 67 and reads "Strong": that is the
   rubric, not this layer.
+
+---
+
+## AI rewrites in the fix queue (checker 3B, built 2026-12-20)
+
+**Not released.** Branch `checker-3b`, stacked on `checker-3a`, draft PR;
+the owner approves the merge after the 28 Dec read, after 3A. Details, the
+cost table and the release list are in `docs/checker-3b-2026-12.md`.
+
+- **The fifth feature that sends CV text to a server, behind
+  `NEXT_PUBLIC_AI_FIXES` (off everywhere; `lib/config/aiFixes.ts`).** Off,
+  the queue shows no "Rewrite with AI" and `/api/fix-rewrite` answers 404.
+  One press sends ONE bullet with the job title of its role, or the summary
+  with the headline, job titles with years and up to 12 skill names
+  (`lib/fixRewrite/shared.ts` is the one place that decides; never the name,
+  contact details or employers). Nothing is sent before the consent press
+  (`FIX_DISCLOSURE`, mark `mmcv_ai_fix_consent`). Do not switch it on before
+  the owner's yes and the policy on www naming it. Places that change
+  together: `bulletRequest()` / `summaryRequest()`, `FIX_DISCLOSURE`, the
+  "AI features" paragraph of the policy on www, and this note.
+- **The model proposes, `lib/fixRewrite/reply.ts` decides.** A rewrite with
+  a figure, tool, licence, name, month or stronger claim that was not sent,
+  or with nothing but a cosmetic change, is dropped, never repaired: 422
+  `nothing_to_rewrite`, shown in plain ink. A figure the model cannot know is
+  `{{number}}` (figures finding: at most two; summary: one), drawn as a "How
+  many?" box. **Accept is never blocked**: left empty, the blank is dropped
+  (`resolvePlaceholders`, shared with the seniority layer, PR #94; the three
+  files under `lib/ai/` and `components/ai/` and the `.ff-number-fill` CSS
+  are byte-identical copies of that branch's so the two merge cleanly).
+- **Accept replaces, Undo restores exactly.** A write to the store from
+  outside a form is followed by `announceWrite()` (`lib/externalWrite.ts`);
+  the Experience and Summary steps listen and reload, or the next keystroke
+  writes the old line back. Undo puts back the exact text and only while the
+  line still reads as accepted. Anything new that writes a bullet or the
+  summary from outside its form needs the same call.
+- **Room for a reply is `FIX_MAX_TOKENS` (1,500 / 3,000).** The model's
+  thinking counts against it: at 600 every summary of the first real run
+  came back cut off. A mocked route proves the page, not the model: run
+  `node scripts/fix-rewrite-eval.mjs --key-file=<env file>` after any change
+  to the prompt, the limits or the checks (about USD 0.004 a run).
+- **Not behind the switch (they send nothing new):** the report's job panel
+  (`ReportJobTarget.tsx`: job-title words and the ad's heatmap; only the ad
+  goes to `/api/jd-match`; no percentage is ever promised),
+  `withoutLocations()` in `useJdMatch` (a place is never a skill, on JD
+  Match too), the ad carried to JD Match in sessionStorage
+  (`makemycv:jdCarry`, in `CV_SESSION_KEYS`), "Not mine"
+  (`lib/jdMatch/declined.ts`, `mmcv_declined_terms`, cleared by `reset()`: a
+  declined term still counts as a gap and is never offered again, in the
+  coach, the chips, the ad view, the pack's list and the gaps sent to the
+  tailoring prompt), and the exact Undo after "Accept all" with the CV score
+  either side.
+- **Events**: `fix_rewrite_action { action, fix_type }` (closed lists, not in
+  GTM) and `ai_helper_used` with `helper=fix_rewrite`. The cost log label is
+  `fix_rewrite`; a new environment needs
+  `supabase/migrations/20261220_ai_usage_fix_rewrite.sql`.
+- **To check it in a browser**: `npx tsc -p tsconfig.test.json`,
+  `node scripts/mock-report-store.mjs`, `NEXT_PUBLIC_AI_FIXES=1 npm run
+  build`, `next start` with `KV_REST_API_URL=http://localhost:4547` and
+  `KV_REST_API_TOKEN=smoke` (never the real `.env.local`),
+  `npm run smoke:fix-rewrite`; then a build without the switch and
+  `SMOKE_FIXES=off npm run smoke:fix-rewrite`.
 
 ---
 
