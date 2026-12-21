@@ -6,6 +6,17 @@ considered done. This is the shared handoff record between Cowork, Claude Code a
 Format:
 
 ```
+## [2026-12-22 00:45] Docs: execution pack, low kept-rate rule, stronger email ask brief, 3C confirmed
+
+**Goal:** owner + Muse decisions of 22 Dec on draft #113: the rule for a kept rate under 60.5%, a design brief for the stronger email ask, and the 3C facts now that #104 carries its three changes. Docs only.
+**Files:**
+- - edited: `docs/merge-wave-execution-2026-12-28.md`.
+**Notes / risks / follow-up:**
+- - Rule 4: 58.0% to 60.4% keeps 1B, extends the read a week and holds #91; below 58.0% rolls the soft gate back to a required name and email, removes Skip, keeps `email_present` and pauses waves 2 and later. The rollback is a new code change (a revert of #82 would remove the guardrail) and is not built.
+- Section 4.5: the stronger email ask as a brief only (inline field on Review above Download, plain reason, Download anyway stays, once per CV, no gate).
+- One reading of mine is marked for the owner: in the 58.0% to 60.4% band only #91 is named as waiting, so waves 2 and 3A are shown as going on his word.
+- Corrected: with the 3C switch off the report keeps today's Share report button (the earlier text said it was gone).
+**Suggested commit:** docs: low kept-rate rule and stronger email ask brief in the execution pack
 ## [2026-12-21 23:55] Docs: execution pack, locked read rules and checker 3C in wave 3A
 
 **Goal:** owner + Muse decisions of 21 Dec on draft #113: the three rules for the 28 Dec read, checker 3C (#104) into wave 3A after a second rehearsal, the cost-log check as a gate for the AI fixes switch only, and the test-mode switch-on as the owner's test only. Docs only.

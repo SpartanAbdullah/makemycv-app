@@ -214,20 +214,26 @@ written down in 1.0.
 By eye on the site after step 5: the buttons read "Build my UAE CV — free" /
 "See what ATS sees" and 6B's carry attributes are still on them.
 
-**Checker 3C (#104): what must be true of its branch before it merges**
-(decisions of 21 Dec; none of this is done yet, and it is code on
-`checker-3c`, not part of this document's branch):
+**Checker 3C (#104): the three decisions of 21 Dec are on its branch**
+(commit of 22 Dec on `checker-3c`, still a held draft, switch off):
 
-- The shared page and the share control call the score **self-reported**. A
-  link carries the summary in its own text and can be hand-made with any
-  score, so it is never called verified or checked.
-- The report's **old Share button is removed**: one way to share, the one
-  that sends no CV.
-- **No email-a-report.** The "Email me this report" box and its switch
-  `NEXT_PUBLIC_REPORT_EMAIL` come out of the branch. There is no backend and
-  none is to be built.
-- `report_share_action` joins the GTM list (section 2.1) when 3C is in the
-  wave.
+- The shared page is headed **"Self-reported ATS score"** and says that
+  everything comes from the link itself (a score and one letter for each
+  check), that MakeMyCV stores nothing about it and cannot confirm it, and
+  that anyone can make such a link with any score. "Verified", "certified"
+  and "official" appear nowhere; a test fails on one.
+- **One way to share.** With `NEXT_PUBLIC_CHECKER_SHARE` on, the old "Share
+  report" button (it shares the report, CV included) is not drawn. With the
+  switch OFF it stays, so merging #104 changes nothing on production.
+- **No email-a-report.** The box, `NEXT_PUBLIC_REPORT_EMAIL` and the
+  `email_interest` word are removed. No address field exists on the report
+  or the shared page.
+- `report_share_action` has ONE parameter, `action`, from a closed list of
+  seven words: `summary_shared`, `summary_copied`, `pdf_downloaded`,
+  `pdf_failed`, `shared_page_viewed`, `shared_page_invalid`,
+  `shared_page_check_cta`. No score, report id, address or shared string;
+  the function refuses a word that is not on the list and the browser check
+  reads every event for exactly the keys `event` and `action`.
 
 **Guided start (#91) waits when rule 2 says so:** if more than 10% of exports
 have no email, #91 leaves this wave until the stronger email ask before a
@@ -254,10 +260,10 @@ updated".
 - Experience: Accept works with an empty number box.
 - Download: the card leads with open, share and copy; no "Email my CV".
 - Checker report: with `NEXT_PUBLIC_CHECKER_SHARE` off, `/resume-checker/shared`
-  answers 404 and the report shows no share control at all (the old button is
-  gone). If Abdullah switches it on: one control, the page says
-  "self-reported", the link holds no name, contact detail or CV text, and no
-  email box exists anywhere.
+  answers 404 and the report keeps today's "Share report" button and nothing
+  else (unchanged from before the merge). If Abdullah switches it on: one
+  share control, the old button gone, the page says "self-reported", the link
+  holds no name, contact detail or CV text, and no email box exists anywhere.
 - www and app buttons carry the new words; all 86 click ids unchanged
   (compare the `cta_id` list before and after).
 - Checker: a CV with "2019" alone as a date shows 2019, not January 2019.
@@ -333,8 +339,8 @@ site #74.
 - Output: every conflict with file, line and rule, and every break git does
   not report, added to sections 1.4 and 1.5 of this document. The site
   build with #74 is checked by eye for the home card.
-- When: after #104's three changes are on its branch, and before wave 3A's
-  day. Proposed 31 Dec or 1 Jan. Claude Code runs it on Abdullah's word; it
+- When: #104's three changes are on its branch since 22 Dec, so it can run
+  any day before wave 3A's. Proposed 31 Dec or 1 Jan. Claude Code runs it on Abdullah's word; it
   merges nothing.
 
 ---
@@ -357,7 +363,7 @@ key is needed.
 | `bullet_coach_action` | #97 | `action`, `fix_type` | 2 |
 | `builder_education_action` | #98 | `action` | 2 |
 | `builder_layer_action` | #94 | `action` | 3A |
-| `report_share_action` | #104 | `action` (confirm the keys on the branch after its three changes) | 3A, sent only with the share switch on |
+| `report_share_action` | #104 | `action` only (confirmed on the branch, 22 Dec: seven closed-list words) | 3A, sent only with the share switch on |
 
 Simplest build: ONE trigger, custom event, regex
 `^(import_review_action|fix_queue_(viewed|action)|fix_rewrite_action|builder_(experience|education|layer)_action|bullet_coach_action|report_share_action)$`,
@@ -520,19 +526,80 @@ These replace the proposals of the first version of this document.
    non-builder work (samples, import: wave 1) may still proceed with
    Abdullah's approval.
 
+4. **Low kept rate** (locked 22 Dec; "post-banner" is the part after
+   20 Dec 13:29):
+   - **58.0% to 60.4%:** 1B stays. The read is extended one week. Guided
+     start (#91) waits.
+   - **Below 58.0%:** 1B's soft gate is rolled back to a required name and
+     email on the first screen, "Skip for now" is removed, the
+     `email_present` guardrail on `cv_export` is kept, and waves 2 and later
+     are paused for a review by Muse and Abdullah.
+
+The rollback under rule 4 is a code change, not a revert of PR #82: a plain
+revert would also remove `email_present`. It would be its own held draft
+(validation back on the Personal step, Skip removed, `recordCvExport()`
+untouched), merged on Abdullah's yes, with an annotation. Not built. Still
+his to say at that point: whether the one-time email question before a
+download stays, since with a required email it would rarely show.
+
+Order of the rules when more than one applies: rule 3 first (too little
+data means no decision at all), then the rate (rules 1 and 4), then the
+guardrail (rule 2) on top of whatever the rate says.
+
 What follows for the waves:
 
-| Read result | Wave 1 | Wave 2 | Wave 3A | #91 |
-|---|---|---|---|---|
-| 1B kept, guardrail holds | goes | goes | goes | in 3A |
-| 1B kept, guardrail broken (over 10% no email) | goes | goes | goes without #91 | waits for the stronger ask |
-| Kept rate under about 60.5% | goes on his word | his decision with Muse; no rule was locked for this case | his decision | waits |
-| Too little data | may go with his approval | waits one week | waits one week | waits |
+| Read result | 1B | Wave 1 | Wave 2 | Wave 3A | #91 |
+|---|---|---|---|---|---|
+| 60.5% or above, guardrail holds | kept | goes | goes | goes | in 3A |
+| 60.5% or above, over 10% of exports with no email | kept, with the stronger email ask (4.5) | goes | goes | goes without #91 | waits for the stronger ask |
+| 58.0% to 60.4% | stays; read extended one week | goes on his word | goes on his word (the rule holds back only #91) | goes without #91 | waits |
+| Below 58.0% | soft gate rolled back, Skip removed, guardrail kept | goes on his word | paused for review | paused for review | waits |
+| Under about 300 Step 1 users in either part | no decision; read extended one week | may go with his approval | waits | waits | waits |
 
-The third row is a gap in the locked rules, not a rule of mine: nobody has
-said what happens to 1B itself if the rate is below the line.
+One reading of mine in that table, for him to confirm: in the 58.0% to
+60.4% row the locked rule names only #91 as waiting, so waves 2 and 3A are
+shown as going on his word. If he meant them to wait for the extended read
+too, the row changes.
 
-### 4.4 After the waves
+### 4.5 The stronger email ask (design brief, only if the guardrail breaks)
+
+Not built. Built only if more than 10% of exports from 18 Dec 14:30 have
+`email_present = no`, as a held draft on Abdullah's word.
+
+- **Where:** the Review step, directly above the Download buttons. An inline
+  field, not a dialog.
+- **What it says:** one plain reason, in the words already used:
+  "Recruiters use it to contact you. It is saved in this browser."
+- **What it does:** typing an address saves it to the CV like the Personal
+  step's field. A half-typed address gets the amber line, never red, with
+  its room reserved so the Download buttons do not move.
+- **"Download anyway" remains.** The download is never held back, no button
+  is ever disabled, and nothing is charged, gated or delayed. This is a
+  question, not a paywall or a gate.
+- **Asked once per CV:** shown while the CV has no email and this CV has not
+  been asked. After an answer or one download without it, it is not shown
+  again for that CV. "Start a new CV" clears the mark. (Today's mark is once
+  per browser; once per CV is the change.)
+- **Not changed:** JD Match's download, the first screen (still never
+  blocks), `getMissingItems()`, the Review step's amber list.
+- **Measured by:** the same `email_present` share, plus the existing
+  `email_prompt_shown` / `_accepted` / `_skipped` values. No new event name
+  and no new parameter key.
+- **Open for him:** whether the existing one-time dialog before a download
+  is replaced by this field or kept beside it. Recommended: replaced, so a
+  person is asked in one place.
+
+### 4.6 To confirm on the read day
+
+- **`audit_check`:** how that traffic is marked in GA4 (a source, a query
+  key, a campaign) is confirmed in the property and written beside every
+  number. If it cannot be separated, the read says so.
+- **`report_share_action`:** confirmed on 22 Dec after the 3C changes: one
+  parameter, `action`, seven closed-list words. Nothing to confirm on the
+  day; it reaches GA4 only after the GTM version of 2.1 and only with the
+  share switch on.
+
+### 4.7 After the waves
 
 The next read needs one quiet week after wave 3A. Home title: no other title
 change before the read of about 17 Jan 2027.
@@ -589,8 +656,8 @@ sitting happens after the cleanup, run the three blocks again before S8.
 |---|---|---|---|---|
 | 1 | Combined tree never built or browser-checked | A wave can fail on merge day | Claude Code | Each wave day, before "done" |
 | 2 | Karak stack, #104 and site #74 not in any rehearsal yet | Unknown conflicts in 3A and 3B | Claude Code runs the second rehearsal (1.7) on Abdullah's word | 31 Dec or 1 Jan; gate for 3A and 3B |
-| 3 | Rules are locked, but none covers a kept rate under about 60.5% | That result would be argued on the day | Abdullah, Muse | Before the numbers are opened, 28 Dec |
-| 4 | `email_present = no` share unknown until read; over 10% holds #91 and needs a stronger email ask that is not designed | #91 leaves wave 3A; a new build is needed | Claude Code reads it; Abdullah briefs the fix | 28 Dec |
+| 3 | Low-rate rule locked 22 Dec. Open: whether waves 2 and 3A wait in the 58.0% to 60.4% band (4.3) | A wave could go or wait against his intent | Abdullah | 28 Dec, before the numbers are opened |
+| 4 | `email_present = no` share unknown until read; over 10% holds #91 and needs the stronger email ask (brief in 4.5, not built) | #91 leaves wave 3A; a new held draft is needed | Claude Code reads it and builds on Abdullah's word | 28 Dec |
 | 5 | 1B window is split at 20 Dec 13:29, has three other changes on 20 Dec, and no internal-IP rule | No proven-lift claim can be made (rule 1) | Muse and Abdullah, locked 21 Dec | 28 Dec |
 | 6 | Three waves within a week | The next read cannot separate them | Abdullah (spacing) | With each wave's yes |
 | 7 | Education rule changed by hand, tests silent | Wrong rule ships unnoticed | Claude Code (adds a test) | Wave 2 |
@@ -607,8 +674,10 @@ sitting happens after the cleanup, run the three blocks again before S8.
 | 18 | Clarity cookie outside the EU, CTA wording, OCR preview switch, NOC field (the 3C questions were answered 21 Dec) | Open owner decisions carried from earlier briefs | Abdullah | Before the wave that contains each |
 | 19 | Real phone and screen reader never used on any held draft | Faults only a device shows | Abdullah, with the device pack (#103) | Before wave 3A |
 | 20 | Proposed wave dates fall in a holiday week | Fewer visitors, slower reads | Abdullah, Muse | 28 Dec |
-| 21 | #104 does not yet match the 3C decisions (self-reported label, old Share button, email box) | 3C cannot join the rehearsal or wave 3A as it stands | Claude Code changes `checker-3c` on Abdullah's word | Before the second rehearsal, proposed 30 Dec |
+| 21 | #104 now matches the 3C decisions (22 Dec), checked in a browser at desktop and 390px, not on a real phone | A phone-only fault on the shared page | Abdullah, with the device pack | Before wave 3A |
 | 22 | Too little data on 28 Dec | Read extended one week to 4 Jan; waves 2 and 3A move with it | Muse, Abdullah | 28 Dec |
+| 24 | Below 58.0% the 1B rollback is a new code change, not a revert | Days between the read and the rollback going live | Claude Code builds on Abdullah's word | 28 Dec, the same day if it applies |
+| 25 | `audit_check` marking in GA4 not confirmed | The exclusion in rule 1 may not be possible as stated | Claude Code confirms in the property | 28 Dec |
 | 23 | A shared score link never expires and can be hand-made | Someone shows a score they did not get | Accepted with the "self-reported" label (21 Dec) | Closed |
 
 ## 7. Record to fill in
