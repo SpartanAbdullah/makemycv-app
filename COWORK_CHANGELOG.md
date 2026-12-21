@@ -6,6 +6,18 @@ considered done. This is the shared handoff record between Cowork, Claude Code a
 Format:
 
 ```
+## [2026-12-21 16:05] Wave 3B released: Karak Credits code, switched OFF in production
+
+**Goal:** owner's approval of 21 Dec to release the held work in waves (execution pack, draft #113). Wave 3B merges #108, #109, #110, #111 and #112 in that order. Nothing a visitor can see changes: `NEXT_PUBLIC_KARAK_CREDITS` is set for Preview only.
+**Files:**
+- - merged: `karak-credits`, `karak-gates`, `karak-polish`, `karak-nav`, `karak-finish`.
+- by hand, per the pack: the report page's header has the dashboard link, then the old Share button only while the 3C switch is off; the builder bar keeps the guided start's `readiness` on the score chip with the dashboard link after it.
+- the dashboard row on the card after a download now sits directly under share-first's share actions (`components/builder/DownloadSupportCard.tsx`); the order and rotation tests in `lib/server/spendGate.test.ts` and the card checks in `scripts/gates-smoke.mjs` say so; `CLAUDE.md` too.
+**Notes / risks / follow-up:**
+- - Production: `/credits`, `/dashboard`, `/admin/refunds` and every `/api/credits/*` route answer 404; no pill, no dashboard link, no price on any screen; the builder, the checker and the export files import no credits code (tests). Checked in Vercel before the merge: the Karak, payments and Ziina variables exist for Preview only.
+- Before the merge, on four builds: production's switches with Karak off 1,187 browser checks; a plain build for `smoke:builder` 68; everything on locally 667 (gates 423, credits 72, 3C share 52, AI fixes 120); production's switches with the cookie banner 73. None failed. Typecheck, lint at 10, all 6 suites, `smoke:pdf`.
+- NOT done and still blocking any switch-on: accepting a tailoring plan still updates the CV in the builder; the bullet-fix gate; the test rows in the database; the accountant's answer and the privacy wording; GTM; site #74 (not merged).
+**Suggested commit:** merge: wave 3B (Karak Credits code, switch off)
 ## [2026-12-21 15:05] Wave 3A released: guided start, seniority layer, share first, checker 3C (off), CTA wording, year-only dates
 
 **Goal:** owner's approval of 21 Dec to release the held work in waves (execution pack, draft #113). Wave 3A merges #91, #94, #95, #104, #101 and #100 in that order.
@@ -364,6 +376,95 @@ Format:
 - Reports already stored keep their invented January until they expire (24 hours).
 - Not checked: the other AI routes do not return dates.
 **Suggested commit:** fix(checker): a year-only date stays a year
+## [2026-12-22 05:10] Karak tests: source files are read with line endings normalised
+
+**Goal:** second merge rehearsal (22 Dec): a test that reads CreditsPage.tsx and searches for a line break failed on a Windows checkout, where the file has CRLF. CI is Linux and never saw it.
+**Files:**
+- - edited: `lib/server/spendGate.test.ts`, `lib/payments/payments.test.ts`, `lib/credits/credits.test.ts` (the `read()` helper in each).
+**Notes / risks / follow-up:**
+- - Tests only; no product file changed. All 6 suites pass on a CRLF checkout; typecheck clean, lint at the cap.
+- The drafts stacked on this one (#110, #111, #112) pick the change up when this branch merges; their own CI is Linux and is not affected meanwhile.
+**Suggested commit:** test(credits): read source files with line endings normalised
+## [2026-12-22 11:00] Karak Credits, part 5: a dashboard row on the post-download card, the price sentence on JD Match, and the list of what still blocks switch-on (branch `karak-finish` on `karak-nav`, DRAFT, switch OFF)
+
+**Goal:** owner's brief of 22 Dec: signed-in Karak users see 'Go to my dashboard' on the card after a download; truthful price sentences for the www home card and JD Match's introduction; the Preview steps; the remaining blockers written down.
+**Files:**
+- new: `components/credits/TailorPriceLine.tsx`, `docs/karak-credits-part5-finish-2026-12.md`. Edited: `components/nav/DashboardLink.tsx` (a `row` variant), `components/builder/DownloadSupportCard.tsx` (one line, last in the card), `components/jdmatch/JdMatchPanel.tsx` (one line in the introduction), `lib/server/spendGate.test.ts` (84 tests; one count changed on purpose), `scripts/gates-smoke.mjs`, `docs/karak-preview-test-pack-2026-12.md`, `CLAUDE.md`. Site repo, separate held draft: `components/home/ApplyToJob.tsx`.
+**Notes / risks / follow-up:**
+- NOT released. The card's rotation is untouched (still one ask per export; `lib/exportAsks.ts` not edited); the new row is outside it and is drawn only for a signed-in person with the switch on. It is last in the card here because the share actions the brief places it under belong to held draft #95, which is not in this stack: when #95 merges the row moves under them. The card and the builder still import no credits code. The site sentence is untrue until the switch goes on and must be released with it, never before. Not checked on the real Preview.
+**Suggested commit:** feat(credits): dashboard row after a download, the price on JD Match, and the switch-on blockers (held, off)
+## [2026-12-22 09:00] Karak Credits, part 4: navigation between builder, dashboard, checker, JD Match and credits (branch `karak-nav` on `karak-polish`, DRAFT, switch OFF)
+
+**Goal:** owner's brief of 22 Dec after his Preview retest: a signed-in person could not get from the builder to the dashboard, and the way back was unclear. A plain 'My dashboard' link in the builder and checker (no balance, no credits code), one nav on the dashboard and credits pages, the link beside the pill on the tool pages, and a tested round trip.
+**Files:**
+- new: `components/nav/DashboardLink.tsx`, `components/nav/AppNav.tsx`, `lib/config/dashboardNav.ts`, `docs/karak-credits-part4-navigation-2026-12.md`. Edited: one line each in `components/builder/BuilderShell.tsx`, `app/resume-checker/page.tsx`, `app/resume-checker/report/[reportId]/page.tsx`; the headers of `JdMatchPanel.tsx`, `CoverLetterPanel.tsx`, `LinkedinMessagePanel.tsx`; `CreditsPage.tsx` and `Dashboard.tsx` (the nav replaces 'Back to my CV' and the lone 'My main CV' button); `lib/server/spendGate.test.ts` (80 tests); `scripts/gates-smoke.mjs`; `CLAUDE.md`.
+**Notes / risks / follow-up:**
+- NOT released. The pill decision stands: the builder and checker get a plain link, not a balance, and import no credits code (tested by listing the link's imports and following them two levels down). The link knows the Karak switch through one boolean, because the dashboard does not exist without it; with the switch off nothing is mounted. With it on the builder and checker make one new request, GET /api/account. Deviations: the post-download card is unchanged (its row order is the owner's and an exposure test depends on it); the builder's button is icon-only at phone widths and at 1280px, like its neighbours; no click event was added. Not checked on the real Preview.
+**Suggested commit:** feat(nav): a plain My dashboard link in the builder and checker, and one nav across the Karak pages (held, off)
+## [2026-12-22 07:00] Karak Credits: the pill stays out of the builder and checker (owner's decision); retest steps for the #110 Preview and the cleanup SQL (branch `karak-polish`, DRAFT #110, switch OFF)
+
+**Goal:** owner's brief of 22 Dec: pill permanently out of the builder and ATS checker; confirm the Preview for #110; exact retest steps with the expected balances given his existing 12,000 test credits; cleanup SQL; checklist and PR updated.
+**Files:**
+- `docs/karak-preview-test-pack-2026-12.md` (the retest and the cleanup), `docs/karak-credits-part3-redesign-2026-12.md`, `docs/karak-credits-part2-2026-12.md`, `CLAUDE.md`. No code change.
+**Notes / risks / follow-up:**
+- The Preview for `karak-polish` exists and answers with the switch on and Ziina offered. Read from the database before the retest: 7 accounts, 1 paid test payment, 1 credit line of +12,000, 0 live payments. So signing in with the same address reads 12,000 before and 24,000 after a second Job Hunter purchase. The retest and the cleanup are the owner's to run; neither was run when this was written. The cleanup deletes whole tables' worth of rows and is only safe while every row is a test row.
+**Suggested commit:** docs(credits): pill decision, the #110 retest steps and the cleanup SQL
+## [2026-12-22 06:00] Karak Credits, part 3: pricing compare, thank-you screen, header balance, richer dashboard (branch `karak-polish` on `karak-gates`, DRAFT, switch OFF)
+
+**Goal:** owner's brief of 22 Dec after his Ziina test payment succeeded: redesign pricing, post-payment, header balance and dashboard for delight and clarity, without touching checkout, ledger, gates, prices or spend values; honest copy; reduced motion; browser checks at both sizes.
+**Files:**
+- rewritten: `components/credits/CreditsPage.tsx`, `components/dashboard/Dashboard.tsx`. New: `components/credits/CreditsPill.tsx`, `app/api/credits/activity/route.ts`, `docs/karak-credits-part3-redesign-2026-12.md`. Edited: `lib/server/credits.ts` (`activity()`), `lib/server/checkout.ts` (`settleRecentCredits()`), `app/api/credits/route.ts` (`justPaidCredits`), `app/api/credits/return/route.ts` (the pack word), `lib/dashboard/client.ts`, `lib/analyticsEvents.ts` (two dashboard actions), one header line each in `JdMatchPanel.tsx`, `CoverLetterPanel.tsx`, `LinkedinMessagePanel.tsx`, the tests, both smoke scripts, `CLAUDE.md`.
+**Notes / risks / follow-up:**
+- NOT released. No price, credit amount, spend value, ledger rule, gate or payment adapter changed. Deviations: the header balance is not in the builder or the checker (those files import no credits code, and the builder bar has no room at 390px: owner's call); no comparison rows for bullet fixes or templates (not on sale); no crosses in the comparison (every pack has every feature); 'Recommended' replaces 'Most popular' (no data behind it). The redesigned screens have not been seen on the real Preview with a real Ziina test payment.
+**Suggested commit:** feat(credits): pricing compare, thank-you screen, header balance and a richer dashboard (held, off)
+## [2026-12-22 03:40] Karak Credits: both migrations applied to the production database; the short Preview test and its cleanup (branch `karak-gates`, DRAFT #109, switch OFF)
+
+**Goal:** owner's decision of 22 Dec: apply the two Karak migrations to production (Preview shares that database), verify production is untouched, and write the exact test purchase, the rows it creates and the cleanup.
+**Files:**
+- `docs/karak-preview-test-pack-2026-12.md` (status, the short test, rows, cleanup SQL), `docs/karak-credits-part2-2026-12.md` (checklist steps 4 and 5), `CLAUDE.md`. No code change.
+**Notes / risks / follow-up:**
+- Applied through the Supabase SQL editor of project `makemycv`; the SQL run was checked by hash against the two files; each answered Success. Verified after: eight `pro_*` tables, `pro_payments` 16 columns with its account link 'set null', the ledger 8 columns, RLS on; 7 accounts and 0 rows in every Karak table. Production after: every credits address 404, builder, checker, JD Match and cover letter 200. NOT done: nobody has signed in on the Preview (the code is the owner's to read), so the signed-in page and the first Ziina call are still his sitting. No key was seen or logged.
+**Suggested commit:** docs(credits): migrations applied to production; the short Preview test and cleanup
+## [2026-12-22 03:00] Karak Credits: refunds stop at 60 days, the owner's refunds list, the Preview test pack (branch `karak-gates`, DRAFT #109, switch OFF)
+
+**Goal:** owner's brief of 22 Dec: cap refunds at 60 days in copy and logic; on deletion pro-rata only inside 60 days, otherwise a plain warning; an admin list of refunds owed behind the safest existing auth (amount, Ziina reference, date, mark paid; no email, name or CV); a Preview test pack; boundary and admin-denial tests.
+**Files:**
+- new: `lib/server/adminRefunds.ts`, `app/api/admin/refunds/route.ts`, `app/admin/refunds/page.tsx`, `components/admin/AdminRefunds.tsx`, `docs/karak-preview-test-pack-2026-12.md`. Edited: `lib/credits/policy.ts` (`lastDay: 60`, `refundable()`, three delete warnings), `lib/credits/ledger.ts` (a lot's purchase date), `app/api/credits/route.ts` (`refundableCredits`), `hooks/useCredits.ts`, `Dashboard.tsx`, `CreditsPage.tsx`, `lib/server/spendGate.test.ts` (65 tests), both gates smoke files, `.env.example` (`ADMIN_EMAILS`), `docs/karak-credits-part2-2026-12.md`, `CLAUDE.md`.
+**Notes / risks / follow-up:**
+- NOT released. The refunds list is behind the existing email-code sign-in plus a server-side allowlist (`ADMIN_EMAILS`); there was no admin system and this does not start one, so it is as safe as the owner's mailbox. Marking paid sends no money. The Preview test pack has never been run: it is the first real call to Ziina, and it says where I could not check something from here (whether Preview shares production's database; what Ziina's test page shows). Privacy wording stays unpublished until the accountant confirms 5 years. The key was never seen, asked for, committed or logged.
+**Suggested commit:** feat(credits): 60-day refund cap, the owner's refunds list and the Preview test pack (held, off)
+## [2026-12-22 00:30] Karak Credits, part 2: the owner's nine decisions replace the defaults (branch `karak-gates`, DRAFT #109, switch OFF)
+
+**Goal:** owner's locked decisions of 21 Dec: refund in full while unspent within 30 days, pro rata after; unused credits refunded pro rata on account deletion; payment records kept 5 years after deletion; keep the 6-digit code; launch offer dated at switch-on and four weeks long; cover letter and message as built; accepting a tailoring plan must stop updating the main CV (after the merge wave); the no-account trial under a hashed address for 90 days; Ziina per its spec.
+**Files:**
+- new: `lib/server/closeOut.ts`, `lib/server/trialKey.ts`. Edited: `lib/credits/policy.ts` (rewritten: `refundDue()`, `RETENTION`), `lib/credits/pricing.ts` (`LAUNCH_DAYS`, the end date follows the start), `lib/server/gateHttp.ts` and `app/api/credits/route.ts` (hashed trial key, 90 days, `justPaid`), `app/api/account/route.ts` (close-out before delete, behind the switch), `supabase/migrations/20261222_karak_gates.sql` (payments: user link set null, `account_deleted_at`, `refund_due_minor`, `refund_done_at`), `lib/server/accountTestDb.ts`, `components/credits/CreditsPage.tsx` (Check again on a pending payment), tests, both smoke scripts, `.env.example` (`TRIAL_HASH_SECRET`), `docs/karak-credits-part2-2026-12.md`, `CLAUDE.md`. Merged `karak-credits` (the Ziina tests and re-check).
+**Notes / risks / follow-up:**
+- NOT released. Refunds are worked out by code and PAID BY HAND in the provider's dashboard: no code sends money. On deletion the refund owed is written on the kept payment row; there is no screen or reminder for it yet (a weekly look at the table). Open for the owner: Ziina refunds only within 60 days, pro-rata refunds can be asked for up to 12 months; 5 years to be confirmed with an accountant. Decision 7 (tailoring must not update the main CV) is NOT built, on his instruction, and blocks switch-on. The key was never seen, asked for, committed or logged.
+**Suggested commit:** feat(credits): the owner's refund, deletion, retention, trial and launch decisions (held, off)
+## [2026-12-21 23:30] Karak Credits, part 2: spend gates, dashboard, pricing page (branch `karak-gates` on `karak-credits`, DRAFT, switch OFF)
+
+**Goal:** owner's brief of 21 Dec: one-screen dashboard with tap-change status; spend gates at the locked prices with one free tailoring trial and auto-refund; Job Hunter as the pricing hero with a dated launch config and no fake was-price; refund and deletion rules; categorical analytics; tests and a switch-off regression.
+**Files:**
+- new: `lib/server/spendGate.ts` (+test), `gateHttp.ts`, `tracking.ts`; `lib/credits/client.ts`, `policy.ts`; `lib/dashboard/tracking.ts`, `client.ts`; `hooks/useCredits.ts`; `components/credits/TailorCost.tsx`, `UseCredits.tsx`; `components/dashboard/Dashboard.tsx`, `app/dashboard/page.tsx`; `app/api/account/applications/tracking/route.ts`; `supabase/migrations/20261222_karak_gates.sql`; `scripts/gates-smoke.mjs`, `gates-smoke-lib.mjs`; `docs/karak-credits-part2-2026-12.md`. Edited: the three AI routes (one gate line each, a paid rate-limit window), `app/api/credits/route.ts`, `hooks/useTailorPlan.ts`, `useCoverLetter.ts`, `useLinkedinMessage.ts`, `ApplicationPack.tsx`, `JdMatchPanel.tsx` (score before/after), `CoverLetterPanel.tsx`, `LinkedinMessagePanel.tsx`, `AccountEntry.tsx` (optional delete warning), `CreditsPage.tsx`, `lib/credits/pricing.ts`, `lib/analyticsEvents.ts`, `lib/server/accountTestDb.ts`, `scripts/credits-smoke.mjs`, three test pins, `.env.example`, `package.json`, `CLAUDE.md`.
+**Notes / risks / follow-up:**
+- NOT released; the switch is off and no provider or model was called. The brief's 'locked decisions' text did not reach the session: refund (14 days, unspent only), deletion (unused credits lost, payment rows deleted) and sign-in (the 6-digit code) are cautious defaults in `lib/credits/policy.ts`. The cover letter and message tools stay free inside their daily allowance; credits buy one more past it (charging for them outright would paywall a free tool). Not wired: bullet-fix (its route is on held #96) and premium templates (none exist). Not done: tailoring still updates the CV in the builder on Accept, so 'main CV never overwritten' is true of the dashboard only. The no-account trial is per address and keeps that address for up to a year: it needs a policy line and the owner's yes.
+**Suggested commit:** feat(credits): spend gates, dashboard and pricing page for Karak Credits (held, off)
+## [2026-12-21 23:50] Karak Credits: Ziina checked against the spec Ziina sent, pending payments end without a webhook, end-to-end tests against a stand-in (branch `karak-credits`, DRAFT #108, switch OFF)
+
+**Goal:** owner's brief of 21 Dec: he holds the Ziina key (never pasted, committed or logged); adapter per the spec; grant only on a server-fetched completed status with a matching amount, idempotent on the intent; plain cancel / pending / failure states with a retry; mocked tests for success, cancel, pending, replay and mismatch; the exact environment variables.
+**Files:**
+- `lib/server/checkout.ts` (`settleRecent`, one intent per payment), `app/api/credits/route.ts` (`justPaid`), `lib/payments/ziina.ts` (header only), `lib/payments/payments.test.ts` (14 new tests), `docs/karak-credits-2026-12.md` (section 5a).
+**Notes / risks / follow-up:**
+- The adapter already matched the spec; no request shape changed. New: the balance page asks Ziina again about a person's open payments of the last day (three at most), so 'pending' ends with no webhook. The key is read in one file and goes only into the Authorization header; a test checks addresses, bodies, errors, rows and log lines. Still never done: a real call to Ziina. Nothing switched on.
+**Suggested commit:** feat(credits): Ziina end-to-end tests and a re-check for pending payments (held, off)
+## [2026-12-21 14:00] Karak Credits: ledger, pricing, Ziina (primary) and PayPal (secondary) checkout, the /credits page (branch `karak-credits`, DRAFT, switch OFF, test mode only)
+
+**Goal:** owner's payment update of 21 Dec: Ziina primary, PayPal secondary, provider-agnostic ledger; verify fees, caps, payout and refund terms from official pages; a net-per-pack table; test mode only, no live keys, no account creation, switch off.
+**Files:**
+- new: `lib/credits/pricing.ts`, `ledger.ts`, `credits.test.ts`; `lib/payments/provider.ts`, `mode.ts`, `ziina.ts`, `paypal.ts`, `fees.ts`, `payments.test.ts`; `lib/server/credits.ts`, `checkout.ts`, `creditsHttp.ts`; `lib/config/karakCredits.ts`; `app/api/credits/*` (balance, checkout, return, webhook); `app/credits/page.tsx`, `components/credits/CreditsPage.tsx`; `supabase/migrations/20261221_karak_credits.sql`; `scripts/credits-smoke.mjs`; `docs/karak-credits-2026-12.md`. Edited: `lib/server/accountTestDb.ts`, `lib/analyticsEvents.ts`, `.env.example`, `package.json`.
+**Notes / risks / follow-up:**
+- NOT released. `NEXT_PUBLIC_KARAK_CREDITS` is off; payments need `PAYMENTS_MODE=test` and there is no live mode in the code. No provider account was created, no terms accepted, no key is in the repository, and neither adapter has ever been run against the real provider. Findings: PayPal cannot charge in AED (charged in USD at the peg); PayPal's UAE fee page could not be read (bot check, not worked around), so its figures are unverified; Ziina's Professional account needs no trade licence, is capped at AED 50,000 a month, and Ziina should be asked in writing whether prepaid credits are allowed. NOT built: spend gates on the AI tools, the free tailor trial, the dashboard, a magic link (the existing 6-digit code is reused), data export. Credits must not be sold before the gates exist.
+**Suggested commit:** feat(credits): ledger, pricing and a test-mode checkout with Ziina and PayPal (held, off)
 ## [2026-12-20 13:45] The cookie banner no longer covers the Continue bar
 
 **Goal:** owner's brief of 20 Dec (Muse's first-load check of 18 Dec): on a first visit the consent banner sat on top of the builder's sticky Continue bar and only "Con…" could be read until the banner was answered. Layout only; consent is not changed.

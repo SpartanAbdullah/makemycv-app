@@ -1,0 +1,538 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import { AccountEntry } from "../account/AccountEntry";
+import { Logo } from "../Logo";
+import { CreditsPill } from "./CreditsPill";
+import { AppNav } from "../nav/AppNav";
+import { useAccount } from "../../hooks/useAccount";
+import { EXPIRY_REMINDER_DAYS } from "../../lib/credits/ledger";
+import { CREDIT_VALIDITY_DAYS, FREE_LIST, HERO_PACK, SPEND_ON_SALE, JOB_PACK_SEPARATE, PACKS, SPEND, affordable, formatAed, isPackId, packById, quote, type PackId } from "../../lib/credits/pricing";
+import { REFUND_POLICY, deletionCreditsWarning, refundSentence } from "../../lib/credits/policy";
+import { CREDITS_CHANGED, creditsChanged } from "../../lib/credits/client";
+import { usdFor } from "../../lib/payments/fees";
+import type { ProviderId } from "../../lib/payments/provider";
+import { trackCredits, type CheckoutBack } from "../../lib/analyticsEvents";
+
+/**
+ * Karak Credits: the pricing page and what a person sees when they come
+ * back from paying (redesigned 2026-12-22, behind NEXT_PUBLIC_KARAK_CREDITS).
+ *
+ * Every price, credit amount, "how many" and offer date on this page is
+ * worked out from lib/credits/pricing.ts and lib/credits/policy.ts. Nothing
+ * of that kind is typed here (spendGate.test.ts fails if it is). A
+ * crossed-out price is drawn only when `quote()` returns a live, dated
+ * offer, and it is the pack's own full price.
+ *
+ * The three packs differ in ONE thing, how many credits they hold. The
+ * comparison says so: the rows that differ are numbers, the rows that are
+ * the same are ticked on all three. No row pretends a cheaper pack lacks a
+ * feature.
+ *
+ * Coming back from the payment page is its own screen, not a line: a
+ * payment that went through is thanked and says what was added; one that is
+ * still being confirmed says no credits were added yet and offers "Check
+ * again"; one that failed or was abandoned says nothing was charged.
+ * The confetti is CSS only, runs once, and is not drawn at all for someone
+ * who asked their device for less motion.
+ *
+ * Nothing here blocks anything that is free.
+ */
+type Info = {
+  signedIn: boolean;
+  justPaid?: boolean;
+  justPaidCredits?: number;
+  balance?: number;
+  refundableCredits?: number;
+  nextExpiry?: { credits: number; days: number | null } | null;
+  providers: ProviderId[];
+};
+
+const n = (v: number) => v.toLocaleString("en-US");
+
+const BEST_FOR: Record<PackId, string> = {
+  starter: "Trying it on your next application or two",
+  job_hunter: "An active job hunt",
+  pro: "Applying widely, over several months",
+};
+
+const LABEL: Record<keyof typeof SPEND, string> = {
+  tailor: "Tailor my CV to a job ad (after your free one)",
+  cover_letter: "An extra cover letter, beyond the free daily ones",
+  linkedin_message: "An extra LinkedIn or recruiter message, beyond the free daily ones",
+  job_pack: "Full job pack (tailored CV, cover letter and message)",
+  bullet_fix_session: "AI bullet-fix session",
+  premium_template: "Premium template",
+};
+
+/** The short words of the free strip; the full sentences are FREE_LIST's. Same order, same count. */
+const FREE_SHORT = ["CV builder, every template", "PDF and Word, no watermark", "No sign-up", "ATS checker", "First tailored CV", "Free tools, daily allowance"] as const;
+
+const NOTICE: Record<Exclude<CheckoutBack, "paid" | "pending">, { title: string; text: string; tone: "plain" | "warn"; retry: boolean }> = {
+  failed: { title: "That payment did not go through", text: "The payment did not go through and you were not charged. Nothing was added to your balance. You can try again whenever you like.", tone: "warn", retry: true },
+  cancelled: { title: "No payment was made", text: "You left the payment page. Nothing was charged and nothing was added. The packs are below if you want to come back to it.", tone: "plain", retry: true },
+  signed_out: { title: "Sign in to see your balance", text: "Sign in again to see your balance. If you paid, your credits are safe in your account.", tone: "warn", retry: false },
+  unknown: { title: "We could not match that payment", text: "We could not match that payment to this account. If you were charged, email us and we will sort it out.", tone: "plain", retry: false },
+};
+
+const CSS = `
+.kc-packs { display: grid; gap: 14px; grid-template-columns: 1fr; align-items: stretch; }
+.kc-free { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+@media (min-width: 860px) {
+  .kc-packs { grid-template-columns: 1fr 1.14fr 1fr; }
+  .kc-pack[data-pack="starter"] { order: 1; }
+  .kc-pack[data-pack="job_hunter"] { order: 2; }
+  .kc-pack[data-pack="pro"] { order: 3; }
+  .kc-pack:not([data-hero]) { margin-top: 18px; }
+}
+.kc-gold { background: var(--brand-gold); color: var(--brand-navy); border: 0; border-radius: 999px; font-weight: 700; font-size: 15px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 0 20px; text-decoration: none; }
+.kc-gold:hover:not(:disabled) { background: var(--brand-gold-lt); }
+.kc-gold:disabled { opacity: 0.55; cursor: not-allowed; }
+.kc-gold:focus-visible, .kc-ghost:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+.kc-ghost { background: transparent; color: #fff; border: 1px solid rgba(255,255,255,0.55); border-radius: 999px; font-weight: 600; font-size: 14px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; padding: 0 18px; text-decoration: none; }
+.kc-ghost:hover:not(:disabled) { background: rgba(255,255,255,0.10); }
+.kc-ghost:disabled { opacity: 0.55; cursor: not-allowed; }
+.kc-confetti { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.kc-confetti i { position: absolute; top: -12px; width: 8px; height: 14px; border-radius: 2px; opacity: 0; }
+@keyframes kc-fall { 0% { transform: translateY(0) rotate(0deg); opacity: 0; } 12% { opacity: 1; } 100% { transform: translateY(340px) rotate(300deg); opacity: 0; } }
+@keyframes kc-rise { from { transform: translateY(8px); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: no-preference) {
+  .kc-confetti i { animation: kc-fall 2.6s ease-out 1 both; }
+  .kc-rise { animation: kc-rise 0.45s ease-out 1 both; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .kc-confetti { display: none; }
+}
+`;
+
+const NAVY = "var(--brand-navy)";
+const GOLD = "var(--brand-gold-lt)";
+const card: React.CSSProperties = { background: "var(--ff-card)", borderRadius: 16, padding: 18, boxShadow: "var(--shadow-float)" };
+const display: React.CSSProperties = { fontFamily: "var(--font-display)", fontWeight: 700, margin: 0 };
+
+const Badge = ({ children }: { children: React.ReactNode }) => (
+  <span data-karak-badge style={{ display: "inline-flex", alignItems: "center", gap: 6, alignSelf: "flex-start", fontSize: 12, fontWeight: 700, letterSpacing: 0.2, padding: "4px 10px", borderRadius: 999, background: "var(--brand-gold)", color: NAVY }}>
+    <span aria-hidden="true">◆</span>
+    {children}
+  </span>
+);
+
+const Tick = ({ light }: { light: boolean }) => (
+  <span aria-hidden="true" style={{ color: light ? GOLD : "var(--ff-accent)", fontWeight: 700, flexShrink: 0 }}>
+    ✓
+  </span>
+);
+
+/** Fourteen pieces, placed by index so the server and the browser draw the same thing. */
+const Confetti = () => (
+  <div className="kc-confetti" aria-hidden="true" data-confetti>
+    {Array.from({ length: 14 }, (_, i) => (
+      <i key={i} style={{ left: `${4 + i * 7}%`, background: i % 3 === 0 ? "var(--brand-gold)" : i % 3 === 1 ? "#fff" : "var(--ff-accent)", animationDelay: `${(i % 5) * 0.12}s` }} />
+    ))}
+  </div>
+);
+
+export default function CreditsPage() {
+  const account = useAccount();
+  const [info, setInfo] = useState<Info | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [error, setError] = useState("");
+  const [back, setBack] = useState<CheckoutBack | null>(null);
+  /** Credits the payment just added, when that is known: from the pack named on the way back, or from the re-check. */
+  const [added, setAdded] = useState<number | null>(null);
+  // One clock for the whole page, read once in the browser, so the server
+  // and the first client render agree and a price cannot change mid-page.
+  const [now, setNow] = useState<Date | null>(null);
+  const [tick, setTick] = useState(0);
+  const [checking, setChecking] = useState(false);
+  const stateHeading = useRef<HTMLHeadingElement>(null);
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setNow(new Date());
+    const params = new URLSearchParams(window.location.search);
+    const word = params.get("back");
+    if (word === "paid" || word === "pending" || (word !== null && word in NOTICE)) {
+      setBack(word as CheckoutBack);
+      const pack = params.get("pack");
+      if (word === "paid" && isPackId(pack)) setAdded(packById(pack).credits);
+      trackCredits(word === "paid" ? "checkout_completed" : word === "pending" ? "checkout_pending" : "checkout_failed", { outcome: word as CheckoutBack });
+      // The words have done their job: a reload should not say it again.
+      window.history.replaceState(null, "", window.location.pathname);
+      // Every balance on the page (the header's too) reads itself again.
+      creditsChanged();
+    }
+    trackCredits("pricing_view");
+  }, []);
+
+  useEffect(() => {
+    let alive = true;
+    fetch("/api/credits", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d: Info | null) => {
+        if (!alive || !d) return;
+        setInfo(d);
+        setChecking(false);
+        // The server asked the provider again and the payment had gone through.
+        if (d.justPaid) {
+          if (d.justPaidCredits && d.justPaidCredits > 0) setAdded(d.justPaidCredits);
+          setBack((b) => (b === "pending" || b === null ? "paid" : b));
+        }
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [account.status, tick]);
+
+  useEffect(() => {
+    const again = () => setTick((t) => t + 1);
+    window.addEventListener(CREDITS_CHANGED, again);
+    return () => window.removeEventListener(CREDITS_CHANGED, again);
+  }, []);
+
+  // A new state is announced and takes the keyboard, so it is not missed.
+  useEffect(() => {
+    if (back) stateHeading.current?.focus({ preventScroll: false });
+  }, [back]);
+
+  const pay = async (packId: PackId, provider: ProviderId) => {
+    if (busy) return;
+    setBusy(`${packId}:${provider}`);
+    setError("");
+    trackCredits("checkout_started", { variant: packId, rail: provider });
+    try {
+      const res = await fetch("/api/credits/checkout", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ packId, provider }) });
+      const data = (await res.json().catch(() => null)) as { redirectUrl?: string } | null;
+      if (res.ok && data?.redirectUrl) {
+        window.location.assign(data.redirectUrl);
+        return;
+      }
+      trackCredits("checkout_failed", { rail: provider, outcome: res.status === 401 ? "signed_out" : "failed" });
+      setError(res.status === 401 ? "Sign in first: credits belong to an account." : res.status === 429 ? "Too many tries. Wait a minute and try again." : "The payment page could not be opened. You were not charged. Try again, or use the other way to pay.");
+    } catch {
+      trackCredits("checkout_failed", { rail: provider, outcome: "failed" });
+      setError("The payment page could not be opened. You were not charged.");
+    }
+    setBusy(null);
+  };
+
+  const signedIn = account.status === "in";
+  const providers = info?.providers ?? [];
+  const balance = info?.signedIn ? (info.balance ?? 0) : null;
+  const expiring = info?.nextExpiry && info.nextExpiry.days !== null && info.nextExpiry.days <= EXPIRY_REMINDER_DAYS ? info.nextExpiry : null;
+  const months = Math.round(CREDIT_VALIDITY_DAYS / 30.4);
+
+  const shell: React.CSSProperties = { margin: "0 auto", width: "100%", maxWidth: 1040, padding: "16px 16px 56px", display: "flex", flexDirection: "column", gap: 16 };
+  const header = (
+    <header style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap", rowGap: 8 }}>
+      <Logo variant="horizontal" height={30} href="/builder" />
+      <CreditsPill />
+    </header>
+  );
+  const nav = <AppNav current="credits" />;
+  const testBanner = (
+    <div data-testid="credits-test-banner" role="note" style={{ ...card, background: "var(--ff-warn-soft)", color: "var(--ff-warn)", fontSize: 13, lineHeight: 1.5, boxShadow: "none" }}>
+      <strong>Test mode.</strong> Payments on this page are test payments: no real money is taken and no real card is charged.
+    </div>
+  );
+
+  // ── A payment that went through ───────────────────────────────────────
+  if (back === "paid") {
+    return (
+      <div style={shell} data-testid="credits-page" data-view="success">
+        <style>{CSS}</style>
+        {header}
+        {nav}
+        {testBanner}
+        <section
+          role="status"
+          data-testid="credits-back"
+          data-back="paid"
+          style={{ position: "relative", overflow: "hidden", background: NAVY, color: "#fff", borderRadius: 20, padding: "32px 22px 28px", display: "flex", flexDirection: "column", alignItems: "center", textAlign: "center", gap: 14, boxShadow: "var(--shadow-float)" }}
+        >
+          <Confetti />
+          <span style={{ alignSelf: "center" }}>
+            <Badge>Karak Credits</Badge>
+          </span>
+          <h1 ref={stateHeading} tabIndex={-1} className="kc-rise" style={{ ...display, fontSize: 28, lineHeight: 1.2, color: "#fff", outline: "none" }}>
+            Congratulations, you&apos;re all set
+          </h1>
+          <p style={{ margin: 0, fontSize: 15, lineHeight: 1.55, color: "rgba(255,255,255,0.86)", maxWidth: 520 }}>
+            Payment received. Thank you for backing MakeMyCV: it helps keep the builder free for everyone.
+          </p>
+          <div className="kc-rise" style={{ display: "flex", flexWrap: "wrap", justifyContent: "center", gap: 12, width: "100%", maxWidth: 520 }}>
+            {added !== null && (
+              <div data-testid="credits-added" style={{ flex: "1 1 200px", background: "rgba(255,255,255,0.08)", border: "1px solid rgba(255,255,255,0.18)", borderRadius: 16, padding: "14px 12px" }}>
+                <p style={{ margin: 0, fontSize: 13, color: "rgba(255,255,255,0.8)" }}>Just added</p>
+                <p style={{ ...display, fontSize: 30, color: GOLD }}>+{n(added)}</p>
+                <p style={{ margin: 0, fontSize: 13, color: "rgba(255,255,255,0.8)" }}>credits</p>
+              </div>
+            )}
+            <div data-testid="credits-balance" style={{ flex: "1 1 200px", background: "rgba(255,255,255,0.08)", border: "1px solid rgba(255,255,255,0.18)", borderRadius: 16, padding: "14px 12px" }}>
+              <p style={{ margin: 0, fontSize: 13, color: "rgba(255,255,255,0.8)" }}>Your balance</p>
+              <p style={{ ...display, fontSize: 30, color: "#fff" }} data-balance>
+                {balance === null ? "…" : n(balance)}
+              </p>
+              <p style={{ margin: 0, fontSize: 13, color: "rgba(255,255,255,0.8)" }}>credits, good for {months} months</p>
+            </div>
+          </div>
+          <p style={{ margin: "4px 0 0", fontSize: 15, lineHeight: 1.55, color: "#fff", maxWidth: 520 }}>
+            Next: pick a job you actually want and let&apos;s make your CV speak to that ad. We can&apos;t promise the job. We can make sure the person reading
+            sees why it should be you.
+          </p>
+          <div style={{ display: "flex", flexDirection: "column", gap: 10, width: "100%", maxWidth: 360 }}>
+            <Link href="/jd-match" className="kc-gold" style={{ minHeight: 52 }} data-next="tailor">
+              Tailor my CV for a job
+            </Link>
+            <Link href="/dashboard" className="kc-ghost" style={{ minHeight: 44 }} data-next="dashboard">
+              Go to my dashboard
+            </Link>
+            <Link href="/builder" className="kc-ghost" style={{ minHeight: 44 }} data-next="build">
+              Build my CV
+            </Link>
+          </div>
+        </section>
+        <button type="button" className="cv-btn-secondary" style={{ minHeight: 44, width: "auto", alignSelf: "center" }} data-testid="credits-buy-more" onClick={() => setBack(null)}>
+          See the packs again
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <div style={shell} data-testid="credits-page" data-view="pricing">
+      <style>{CSS}</style>
+      {header}
+      {nav}
+      {testBanner}
+
+      {/* Still being confirmed: its own screen-sized card, and the way to look again. */}
+      {back === "pending" && (
+        <section role="status" data-testid="credits-back" data-back="pending" style={{ ...card, border: "2px solid var(--brand-gold)", display: "flex", flexDirection: "column", gap: 10, padding: 22 }}>
+          <Badge>Karak Credits</Badge>
+          <h1 ref={stateHeading} tabIndex={-1} style={{ ...display, fontSize: 22, color: "var(--ff-ink)", outline: "none" }}>
+            Almost there: your payment is being confirmed
+          </h1>
+          <p style={{ margin: 0, fontSize: 15, lineHeight: 1.55, color: "var(--ff-ink-2)" }}>
+            Your payment is still being confirmed by the payment provider. <strong>No credits have been added yet.</strong> This usually takes a few seconds.
+            This page checks again each time it opens, or you can check now. You do not need to pay again.
+          </p>
+          <div>
+            <button
+              type="button"
+              className="cv-btn-primary"
+              style={{ minHeight: 48, width: "auto", padding: "0 22px" }}
+              disabled={checking}
+              data-testid="credits-check-again"
+              onClick={() => {
+                setChecking(true);
+                setTick((t) => t + 1);
+              }}
+            >
+              {checking ? "Checking…" : "Check again"}
+            </button>
+          </div>
+        </section>
+      )}
+
+      {/* Failed, abandoned, or not ours to show. */}
+      {back !== null && back !== "pending" && (
+        <section
+          role="status"
+          data-testid="credits-back"
+          data-back={back}
+          style={{ ...card, border: `2px solid ${NOTICE[back].tone === "warn" ? "var(--ff-warn)" : "var(--ff-line-strong)"}`, display: "flex", flexDirection: "column", gap: 10, padding: 22 }}
+        >
+          <h1 ref={stateHeading} tabIndex={-1} style={{ ...display, fontSize: 22, color: "var(--ff-ink)", outline: "none" }}>
+            {NOTICE[back].title}
+          </h1>
+          <p style={{ margin: 0, fontSize: 15, lineHeight: 1.55, color: "var(--ff-ink-2)" }}>{NOTICE[back].text}</p>
+          {NOTICE[back].retry && (
+            <div>
+              <a href="#packs" className="cv-btn-primary" style={{ minHeight: 48, width: "auto", padding: "0 22px", textDecoration: "none", display: "inline-flex" }} data-testid="credits-try-again">
+                Choose a pack
+              </a>
+            </div>
+          )}
+        </section>
+      )}
+
+      <section style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+        {back === null ? (
+          <h1 style={{ ...display, fontSize: 30, lineHeight: 1.15, color: "var(--ff-ink)" }}>Make every application count</h1>
+        ) : (
+          <h2 style={{ ...display, fontSize: 26, lineHeight: 1.15, color: "var(--ff-ink)" }}>Make every application count</h2>
+        )}
+        <p style={{ fontSize: 15, lineHeight: 1.6, color: "var(--ff-ink-2)", margin: 0, maxWidth: 680 }} data-testid="credits-free-line">
+          Karak Credits pay for the extra AI work on a job application: a CV re-worded for one ad, with a cover letter and a recruiter message to match. You
+          buy them once: there is no subscription and nothing renews.
+        </p>
+        <div style={{ ...card, padding: 14, boxShadow: "none", border: "1px solid var(--ff-line)" }}>
+          <p style={{ margin: "0 0 8px", fontSize: 13, fontWeight: 700, color: "var(--ff-ink)" }}>Free, and staying free</p>
+          <ul className="kc-free" data-testid="credits-free-list">
+            {FREE_LIST.map((line, i) => (
+              <li key={line} title={line} style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 13, lineHeight: 1.3, color: "var(--ff-accent-dark)", background: "var(--ff-accent-soft)", borderRadius: 999, padding: "5px 10px" }}>
+                <Tick light={false} />
+                {FREE_SHORT[i]}
+              </li>
+            ))}
+          </ul>
+        </div>
+      </section>
+
+      <section style={{ ...card, display: "flex", flexDirection: "column", gap: 8 }} data-testid="credits-balance">
+        {balance !== null ? (
+          <>
+            <p style={{ margin: 0, fontSize: 15, color: "var(--ff-ink)" }}>
+              Your balance: <strong data-balance>{n(balance)}</strong> credits
+            </p>
+            {expiring && (
+              <p style={{ margin: 0, fontSize: 13, color: "var(--ff-warn)" }} data-testid="credits-expiry">
+                {n(expiring.credits)} of them expire in {expiring.days} {expiring.days === 1 ? "day" : "days"}.
+              </p>
+            )}
+          </>
+        ) : (
+          <p style={{ margin: 0, fontSize: 14, color: "var(--ff-ink-2)" }}>Sign in to buy credits or see your balance. Credits live in your account, so they follow you to any device.</p>
+        )}
+        <AccountEntry deviceCount={0} totalCount={account.applications.length} deleteWarning={deletionCreditsWarning(balance ?? 0, info?.refundableCredits ?? 0)} />
+        {signedIn && (
+          <p style={{ margin: 0, fontSize: 13 }}>
+            <Link href="/dashboard" style={{ color: "var(--ff-accent-dark)", fontWeight: 600, display: "inline-flex", alignItems: "center", minHeight: 44 }}>
+              My applications
+            </Link>
+          </p>
+        )}
+      </section>
+
+      <section id="packs" aria-label="Credit packs" className="kc-packs" style={{ scrollMarginTop: 16 }}>
+        {[...PACKS].sort((a, b) => Number(b.id === HERO_PACK) - Number(a.id === HERO_PACK)).map((pack) => {
+          const q = now ? quote(pack.id, now) : null;
+          const hero = pack.id === HERO_PACK;
+          const tailors = affordable(pack.credits, "tailor");
+          const jobPacks = affordable(pack.credits, "job_pack");
+          const ink = hero ? "#fff" : "var(--ff-ink)";
+          const soft = hero ? "rgba(255,255,255,0.84)" : "var(--ff-ink-2)";
+          const quiet = hero ? "rgba(255,255,255,0.74)" : "var(--ff-muted)";
+          const rows: Array<[string, React.ReactNode]> = [
+            ["tailors", <>Up to <strong>{n(tailors)}</strong> tailored CVs</>],
+            ["packs", <>or about <strong>{n(jobPacks)}</strong> full job packs (CV, cover letter and message)</>],
+            ["extras", <>Extra cover letters and messages when your free daily ones run out</>],
+            ["dashboard", <>Your applications dashboard, with a status for each</>],
+            ["expiry", <>Valid for {months} months</>],
+            ["refund", <>Refund within {REFUND_POLICY.lastDay} days; in full in the first {REFUND_POLICY.fullWindowDays} if unused</>],
+          ];
+          return (
+            <div
+              key={pack.id}
+              className="kc-pack"
+              data-pack={pack.id}
+              data-hero={hero ? "" : undefined}
+              style={{
+                borderRadius: 20,
+                padding: hero ? 24 : 20,
+                background: hero ? NAVY : "var(--ff-card)",
+                color: ink,
+                border: hero ? "2px solid var(--brand-gold)" : "1px solid var(--ff-line)",
+                boxShadow: "var(--shadow-float)",
+                display: "flex",
+                flexDirection: "column",
+                gap: 10,
+              }}
+            >
+              {hero && <Badge>Recommended</Badge>}
+              <div>
+                <h2 style={{ ...display, fontSize: hero ? 22 : 19, color: ink }}>{pack.name}</h2>
+                <p style={{ margin: "2px 0 0", fontSize: 13.5, color: soft }} data-best-for>
+                  Best for: {BEST_FOR[pack.id].charAt(0).toLowerCase() + BEST_FOR[pack.id].slice(1)}
+                </p>
+              </div>
+              <p style={{ margin: 0, color: hero ? GOLD : "var(--ff-accent-dark)" }} data-credits>
+                <span style={{ ...display, fontSize: hero ? 44 : 36, lineHeight: 1 }}>{n(pack.credits)}</span>{" "}
+                <span style={{ fontSize: 15, fontWeight: 600 }}>credits</span>
+              </p>
+              <p style={{ margin: 0, fontSize: hero ? 28 : 22, fontWeight: 700, color: ink }} data-price>
+                {q ? formatAed(q.amountMinor) : "\u00a0"}
+                {q && q.offer && (
+                  <s style={{ marginLeft: 8, fontSize: 14, fontWeight: 400, color: quiet }} data-full-price>
+                    {formatAed(q.fullMinor)}
+                  </s>
+                )}
+              </p>
+              {q && q.offer && (
+                <p style={{ margin: 0, fontSize: 12.5, color: hero ? GOLD : "var(--ff-accent-dark)" }} data-offer>
+                  Launch offer: {q.offer.percentOff}% off until {new Date(`${q.offer.endsOn}T12:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}. Then {formatAed(q.fullMinor)}.
+                </p>
+              )}
+              <p style={{ margin: 0, fontSize: 13.5, lineHeight: 1.5, color: soft, minHeight: 20 }} data-maths>
+                {q && tailors > 0 ? `That works out at ${formatAed(Math.round(q.amountMinor / tailors))} per tailored CV.` : "\u00a0"}
+              </p>
+              <ul data-rows style={{ margin: "2px 0 6px", padding: 0, listStyle: "none", display: "flex", flexDirection: "column", gap: 7 }}>
+                {rows.map(([key, text]) => (
+                  <li key={key} data-row={key} style={{ display: "flex", gap: 8, fontSize: 13.5, lineHeight: 1.45, color: soft }}>
+                    <Tick light={hero} />
+                    <span>{text}</span>
+                  </li>
+                ))}
+              </ul>
+              <div style={{ display: "flex", flexDirection: "column", gap: 8, marginTop: "auto" }}>
+                {providers.includes("ziina") && (
+                  <button
+                    type="button"
+                    className={hero ? "kc-gold" : "cv-btn-secondary"}
+                    style={{ minHeight: hero ? 52 : 46 }}
+                    disabled={!signedIn || !q || busy !== null}
+                    data-pay="ziina"
+                    onClick={() => pay(pack.id, "ziina")}
+                  >
+                    {busy === `${pack.id}:ziina` ? "Opening the payment page…" : `Get ${n(pack.credits)} credits`}
+                  </button>
+                )}
+                {providers.includes("paypal") && q && (
+                  <button type="button" className={hero ? "kc-ghost" : "cv-btn-secondary"} style={{ minHeight: 44 }} disabled={!signedIn || busy !== null} data-pay="paypal" onClick={() => pay(pack.id, "paypal")}>
+                    {busy === `${pack.id}:paypal` ? "Opening…" : `Pay with PayPal (USD ${usdFor(q.amountMinor)})`}
+                  </button>
+                )}
+              </div>
+            </div>
+          );
+        })}
+      </section>
+
+      <p role="status" style={{ minHeight: 20, margin: 0, fontSize: 13, color: "var(--ff-warn)" }} data-testid="credits-error">
+        {error || (info && providers.length === 0 ? "Payments are not switched on yet. Nothing can be bought on this page today." : !signedIn && providers.length > 0 ? "Sign in above to use the pay buttons." : "")}
+      </p>
+      {providers.includes("ziina") && (
+        <p style={{ margin: 0, fontSize: 12.5, lineHeight: 1.5, color: "var(--ff-muted)" }} data-testid="credits-pay-note">
+          You pay by card on our payment provider&apos;s page. We never see or store your card details. One payment, no subscription.
+        </p>
+      )}
+      {providers.includes("paypal") && (
+        <p style={{ margin: 0, fontSize: 12.5, lineHeight: 1.5, color: "var(--ff-muted)" }} data-testid="credits-paypal-note">
+          PayPal cannot charge in dirhams, so it charges the same price in US dollars at the fixed rate of AED 3.6725 to the dollar. Your bank may add its own fee.
+        </p>
+      )}
+
+      <section style={card}>
+        <h2 style={{ ...display, fontSize: 17, margin: "0 0 8px", color: "var(--ff-ink)" }}>What credits pay for</h2>
+        <ul style={{ margin: 0, padding: 0, listStyle: "none", display: "flex", flexDirection: "column", gap: 6 }} data-testid="credits-spend-list">
+          {SPEND_ON_SALE.map((a) => (
+            <li key={a} style={{ display: "flex", justifyContent: "space-between", gap: 12, fontSize: 14, color: "var(--ff-ink-2)" }}>
+              <span>{LABEL[a]}</span>
+              <span style={{ fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>{n(SPEND[a])}</span>
+            </li>
+          ))}
+        </ul>
+        <p style={{ margin: "10px 0 0", fontSize: 13, lineHeight: 1.55, color: "var(--ff-muted)" }}>
+          The full job pack costs {n(SPEND.job_pack)} credits; its three parts bought one by one cost {n(JOB_PACK_SEPARATE)}. Credits are valid for {months} months from
+          the day you buy them. If something you paid for fails to generate, its credits go back to your balance by themselves.
+        </p>
+        <p style={{ margin: "8px 0 0", fontSize: 13, lineHeight: 1.55, color: "var(--ff-muted)" }} data-testid="credits-refund">
+          {refundSentence()} Not having credits never stops you building or downloading your CV.
+        </p>
+      </section>
+    </div>
+  );
+}

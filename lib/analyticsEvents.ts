@@ -494,3 +494,59 @@ export function trackReportShare(action: ReportShareAction): void {
   if (!(REPORT_SHARE_ACTIONS as readonly string[]).includes(action)) return;
   track("report_share_action", { action });
 }
+// ── Karak Credits (2026-12-21, held; none of these is in GTM) ───────────────
+// pricing_view; checkout_started { variant, rail }; checkout_completed,
+// checkout_pending, checkout_failed { rail?, outcome }. `variant` is the pack
+// id, `rail` the provider, `outcome` the word the return page was given.
+// Never an amount, a payment id, an email address or anything from a CV.
+export const CREDITS_EVENTS = ["pricing_view", "checkout_started", "checkout_completed", "checkout_pending", "checkout_failed"] as const;
+export type CreditsEvent = (typeof CREDITS_EVENTS)[number];
+export const CHECKOUT_BACKS = ["paid", "pending", "failed", "cancelled", "signed_out", "unknown"] as const;
+export type CheckoutBack = (typeof CHECKOUT_BACKS)[number];
+export const CREDIT_PACK_IDS = ["starter", "job_hunter", "pro"] as const;
+export const CREDIT_RAILS = ["ziina", "paypal"] as const;
+
+export function trackCredits(
+  event: CreditsEvent,
+  params: { variant?: (typeof CREDIT_PACK_IDS)[number]; rail?: (typeof CREDIT_RAILS)[number]; outcome?: CheckoutBack } = {},
+): void {
+  track(event, {
+    ...(params.variant && (CREDIT_PACK_IDS as readonly string[]).includes(params.variant) ? { variant: params.variant } : {}),
+    ...(params.rail && (CREDIT_RAILS as readonly string[]).includes(params.rail) ? { rail: params.rail } : {}),
+    ...(params.outcome && (CHECKOUT_BACKS as readonly string[]).includes(params.outcome) ? { outcome: params.outcome } : {}),
+  });
+}
+
+// Karak Credits, part 2 (2026-12-21, held; not in GTM).
+// credits_spent { action, context }: `action` is what was paid for, or
+//   "trial" for the free tailoring; `context` is the balance afterwards as a
+//   band (none | under_1000 | 1000_to_4999 | 5000_plus). Never the balance.
+// credits_refused { action, outcome }: the gate said no (sign_in | top_up).
+// dashboard_action { action, outcome? }: a tap on the dashboard. For
+//   "status", `outcome` is the status chosen. Never a title or a company.
+export const CREDIT_SPEND_ACTIONS = ["trial", "tailor", "job_pack", "cover_letter", "linkedin_message", "bullet_fix_session", "premium_template"] as const;
+export type CreditSpendAction = (typeof CREDIT_SPEND_ACTIONS)[number];
+export const BALANCE_BANDS = ["none", "under_1000", "1000_to_4999", "5000_plus"] as const;
+export type BalanceBand = (typeof BALANCE_BANDS)[number];
+
+export function trackCreditsSpent(action: CreditSpendAction, band: BalanceBand): void {
+  if (!(CREDIT_SPEND_ACTIONS as readonly string[]).includes(action) || !(BALANCE_BANDS as readonly string[]).includes(band)) return;
+  track("credits_spent", { action, context: band });
+}
+
+export function trackCreditsRefused(action: CreditSpendAction, outcome: "sign_in" | "top_up"): void {
+  if (!(CREDIT_SPEND_ACTIONS as readonly string[]).includes(action) || (outcome !== "sign_in" && outcome !== "top_up")) return;
+  track("credits_refused", { action, outcome });
+}
+
+export const DASHBOARD_ACTIONS = ["view", "tailor_new", "top_up", "status", "company", "open_application", "open_master", "check_cv", "build_cv"] as const;
+export type DashboardAction = (typeof DASHBOARD_ACTIONS)[number];
+export const DASHBOARD_STATUSES = ["applied", "interview", "offer", "rejected", "cleared"] as const;
+
+export function trackDashboard(action: DashboardAction, status?: (typeof DASHBOARD_STATUSES)[number]): void {
+  if (!(DASHBOARD_ACTIONS as readonly string[]).includes(action)) return;
+  track("dashboard_action", {
+    action,
+    ...(action === "status" && status && (DASHBOARD_STATUSES as readonly string[]).includes(status) ? { outcome: status } : {}),
+  });
+}

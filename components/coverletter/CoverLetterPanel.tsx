@@ -11,6 +11,10 @@ import {
   cleanAbout,
 } from "../../lib/coverLetter/standalone";
 import { useEffect, useMemo, useState } from "react";
+import { KARAK_CREDITS_ON } from "../../lib/config/karakCredits";
+import { UseCredits } from "../credits/UseCredits";
+import { CreditsPill } from "../credits/CreditsPill";
+import { DashboardLink } from "../nav/DashboardLink";
 import { useRouter } from "next/navigation";
 import { bindCvStorage, useCvStore } from "../../lib/store/cvStore";
 import { useCoverLetter } from "../../hooks/useCoverLetter";
@@ -206,6 +210,13 @@ export const CoverLetterPanel = () => {
           <Icon name="chevron-left" size={14} />
           Back to the builder
         </button>
+        {/* Karak Credits (held, off): the signed-in balance, at the far end. Nothing is drawn for a visitor. */}
+        {KARAK_CREDITS_ON && (
+          <span style={{ display: "inline-flex", alignItems: "center", gap: 8, flexWrap: "wrap", marginLeft: "auto" }}>
+            <DashboardLink />
+            <CreditsPill />
+          </span>
+        )}
       </header>
 
       <div style={{ width: "100%", maxWidth: 820, margin: "0 auto", padding: "24px 16px 48px", display: "flex", flexDirection: "column", gap: 20 }}>
@@ -391,6 +402,14 @@ export const CoverLetterPanel = () => {
                 </a>
               )}
             </div>
+          )}
+          {/* Karak Credits (held, off): the free allowance is used; credits are an extra way on. */}
+          {KARAK_CREDITS_ON && error && (error.code === "RATE_LIMITED" || error.code === "CREDITS") && (
+            <UseCredits
+              action="cover_letter"
+              busy={isLoading}
+              onUse={() => void generate(buildCoverLetterRequest(cv, { company, jobTitle, hiringManager, jobText }), { useCredits: true })}
+            />
           )}
 
           <button type="submit" className="cv-btn-primary" disabled={!canGenerate} style={{ alignSelf: "flex-start" }}>

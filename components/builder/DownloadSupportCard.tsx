@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import Link from "next/link";
+import { DashboardLink } from "../nav/DashboardLink";
 import { KOFI_URL } from "../../lib/config/support";
 import { HUMAN_REVIEW_URL } from "../../lib/config/humanReview";
 import { track, trackOncePerSession } from "../../lib/analytics";
@@ -262,6 +263,14 @@ export const DownloadSupportCard = ({
             </p>
           ) : null}
           <ShareRow showTailor={shareTailor} />
+          {/* Directly under the share actions, and only for a signed-in
+              person when there is a dashboard: the way to it. A plain link
+              with no balance and no credits code behind it
+              (components/nav/DashboardLink.tsx). It is not part of the
+              rotation below: that still shows exactly one row per export.
+              Nothing is drawn for a visitor or while the dashboard is
+              switched off, so the free card is what it was. */}
+          <DashboardLink variant="row" />
         </div>
         {/* 32px visual + .ff-hit-target's 8px bleed = 48px touch target. */}
         <button

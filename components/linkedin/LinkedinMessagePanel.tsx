@@ -2,6 +2,10 @@
 
 import BuildCheckPair from "../ui/BuildCheckPair";
 import { useEffect, useMemo, useState } from "react";
+import { KARAK_CREDITS_ON } from "../../lib/config/karakCredits";
+import { UseCredits } from "../credits/UseCredits";
+import { CreditsPill } from "../credits/CreditsPill";
+import { DashboardLink } from "../nav/DashboardLink";
 import { useRouter } from "next/navigation";
 import { bindCvStorage, useCvStore } from "../../lib/store/cvStore";
 import { useLinkedinMessage } from "../../hooks/useLinkedinMessage";
@@ -126,6 +130,13 @@ const PanelHeader = () => {
         <Icon name="chevron-left" size={14} />
         Back to the builder
       </button>
+      {/* Karak Credits (held, off): the signed-in balance, at the far end. Nothing is drawn for a visitor. */}
+      {KARAK_CREDITS_ON && (
+          <span style={{ display: "inline-flex", alignItems: "center", gap: 8, flexWrap: "wrap", marginLeft: "auto" }}>
+            <DashboardLink />
+            <CreditsPill />
+          </span>
+        )}
     </header>
   );
 };
@@ -155,10 +166,10 @@ const LinkedinMessageForm = () => {
   const words = useMemo(() => countWords(message), [message]);
   const overCap = messageVariant === "connection_note" && chars > CONNECTION_NOTE_MAX_CHARS;
 
-  const handleGenerate = async () => {
+  const handleGenerate = async (useCredits = false) => {
     if (!canGenerate) return;
     const req = buildLinkedinMessageRequest(cv, { jobText, variant });
-    const out = await generate(req);
+    const out = await generate(req, { useCredits });
     if (out.ok) {
       setMessage(out.text);
       setMessageVariant(req.variant);
@@ -309,6 +320,10 @@ const LinkedinMessageForm = () => {
               </a>
             )}
           </div>
+        )}
+        {/* Karak Credits (held, off): the free allowance is used; credits are an extra way on. */}
+        {KARAK_CREDITS_ON && error && (error.code === "RATE_LIMITED" || error.code === "CREDITS") && (
+          <UseCredits action="linkedin_message" busy={isLoading} onUse={() => void handleGenerate(true)} />
         )}
 
         <button type="submit" className="cv-btn-primary" disabled={!canGenerate} style={{ alignSelf: "flex-start" }}>

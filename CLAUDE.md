@@ -345,6 +345,117 @@ credit ledger (`pro_credit_ledger`, read by `creditBalance()`; nothing writes
 to it until payments exist). Credits and payments are not built. See "Pro
 accounts" under "Checks before shipping".
 
+**Karak Credits (built 2026-12-21, held, `NEXT_PUBLIC_KARAK_CREDITS` off;
+`docs/karak-credits-2026-12.md`).** One-time credit packs on the existing
+ledger. Prices, credits, spends and the dated offer live in
+`lib/credits/pricing.ts` and nowhere else; a crossed-out price is drawn only
+from `quote()`, which has one only inside a dated offer. The balance is
+never stored: `balanceAt()` in `lib/credits/ledger.ts` works it out from the
+lines (lots with their own 12-month expiry; a refund cancels its spend; a
+reversal takes only what is left; never below zero). Every write is one
+insert with a unique `ref`, so a payment grants once however often it is
+delivered. Providers sit behind `lib/payments/provider.ts`: Ziina first,
+PayPal second (PayPal cannot charge in AED: US dollars at the peg). Credits
+are granted in one place, `settle()` in `lib/server/checkout.ts`, and only
+after this server has asked the provider and the amount and currency match;
+a webhook or a return address is only a reason to ask. **Test mode only:**
+`PAYMENTS_MODE` must be `test`, Ziina requests carry `test: true` from one
+line, PayPal has only the sandbox host, and `payments.test.ts` fails if any
+of that changes. Going live is a reviewed code change, never a setting. No
+provider key is ever committed. Nothing about a card or a payer is stored
+or logged.
+
+**Karak Credits, part 2 (built 2026-12-21, held, same switch;
+`docs/karak-credits-part2-2026-12.md`).** The spend gate
+(`lib/server/spendGate.ts`) is the one place that decides free, trial, paid,
+covered by a pack or refused, and the one place that gives back what was
+taken: `/api/tailor`, `/api/cover-letter` and `/api/linkedin-message` each
+call `gated()` behind `KARAK_CREDITS_ON` and are otherwise untouched. Rules
+that must hold: the browser sends an action and an id, never a price; a
+route may charge only its own actions; anything but a 200 refunds before the
+answer leaves; a used id is refused, never honoured (it could be replayed
+into a refund); **no builder, export or checker file imports credits code**
+(`spendGate.test.ts` fails on one), so not having credits can never stop a
+download. The cover letter and message tools stay free inside their daily
+allowance: credits only buy one more past it, and a job pack covers one of
+each (owner's decision). Tailoring is one free trial, then paid; with no
+account the trial is remembered for 90 days under a keyed hash of the
+address (`lib/server/trialKey.ts`), never the address. The refund, deletion
+and retention rules are the owner's of 21 Dec 2026 and live in
+`lib/credits/policy.ts`, with every sentence about them: a refund is in full
+while unspent within 30 days, pro rata for unused credits up to day 60,
+and nothing after day 60 (`refundDue()`; the provider cannot refund later),
+and is made BY HAND in the provider's dashboard: no code sends one. The
+delete question says which credits are refunded and which are simply
+deleted (`deletionCreditsWarning(balance, refundableCredits)`). Refunds owed
+after deletions are listed for the owner at `/admin/refunds`
+(`lib/server/adminRefunds.ts`): the existing email-code sign-in plus the
+server-side `ADMIN_EMAILS` list, a 404 to everyone else, eleven named
+columns of `pro_payments` and no other table. It is not an admin system:
+anything else an owner needs to see gets the same treatment, column list
+and test included, or it is not built. The privacy wording about payments
+is NOT published until an accountant confirms the 5 years. Both Karak migrations
+were applied to the production Supabase project on 22 Dec 2026 (Preview
+shares it); production still has the switch off. A new environment needs
+both, in date order.
+
+**Karak Credits, part 3 (built 2026-12-22, held, same switch;
+`docs/karak-credits-part3-redesign-2026-12.md`).** The pricing page, the
+states after a payment, the header balance (`CreditsPill`) and the dashboard
+were redesigned; nothing about money changed. Rules that hold: every number
+on these screens is worked out from `pricing.ts` or `policy.ts`, never
+typed; the packs differ only in credits, so the comparison shows numbers
+where they differ and the same ticks on all three, never a cross; "paid" is
+a whole screen and shows "+N credits" only when N is known (the pack word on
+the way back, or `justPaidCredits`); every animation sits inside
+`prefers-reduced-motion: no-preference` and runs once; the copy promises no
+job and uses no urgency or claim about other buyers ("Recommended", never
+"Most popular"); dashboard encouragement counts real applications and
+statuses or is not drawn. The header pill is on JD Match, the cover letter,
+the recruiter message and the credits page, signed in only. It is NOT in the
+builder or the checker, and never will be: the owner decided on 22 Dec 2026
+that it stays out permanently, and those files import no credits code (the
+test that keeps downloads free). Do not add it there or propose it again.
+
+**Navigation (built 2026-12-22, held, same switch;
+`docs/karak-credits-part4-navigation-2026-12.md`).** A signed-in person gets
+a plain "My dashboard" link in the builder's top bar and the checker's
+headers (`components/nav/DashboardLink.tsx`), and the dashboard and credits
+pages share one nav (`components/nav/AppNav.tsx`). The link is NOT the pill
+and must never become it: no balance, no credits wording, no credits route,
+and exactly three imports (`next/link`, `useAccount`, and
+`lib/config/dashboardNav.ts`, which is the Karak switch as one boolean under
+its own name so the builder imports no credits code). `spendGate.test.ts`
+lists those imports and follows them two levels down: anything added to that
+component has to pass the same test. With the switch off the part that asks
+who is signed in is not mounted, so the free headers are untouched. Its icon
+is a house because "All templates" beside it is a grid. The same link
+is on the card after a download, directly under the share actions ("Go to my dashboard",
+`variant="row"`), for a signed-in person only: it sits OUTSIDE the one-row
+rotation (`lib/exportAsks.ts` is untouched and still decides exactly one
+ask per export), and `spendGate.test.ts` pins the card's order. Since the share-first card (#95) is in, that row sits directly under the
+share actions, and the order test says so. With the switch on,
+JD Match's introduction also says the price of tailoring
+(`TailorPriceLine`, the number from the price list), and the home page card
+on www has a held sentence to match (site branch `karak-home-price`), to be
+released only in the same release as the switch. What still blocks
+switch-on is listed in `docs/karak-credits-part5-finish-2026-12.md`,
+section 6. Deleting an account runs `closeOut()` first
+(`lib/server/closeOut.ts`): paid payment rows are kept 5 years with
+`user_id` null and the refund owed written on them; everything else of the
+account is deleted at once. A column that could name a person never goes on
+`pro_payments`. The dashboard (`/dashboard`) keeps statuses on the server
+only (`pro_application_tracking`) and never writes the CV in the builder or
+the saved application. A price is shown only for what can be bought
+(`SPEND_ON_SALE`); the launch offer starts on
+`NEXT_PUBLIC_KARAK_LAUNCH_START` and runs four weeks. `ZIINA_API_TOKEN` is
+read in `lib/payments/ziina.ts` only and goes into the Authorization header
+only; the owner sets it in the hosting environment and it is never asked
+for, pasted, committed or logged. Not built: the bullet-fix gate (its route
+is on held draft #96), premium templates, and the owner's decision that
+accepting a tailoring plan must stop updating the CV in the builder (after
+the merge wave that touches the JD Match panel; **no switch-on before it**).
+
 `canTailorByDomain()` in `lib/utils/entitlements.ts` is the single checkpoint
 for the free-vs-Pro line on domain personalisation. Every tailoring branch calls
 it, so the gate is flipped in one place rather than hunted for. Route new gated
