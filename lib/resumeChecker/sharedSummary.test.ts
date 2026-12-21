@@ -57,7 +57,6 @@ describe("the screens keep the promise", () => {
   test("both are off unless switched on", () => {
     assert.ok(page.includes("if (!CHECKER_SHARE_ON) notFound();"));
     assert.ok(report.includes("{CHECKER_SHARE_ON && ("));
-    assert.ok(card.includes("{REPORT_EMAIL_ON && <ReportEmailLater />}"));
   });
   test("neither screen makes a network call; the shared page fetches no report", () => {
     assert.ok(!card.includes("fetch(") && !view.includes("fetch("));
@@ -70,11 +69,33 @@ describe("the screens keep the promise", () => {
     assert.ok(card.includes("It does not show your name, your contact details or any text from your CV"));
     assert.ok(card.includes("It does show which checks are not met"));
   });
-  test("the email box never sends and never says it did", () => {
-    const box = card.slice(card.indexOf("function ReportEmailLater"));
-    assert.ok(!box.includes("fetch(") && !/\bsent to\b|on its way|check your inbox/i.test(box));
-    assert.ok(box.includes("Not sent: emailing a report is not switched on yet. Your address was not sent or kept."));
-    assert.ok(box.includes("not available yet"));
+  test("there is no email-a-report: no box, no switch, no field (owner, 21 Dec 2026)", () => {
+    const config = read("lib", "config", "checkerShare.ts");
+    const env = read(".env.example");
+    const events = read("lib", "analyticsEvents.ts");
+    assert.ok(!config.includes("REPORT_EMAIL_ON") && !env.includes("NEXT_PUBLIC_REPORT_EMAIL"));
+    for (const src of [card, view, report]) {
+      assert.ok(!/REPORT_EMAIL|ReportEmailLater|type="email"|Email me this report|Email it to me/.test(src));
+    }
+    assert.ok(!events.includes("email_interest"));
+  });
+  test("the shared score is called self-reported, never verified or confirmed", () => {
+    assert.ok(view.includes("Self-reported ATS score"));
+    assert.ok(view.includes("MakeMyCV stores nothing about it and cannot"));
+    assert.ok(view.includes("Anyone can make a link like this with any score."));
+    assert.ok(page.includes('title: "A self-reported ATS score"'));
+    assert.ok(card.includes("The page it opens is labelled self-reported"));
+    for (const src of [card, view, page]) assert.ok(!/\bverified\b|\bcertified\b|\bofficial\b/i.test(src));
+  });
+  test("one way to share: the old Share report button gives way when the switch is on", () => {
+    assert.equal((report.match(/<ShareButton \/>/g) ?? []).length, 1);
+    assert.ok(report.includes("{!CHECKER_SHARE_ON && <ShareButton />}"));
+  });
+  test("a word that is not on the list is not sent", () => {
+    const events = read("lib", "analyticsEvents.ts");
+    assert.ok(events.includes("if (!(REPORT_SHARE_ACTIONS as readonly string[]).includes(action)) return;"));
+    const body = events.slice(events.indexOf("export function trackReportShare"));
+    assert.ok(body.slice(0, body.indexOf("\n}")).includes('track("report_share_action", { action });'));
   });
   test("the report PDF is a report, not a CV export", () => {
     assert.ok(card.includes('triggerBlobDownload(blob, "ATS-report.pdf")'));

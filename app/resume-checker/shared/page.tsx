@@ -7,8 +7,8 @@ import { CHECKER_SHARE_ON } from "@/lib/config/checkerShare";
 // A shared score (checker 3C). Not indexed: the page is the same for every
 // link and what it shows comes from the link's fragment, in the browser.
 export const metadata: Metadata = {
-  title: "A shared ATS score",
-  description: "A score and which ATS checks pass, shared from MakeMyCV's free checker. No CV is shown.",
+  title: "A self-reported ATS score",
+  description: "A self-reported score and which ATS checks pass, shared from MakeMyCV's free checker. No CV is shown and nothing is stored.",
   robots: { index: false, follow: false },
 };
 

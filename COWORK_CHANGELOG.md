@@ -6,6 +6,17 @@ considered done. This is the shared handoff record between Cowork, Claude Code a
 Format:
 
 ```
+## [2026-12-22 00:30] Checker 3C: self-reported label, one way to share, no email-a-report
+
+**Goal:** owner's decisions of 21 Dec on held draft #104: the shared score is called self-reported, the old Share report button gives way when the score-only share is on, and the email-a-report box and its switch are removed. Still held, switch off.
+**Files:**
+- - edited: `components/resume-checker/SharedSummaryView.tsx`, `ShareWithoutCv.tsx`, `app/resume-checker/shared/page.tsx`, `app/resume-checker/report/[reportId]/page.tsx`, `lib/config/checkerShare.ts`, `lib/analyticsEvents.ts`, `lib/resumeChecker/sharedSummary.test.ts`, `scripts/report-share-smoke.mjs`, `.env.example`, `docs/checker-3c-2026-12.md`.
+**Notes / risks / follow-up:**
+- - The old Share report button is removed only where the switch is on. With the switch off it stays, so production is unchanged until the owner switches 3C on.
+- `NEXT_PUBLIC_REPORT_EMAIL`, `ReportEmailLater` and the `email_interest` word are gone; a test fails if any comes back.
+- `report_share_action` carries one parameter, `action`, from a closed list of seven words, and now refuses a word that is not on it. No score, id or address.
+- Browser, desktop and 390px: 50 checks with the switch on, 8 with it off (old button present, shared page 404, no email field); `smoke:queue` passes. Not checked on a real phone.
+**Suggested commit:** feat(checker): 3C shared score is self-reported, one share path, no email box
 ## [2026-12-21 03:00] Checker 3C: share a score without the CV, report PDF, email box as a screen only (branch `checker-3c` on `checker-3b`, DRAFT, both switches off)
 
 **Goal:** owner's unattended queue, item 5: a redacted shareable report (no name, contact detail or CV text in the link), a report PDF download, and an optional email-after-value screen with no sending behind it.

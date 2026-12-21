@@ -61,13 +61,17 @@ export default function SharedSummaryView() {
   return (
     <div data-testid="shared-summary" className="space-y-4">
       <div className="rounded-2xl border border-line bg-paper p-6">
-        <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">A shared ATS score</p>
+        <p className="text-xs font-semibold uppercase tracking-wide text-slate-600" data-self-reported-label>Self-reported ATS score</p>
         <h1 className="mt-1 text-2xl font-semibold text-slate-900">
           <span data-shared-total className="tabular-nums">{summary.total}</span> out of 100 · {GRADE_CHIP_LABELS[gradeFromTotal(summary.total)]}
         </h1>
         <p className="mt-2 text-sm leading-relaxed text-slate-600" data-shared-counts>
           {counts.pass} checks pass, {counts.toFix} to fix{counts.notScored ? `, ${counts.notScored} not scored` : ""}. This page shows a score and which checks pass. It does not
           show the CV, and it cannot open it.
+        </p>
+        <p className="mt-2 text-sm leading-relaxed text-slate-600" data-self-reported>
+          Self-reported: everything here comes from the link itself, a score and one letter for each check. MakeMyCV stores nothing about it and cannot
+          confirm it. Anyone can make a link like this with any score.
         </p>
       </div>
       {GROUPS.map((g) => (

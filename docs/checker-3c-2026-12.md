@@ -1,12 +1,30 @@
 # Checker 3C: share a report without the CV, report PDF (design + build, 21 Dec 2026, NOT released)
 
-Branch `checker-3c`, stacked on `checker-3b` (#96). Draft. Two switches,
-both off everywhere:
+Branch `checker-3c`, stacked on `checker-3b` (#96). Draft. One switch, off
+everywhere:
 
 - `NEXT_PUBLIC_CHECKER_SHARE`: the share card on the report and the page
   `/resume-checker/shared`.
-- `NEXT_PUBLIC_REPORT_EMAIL`: the "Email me this report" box. **There is no
-  sending behind it.**
+
+## Owner's decisions of 21 Dec 2026 (applied to this branch)
+
+1. **The shared page is labelled "self-reported".** Its heading reads
+   "Self-reported ATS score" and it says: everything comes from the link
+   itself, a score and one letter for each check; MakeMyCV stores nothing
+   about it and cannot confirm it; anyone can make a link like this with any
+   score. The browser tab's title says the same, and the card on the report
+   says so before sharing. The words "verified", "certified" and "official"
+   appear nowhere (a test fails on one).
+2. **One way to share.** With the switch on, the header's old "Share report"
+   button is not drawn. It shared the report's own address, CV included.
+   With the switch OFF it is still there, exactly as on production today:
+   removing it there too would have taken away the only share production has
+   and changed production before the switch.
+3. **No email-a-report.** The box, its switch `NEXT_PUBLIC_REPORT_EMAIL` and
+   the `email_interest` word are removed. There is no field for an address
+   anywhere on the report or the shared page, no sending and no backend.
+   Points 4 and question 3 further down are kept as the record of what was
+   considered and are no longer built.
 
 ## The problem
 
@@ -44,8 +62,12 @@ group chat takes the CV with it.
 
 `report_share_action { action }`: `summary_shared`, `summary_copied`,
 `pdf_downloaded`, `pdf_failed`, `shared_page_viewed`, `shared_page_invalid`,
-`shared_page_check_cta`, `email_interest`. One closed-list word; never the
-score, the shared string, a report id or an address. Not in GTM.
+`shared_page_check_cta` (seven words; `email_interest` was removed on 21
+Dec). One parameter, `action`, already a key in `PARAM_KEYS` with its Data
+Layer Variable in GTM. The function refuses a word that is not on the list.
+Never sent: the score, the shared string, a report id, an address or anything
+typed (the browser check reads every event on both pages for exactly two
+keys, `event` and `action`). Not in GTM.
 
 ## Options considered
 

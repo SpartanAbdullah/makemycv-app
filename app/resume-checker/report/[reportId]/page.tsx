@@ -117,7 +117,9 @@ export default async function ReportPage({
             <span className="hidden text-xs text-slate-500 sm:inline">
               Report <span className="font-mono text-slate-700">{shortReportId(reportId)}</span> · available 24h
             </span>
-            <ShareButton />
+            {/* 3C: one way to share. With the score-only share on, the old
+                button (it shares the report, CV included) is not drawn. */}
+            {!CHECKER_SHARE_ON && <ShareButton />}
           </div>
         </div>
       </header>
