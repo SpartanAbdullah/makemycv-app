@@ -252,14 +252,30 @@ try {
 // Audit 2026-11 Q12 (owner decision 2026-11-21): the FIRST export's card
 // offers the next step — match the CV to a job, write the cover letter — and
 // asks for nothing. This is the first export of a fresh browser context.
-// This run is a build with the application pack OFF. With it on, the row is
-// one button to the pack and comes round on every odd export
-// (lib/exportNextSteps.ts, lib/exportAsks.ts; both pinned by unit tests).
+// Which row that is depends on the application pack, and the check is told
+// which build it is looking at, never left to guess:
+//   pack OFF (the default: CI's plain build)  two links, JD Match and the
+//            cover letter;
+//   pack ON  (SMOKE_PACK=on: production since 2026-12-07)  ONE button to the
+//            pack, "Tailor it to the job ad", leading to /jd-match
+//            (lib/exportNextSteps.ts, lib/exportAsks.ts; both pinned by unit
+//            tests). The production monitor sets SMOKE_PACK=on: until
+//            2026-12-21 it did not, and this check failed there every day
+//            for a month against a card that was right (issue #46).
 {
+  const PACK = process.env.SMOKE_PACK === "on";
   const row = page.locator("[data-download-support-card] [data-next-step-row]");
   const shown = await row.waitFor({ timeout: 4000 }).then(() => true).catch(() => false);
   const links = shown ? await row.getByRole("link").allTextContents() : [];
-  if (shown && links.includes("Match this CV to the job ad") && links.includes("Write the cover letter")) {
+  const hrefs = shown ? await row.getByRole("link").evaluateAll((as) => as.map((a) => a.getAttribute("href"))) : [];
+  const featured = shown ? await row.evaluate((el) => el.hasAttribute("data-next-step-featured")) : false;
+  if (PACK) {
+    if (shown && featured && links.length === 1 && /^Tailor it to the job ad/.test(links[0].trim()) && hrefs[0] === "/jd-match") {
+      ok("first export: the card shows the next step (one button to the application pack)");
+    } else {
+      fail("first export: the card shows the next step (pack on)", `shown=${shown}, featured=${featured}, links=${JSON.stringify(links)}, hrefs=${JSON.stringify(hrefs)}`);
+    }
+  } else if (shown && !featured && links.includes("Match this CV to the job ad") && links.includes("Write the cover letter")) {
     ok("first export: the card shows the next step (JD Match, cover letter)");
   } else {
     fail("first export: the card shows the next step", `shown=${shown}, links=${JSON.stringify(links)}`);

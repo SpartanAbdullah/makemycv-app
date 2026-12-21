@@ -1410,6 +1410,7 @@ npm run test:parser
 npm run test:phantom-roles
 npm run smoke:pdf
 npm run smoke:builder  # drives the real builder against `next start` (see scripts/builder-smoke.mjs)
+                       # SMOKE_PACK=on when the build has the application pack on (production; the monitor sets it)
 npm run smoke:queue    # report + fix queue, phone and laptop (see "The checker report and the fix queue")
 npm run smoke:experience  # the Experience step: phone, laptop, keyboard up (4A)
 npm run lint      # --max-warnings=10

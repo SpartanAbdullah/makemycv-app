@@ -13,6 +13,8 @@ import path from "node:path";
 import { chromium } from "playwright";
 
 const BASE = process.env.SMOKE_BASE ?? "http://localhost:3000";
+// The tallest the post-download card may be on a phone, not counting its support line. SMOKE_CARD_MAX overrides it (to see the check fail).
+const CARD_MAX = Number(process.env.SMOKE_CARD_MAX ?? 412);
 const SHOTS = process.env.SMOKE_SHOTS;
 let passed = 0;
 let failed = 0;
@@ -109,6 +111,17 @@ for (const [width, height, tag] of [[1440, 900, "desktop"], [390, 844, "390px"]]
       return { confirm: pos("[data-download-confirmation]"), share: pos('[data-testid="share-row"]'), support: pos("[data-support-line]") };
     });
     check(order.confirm >= 0 && order.share > order.confirm && order.support > order.share, `${tag}: the card says it downloaded, then the share row, then the support line`, JSON.stringify(order));
+    // How much of a phone the card takes (2026-12-21). The support line is
+    // one of two sentences and they wrap differently ("buy us a karak" is
+    // one line at 390px, the paid-review sentence two), so the limit is on
+    // everything ELSE: the card without that line is at most CARD_MAX tall.
+    // Measured at 390px, signed out, first export, after the trim of 21 Dec:
+    // 403px on a local build, 402px on production; 427px before the trim.
+    if (width < 600) {
+      const size = await card.evaluate((el) => ({ card: Math.round(el.getBoundingClientRect().height), support: Math.round(el.querySelector("[data-support-line]")?.getBoundingClientRect().height ?? 0), shareActions: el.querySelectorAll("[data-share]").length }));
+      check(size.card - size.support <= CARD_MAX, `${tag}: the card without its support line is at most ${CARD_MAX}px tall`, JSON.stringify(size));
+      check(size.shareActions >= 5, `${tag}: and it still has its share actions (${size.shareActions})`);
+    }
     const labels = (await page.getByTestId("share-row").locator("[data-share]").allInnerTexts()).map((t) => t.trim());
     check(labels.join("|") === "Open CV|WhatsApp|Email|Copy recruiter message|Copy cover note|Tailor for a job", `${tag}: Open CV, WhatsApp, Email, the two copy buttons, Tailor for a job, in that order`, labels.join("|"));
     check((await page.getByTestId("share-row").locator('[data-share="file"]').count()) === 0, `${tag}: no "Share file" where the browser cannot share files`);
