@@ -56,6 +56,7 @@ import { APPLICATION_PACK_ON } from "../../lib/config/applicationPack";
 import { KARAK_CREDITS_ON } from "../../lib/config/karakCredits";
 import { noteScores } from "../../lib/dashboard/client";
 import { CreditsPill } from "../credits/CreditsPill";
+import { TailorPriceLine } from "../credits/TailorPriceLine";
 import { DashboardLink } from "../nav/DashboardLink";
 import { useTailorPlan } from "../../hooks/useTailorPlan";
 import { buildTailorRequest, excerptIsTailorable, TAILOR_LIMITS } from "../../lib/tailor/payload";
@@ -1028,6 +1029,9 @@ export const JdMatchPanel = () => {
                       which tells you what it sends before you press it.
                     </>
                   )}
+                  {/* Karak Credits (held, off): once tailoring has a price,
+                      the introduction says it, and what stays free. */}
+                  {KARAK_CREDITS_ON && <TailorPriceLine />}
                 </p>
               </div>
 

@@ -23,7 +23,7 @@ import { DASHBOARD_ON } from "../../lib/config/dashboardNav";
  * in the browser as it is typed, and the sign-in is a cookie, so going
  * there and coming back loses neither.
  */
-type Variant = "topbar" | "plain" | "onDark";
+type Variant = "topbar" | "plain" | "onDark" | "row";
 
 // A house, on purpose: the builder's "All templates" button beside it is a
 // grid of four squares, and two grids side by side could not be told apart.
@@ -45,6 +45,19 @@ function Inner({ variant }: { variant: Variant }) {
         <HomeIcon />
         <span className="cv-top-btn-label hidden lg:inline">My dashboard</span>
       </Link>
+    );
+  }
+  if (variant === "row") {
+    // A line of the card shown after a download: the same shape as that
+    // card's own "next step" line. It is a way on, not an ask, and it never
+    // stands between a person and the file: the file is already downloaded.
+    return (
+      <div data-dashboard-row className="flex flex-wrap items-center gap-x-4 gap-y-0">
+        <span className="font-medium">Keeping track of where you applied?</span>
+        <Link href="/dashboard" data-testid="dashboard-row-link" className="inline-flex min-h-11 items-center font-semibold underline decoration-1 underline-offset-2 hover:decoration-2">
+          Go to my dashboard
+        </Link>
+      </div>
     );
   }
   const dark = variant === "onDark";

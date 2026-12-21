@@ -6,6 +6,14 @@ considered done. This is the shared handoff record between Cowork, Claude Code a
 Format:
 
 ```
+## [2026-12-22 11:00] Karak Credits, part 5: a dashboard row on the post-download card, the price sentence on JD Match, and the list of what still blocks switch-on (branch `karak-finish` on `karak-nav`, DRAFT, switch OFF)
+
+**Goal:** owner's brief of 22 Dec: signed-in Karak users see 'Go to my dashboard' on the card after a download; truthful price sentences for the www home card and JD Match's introduction; the Preview steps; the remaining blockers written down.
+**Files:**
+- new: `components/credits/TailorPriceLine.tsx`, `docs/karak-credits-part5-finish-2026-12.md`. Edited: `components/nav/DashboardLink.tsx` (a `row` variant), `components/builder/DownloadSupportCard.tsx` (one line, last in the card), `components/jdmatch/JdMatchPanel.tsx` (one line in the introduction), `lib/server/spendGate.test.ts` (84 tests; one count changed on purpose), `scripts/gates-smoke.mjs`, `docs/karak-preview-test-pack-2026-12.md`, `CLAUDE.md`. Site repo, separate held draft: `components/home/ApplyToJob.tsx`.
+**Notes / risks / follow-up:**
+- NOT released. The card's rotation is untouched (still one ask per export; `lib/exportAsks.ts` not edited); the new row is outside it and is drawn only for a signed-in person with the switch on. It is last in the card here because the share actions the brief places it under belong to held draft #95, which is not in this stack: when #95 merges the row moves under them. The card and the builder still import no credits code. The site sentence is untrue until the switch goes on and must be released with it, never before. Not checked on the real Preview.
+**Suggested commit:** feat(credits): dashboard row after a download, the price on JD Match, and the switch-on blockers (held, off)
 ## [2026-12-22 09:00] Karak Credits, part 4: navigation between builder, dashboard, checker, JD Match and credits (branch `karak-nav` on `karak-polish`, DRAFT, switch OFF)
 
 **Goal:** owner's brief of 22 Dec after his Preview retest: a signed-in person could not get from the builder to the dashboard, and the way back was unclear. A plain 'My dashboard' link in the builder and checker (no balance, no credits code), one nav on the dashboard and credits pages, the link beside the pill on the tool pages, and a tested round trip.

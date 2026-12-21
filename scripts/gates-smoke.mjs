@@ -620,6 +620,91 @@ async function navigation(viewport, name) {
   }
 }
 
+// ── After a download, and the price in JD Match's introduction ─────────
+async function afterDownload(viewport, name) {
+  const download = async (page) => {
+    await page.goto(`${BASE}/builder?step=review`, { waitUntil: "domcontentloaded" });
+    const btn = page.getByRole("button", { name: "Download CV as PDF" }).first();
+    await btn.waitFor({ timeout: 30000 });
+    const got = page.waitForEvent("download", { timeout: 90000 }).catch(() => null);
+    await btn.click();
+    await page.getByRole("button", { name: /Export anyway|Download anyway/ }).first().click({ timeout: 4000 }).catch(() => {});
+    const file = await got;
+    await page.locator("[data-download-support-card]").waitFor({ timeout: 30000 });
+    return file;
+  };
+
+  // Signed in.
+  {
+    const s = await open(viewport, { balance: 24000 });
+    const file = await download(s.page);
+    check(file !== null && /\.pdf$/.test(file?.suggestedFilename() ?? ""), `${name} after download, signed in: the PDF downloaded first`);
+    const card = s.page.locator("[data-download-support-card]");
+    const row = card.locator("[data-dashboard-row]");
+    await row.waitFor({ timeout: 10000 }).catch(() => {});
+    const got = await card.evaluate((el) => {
+      const kids = [...el.children];
+      const r = el.querySelector("[data-dashboard-row]");
+      const a = r?.querySelector("a");
+      return {
+        rows: kids.map((k) => (k.hasAttribute("data-dashboard-row") ? "dashboard" : k.hasAttribute("data-next-step-row") ? "next" : k.hasAttribute("data-follow-row") ? "follow" : k.querySelector('[aria-label="Dismiss"]') ? "sentence" : "ask")),
+        text: r?.innerText.replace(/\s+/g, " ").trim() ?? null,
+        href: a?.getAttribute("href") ?? null,
+        h: a ? Math.round(a.getBoundingClientRect().height) : 0,
+        cardText: el.innerText,
+        over: el.scrollWidth - el.clientWidth,
+      };
+    });
+    check(got.rows.length === 3 && got.rows[0] === "sentence" && got.rows[2] === "dashboard" && got.rows.filter((r) => r === "dashboard").length === 1, `${name} after download: the card is the sentence, the one row for this export, then the dashboard row, last`, got.rows);
+    check(got.text === "Keeping track of where you applied? Go to my dashboard" && got.href === "/dashboard" && got.h >= 44, `${name} after download: "Go to my dashboard", a full-size link`, got);
+    check(!/credit|\d{1,3},\d{3}/i.test(got.cardText) && (await s.page.getByTestId("credits-pill").count()) === 0, `${name} after download: no balance and no word about credits on the card`, got.cardText.replace(/\s+/g, " ").slice(0, 200));
+    check(got.over <= 0, `${name} after download: the card does not overflow`);
+    await noSideScroll(s.page, `${name} after download`);
+    await axe(s.page, `${name} after download`, "[data-download-support-card]");
+    if (process.env.SMOKE_SHOTS) await card.screenshot({ path: `${process.env.SMOKE_SHOTS.replace(/\\/g, "/")}/after-download-signed-in-${name}.png` });
+    // The builder saves on a delay; let its own last write land before reading "before".
+    await s.page.waitForTimeout(2500);
+    const cv = await storedCv(s.page);
+    await row.locator("a").click();
+    await s.page.waitForURL(/\/dashboard/, { timeout: 20000 });
+    await s.page.locator("[data-balance]").waitFor({ timeout: 15000 });
+    await s.page.waitForFunction(() => document.querySelector("[data-balance]")?.textContent === "24,000", null, { timeout: 10000 }).catch(() => {});
+    const afterCv = await storedCv(s.page);
+    check((await s.page.locator("[data-balance]").innerText()) === "24,000" && afterCv === cv, `${name} after download: the row leads to the dashboard, signed in, the CV untouched`, [await s.page.locator("[data-balance]").innerText(), afterCv === cv, afterCv.length, cv.length]);
+    // A second download: still one row of the rotation, still the dashboard row last.
+    await download(s.page);
+    const again = await s.page.locator("[data-download-support-card]").evaluate((el) => [...el.children].map((k) => (k.hasAttribute("data-dashboard-row") ? "dashboard" : k.querySelector('[aria-label="Dismiss"]') ? "sentence" : "ask")));
+    check(again.length === 3 && again[2] === "dashboard" && again.filter((r) => r === "ask").length === 1, `${name} after a second download: one ask row as before, the dashboard row after it`, again);
+    await s.ctx.close();
+  }
+
+  // A visitor: the card is what it was.
+  {
+    const s = await open(viewport, { signedIn: false });
+    const file = await download(s.page);
+    const card = s.page.locator("[data-download-support-card]");
+    await s.page.waitForTimeout(800);
+    const kids = await card.evaluate((el) => el.children.length);
+    check(file !== null && (await card.locator("[data-dashboard-row]").count()) === 0 && kids === 2 && !/dashboard/i.test(await card.innerText()), `${name} after download, signed out: the card is unchanged (two rows, no dashboard)`, kids);
+    if (process.env.SMOKE_SHOTS) await card.screenshot({ path: `${process.env.SMOKE_SHOTS.replace(/\\/g, "/")}/after-download-signed-out-${name}.png` });
+    await s.ctx.close();
+  }
+
+  // JD Match's introduction.
+  {
+    const s = await open(viewport, { signedIn: false, trial: true });
+    await s.page.goto(`${BASE}/jd-match`, { waitUntil: "domcontentloaded" });
+    const line = s.page.getByTestId("tailor-price-line");
+    await line.waitFor({ timeout: 30000 });
+    const t = (await line.innerText()).replace(/\s+/g, " ");
+    check(t === "Matching your CV to the ad is free. Your first AI-tailored CV is free; after that, tailoring uses 1,000 Karak Credits a time (see credits). Building your CV and downloading it stay free, with or without credits.", `${name} JD Match intro: the price of tailoring, the free first one, and what stays free`, t);
+    check((await line.locator("a").getAttribute("href")) === "/credits" && !/AED|%|was |get hired|guarantee|hurry/i.test(t), `${name} JD Match intro: a link to the credits page; no offer, no promise, no urgency`);
+    await noSideScroll(s.page, `${name} JD Match intro`);
+    if (process.env.SMOKE_SHOTS) await line.evaluate((e) => e.parentElement.scrollIntoView()).then(() => s.page.screenshot({ path: `${process.env.SMOKE_SHOTS.replace(/\\/g, "/")}/jd-intro-price-${name}.png`, clip: { x: 0, y: 0, width: Math.min(viewport.width, 760), height: 420 } }));
+    await s.ctx.close();
+  }
+}
+
 // ── The tailor card and the cover letter tool ──────────────────────────
 async function tailorCard(viewport, name) {
   const tailorButton = (page) => page.locator("[data-application-pack]").getByRole("button", { name: "Tailor my CV" });
@@ -786,6 +871,22 @@ async function off(viewport, name) {
   await page.goto(`${BASE}/jd-match`, { waitUntil: "domcontentloaded" });
   await page.locator("header").first().waitFor({ timeout: 20000 });
   check((await page.getByTestId("dashboard-link").count()) === 0, `${name} off: JD Match has no dashboard link`);
+  check((await page.getByTestId("tailor-price-line").count()) === 0, `${name} off: JD Match's introduction names no price`);
+  {
+    await page.goto(`${BASE}/builder?step=review`, { waitUntil: "domcontentloaded" });
+    const btn = page.getByRole("button", { name: "Download CV as PDF" }).first();
+    await btn.waitFor({ timeout: 30000 });
+    const got = page.waitForEvent("download", { timeout: 90000 }).catch(() => null);
+    await btn.click();
+    await page.getByRole("button", { name: /Export anyway|Download anyway/ }).first().click({ timeout: 4000 }).catch(() => {});
+    const file = await got;
+    const card = page.locator("[data-download-support-card]");
+    await card.waitFor({ timeout: 30000 });
+    await page.waitForTimeout(800);
+    check(file !== null && (await card.locator("[data-dashboard-row]").count()) === 0 && (await card.evaluate((el) => el.children.length)) === 2, `${name} off: the card after a download has no dashboard row, signed in or not`);
+    await page.goto(`${BASE}/jd-match`, { waitUntil: "domcontentloaded" });
+    await page.locator("header").first().waitFor({ timeout: 20000 });
+  }
   await analyse(page); // back to where the checks below expect to be: a match done, the pack card showing
   await ctx.unroute("**/api/credits/activity");
   check((await page.getByTestId("credits-pill").count()) === 0 && (await page.evaluate(async () => (await fetch("/api/credits/activity")).status)) === 404, `${name} off: no balance in the header, and the real activity route answers 404`);
@@ -810,7 +911,7 @@ async function off(viewport, name) {
 }
 
 for (const [viewport, size] of [[{ width: 1280, height: 900 }, "laptop"], [{ width: 390, height: 844 }, "phone"]]) {
-  for (const part of OFF ? [off] : [dashboard, deleteQuestion, adminList, pricing, payStates, headerPill, navigation, tailorCard]) {
+  for (const part of OFF ? [off] : [dashboard, deleteQuestion, adminList, pricing, payStates, headerPill, navigation, afterDownload, tailorCard]) {
     try {
       await part(viewport, size);
     } catch (err) {

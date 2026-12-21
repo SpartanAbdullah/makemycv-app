@@ -20,6 +20,83 @@ tests say will happen, not something seen on Ziina yet.
 
 ---
 
+## VERIFY NAVIGATION AND THE POST-DOWNLOAD ROW (#111 and #112): the current sitting
+
+Written 22 Dec 2026, after the retest on the redesign worked (dashboard
+24,000, two "Credits bought +12,000" lines). About 10 minutes. No payment
+in this one.
+
+### Which address
+
+| What | Address |
+|---|---|
+| Navigation only (#111, branch `karak-nav`) | `https://makemycv-app-kqie-git-karak-nav-abdullahs-projects-bb81c9b3.vercel.app` |
+| **Navigation AND the post-download row (#112, branch `karak-finish`): use this one** | `https://makemycv-app-kqie-git-karak-finish-abdullahs-projects-bb81c9b3.vercel.app` |
+
+The post-download dashboard row and the JD Match price sentence were built
+after #111, so **they are not on the #111 address**. The `karak-finish`
+address has everything #111 has plus those two, so one sitting there covers
+both. Call it PREVIEW3. It is a new address: Vercel login first, then **sign
+in again** with the same email as before.
+
+### Expected balance
+
+**24,000 credits**, before and after: nothing is bought here, and the test
+rows have not been cleaned up yet. (After the cleanup at the end of this
+document it reads 0.) If you tailor a CV during this sitting the first one
+is free for this account, so it still reads 24,000.
+
+### Steps, with the pictures for Muse (N1 to N7)
+
+Use a laptop, then repeat steps 2, 3 and 6 on a phone if you can.
+
+1. Open `PREVIEW3/credits`, sign in with the email code. Expect the pill
+   "◆ 24,000 credits" and, under the logo, the nav **Dashboard · My main CV
+   · Check my CV · Tailor for a job · Credits** with "Credits" filled in.
+2. In the nav press **My main CV**. **N1, builder header signed in:** in the
+   top bar, a small **house** button between the score and the lightbulb.
+   Hover it: "My dashboard". There must be **no balance, no pill and no
+   word about credits** anywhere in the builder. (On a very wide screen the
+   button also shows the words "My dashboard".)
+3. Go to the Review step and press **Download CV as PDF**. The PDF
+   downloads. **N2, post-download card:** the green card at the top now has,
+   as its last line, "Keeping track of where you applied? **Go to my
+   dashboard**". Above it is the usual single row (for a first download in
+   this browser, the "Tailor it to the job ad" offer). No balance on it.
+4. Press **Go to my dashboard**. **N3, dashboard:** the nav at the top with
+   "Dashboard" filled in, "Welcome back", **24,000** credits, and "Recent
+   credits" with two "Credits bought +12,000" lines.
+5. Round trip: in the nav press **My main CV**, change the headline to
+   anything, press the house button, then **My main CV** again. Expect the
+   new headline still there and still signed in. No picture needed; just say
+   it held.
+6. In the nav press **Check my CV**. **N4, checker header:** beside the logo
+   at the top, a "My dashboard" link. No pill.
+7. In the nav (from the dashboard) press **Tailor for a job**. **N5, JD
+   Match:** in the header, "My dashboard" beside the pill "◆ 24,000
+   credits"; and in the introduction text the new sentence, "Matching your
+   CV to the ad is free. Your first AI-tailored CV is free; after that,
+   tailoring uses 1,000 Karak Credits a time (see credits). Building your CV
+   and downloading it stay free, with or without credits."
+8. **N6, signed out.** On the dashboard press Sign out, then open
+   `PREVIEW3/builder`: the house button is gone and the bar is what it
+   always was. Download once more from Review: **N7**, the card has no
+   dashboard line.
+
+Send Muse N1 to N7 and one line: "24,000 throughout; round trip kept the
+edit; signed out is clean". Anything that differs from "Expect": a picture
+and the step number to Claude.
+
+### Then the cleanup
+
+The cleanup SQL is in the next section ("Cleanup after the retest"). Run it
+once the sittings are over. Its "expected after the retest" numbers still
+apply: `ledger_rows` 2, `credits_total` 24000, `payment_rows` 2 or more,
+`live_payments` 0, `users` 7 (add one mark if you tailored while signed in).
+After it: all zero, `users` 7, and the Preview shows a balance of 0.
+
+---
+
 ## RETEST on the redesign (#110), then cleanup: do this one now
 
 Written 22 Dec 2026 after the first test purchase worked (Job Hunter,
