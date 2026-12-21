@@ -6,6 +6,15 @@ considered done. This is the shared handoff record between Cowork, Claude Code a
 Format:
 
 ```
+## [2026-12-22 05:50] Checker 3C check: the sign-in question is set apart, and nothing sent carries the score
+
+**Goal:** second merge rehearsal (22 Dec): with Karak Credits on, the report's dashboard link asks GET /api/account who is signed in, and this branch's check "sharing sends nothing to any API" failed on it.
+**Files:**
+- - edited: `scripts/report-share-smoke.mjs`.
+**Notes / risks / follow-up:**
+- - The check script only; no product file. A bare GET to `/api/account` (no query, no body) is not counted as sharing; anything else to that route still is. A new check reads every request to our routes and fails if one carries the shared string, the report id, the score or a personal detail.
+- `smoke:report-share` passes here with the switch on (52 checks, 0 failed; was 50). On this branch no sign-in question is asked (no Karak), so the exclusion itself was exercised only on the combined tree of the rehearsal.
+**Suggested commit:** test(checker): 3C share check sets the sign-in question apart and proves nothing leaks
 ## [2026-12-22 00:30] Checker 3C: self-reported label, one way to share, no email-a-report
 
 **Goal:** owner's decisions of 21 Dec on held draft #104: the shared score is called self-reported, the old Share report button gives way when the score-only share is on, and the email-a-report box and its switch are removed. Still held, switch off.

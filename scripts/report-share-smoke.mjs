@@ -37,9 +37,18 @@ const axePath = path.join(process.cwd(), "node_modules", "axe-core", "axe.min.js
 async function run(viewport, name) {
   const ctx = await browser.newContext({ viewport, hasTouch: viewport.width < 600, isMobile: viewport.width < 600, permissions: ["clipboard-read", "clipboard-write"], acceptDownloads: true });
   await ctx.route(/googletagmanager\.com|google-analytics\.com|analytics\.google\.com|doubleclick\.net|clarity\.ms|vercel-insights\.com|sentry\.io|\/_vercel\/insights/, (r) => r.abort());
+  // Every request to one of our own routes, with what it carried. One is
+  // set apart: with Karak Credits on, the header's dashboard link asks
+  // GET /api/account "who is signed in?". It is not part of sharing, and it
+  // counts as that question only when it is a bare GET: no query, no body.
+  const apiCalls = [];
+  const isSignInQuestion = (c) => c.method === "GET" && new URL(c.url).pathname === "/api/account" && new URL(c.url).search === "" && c.body === "";
   const api = [];
   ctx.on("request", (r) => {
-    if (r.url().includes("/api/")) api.push(r.url());
+    if (!r.url().includes("/api/")) return;
+    const call = { url: r.url(), method: r.method(), body: r.postData() ?? "" };
+    apiCalls.push(call);
+    if (!isSignInQuestion(call)) api.push(call.url);
   });
   await ctx.addInitScript(() => {
     // The desktop path of this check is the clipboard, not a share sheet.
@@ -99,6 +108,11 @@ async function run(viewport, name) {
   const personal = [c.cv.personal.firstName, c.cv.personal.lastName, c.cv.personal.email, c.cv.personal.phone, ...c.cv.experience.flatMap((e) => [e.company, e.role])].filter(Boolean);
   check(!personal.some((p) => clip.includes(p)) && !link.includes("corpus-missing_gulf") && !link.includes("?"), `${name}: no name, contact detail, employer or report id in it`);
   check(api.length === 0, `${name}: sharing sends nothing to any API`, api);
+  // Whatever did go to one of our routes (at most the sign-in question)
+  // carried no score, no shared string, no report id and nothing of the person.
+  const secrets = [link.split("#r=")[1], "corpus-missing_gulf", `score=${report.total}`, ...personal];
+  const leaked = apiCalls.filter((c) => secrets.some((v) => v && (decodeURIComponent(c.url) + c.body).includes(v)));
+  check(leaked.length === 0, `${name}: no request to our routes carries the score, the shared string, the report id or a personal detail`, leaked.map((c) => c.url));
 
   // The PDF.
   const [download] = await Promise.all([page.waitForEvent("download", { timeout: 30000 }), card.locator("[data-report-pdf]").click()]);
