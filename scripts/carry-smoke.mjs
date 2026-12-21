@@ -366,7 +366,7 @@ const browser = await launch();
   const card = page.getByTestId("cover-letter-standalone");
   check(await card.waitFor({ timeout: 30000 }).then(() => true).catch(() => false), "cover letter, no CV: the summary card with Build and Import is shown (6C)");
   const sizes = await card.locator("button").evaluateAll((bs) => bs.map((b) => ({ t: b.textContent.trim(), w: Math.round(b.getBoundingClientRect().width), h: Math.round(b.getBoundingClientRect().height), bg: getComputedStyle(b).backgroundColor })));
-  check(sizes.length === 2 && sizes[0].t === "Build my CV" && sizes[1].t === "Import my CV", "cover letter, no CV: Build and Import are both offered", sizes);
+  check(sizes.length === 2 && sizes[0].t === "Build my UAE CV — free" && sizes[1].t === "Import my CV", "cover letter, no CV: Build and Import are both offered", sizes);
   check(sizes.length === 2 && sizes[0].h === sizes[1].h && sizes[0].bg === sizes[1].bg && Math.abs(sizes[0].w - sizes[1].w) <= 2, "cover letter, no CV: the two buttons have the same weight", sizes);
   const top = await card.evaluate((el) => el.getBoundingClientRect().top);
   check(top < 500, "cover letter, no CV: the card is on the first screen of a phone", top);

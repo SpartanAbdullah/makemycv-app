@@ -55,11 +55,17 @@ async function newContext(viewport) {
     (route) => route.abort("blockedbyclient"),
   );
   const sent = { letter: [], jd: [], api: [] };
+  const outgoing = [];
+  sent.outgoing = outgoing;
   const urls = [];
   ctx.on("request", (r) => {
     const u = r.url();
     if (r.isNavigationRequest()) urls.push(u);
-    if (u.includes("/api/")) sent.api.push(u);
+    // Only OUR routes count. The error-reporting host has "/api/" in its own
+    // address and is blocked above: a blocked attempt to it is not a call to us.
+    if (new URL(u).origin === new URL(BASE).origin && new URL(u).pathname.startsWith("/api/")) sent.api.push(u);
+    // Everything that tried to leave, to any host, with what it carried.
+    if (r.method() !== "GET") outgoing.push({ url: u, body: r.postData() ?? "" });
   });
   await ctx.route("**/api/cover-letter", async (route) => {
     sent.letter.push(route.request().postDataJSON());
@@ -117,6 +123,8 @@ async function coverLetter(viewport, name) {
   const notice = await page.getByTestId("standalone-disclosure").textContent();
   check(notice.includes("the first name, the job title and the summary you typed here") && notice.includes("removed from your summary before it is sent"), `${name}: the notice above the button says what is sent`);
   check(sent.api.length === 0, `${name}: nothing is sent while typing`);
+  // Proof, not a count: no request to ANY host, blocked or not, carries what was typed.
+  check(!sent.outgoing.some((o) => ["Sana", ...TYPED].some((t) => (decodeURIComponent(o.url) + o.body).includes(t))), `${name}: nothing typed is in any request to any host while typing`, sent.outgoing.map((o) => o.url));
   await shot(page, `6c-${name}-1-cover-letter-form`);
   await write.click();
   await page.getByLabel("Your cover letter").waitFor({ timeout: 15000 });
@@ -236,9 +244,9 @@ async function linkedin(viewport, name) {
   const { ctx } = await newContext(viewport);
   const page = await ctx.newPage();
   await page.goto(`${BASE}/linkedin-message`, { waitUntil: "networkidle" });
-  const build = page.getByRole("button", { name: "Build my CV" });
+  const build = page.getByRole("button", { name: "Build my UAE CV — free" });
   await build.waitFor({ timeout: 30000 });
-  const sizes = await page.getByRole("button", { name: /^(Build|Import) my CV$/ }).evaluateAll((bs) => bs.map((b) => [b.textContent.trim(), Math.round(b.getBoundingClientRect().height), getComputedStyle(b).backgroundColor]));
+  const sizes = await page.getByRole("button", { name: /^(Build my UAE CV — free|Import my CV)$/ }).evaluateAll((bs) => bs.map((b) => [b.textContent.trim(), Math.round(b.getBoundingClientRect().height), getComputedStyle(b).backgroundColor]));
   check(sizes.length === 2 && sizes[0][1] === sizes[1][1] && sizes[0][2] === sizes[1][2], `${name}: LinkedIn message with no CV offers Build and Import at the same weight`, sizes);
   await ctx.close();
 }

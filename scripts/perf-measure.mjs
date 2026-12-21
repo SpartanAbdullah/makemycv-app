@@ -315,7 +315,7 @@ async function run() {
         const wall0 = Date.now();
         const [download] = await Promise.all([
           page.waitForEvent("download", { timeout: 90000 }),
-          page.getByRole("button", { name: "Download CV as PDF" }).click(),
+          page.getByRole("button", { name: "Download my CV — no watermark" }).click(),
         ]);
         const wall1 = Date.now();
         const blobAt = await page.evaluate(() => window.__perf.pdfBlobAt);

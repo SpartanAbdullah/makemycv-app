@@ -222,7 +222,7 @@ const LinkedinMessageForm = () => {
           {/* 6C: build and import at the same weight; neither is a dead end. */}
           <div style={{ display: "flex", flexWrap: "wrap", gap: 10 }}>
             <button type="button" className="cv-btn-primary" style={{ flex: "1 1 200px" }} onClick={() => router.push("/builder")}>
-              Build my CV
+              Build my UAE CV — free
             </button>
             <button type="button" className="cv-btn-primary" style={{ flex: "1 1 200px" }} onClick={() => router.push("/builder?import=1")}>
               Import my CV

@@ -152,7 +152,7 @@ export const JdLanding = ({ jobText, onJobText, below }: { jobText: string; onJo
             </button>
             <button type="button" className="cv-btn-secondary" style={{ flex: "1 1 180px" }} data-testid="jd-landing-build" onClick={() => toBuilder("/builder", "jd_match_landing_build_cv")}>
               <Icon name="plus" size={14} />
-              Build my CV
+              Build my UAE CV — free
             </button>
           </div>
 
