@@ -487,6 +487,22 @@ export const MappingReview = ({ source, parsed, onConfirm, onCancel }: Props) =>
                   } left out for length. Add ${
                     parsed.viaDescription.cut === 1 ? "it" : "them"
                   } yourself if you need ${parsed.viaDescription.cut === 1 ? "it" : "them"}.`}
+                {/* Said plainly, never silently (Describe addendum). */}
+                {parsed.viaDescription.notImported?.includes("date_of_birth") && (
+                  <span data-testid="import-description-dob-note">
+                    {" "}
+                    Your date of birth was not imported: we could not read a
+                    full date. Add it in the UAE Essentials step if you want
+                    it on your CV.
+                  </span>
+                )}
+                {parsed.viaDescription.notImported?.includes("age") && (
+                  <span data-testid="import-description-age-note">
+                    {" "}
+                    Your age was not imported: a CV carries a date of birth
+                    or nothing.
+                  </span>
+                )}
               </p>
             )}
             {/* D7a (session 6): the PDF adapter reads MAX_PDF_PAGES pages; say
@@ -590,7 +606,7 @@ export const MappingReview = ({ source, parsed, onConfirm, onCancel }: Props) =>
           {/* With a file warning the text that could not be placed is what the
               person needs next, so it comes up here; otherwise it stays last. */}
           {flags.file.length > 0 && unplacedLines.length > 0 && (
-            <UnplacedBlock lines={unplacedLines} prominent copied={unplacedCopied} onCopy={copyUnplaced} />
+            <UnplacedBlock lines={unplacedLines} prominent copied={unplacedCopied} onCopy={copyUnplaced} fromDescription={Boolean(parsed.viaDescription)} />
           )}
 
           {/* Contact */}
@@ -910,7 +926,7 @@ export const MappingReview = ({ source, parsed, onConfirm, onCancel }: Props) =>
           {/* Unplaced content — never silently dropped (audit Wave 3). With a
               file warning it is drawn at the top instead (5A). */}
           {flags.file.length === 0 && unplacedLines.length > 0 && (
-            <UnplacedBlock lines={unplacedLines} copied={unplacedCopied} onCopy={copyUnplaced} />
+            <UnplacedBlock lines={unplacedLines} copied={unplacedCopied} onCopy={copyUnplaced} fromDescription={Boolean(parsed.viaDescription)} />
           )}
         </div>
 
@@ -1091,9 +1107,11 @@ const UnplacedBlock = ({
   prominent,
   copied,
   onCopy,
+  fromDescription,
 }: {
   lines: string[];
   prominent?: boolean;
+  fromDescription?: boolean;
   copied: "idle" | "copied" | "failed";
   onCopy: () => void;
 }) => (
@@ -1115,10 +1133,12 @@ const UnplacedBlock = ({
         {copied === "copied" ? "Copied" : "Copy this text"}
       </button>
     </div>
-    <p className="mb-2 text-xs text-slate-600" role="status">
+    <p className="mb-2 text-xs text-slate-600" role="status" data-testid="import-unplaced-help">
       {copied === "failed"
         ? "Your browser blocked copying. Select the text below and copy it by hand."
-        : "Lines we found in the file but could not map to a field. Nothing here will be imported: copy what you need and add it in the builder after confirming."}
+        : fromDescription
+          ? "Sentences from what you typed that did not end up in any field. Nothing here will be imported: copy what you need and add it in the builder after confirming."
+          : "Lines we found in the file but could not map to a field. Nothing here will be imported: copy what you need and add it in the builder after confirming."}
     </p>
     <textarea
       readOnly

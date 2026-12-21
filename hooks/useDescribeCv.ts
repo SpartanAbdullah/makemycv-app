@@ -4,6 +4,7 @@ import { useCallback, useState } from "react";
 import { countAiCall } from "../lib/aiFetch";
 import type { ParsedDocument } from "../lib/importers/adapter";
 import { hasUsableContent, mapParsedToCv } from "../lib/importers/fieldMapper";
+import { withLeftovers } from "../lib/describe/leftovers";
 import {
   NOTHING_TO_DRAFT,
   NOTHING_TO_DRAFT_MESSAGE,
@@ -98,9 +99,15 @@ export function useDescribeCv() {
       }
       // The details removed above go into the contact fields here, in the
       // browser. The server never had them.
+      // So does a date of birth the text states, and the sentences that
+      // ended up in no field (lib/describe/leftovers.ts): read here, from
+      // the text as typed, and shown in the review.
       return {
         kind: "draft",
-        parsed: { ...draft, contact: { ...draft.contact, ...stripped.contact } },
+        parsed: withLeftovers(
+          { ...draft, contact: { ...draft.contact, ...stripped.contact } },
+          stripped.text,
+        ),
       };
     } catch {
       setError({ code: "OTHER", message: failed });

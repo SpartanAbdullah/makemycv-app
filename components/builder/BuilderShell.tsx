@@ -22,13 +22,17 @@ import {
   getMissingItems,
   getSectionMissing,
   getUnfilledBlanks,
+  sectionHasContent,
 } from "../../lib/validation/cvRequirements";
 import { Toaster } from "../ui/Toaster";
+import { CarryIntake } from "./CarryIntake";
 import { ProcessSteps } from "../ui/ProcessSteps";
 import { ExportGateDialog } from "./ExportGateDialog";
 import { bindCvStorage, useCvStore } from "../../lib/store/cvStore";
 import { useUiStore } from "../../lib/store/uiStore";
 import dynamic from "next/dynamic";
+import { useRouter } from "next/navigation";
+import { takeJdReturn } from "../../lib/jdMatch/returnToMatch";
 import { PreviewPanel } from "../preview/PreviewPanel";
 import {
   DOCX_TIMEOUT_COPY,
@@ -804,6 +808,7 @@ export const BuilderShell = ({
   children: React.ReactNode;
   onStepChange: (stepId: string) => void;
 }) => {
+  const router = useRouter();
   const data = useCvStore((state) => state.data);
   const hydrated = useCvStore((state) => state.hydrated);
   const saveError = useCvStore((state) => state.saveError);
@@ -922,8 +927,8 @@ export const BuilderShell = ({
   useEffect(() => {
     const main = mainRef.current;
     if (!main) return;
-    const clearOfCover = (e: FocusEvent) => {
-      const el = e.target;
+    const clearOfCover = (target: EventTarget | null) => {
+      const el = target;
       if (!(el instanceof HTMLElement) || !el.matches(":focus-visible")) return;
       requestAnimationFrame(() => {
         if (!el.isConnected) return;
@@ -935,9 +940,11 @@ export const BuilderShell = ({
           const over = cover.getBoundingClientRect();
           if (over.height === 0) continue;
           const gap = 12;
+          // Under the cover, or past it: with the keyboard up the window
+          // ends where the bar ends, and the field can be wholly below both
+          // (until 4A a field there was left where it was).
           const under =
             field.bottom > over.top - gap &&
-            field.top < over.bottom &&
             field.right > over.left &&
             field.left < over.right;
           if (!under) continue;
@@ -950,8 +957,25 @@ export const BuilderShell = ({
         }
       });
     };
-    main.addEventListener("focusin", clearOfCover);
-    return () => main.removeEventListener("focusin", clearOfCover);
+    const onFocus = (e: FocusEvent) => clearOfCover(e.target);
+    // The on-screen keyboard (4A, 2026-12-20). On a phone the field takes
+    // the keyboard FIRST and the window gets shorter a moment later: the bar
+    // moves up with the bottom of the window and lands on the field that was
+    // clear of it when it was focused. So when the window changes height,
+    // the field that has the keyboard is checked again. Only a field inside
+    // the form, and only while it has the keyboard: nothing moves otherwise.
+    const onResize = () => {
+      const active = document.activeElement;
+      if (active instanceof HTMLElement && main.contains(active)) clearOfCover(active);
+    };
+    main.addEventListener("focusin", onFocus);
+    window.addEventListener("resize", onResize);
+    window.visualViewport?.addEventListener("resize", onResize);
+    return () => {
+      main.removeEventListener("focusin", onFocus);
+      window.removeEventListener("resize", onResize);
+      window.visualViewport?.removeEventListener("resize", onResize);
+    };
   }, []);
 
   // ---- The button just pressed stays where it is (detail sweep F13) ----
@@ -1144,14 +1168,16 @@ export const BuilderShell = ({
         result[step.id] = "active";
       } else if (completionMap[step.id]) {
         result[step.id] = "done";
-      } else if (step.required && visitedSections[step.id]) {
+      } else if (step.required && (visitedSections[step.id] || sectionHasContent(step.id, data))) {
+        // Visited and left incomplete, or filled by an import and never
+        // opened: either way it is not "not started" (Describe addendum).
         result[step.id] = "attention";
       } else {
         result[step.id] = "incomplete";
       }
     });
     return result;
-  }, [completionMap, stepId, visitedSections]);
+  }, [completionMap, stepId, visitedSections, data]);
 
   // Section-leave feedback: when the user navigates away from a required
   // section that's still incomplete, mark it visited (amber bead) and show
@@ -1566,6 +1592,9 @@ export const BuilderShell = ({
           }
         : { tone: "success", key: "import" },
     );
+    // 6C: the import was started from the JD Match landing, which is waiting
+    // for this CV. A client-side move, so the pending save is not lost.
+    if (takeJdReturn()) router.push("/jd-match");
   };
 
   const stepIsReview = stepId === "review";
@@ -1582,7 +1611,11 @@ export const BuilderShell = ({
         className="cv-shell"
         style={{
           display: "flex",
-          height: "100dvh",
+          // The full screen, less whatever app/builder/BuilderClient.tsx
+          // draws above the builder (the report banner, the fix queue): it
+          // sets --builder-h to the room that is left. Until checker 3A this
+          // was 100dvh under the banner, so the page scrolled as a whole.
+          height: "var(--builder-h, 100dvh)",
           width: "100%",
           overflow: "hidden",
           fontFamily: "var(--font-body)",
@@ -2064,6 +2097,8 @@ export const BuilderShell = ({
 
         {/* Guided-feedback toasts (section leave/done) — aria-live polite. */}
         <Toaster />
+        {/* What a page of www handed over (6B): lib/carry.ts. */}
+        <CarryIntake />
 
         {/* Export gate (guided feedback) — the only blocking dialog. */}
         <ExportGateDialog

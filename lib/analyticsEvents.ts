@@ -18,6 +18,7 @@
  * (lib/analytics.ts, both repos). See docs/analytics-events.md.
  */
 import { track, trackOncePerSession } from "./analytics";
+import { type IssueCategory } from "./resumeChecker/issueCategories";
 
 // ── Bands ───────────────────────────────────────────────────────────────
 
@@ -171,11 +172,41 @@ export function trackFixBatch(
   for (const [type, n] of counts) trackFix(event, type, surface, n);
 }
 
+// ── The fix queue (checker 3A, 2026-12-18) ──────────────────────────────
+
+/** Where the queue is drawn: on a checker report, or in the builder after
+ *  the report's CV was imported. */
+export const QUEUE_SURFACES = ["checker_report", "builder"] as const;
+export type QueueSurface = (typeof QUEUE_SURFACES)[number];
+
+/**
+ *   opened  — "Fix this" on a card, or one of the top fixes on the report;
+ *   done    — "Done" and the check now passes (or scores higher);
+ *   not_yet — "Done" and the check reads the same as before;
+ *   skipped — "Skip".
+ */
+export const QUEUE_ACTIONS = ["opened", "done", "not_yet", "skipped"] as const;
+export type QueueAction = (typeof QUEUE_ACTIONS)[number];
+
+/** The queue came into view. `changes` is how many fixes it holds: a count. */
+export const trackQueueViewed = (surface: QueueSurface, fixes: number) =>
+  trackOncePerSession(`mmcv_evt_queue_${surface}`, "fix_queue_viewed", {
+    surface,
+    changes: Math.max(0, Math.min(40, Math.round(fixes))),
+  });
+
+/** One press on a queue card. The category of the issue, never the issue's
+ *  text, the score, the report or anything from the CV. */
+export const trackQueueAction = (action: QueueAction, category: IssueCategory, surface: QueueSurface) =>
+  track("fix_queue_action", { action, fix_type: category, surface });
+
 // ── AI helpers ──────────────────────────────────────────────────────────
 
 export const AI_HELPERS = [
   "improve_bullets", "improve_summary", "suggest_skills", "bullet_rewrite",
   "describe", "tailor", "cover_letter", "linkedin_message",
+  // Checker 3B: one bullet or the summary reworded from the fix queue.
+  "fix_rewrite",
 ] as const;
 export type AiHelper = (typeof AI_HELPERS)[number];
 
@@ -271,6 +302,46 @@ export function step1Error(failed: readonly string[], emailEmpty: boolean): Step
   return "other";
 }
 
+/* ── The Experience step (4A, 2026-12-20) ──────────────────────────────────
+ * What Continue and Skip did there, as categories. Nothing typed, no role
+ * count, no date.
+ *
+ *   continue_blocked       — Continue stopped on a role with something
+ *                            missing (error_reason says which kind of field)
+ *   empty_roles_removed    — Continue took cards nobody typed in off the list
+ *   empty_roles_restored   — the toast's Undo put them back
+ *   dates_swapped          — "Swap the dates" under an end before its start
+ *   skip_clicked           — "Skip for now" on this step
+ */
+export const EXPERIENCE_ACTIONS = [
+  "continue_blocked", "empty_roles_removed", "empty_roles_restored", "dates_swapped", "skip_clicked",
+] as const;
+export type ExperienceAction = (typeof EXPERIENCE_ACTIONS)[number];
+
+/** `error_reason` on continue_blocked: which kind of required field was missing. */
+export const EXPERIENCE_ERRORS = [
+  "title_missing", "company_missing", "start_missing", "achievements_missing", "several", "other",
+] as const;
+export type ExperienceError = (typeof EXPERIENCE_ERRORS)[number];
+
+/** The form's field names as one category. More than one kind is "several". */
+export function experienceBlockReason(fields: readonly string[]): ExperienceError {
+  const kinds = new Set(fields);
+  if (kinds.size > 1) return "several";
+  if (kinds.has("role")) return "title_missing";
+  if (kinds.has("company")) return "company_missing";
+  if (kinds.has("startDate")) return "start_missing";
+  if (kinds.has("bullets")) return "achievements_missing";
+  return "other";
+}
+
+export function trackExperienceAction(action: ExperienceAction, error?: ExperienceError): void {
+  track("builder_experience_action", {
+    action,
+    ...(action === "continue_blocked" && error ? { error_reason: error } : {}),
+  });
+}
+
 export const trackBuilderStart = (entryPath: EntryPath) =>
   trackOncePerSession("mmcv_evt_builder_start", "builder_start", { entry_path: entryPath });
 
@@ -324,4 +395,51 @@ export function trackImportReview(action: ImportReviewAction | string, changes?:
     action,
     ...(typeof changes === "number" && changes > 0 ? { changes: Math.min(Math.round(changes), 99) } : {}),
   });
+}
+
+/* ── Checker 3B: AI rewrites in the fix queue (2026-12-20, held) ─────────────
+ * `fix_rewrite_action { action, fix_type }`: what was done with a rewrite,
+ * and for which kind of finding. Never the text. `fix_type` is the FixKind
+ * (a closed list; the key already exists). Not in GTM until the release.
+ */
+export const FIX_REWRITE_ACTIONS = [
+  "consented", "requested", "nothing", "rate_limited", "error",
+  "accepted", "accepted_edited", "skipped", "undone",
+] as const;
+export type FixRewriteAction = (typeof FIX_REWRITE_ACTIONS)[number];
+
+export function trackFixRewrite(action: FixRewriteAction, kind: string): void {
+  track("fix_rewrite_action", { action, fix_type: kind });
+}
+
+/* ── Experience 4B: coaching on a bullet (2026-12-20, held) ──────────────────
+ * `bullet_coach_action { action, fix_type }`: what was done with the tip
+ * under a bullet on the Experience step. `fix_type` is the kind of finding
+ * (a FixKind) or "none". Never the bullet, the number typed or the rewrite.
+ * `nudge_shown` is sent once per page load, not once per bullet.
+ */
+export const BULLET_COACH_ACTIONS = [
+  "nudge_shown", "nudge_dismissed", "number_inserted", "starter_inserted",
+  "consented", "requested", "nothing", "rate_limited", "error",
+  "accepted", "accepted_edited", "skipped", "undone",
+] as const;
+export type BulletCoachAction = (typeof BULLET_COACH_ACTIONS)[number];
+export const BULLET_COACH_KINDS = ["action_verbs", "metrics", "bullet_length", "filler", "none"] as const;
+export type BulletCoachKind = (typeof BULLET_COACH_KINDS)[number];
+
+export function trackBulletCoach(action: BulletCoachAction, kind: BulletCoachKind): void {
+  track("bullet_coach_action", { action, fix_type: kind });
+}
+
+/* ── Education step (2026-12-20, held) ───────────────────────────────────────
+ * `builder_education_action { action }`: the Education step's own moments,
+ * the same words as the Experience step's. Nothing typed, no count.
+ */
+export const EDUCATION_ACTIONS = [
+  "continue_blocked", "empty_entries_removed", "empty_entries_restored", "dates_swapped", "skip_clicked",
+] as const;
+export type EducationAction = (typeof EDUCATION_ACTIONS)[number];
+
+export function trackEducationAction(action: EducationAction): void {
+  track("builder_education_action", { action });
 }

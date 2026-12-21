@@ -481,6 +481,7 @@ export const SkillsStep = ({
                 type="text"
                 className="cv-input"
                 style={{ width: "100%", paddingLeft: 34 }}
+                data-fix-field="skills"
                 placeholder="Search a skill — or describe what you do"
                 aria-label="Search skills, or describe what you do"
                 autoComplete="off"

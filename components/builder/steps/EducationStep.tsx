@@ -1,9 +1,8 @@
 "use client";
 
+import { useFixFocusRequest } from "@/hooks/useFixFocusRequest";
 import { useEffect, useRef, useState } from "react";
-import { useFieldArray, useForm, type FieldErrors } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
-import { educationSchema } from "../../../lib/schemas/cvSchemas";
+import { useFieldArray, useForm, type FieldErrors, type Resolver } from "react-hook-form";
 import { createEmptyItems, useCvStore } from "../../../lib/store/cvStore";
 import { useUiStore } from "../../../lib/store/uiStore";
 import { Field } from "../../forms/Field";
@@ -18,9 +17,22 @@ import {
   sanitizeCompanyNameLive,
   sanitizeJobTitle,
   sanitizeJobTitleLive,
+  sanitizeLocation,
+  sanitizeLocationLive,
 } from "../../../lib/sanitize";
+import {
+  ACHIEVEMENT_PROMPT,
+  EDUCATION_CITY_SUGGESTIONS,
+  EDUCATION_FIELD_LABELS as LABELS,
+  EDUCATION_FIELD_MESSAGES,
+  educationProblems,
+  pruneUntouchedEducation,
+  restoreEducation,
+} from "../../../lib/utils/educationEntries";
+import { MonthYearField } from "../../forms/MonthYearField";
+import { trackEducationAction } from "../../../lib/analyticsEvents";
 import type { CvEducation } from "../../../lib/types/cv";
-import { END_BEFORE_START_HINT, endsBeforeStart } from "../../../lib/utils/dateOrder";
+import { endsBeforeStart } from "../../../lib/utils/dateOrder";
 import { Icon } from "../Icon";
 import { CardIconBtn } from "./shared";
 
@@ -37,6 +49,30 @@ const ATTESTING_BODIES = [
 ] as const;
 
 type EducationForm = { education: CvEducation[] };
+
+/**
+ * What Continue checks (2026-12-20): lib/utils/educationEntries.ts, the same
+ * rules as the Experience step. A card nobody typed in is not judged; an
+ * entry with something in it needs a qualification, a school and a start
+ * date, and each message names its field by the label on the screen. The
+ * shared zod schema is not used by this form any more: it failed an
+ * untouched second card.
+ */
+const educationResolver: Resolver<EducationForm> = async (values) => {
+  const byEntry: Record<number, Record<string, { type: string; message: string }>> = {};
+  (values.education ?? []).forEach((entry, index) => {
+    const missing = educationProblems(entry);
+    if (missing.length === 0) return;
+    byEntry[index] = Object.fromEntries(
+      missing.map((field) => [field, { type: "required", message: EDUCATION_FIELD_MESSAGES[field] }]),
+    );
+  });
+  const hasErrors = Object.keys(byEntry).length > 0;
+  return {
+    values: hasErrors ? {} : values,
+    errors: hasErrors ? ({ education: byEntry } as unknown as FieldErrors<EducationForm>) : {},
+  };
+};
 
 export const EducationStep = ({
   onNext,
@@ -64,6 +100,11 @@ export const EducationStep = ({
   // user lands on a typeable form, not a collapsed "Education 1" mystery
   // card (audit UX-12). This is a REQUIRED step.
   const [openIndex, setOpenIndex] = useState<number | null>(0);
+  // The fix queue names an entry as "education.<n>." (checker 3A): open it.
+  useFixFocusRequest((field) => {
+    const m = /^education\.(\d+)\./.exec(field);
+    if (m) setOpenIndex(Number(m[1]));
+  });
   // Blur-time validity feedback for required entry fields (guided feedback).
   const { fieldState, blurField, changeField } = useBlurFeedback();
 
@@ -77,7 +118,7 @@ export const EducationStep = ({
     setValue,
     formState: { errors, isDirty },
   } = useForm<EducationForm>({
-    resolver: zodResolver(educationSchema),
+    resolver: educationResolver,
     defaultValues: { education },
   });
 
@@ -164,17 +205,60 @@ export const EducationStep = ({
       .filter((n) => Number.isInteger(n))
       .sort((a, b) => a - b)[0];
     if (firstErrorIndex !== undefined) setOpenIndex(firstErrorIndex);
+    trackEducationAction("continue_blocked");
+  };
+
+  // Continue: cards nobody typed in leave the list, with an Undo. The store
+  // is written here, not through the debounced watcher (the step unmounts on
+  // the next line and its pending write still holds the empty cards).
+  const continueStep = (values: EducationForm) => {
+    const { kept, removed } = pruneUntouchedEducation(values.education ?? []);
+    if (removed.length > 0) {
+      if (debounceRef.current) clearTimeout(debounceRef.current);
+      debounceRef.current = null;
+      flushRef.current = null;
+      lastSerializedRef.current = JSON.stringify(kept);
+      updateSection("education", kept);
+      trackEducationAction("empty_entries_removed");
+      pushToast(removed.length === 1 ? "1 empty education entry removed" : `${removed.length} empty education entries removed`, {
+        actionLabel: "Undo",
+        onAction: () => {
+          const store = useCvStore.getState();
+          store.updateSection("education", restoreEducation(store.data.education, removed));
+          trackEducationAction("empty_entries_restored");
+        },
+      });
+    }
+    onNext();
+  };
+
+  const swapDates = (index: number) => {
+    const entry = getValues(`education.${index}`);
+    if (!entry) return;
+    // Read both before writing either (see ExperienceStep.swapDates).
+    const start = entry.startDate ?? "";
+    const end = entry.endDate ?? "";
+    const options = { shouldDirty: true, shouldValidate: true } as const;
+    setValue(`education.${index}.startDate`, end, options);
+    setValue(`education.${index}.endDate`, start, options);
+    trackEducationAction("dates_swapped");
   };
 
   return (
     <form
-      onSubmit={handleSubmit(onNext, onInvalid)}
+      onSubmit={handleSubmit(continueStep, onInvalid)}
+      noValidate
       style={{ display: "flex", flexDirection: "column", gap: 22 }}
     >
       <StepHeader stepId="education" />
 
       <section className="cv-step-card">
         <div>
+          <datalist id="education-city-suggestions">
+            {EDUCATION_CITY_SUGGESTIONS.map((city) => (
+              <option key={city} value={city} />
+            ))}
+          </datalist>
           <Repeater title="Education entries">
             {fields.map((field, index) => {
               const isOpen = openIndex === index;
@@ -249,12 +333,13 @@ export const EducationStep = ({
                       </div>
                       <div className="mt-2 grid gap-4 md:grid-cols-2">
                         <Field
-                          label="Degree / Qualification"
+                          label={LABELS.degree}
+                          required
                           error={errors.education?.[index]?.degree?.message}
                           feedback={{
                             state: fieldState(`degree-${index}`),
                             message:
-                              "Degree is still empty — you can come back anytime",
+                              `${LABELS.degree} is still empty — you can come back anytime`,
                           }}
                         >
                           <input
@@ -275,12 +360,13 @@ export const EducationStep = ({
                           />
                         </Field>
                         <Field
-                          label="School / University"
+                          label={LABELS.school}
+                          required
                           error={errors.education?.[index]?.school?.message}
                           feedback={{
                             state: fieldState(`school-${index}`),
                             message:
-                              "School is still empty — you can come back anytime",
+                              `${LABELS.school} is still empty — you can come back anytime`,
                           }}
                         >
                           <input
@@ -302,7 +388,7 @@ export const EducationStep = ({
                             }}
                           />
                         </Field>
-                        <Field label="Field of study">
+                        <Field label={LABELS.field} optional>
                           <input
                             className="cv-input"
                             placeholder="e.g. Finance"
@@ -318,38 +404,94 @@ export const EducationStep = ({
                             }}
                           />
                         </Field>
-                        <Field
-                          label="Start year"
+                        {/* Month and year, as on the Experience step. What is
+                            stored is the same string as before: a year alone
+                            ("2018") is still a whole date here. */}
+                        <MonthYearField
+                          field="startDate"
+                          label={LABELS.startDate}
+                          required
+                          value={startDate}
                           error={errors.education?.[index]?.startDate?.message}
-                          feedback={{
-                            state: fieldState(`startDate-${index}`),
-                            message:
-                              "Start year is still empty — you can come back anytime",
-                          }}
-                        >
+                          onChange={(next) =>
+                            setValue(`education.${index}.startDate`, next, { shouldDirty: true, shouldValidate: Boolean(errors.education) })
+                          }
+                        />
+                        <MonthYearField
+                          field="endDate"
+                          label={LABELS.endDate}
+                          optional
+                          value={endDate}
+                          onChange={(next) => setValue(`education.${index}.endDate`, next, { shouldDirty: true })}
+                        />
+                        {/* An end that is certainly before the start is the
+                            two dates in the wrong boxes: say so and offer the
+                            fix in one press. It follows the two values, never
+                            blur, and nothing is blocked. */}
+                        {endsBeforeStart(startDate, endDate) && (
+                          <div
+                            role="status"
+                            data-testid="dates-reversed"
+                            style={{
+                              gridColumn: "1 / -1",
+                              display: "flex",
+                              flexWrap: "wrap",
+                              alignItems: "center",
+                              gap: "6px 12px",
+                              padding: "10px 12px",
+                              borderRadius: 10,
+                              background: "var(--ff-warn-soft)",
+                              border: "1px solid #F7E2A3",
+                              fontSize: 13,
+                              lineHeight: 1.5,
+                              color: "var(--ff-warn)",
+                            }}
+                          >
+                            <span>The end date is earlier than the start date.</span>
+                            <button
+                              type="button"
+                              onClick={() => swapDates(index)}
+                              className="ff-hit-target"
+                              style={{
+                                background: "none",
+                                border: "none",
+                                padding: 0,
+                                cursor: "pointer",
+                                fontFamily: "var(--font-body)",
+                                fontSize: 13,
+                                fontWeight: 700,
+                                color: "var(--ff-warn)",
+                                textDecoration: "underline",
+                                textUnderlineOffset: 2,
+                              }}
+                            >
+                              Swap the dates
+                            </button>
+                          </div>
+                        )}
+                        {/* City: suggestions to pick from, and any text is
+                            taken (a city abroad, a campus). */}
+                        <Field label={LABELS.location} optional>
                           <input
                             className="cv-input"
-                            placeholder="e.g. 2018"
-                            inputMode="numeric"
-                            {...register(`education.${index}.startDate`)}
+                            placeholder="e.g. Sharjah"
+                            autoComplete="off"
+                            list="education-city-suggestions"
+                            {...register(`education.${index}.location`)}
                             onChange={(e) => {
-                              register(`education.${index}.startDate`).onChange(e);
-                              changeField(`startDate-${index}`, fieldValidators.entryText(e.target.value));
+                              e.target.value = sanitizeLocationLive(e.target.value);
+                              register(`education.${index}.location`).onChange(e);
                             }}
                             onBlur={(e) => {
-                              register(`education.${index}.startDate`).onBlur(e);
-                              blurField(`startDate-${index}`, fieldValidators.entryText(e.target.value));
+                              e.target.value = sanitizeLocation(e.target.value);
+                              register(`education.${index}.location`).onChange(e);
+                              register(`education.${index}.location`).onBlur(e);
                             }}
                           />
                         </Field>
-                        {/* Same rule as a job's dates (lib/utils/dateOrder.ts). */}
-                        <Field
-                          label="End year"
-                          notice={endsBeforeStart(startDate, endDate) ? END_BEFORE_START_HINT : undefined}
-                        >
-                          <input className="cv-input" placeholder="e.g. 2022" {...register(`education.${index}.endDate`)} />
-                        </Field>
-                        <Field label="Notes">
+                        {/* Optional, with one gentle line that is always there
+                            (so nothing moves) and is never an error. */}
+                        <Field label={LABELS.notes} optional hint={ACHIEVEMENT_PROMPT}>
                           <input className="cv-input" placeholder="e.g. Graduated with distinction / GPA 3.8" {...register(`education.${index}.notes`)} />
                         </Field>
                       </div>
@@ -435,9 +577,16 @@ export const EducationStep = ({
 
       <NavigationButtons
         onBack={onBack}
-        onNext={handleSubmit(onNext, onInvalid)}
+        onNext={handleSubmit(continueStep, onInvalid)}
         showSkip={Boolean(onSkip)}
-        onSkip={onSkip}
+        onSkip={
+          onSkip
+            ? () => {
+                trackEducationAction("skip_clicked");
+                onSkip();
+              }
+            : undefined
+        }
       />
     </form>
   );

@@ -1,5 +1,15 @@
 "use client";
 
+import BuildCheckPair from "../ui/BuildCheckPair";
+import { useUiStore } from "../../lib/store/uiStore";
+import {
+  STANDALONE_DISCLOSURE,
+  STANDALONE_MIN_CHARS,
+  aboutIsUsable,
+  applyStandaloneStart,
+  buildStandaloneRequest,
+  cleanAbout,
+} from "../../lib/coverLetter/standalone";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { bindCvStorage, useCvStore } from "../../lib/store/cvStore";
@@ -84,6 +94,12 @@ export const CoverLetterPanel = () => {
   const [editing, setEditing] = useState(false);
   const [copied, setCopied] = useState(false);
   const [exporting, setExporting] = useState(false);
+  // 6C: no CV in this browser. The letter can be written from a short
+  // summary typed here (lib/coverLetter/standalone.ts). Held in this
+  // component only: nothing typed here is stored.
+  const [whoName, setWhoName] = useState("");
+  const [whoTitle, setWhoTitle] = useState("");
+  const [about, setAbout] = useState("");
 
   useEffect(() => {
     bindCvStorage();
@@ -110,13 +126,17 @@ export const CoverLetterPanel = () => {
 
   const excerpt = useMemo(() => buildCvExcerpt(cv), [cv]);
   const cvUsable = excerptIsUsable(excerpt);
-  const canGenerate = cvUsable && company.trim().length > 0 && jobTitle.trim().length > 0 && !isLoading;
+  const standalone = hydrated && !cvUsable;
+  const who = { firstName: whoName, currentTitle: whoTitle, about };
+  const aboutOk = aboutIsUsable(about);
+  const canGenerate = (cvUsable || (standalone && aboutOk)) && company.trim().length > 0 && jobTitle.trim().length > 0 && !isLoading;
   const blocked = hasPlaceholder(letter);
   const placeholderCount = useMemo(() => (letter.match(/\{\{\s*[a-z][a-z _-]*\s*\}\}/gi) ?? []).length, [letter]);
 
   const handleGenerate = async () => {
     if (!canGenerate) return;
-    const req = buildCoverLetterRequest(cv, { company, jobTitle, hiringManager, jobText });
+    const job = { company, jobTitle, hiringManager, jobText };
+    const req = cvUsable ? buildCoverLetterRequest(cv, job) : buildStandaloneRequest(who, job);
     const out = await generate(req);
     track("cover_letter_generate", {
       outcome: out ? "ok" : "error",
@@ -200,18 +220,86 @@ export const CoverLetterPanel = () => {
           </p>
         </div>
 
-        {hydrated && !cvUsable && (
+        {/* No CV yet (6A item 2, built with 6B because it is an app change):
+            the letter is written from the CV, so the first thing on the page
+            is how to get one. Build and import are the same button at the
+            same weight; until 2026-12 this was one small button above a form
+            that could not be used. */}
+        {/* No CV in this browser (6C): the letter can be written from a
+            short summary typed here, or from a CV. Neither is a dead end. */}
+        {standalone && (
           <div
-            role="status"
-            style={{ padding: 16, borderRadius: 14, background: "var(--ff-card)", border: "1px solid var(--ff-line)", display: "flex", flexDirection: "column", gap: 10 }}
+            data-testid="cover-letter-standalone"
+            style={{ padding: 18, borderRadius: 16, background: "var(--ff-accent-soft)", border: "1px solid rgba(14,124,74,0.30)", display: "flex", flexDirection: "column", gap: 12 }}
           >
-            <strong style={{ fontSize: 15, color: "var(--ff-ink)" }}>Your CV is empty on this device</strong>
-            <span style={{ fontSize: 13, color: "var(--ff-muted)", lineHeight: 1.5 }}>
-              The letter is written from your CV — add at least a role, a summary or a few skills first.
+            <strong style={{ fontFamily: "var(--font-display)", fontSize: 18, color: "var(--ff-ink)" }}>No CV here yet? Tell us about yourself in a few lines</strong>
+            <span style={{ fontSize: 14, color: "var(--ff-ink-2)", lineHeight: 1.5 }}>
+              The letter is written only from what you type here: what you do, for how long, and what you are good at.
+              No contact details are needed.
             </span>
-            <button type="button" className="cv-btn-primary" style={{ alignSelf: "flex-start" }} onClick={() => router.push("/builder")}>
-              Build my CV
-            </button>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 12 }}>
+              <Field label="First name" optional>
+                <input value={whoName} onChange={(e) => setWhoName(e.target.value)} maxLength={60} placeholder="e.g. Sana" autoComplete="given-name" style={inputStyle} />
+              </Field>
+              <Field label="Your current or latest job title" optional>
+                <input value={whoTitle} onChange={(e) => setWhoTitle(e.target.value)} maxLength={120} placeholder="e.g. Accountant" style={inputStyle} />
+              </Field>
+            </div>
+            <Field
+              label="About you"
+              required
+              hint={
+                about.trim().length === 0 || aboutOk
+                  ? `A few sentences. ${cleanAbout(about).length} of ${COVER_LETTER_LIMITS.summaryChars} characters.`
+                  : `A little more, please: at least ${STANDALONE_MIN_CHARS} characters, so the letter has something to say. ${cleanAbout(about).length} so far.`
+              }
+            >
+              <textarea
+                value={about}
+                onChange={(e) => setAbout(e.target.value)}
+                maxLength={2000}
+                rows={5}
+                placeholder="e.g. Accountant with six years in trading companies in Sharjah. I do month-end close, VAT returns and bank reconciliation, and I trained two junior colleagues."
+                style={{ ...inputStyle, height: "auto", padding: 12, lineHeight: 1.5, resize: "vertical" }}
+              />
+            </Field>
+            <span style={{ fontSize: 13, color: "var(--ff-ink-2)", lineHeight: 1.5 }}>
+              A letter written from your whole CV is more specific. If you have one, or want one:
+            </span>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 10 }}>
+              <button
+                type="button"
+                className="cv-btn-secondary"
+                style={{ flex: "1 1 200px" }}
+                data-testid="standalone-build"
+                onClick={() => {
+                  // "Build my CV with this": the three boxes go into EMPTY
+                  // fields of the builder only, and the toast says which.
+                  const start = applyStandaloneStart(useCvStore.getState().data, who);
+                  if (start.added.length > 0) {
+                    const before = useCvStore.getState().data.personal;
+                    useCvStore.getState().updateSection("personal", start.personal);
+                    const wrote = useCvStore.getState().data.personal;
+                    useUiStore.getState().pushToast(`Added from your cover letter page: ${start.added.join(", ")}.`, {
+                      tone: "success",
+                      duration: 9000,
+                      actionLabel: "Undo",
+                      onAction: () => {
+                        const now = useCvStore.getState();
+                        if (now.data.personal === wrote) now.updateSection("personal", before);
+                      },
+                    });
+                  }
+                  track("cta_click", { cta_id: "cover_letter_standalone_build_cv", cta_location: "cover_letter" });
+                  router.push("/builder");
+                }}
+              >
+                {about.trim() || whoName.trim() || whoTitle.trim() ? "Build my CV with this" : "Build my CV"}
+              </button>
+              <button type="button" className="cv-btn-secondary" style={{ flex: "1 1 200px" }} onClick={() => router.push("/builder?import=1")}>
+                Import my CV
+              </button>
+            </div>
           </div>
         )}
 
@@ -282,10 +370,16 @@ export const CoverLetterPanel = () => {
           <div
             style={{ fontSize: 12.5, lineHeight: 1.5, color: "var(--ff-muted)", padding: "10px 12px", borderRadius: 10, background: "var(--ff-paper)", border: "1px solid var(--ff-line)" }}
           >
-            <strong style={{ color: "var(--ff-ink)" }}>What leaves your browser:</strong>{" "}
-            {excerptSummary.length ? excerptSummary.join(", ") : "an excerpt of your CV"} and the job details above are sent to our server
-            and on to Anthropic (Claude) to write the letter, then discarded. Your surname, contact details, photo and the rest of
-            your CV stay on this device.
+            {standalone ? (
+              <span data-testid="standalone-disclosure">{STANDALONE_DISCLOSURE}</span>
+            ) : (
+              <>
+                <strong style={{ color: "var(--ff-ink)" }}>What leaves your browser:</strong>{" "}
+                {excerptSummary.length ? excerptSummary.join(", ") : "an excerpt of your CV"} and the job details above are sent to our server
+                and on to Anthropic (Claude) to write the letter, then discarded. Your surname, contact details, photo and the rest of
+                your CV stay on this device.
+              </>
+            )}
           </div>
 
           {error && (
@@ -341,8 +435,14 @@ export const CoverLetterPanel = () => {
               </button>
             </div>
             <p style={{ fontSize: 12, color: "var(--ff-faint)", lineHeight: 1.5 }}>
-              Read it once before sending — it is written from your CV, but you know the role better than any tool does.
+              Read it once before sending — it is written from {standalone ? "what you typed" : "your CV"}, but you know the role better than any tool does.
             </p>
+            {/* 6C: every tool ends with the same two next steps. */}
+            <BuildCheckPair
+              tool="cover_letter"
+              hasCv={cvUsable}
+              note={standalone ? "Letter done. A CV in the UAE format goes with it: build one, or check the one you have." : "Letter done. Open your CV, or check it before you send both."}
+            />
           </section>
         )}
       </div>

@@ -3,6 +3,7 @@
 // unspecified: styling is minimal; advanced template-matching to the visual
 // CV templates would require further mapping work.
 
+import { schoolLine } from "./education";
 import type { CvData } from "../types/cv";
 import { formatLanguageLevel } from "../language";
 import { formatDateRange, normalizeHref } from "./format";
@@ -154,7 +155,7 @@ export async function exportToDocx(data: CvData): Promise<void> {
       children.push(
         new Paragraph({
           children: [
-            new TextRun({ text: edu.school, bold: true, size: 24 }),
+            new TextRun({ text: schoolLine(edu), bold: true, size: 24 }),
             new TextRun({
               text: `  ${[edu.degree, edu.field].filter(Boolean).join(", ")}`,
               size: 22,

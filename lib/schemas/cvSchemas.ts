@@ -50,11 +50,18 @@ export const educationSchema = z.object({
         school: z.string().min(1, "School is required"),
         degree: z.string().min(1, "Degree is required"),
         field: z.string().optional().or(z.literal("")),
-        startDate: z.string().min(1, "Start date is required"),
+        startDate: z.string().optional().or(z.literal("")),
         endDate: z.string().optional().or(z.literal("")),
         notes: z.string().optional().or(z.literal("")),
+        location: z.string().optional().or(z.literal("")),
         attested: z.boolean().optional(),
         attestingBody: z.string().optional(),
+      })
+      // One year is enough, in either box (same rule as cvRequirements):
+      // a degree with only its graduation year is a complete entry.
+      .refine((e) => Boolean(e.startDate?.trim()) || Boolean(e.endDate?.trim()), {
+        message: "Add a start or an end year",
+        path: ["startDate"],
       })
     )
     .min(1, "Add at least one entry"),

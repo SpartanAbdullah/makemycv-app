@@ -65,6 +65,8 @@ export const IMPORT_FILE_TYPES = [
   "ats_report",
   /** Not a file: a draft made from typed text (lib/describe). */
   "description",
+  /** Not a file: CV text pasted on the JD Match landing (6C). */
+  "pasted_text",
 ] as const;
 export type ImportFileType = (typeof IMPORT_FILE_TYPES)[number];
 

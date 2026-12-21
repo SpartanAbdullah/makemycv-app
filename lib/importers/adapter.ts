@@ -132,7 +132,13 @@ export type ParsedDocument = {
    *  words, and how many more because a list was full (`cut`: a draft holds
    *  a limited number of jobs, bullets and skills). Counts only, never
    *  content. */
-  viaDescription?: { dropped: number; cut?: number };
+  viaDescription?: {
+    dropped: number;
+    cut?: number;
+    /** Things the typed text held that are not in the draft (Describe
+     *  addendum, lib/describe/leftovers.ts): said in the review, in words. */
+    notImported?: Array<"date_of_birth" | "age">;
+  };
 };
 
 /** Why a parse failed. Since 2026-10-31 the kinds are the closed taxonomy in

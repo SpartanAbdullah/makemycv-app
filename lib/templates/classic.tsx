@@ -5,8 +5,7 @@ import { meaningfulExperience } from "../utils/experience";
 import {
   attestedLabel,
   distinctField,
-  meaningfulEducation,
-} from "../utils/education";
+  meaningfulEducation, schoolLine } from "../utils/education";
 import { isSkillsFirst } from "../data/sectionOrder";
 import { skillNames, splitSkills } from "../utils/skills";
 import { formatLanguageLevel } from "../language";
@@ -347,7 +346,7 @@ export const ClassicTemplate = ({ data }: { data: CvData; plan?: PlanTier }) => 
                     <div className="text-[calc(12px*var(--fs))] font-semibold text-slate-800">
                       {edu.degree?.trim() || "Degree"}
                       <span className="font-normal text-slate-700">
-                        {edu.school ? ` | ${edu.school.trim()}` : ""}
+                        {schoolLine(edu) ? ` | ${schoolLine(edu)}` : ""}
                       </span>
                     </div>
                     <span className="whitespace-nowrap text-[calc(11px*var(--fs))] font-normal text-slate-500">

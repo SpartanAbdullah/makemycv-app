@@ -8,8 +8,7 @@ import { meaningfulExperience } from "../utils/experience";
 import {
   attestedLabel,
   educationTitle,
-  meaningfulEducation,
-} from "../utils/education";
+  meaningfulEducation, schoolLine } from "../utils/education";
 import { isSkillsFirst } from "../data/sectionOrder";
 import { skillNames, splitSkills } from "../utils/skills";
 import { getEssentialChips } from "../utils/essentials";
@@ -352,7 +351,7 @@ const ProfessionalBase = ({
                   <div className="text-[calc(12px*var(--fs))] font-semibold text-slate-800">
                     {educationTitle(edu.degree, edu.field, " · ")}
                     <span className="font-normal text-slate-600">
-                      {edu.school ? ` | ${edu.school.trim()}` : ""}
+                      {schoolLine(edu) ? ` | ${schoolLine(edu)}` : ""}
                     </span>
                   </div>
                   <span className="whitespace-nowrap text-[calc(11px*var(--fs))] text-slate-500">

@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
+import { declinedTerms, declinedTermsOnServer, isDeclined, subscribeDeclined } from "../../lib/jdMatch/declined";
 import { Icon } from "../builder/Icon";
 import type { JdCategory } from "../../lib/jdMatch/types";
 import type { HeatSegment } from "../../lib/jdMatch/heatmap";
@@ -65,8 +66,12 @@ export const JdHeatmap = ({
 }) => {
   const [pick, setPick] = useState<{ category: JdCategory; term: string } | null>(null);
 
-  const showAdd = pick && (canAddSkill(pick.category) || canAddCert(pick.category));
-  const showWeave = pick && canWeave(pick.category) && !weaveDisabled;
+  // A term the person marked "Not mine" is still shown as missing in the ad,
+  // and nothing offers to add it (lib/jdMatch/declined.ts).
+  const declined = useSyncExternalStore(subscribeDeclined, declinedTerms, declinedTermsOnServer);
+  const notMine = pick ? isDeclined(pick.term, declined) : false;
+  const showAdd = pick && !notMine && (canAddSkill(pick.category) || canAddCert(pick.category));
+  const showWeave = pick && !notMine && canWeave(pick.category) && !weaveDisabled;
 
   return (
     <div

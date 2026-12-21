@@ -87,6 +87,25 @@ on the import button). The root redirect lives in `next.config.ts`, not in
 `app/page.tsx`, because the page version dropped every query string (campaign
 tags included). Keep it there, and keep it temporary.
 
+**What a page of www may hand to the builder (6B, built 2026-12-20, branch
+`carry-6b`; NOT released: it waits for the owner's word after the 28 Dec
+read; `lib/carry.ts`, and `lib/carry.ts` in the site repo).** Two channels,
+split by what the value is. Nothing personal (a notice period of 14, 30, 60
+or 90 days, one of ten example job titles, the city Dubai) is ONE word in
+the address, `?carry=<word>`, from a closed list; it is removed as it is
+read and is not in `KEPT_QUERY_KEYS`. What is personal (the name, job title
+and company from the resignation letter) is never in an address, a cookie,
+storage or a request: the letter page opens the builder, the builder asks
+the tab that opened it, and that tab answers with `postMessage` to this
+app's origin; the builder takes an answer only from www and only from that
+tab. A value goes only into an EMPTY field, a toast says what was added
+with Undo, and the intake fires no analytics event. A new thing to carry is
+a new word on the list (never free text in the address) with a line in
+`carry.test.ts`; anything about the person goes through the message, and
+the sentence on the letter page that says how it travels changes with it.
+`npm run smoke:carry` is the browser check (both projects' builds, served
+at their real addresses).
+
 Since 2026-12-07 the home page on www also has a card that leads to
 `/jd-match` for the application pack ("Tailor my CV to a job ad",
 `components/home/ApplyToJob.tsx` in the site repo, `cta_click` with
@@ -271,6 +290,30 @@ implementation detail.
   fail quietly. Prices live in `lib/config/aiPricing.ts` and nowhere else.
 
 Primary market is the UAE, so PDPL — not just GDPR — is the governing regime.
+
+## The tools with no CV in the browser (6C, built 2026-12-20, held)
+
+Branch `tools-6c` on `carry-6b`; `docs/tools-6c-2026-12.md`. Not released.
+
+- **No tool page is a dead end.** `/cover-letter` with no CV writes the
+  letter from a summary typed on the page (`lib/coverLetter/standalone.ts`:
+  the same request as the CV path, filled from three boxes, nothing made up,
+  contact details removed in the browser by `stripContact`;
+  `STANDALONE_DISCLOSURE` is the sentence above the button). `/jd-match`
+  with no CV is `JdLanding`: the ad box, three ways to bring a CV and a
+  made-up example (`lib/jdMatch/sample.ts`, matched in the browser, nothing
+  sent). A file goes through the builder's import and comes back
+  (`makemycv:jdReturn`, a "1"; the ad in `makemycv:jdCarry`); pasted text is
+  read by `parseTextToDocument` and shown in `MappingReview` before it is
+  kept. Nothing typed is ever put in an address.
+- **Every tool ends with `BuildCheckPair`** (`components/ui/`): "Build my
+  CV" / "Check my CV" at the same weight, `cta_click` ids
+  `<tool>_end_build_cv` and `<tool>_end_check_cv`. A new tool page gets one,
+  and a way to copy its result. `npm run smoke:tools` is the browser check;
+  it also follows every link on the tool pages to a 200.
+- Places that change together for the typed summary: `buildStandaloneRequest()`,
+  `STANDALONE_DISCLOSURE`, the "AI features" paragraph of the policy on www
+  (not yet written), and this note.
 
 ---
 
@@ -718,6 +761,39 @@ alternation — the exposure test depends on it; leave it alone.
   `var(--mmcv-consent-clear, 0px)` too, and goes into
   `consentClearance.test.ts`. `npm run smoke:banner` is the browser check
   (the server needs `NEXT_PUBLIC_GTM_ID`, or there is no banner).
+- **The Experience step (4A, built 2026-12-20, branch `experience-4a`; NOT
+  released: it waits for the owner's word after the 28 Dec read).** Five
+  rules, each from a fault on that step.
+  *Continue* (`lib/utils/experienceRoles.ts`): the step has its own resolver,
+  not `experienceSchema`. A card nobody typed in (`isUntouchedRole`) is never
+  judged and comes off the list on Continue, with an Undo toast that writes
+  to the store (the step is gone by then); when every card is untouched one
+  stays. A role with something in it needs a job title, a company, a start
+  date and one achievement.
+  *Words*: every label on the role card comes from `ROLE_FIELD_LABELS` and
+  every message starts with its label (`experienceRoles.test.ts` fails on a
+  label typed by hand). A message for a thing must be drawn where the thing
+  is: the achievements rule had no message at all until this.
+  *Dates* (`components/forms/MonthYearField.tsx`): a month list and a year
+  box with `inputMode="numeric"`. Stored and printed as before, one string
+  ("Mar 2021" or "2021"); half a year is never stored; a date in words the
+  list cannot hold is shown as text and never changed for the person. It is
+  not inside `Field` (two controls). After `getValues()`, copy what you need
+  before the first `setValue()`: it returns the form's own object ("Swap the
+  dates" wrote the same date into both boxes).
+  *A range is never printed backwards*: `formatDateRange` prints the earlier
+  date first when `endsBeforeStart` is sure, for every template, the PDF and
+  the Word file (`dateOrder.test.ts` fails on a renderer that joins two dates
+  itself). The step says so and offers "Swap the dates"; nothing is blocked.
+  *Nothing sits on Continue*: the Toaster lifts itself above
+  `[data-sticky-nav]`, `[data-view-toggle]` and the cookie banner
+  (`lib/toastPlacement.ts`), and `BuilderShell` checks the field that has the
+  keyboard again when the window changes height (the on-screen keyboard
+  arrives after the focus). One "Suggest bullets with AI" button, inside the
+  role, with `AiDisclosure` beside it; Accept / Edit / Reject are words.
+  Events: `builder_experience_action` (closed lists; needs a GTM trigger and
+  tag at release). `npm run smoke:experience` is the browser check (phone,
+  laptop and a phone window cut short for the keyboard).
 - **The Continue bar is sticky on every step (Step 1 experiment 1A,
   released 2026-12-11; 1B released 2026-12-18, see the next item; 1C is NOT
   built).** `NavigationButtons` is the bar: `.cv-nav-bar` in `globals.css`,
@@ -773,6 +849,171 @@ alternation — the exposure test depends on it; leave it alone.
   small thing in the colour (ATS Clean: the line under the header).
   `capabilities.test.ts` fails when that template starts using the colour
   elsewhere without the sentence changing.
+- **The Education step follows the Experience step's rules (2026-12-20, held, branch
+  `education-4a`; `docs/education-parity-2026-12.md`).**
+  `lib/utils/educationEntries.ts` is its `experienceRoles.ts`: an untouched
+  card is never judged and leaves with an Undo, a started entry needs a
+  qualification, a school and a start date (unchanged), and the labels and
+  messages come from one list. Dates are `MonthYearField` (a year alone is
+  still a whole date). The city (`education[].location`, optional, free
+  text with suggestions) prints after the school through `schoolLine()` in
+  `lib/utils/education.ts`: no renderer reads `edu.school` directly, and
+  `educationEntries.test.ts` fails on one that does. `npm run
+  smoke:education` is the browser check.
+
+---
+
+## The checker report and the fix queue (checker 3A, built 2026-12-18)
+
+**Not released.** Branch `checker-3a`, draft PR. The owner approves the
+merge after the 28 Dec read of Step 1 experiment 1B: more checker → builder
+traffic before then would change who reaches Step 1 and spoil that read.
+The two new event names are in no GTM trigger yet, on purpose.
+
+- **One layer between the score engine and every sentence the report shows:
+  `lib/resumeChecker/checks.ts`.** `buildChecks()` groups the engine's 44
+  sub-signals into 23 checks, each signal in exactly one check, so a
+  weakness is named once (action verbs, figures, thin content and skills
+  were each listed two to five times before). The points add up to the
+  engine's total: this layer changes no score, and `SCORING_RUBRIC_VERSION`
+  did not move. A check that has nothing to read until another is fixed
+  (bullets with no experience) is `waiting`, and its points are credited to
+  the fix that unlocks it. `checks.test.ts` fails when an engine signal is
+  in no check or in two, and when a check's evidence states a number or a
+  year that was not counted from the CV or is not a threshold of the rubric.
+  Evidence never repeats what the person typed.
+- **Every check is shown, pass or fail, with what was found.** The counts
+  beside the score ("9 to fix", "14 pass") are counts of the rows on the
+  page; `smoke:queue` compares them.
+- **Gulf blockers are a group of their own, first in the report and first
+  in the queue**: visa status, notice period, nationality, each with a
+  plain reason (`GULF_WHY`). Nationality is a check with NO points (adding
+  points is a rubric change, which was out of scope). Links and the driving
+  licence stay marked optional and go last.
+- **The fix queue** (`buildFixQueue()`): open checks in order, Gulf blockers
+  first, then by points. A card says about how many points it is worth and
+  the score after it; the figures come from the rubric's points and are
+  always "about". On the report a card (and each of the top three fixes in
+  the score card) is a button: it carries the check's id to the builder in
+  sessionStorage (`makemycv:fixStart`), never in the address. In the builder
+  the queue is `components/builder/FixQueuePanel.tsx`, drawn only after a
+  report's CV was imported in that tab: "Fix 2 of 7", "Take me to it" (the
+  step, the folded card opened, the keyboard in the field, through
+  `requestFieldFocus()` and `hooks/useFixFocusRequest.ts`), "Done" (reads
+  the score again from the store; a check that reads the same says "Not
+  there yet" and stays), "Skip", and a history of before → after scores.
+  State is `lib/fixQueueState.ts` (`makemycv:fixQueue`, sessionStorage,
+  shape and rubric version in the payload; both keys are in
+  `CV_SESSION_KEYS`). The queue is built from the BUILDER's score after the
+  import, so its numbers are the top-bar chip's numbers.
+- **The builder is one screen tall under the queue.** `BuilderClient.tsx`
+  is a column of the report banner, the queue and the builder, and passes
+  the room that is left as `--builder-h`; `BuilderShell` uses it in place
+  of `100dvh`. Anything new drawn above the builder goes in that column, or
+  the page scrolls as a whole and the Continue bar leaves the screen.
+- **One of each.** Summary length is `SUMMARY_WORDS` / `SUMMARY_GUIDANCE`
+  in `lib/summaryGuidance.ts` (40–120 words) for the engine's sentences,
+  the Summary step's counter and its amber line. The word count is the
+  engine's `cvWordCount()` and is stated as "about N words"; the report's
+  text preview no longer prints the file's own count beside it. A grade has
+  one label on both surfaces (`GRADE_CHIP_LABELS`; `ScoreRing` had its own
+  words). The sample report on the checker's landing reads
+  `lib/resumeChecker/sample.ts`, and the site's hero shows the same score
+  and word. The site's "check my CV" buttons link to
+  `/resume-checker#resume-checker-dropzone`, the upload box.
+- **Events**: `fix_queue_viewed { surface, changes }` and
+  `fix_queue_action { action, fix_type, surface }`, closed lists only
+  (`docs/analytics-events.md`). `analyticsEvents.test.ts` reads the three
+  components that send them and fails on any other argument.
+- **To check it in a browser**: `npx tsc -p tsconfig.test.json`,
+  `node scripts/mock-report-store.mjs` (a stand-in for the report store on
+  :4547 holding the five made-up CVs of `lib/resumeChecker/corpus.ts`),
+  `npm run build`, `next start -p 3241` with `.env.smoke.local` (the
+  `app-wt-checker-3a` launch entry; never the real `.env.local`), then
+  `SMOKE_BASE=http://localhost:3241 npm run smoke:queue`. It runs a phone
+  and a laptop size and blocks every analytics host.
+- **Not built** (each needs its own brief; AI-guided fixing, 3B, is the next section): sharing
+  or a report PDF (3C), a true word count and any other rubric change. A
+  CV of weak bullets still scores 67 and reads "Strong": that is the
+  rubric, not this layer.
+
+---
+
+## AI rewrites in the fix queue (checker 3B, built 2026-12-20)
+
+**Not released.** Branch `checker-3b`, stacked on `checker-3a`, draft PR;
+the owner approves the merge after the 28 Dec read, after 3A. Details, the
+cost table and the release list are in `docs/checker-3b-2026-12.md`.
+
+- **The fifth feature that sends CV text to a server, behind
+  `NEXT_PUBLIC_AI_FIXES` (off everywhere; `lib/config/aiFixes.ts`).** Off,
+  the queue shows no "Rewrite with AI" and `/api/fix-rewrite` answers 404.
+  One press sends ONE bullet with the job title of its role, or the summary
+  with the headline, job titles with years and up to 12 skill names
+  (`lib/fixRewrite/shared.ts` is the one place that decides; never the name,
+  contact details or employers). Nothing is sent before the consent press
+  (`FIX_DISCLOSURE`, mark `mmcv_ai_fix_consent`). Do not switch it on before
+  the owner's yes and the policy on www naming it. Places that change
+  together: `bulletRequest()` / `summaryRequest()`, `FIX_DISCLOSURE`, the
+  "AI features" paragraph of the policy on www, and this note.
+- **The model proposes, `lib/fixRewrite/reply.ts` decides.** A rewrite with
+  a figure, tool, licence, name, month or stronger claim that was not sent,
+  or with nothing but a cosmetic change, is dropped, never repaired: 422
+  `nothing_to_rewrite`, shown in plain ink. A figure the model cannot know is
+  `{{number}}` (figures finding: at most two; summary: one), drawn as a "How
+  many?" box. **Accept is never blocked**: left empty, the blank is dropped
+  (`resolvePlaceholders`, shared with the seniority layer, PR #94; the three
+  files under `lib/ai/` and `components/ai/` and the `.ff-number-fill` CSS
+  are byte-identical copies of that branch's so the two merge cleanly).
+- **Accept replaces, Undo restores exactly.** A write to the store from
+  outside a form is followed by `announceWrite()` (`lib/externalWrite.ts`);
+  the Experience and Summary steps listen and reload, or the next keystroke
+  writes the old line back. Undo puts back the exact text and only while the
+  line still reads as accepted. Anything new that writes a bullet or the
+  summary from outside its form needs the same call.
+- **Room for a reply is `FIX_MAX_TOKENS` (1,500 / 3,000).** The model's
+  thinking counts against it: at 600 every summary of the first real run
+  came back cut off. A mocked route proves the page, not the model: run
+  `node scripts/fix-rewrite-eval.mjs --key-file=<env file>` after any change
+  to the prompt, the limits or the checks (about USD 0.004 a run).
+- **Not behind the switch (they send nothing new):** the report's job panel
+  (`ReportJobTarget.tsx`: job-title words and the ad's heatmap; only the ad
+  goes to `/api/jd-match`; no percentage is ever promised),
+  `withoutLocations()` in `useJdMatch` (a place is never a skill, on JD
+  Match too), the ad carried to JD Match in sessionStorage
+  (`makemycv:jdCarry`, in `CV_SESSION_KEYS`), "Not mine"
+  (`lib/jdMatch/declined.ts`, `mmcv_declined_terms`, cleared by `reset()`: a
+  declined term still counts as a gap and is never offered again, in the
+  coach, the chips, the ad view, the pack's list and the gaps sent to the
+  tailoring prompt), and the exact Undo after "Accept all" with the CV score
+  either side.
+- **Events**: `fix_rewrite_action { action, fix_type }` (closed lists, not in
+  GTM) and `ai_helper_used` with `helper=fix_rewrite`. The cost log label is
+  `fix_rewrite`; a new environment needs
+  `supabase/migrations/20261220_ai_usage_fix_rewrite.sql`.
+- **To check it in a browser**: `npx tsc -p tsconfig.test.json`,
+  `node scripts/mock-report-store.mjs`, `NEXT_PUBLIC_AI_FIXES=1 npm run
+  build`, `next start` with `KV_REST_API_URL=http://localhost:4547` and
+  `KV_REST_API_TOKEN=smoke` (never the real `.env.local`),
+  `npm run smoke:fix-rewrite`; then a build without the switch and
+  `SMOKE_FIXES=off npm run smoke:fix-rewrite`.
+
+- **Experience 4B (built 2026-12-20, held; `docs/experience-4b-2026-12.md`).**
+  Branch `experience-4b` on `base-3b-4a` (the merge of 3B and 4A). Under each
+  bullet of the Experience step, `BulletCoach` draws one plain tip
+  (`bulletNudge()` in `lib/bulletCoach.ts`): it follows the VALUE, never
+  blur, never marks the box as an error and never blocks. "Improve this
+  bullet" is the 3B rewrite of that bullet (same route, guards, consent and
+  switch); it writes through the form's `setValue`, so no `announceWrite()`
+  is needed there. Number chips add a phrase with the person's OWN number
+  (`withNumber()`; nothing without one, and no phrase may hold a figure).
+  The first job shows up to three examples from the idea bank, and
+  `starterExamples()` drops any that holds a digit: an example leaves a
+  blank, never a figure. `npm run smoke:bullet-coach` is the browser check.
+- **JD Match states no uplift (Part A, same branch).** The coach's chip
+  beside a gap names the kind of requirement; until 2026-12-20 it read
+  "+13%". `bulletCoach.test.ts` fails on a "+N%" or a word like "boost" in
+  any file of `components/jdmatch/` or the report's job panel.
 
 ---
 
@@ -855,6 +1096,21 @@ These are product invariants, repeatedly re-derived; do not relax them casually.
   change of meaning made of the person's own words. That is why the draft
   goes through the import review screen and is never written to the CV
   directly.
+- **What a description held and the draft does not is shown, never
+  dropped in silence (Describe addendum, built 2026-12-20, branch
+  `describe-addendum`, NOT released; `docs/describe-addendum-2026-12.md`).**
+  `withLeftovers()` (`lib/describe/leftovers.ts`) runs in the browser after
+  the draft comes back: a full date beside a birth cue goes into the date
+  of birth field, which the review shows with its Remove button, as for a
+  file; a birth year alone or an age is said to be not imported; typed
+  sentences with fewer than half their content words in the draft are
+  listed under "We couldn't place this". A date without a birth cue is
+  never a date of birth. Nothing more is sent than before. Same change:
+  a degree needs ONE year, in either box (`cvRequirements.ts`,
+  `educationSchema` and the step's hint say the same), and a required
+  section that holds content is "needs attention", never "not started"
+  (`sectionHasContent()`). `npm run smoke:describe-leftovers` is the
+  browser check (390px, mocked route).
 - The AI rewrite endpoint is **refuse-capable** — an empty result is an honest
   decline and must surface as one, not as an error or a silent no-op.
   `/api/ai-improve` reads each reply with `readImproveReply()`
@@ -912,6 +1168,8 @@ npm run test:parser
 npm run test:phantom-roles
 npm run smoke:pdf
 npm run smoke:builder  # drives the real builder against `next start` (see scripts/builder-smoke.mjs)
+npm run smoke:queue    # report + fix queue, phone and laptop (see "The checker report and the fix queue")
+npm run smoke:experience  # the Experience step: phone, laptop, keyboard up (4A)
 npm run lint      # --max-warnings=11
 npm run build
 ```

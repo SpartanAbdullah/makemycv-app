@@ -1,3 +1,4 @@
+import { endsBeforeStart } from "./dateOrder";
 const MONTHS = [
   "Jan",
   "Feb",
@@ -61,6 +62,14 @@ export const formatDateRange = (
   const safeEnd = normalizeDatePart(end);
   if (!safeStart && !safeEnd) return "";
   if (isCurrent) return `${safeStart || ""} – Present`.trim();
+  // A range is never printed backwards (4A, 2026-12-20). Every template, the
+  // PDF and the Word file print through this function. When the end is
+  // certainly earlier than the start ("Mar 2023" to "Jan 2021": both dates
+  // readable, no reading of them in order, see dateOrder.ts) the two are the
+  // same dates entered in the wrong boxes, so the earlier one is printed
+  // first. The builder asks the person to fix the boxes; this is what a
+  // recruiter sees until they do. Dates that cannot be read print as typed.
+  if (safeStart && safeEnd && endsBeforeStart(start, end)) return `${safeEnd} – ${safeStart}`;
   if (safeStart && safeEnd) return `${safeStart} – ${safeEnd}`;
   return safeStart || safeEnd || "";
 };

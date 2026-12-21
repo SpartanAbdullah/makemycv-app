@@ -66,3 +66,17 @@ export const attestedLabel = (
   const body = attestingBody?.trim() ?? "";
   return body ? `${word} — ${body}` : word;
 };
+
+/**
+ * The school as every renderer prints it: its name, then the city when one
+ * was given ("Example University, Sharjah"). With no city it is the name
+ * alone, exactly as before, so no existing CV changes. A city that is
+ * already in the school's name is not said twice.
+ */
+export const schoolLine = (edu: Pick<CvEducation, "school" | "location">): string => {
+  const school = edu.school?.trim() ?? "";
+  const city = edu.location?.trim() ?? "";
+  if (!city) return school;
+  if (!school) return city;
+  return school.toLowerCase().includes(city.toLowerCase()) ? school : `${school}, ${city}`;
+};
