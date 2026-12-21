@@ -6,6 +6,85 @@ considered done. This is the shared handoff record between Cowork, Claude Code a
 Format:
 
 ```
+## [2026-12-22 17:30] Docs: release record, the checks follow production (#120)
+
+**Goal:** the record gains #120: ship time, rollback point, and the monitor passing.
+**Files:**
+- - edited: `docs/release-record-2026-12-21.md`.
+**Notes / risks / follow-up:**
+- - #120 live 17:21:38 Dubai time, main `530d036`. Checks only. The production monitor passed and closed issue #46.
+**Suggested commit:** docs: release record, checks follow production
+## [2026-12-22 16:58] Docs: release record, Karak part 6 merged (switches off)
+
+**Goal:** owner's approval of 21 Dec to merge #119 with the switches off; the record gains its ship time, rollback point and production checks.
+**Files:**
+- - edited: `docs/release-record-2026-12-21.md`.
+**Notes / risks / follow-up:**
+- - #119 live 16:54:00 Dubai time, main `8dae3a3`. Karak, AI fixes, OCR and the 3C share still off; site #74 not merged.
+- Production: release check 74 of 75 (the miss is a card-height limit set from a local figure), banner 85, share 52, start 78, gates off 28, credits off 6, pack 380 of 384 (a check that does not expect the sign-in line; not from this merge).
+**Suggested commit:** docs: release record, Karak part 6 merged with the switches off
+## [2026-12-22 15:40] Docs: release record for 21 Dec, GTM steps and the 7-day reading plan
+
+**Goal:** owner's brief of 21 Dec: after the waves, record ship times, merged PRs, switches, checks and deviations, give the GTM publish steps and a 7-day traction plan, and list what still blocks the Karak switch-on.
+**Files:**
+- - new: `docs/release-record-2026-12-21.md`. edited: `docs/merge-wave-execution-2026-12-28.md` (a note at the top that it was carried out), this changelog (a figure corrected).
+**Notes / risks / follow-up:**
+- - Docs only. The plan itself is left as it stood.
+- Corrected: the wave 3B entry said 1,187 browser checks with Karak off; the sum is 1,087.
+**Suggested commit:** docs: release record of 21 Dec, GTM steps and the 7-day reading plan
+## [2026-12-22 06:30] Docs: execution pack, six source-branch fixes marked done
+
+**Goal:** owner's brief of 22 Dec: the six safe fixes from the second rehearsal were made on held drafts #94, #109, #87, #99, #104, #91 and #97; section 1.8 now says which are done and which three wait for merge day.
+**Files:**
+- - edited: `docs/merge-wave-execution-2026-12-28.md`.
+**Notes / risks / follow-up:**
+- - Left for merge day as a patch: #101 against 6C, #93 with the Education rule, #112 with the row position and its checks. Site #74 stays gated by its merge at switch-on. The 520px card on a phone is for the owner to look at before wave 3B.
+- Corrected: the bullet-coach header already named its build; the rehearsal ran it the wrong way.
+**Suggested commit:** docs: mark the six source-branch fixes done in the execution pack
+## [2026-12-22 04:30] Docs: execution pack, second rehearsal results and the band decision
+
+**Goal:** owner's brief of 22 Dec on draft #113: run the second merge rehearsal on throwaway copies (all 24 app branches with #104 and Karak, all 6 site branches with #74), record it, and lock two decisions. Docs only; the throwaway copies were deleted and nothing was pushed from them.
+**Files:**
+- - edited: `docs/merge-wave-execution-2026-12-28.md` (new section 1.8, the band row, section 4.5, risks, effort).
+**Notes / risks / follow-up:**
+- - The combined app builds in three switch configurations, typechecks, lints at 10 warnings, passes all 6 unit suites (1,939 tests), the PDF checks and 2,041 browser checks, but only after the fixes in 1.8: the five known breaks all recurred, and seven more that git does not report were found (one placement with its tests, six checks that pin a word or a count another branch changes).
+- Not run on the combined tree: the carry, account, banner and OCR checks, the PDF comparison, a real phone. A tree without #91 was not built.
+- Locked: in the 58.0% to 60.4% band waves 2 and 3A go on the owner's word and only #91 waits; the stronger email ask replaces the existing one-time dialog.
+- Nothing on any source branch was changed by this. The post-merge fixes are kept as a patch in the parent folder's `_cowork/merge-waves-2026-12/rehearsal-2/`.
+**Suggested commit:** docs: second rehearsal results and the band decision in the execution pack
+## [2026-12-22 00:45] Docs: execution pack, low kept-rate rule, stronger email ask brief, 3C confirmed
+
+**Goal:** owner + Muse decisions of 22 Dec on draft #113: the rule for a kept rate under 60.5%, a design brief for the stronger email ask, and the 3C facts now that #104 carries its three changes. Docs only.
+**Files:**
+- - edited: `docs/merge-wave-execution-2026-12-28.md`.
+**Notes / risks / follow-up:**
+- - Rule 4: 58.0% to 60.4% keeps 1B, extends the read a week and holds #91; below 58.0% rolls the soft gate back to a required name and email, removes Skip, keeps `email_present` and pauses waves 2 and later. The rollback is a new code change (a revert of #82 would remove the guardrail) and is not built.
+- Section 4.5: the stronger email ask as a brief only (inline field on Review above Download, plain reason, Download anyway stays, once per CV, no gate).
+- One reading of mine is marked for the owner: in the 58.0% to 60.4% band only #91 is named as waiting, so waves 2 and 3A are shown as going on his word.
+- Corrected: with the 3C switch off the report keeps today's Share report button (the earlier text said it was gone).
+**Suggested commit:** docs: low kept-rate rule and stronger email ask brief in the execution pack
+## [2026-12-21 23:55] Docs: execution pack, locked read rules and checker 3C in wave 3A
+
+**Goal:** owner + Muse decisions of 21 Dec on draft #113: the three rules for the 28 Dec read, checker 3C (#104) into wave 3A after a second rehearsal, the cost-log check as a gate for the AI fixes switch only, and the test-mode switch-on as the owner's test only. Docs only.
+**Files:**
+- - edited: `docs/merge-wave-execution-2026-12-28.md`.
+**Notes / risks / follow-up:**
+- - Section 4.3 now holds the locked rules in place of my proposals, with a table of what each read result means for each wave. One gap is named: no rule says what happens to 1B if the kept rate is under about 60.5%.
+- New section 1.7: the second rehearsal (everything, including #104, Karak #108 to #112 and site #74, with `next build`). It is a gate for waves 3A and 3B and has NOT been run.
+- #104 does not yet match the 3C decisions (self-reported label, old Share button removed, no email box): that is code on `checker-3c`, not done here.
+- The 61.4% for 12 to 17 Dec is the owner's and Muse's figure, to be re-read on the day.
+**Suggested commit:** docs: lock the read rules and add checker 3C to wave 3A in the execution pack
+## [2026-12-21 23:30] Docs: merge-wave execution pack for the 28 Dec read
+
+**Goal:** owner's brief of 21 Dec: one document to carry out the held merges in three waves, with GTM, the Karak switch-on sequence, the read's inputs, the cleanup timing and a risks table. Docs only: nothing merged, switched on or published.
+**Files:**
+- - new: `docs/merge-wave-execution-2026-12-28.md`.
+**Notes / risks / follow-up:**
+- - Built from the rehearsal in held draft #102 and the Karak documents on `karak-finish`. The Karak stack, checker 3C and site #74 were not in the rehearsal: their conflicts are from file-level comparison only, and the document says so.
+- Not verified: whether `20261220_ai_usage_fix_rewrite.sql` is on the production database (the dashboard session had expired); the read-only query is in section 1.0.
+- The decision rules for the read are proposals: none is written in either repository.
+- No code, price, title, meta or rubric change.
+**Suggested commit:** docs: merge-wave execution pack for the 28 Dec read
 ## [2026-12-22 17:25] Checks follow production: the monitor's builder check, the pack check's sign-in line, a card-height check
 
 **Goal:** owner's brief of 21 Dec: the scheduled production monitor had failed every day since 22 Nov (issue #46) on a card that was right, and the pack check failed on production for a sign-in line. Checks only; no product file changes.
@@ -38,7 +117,7 @@ Format:
 - the dashboard row on the card after a download now sits directly under share-first's share actions (`components/builder/DownloadSupportCard.tsx`); the order and rotation tests in `lib/server/spendGate.test.ts` and the card checks in `scripts/gates-smoke.mjs` say so; `CLAUDE.md` too.
 **Notes / risks / follow-up:**
 - - Production: `/credits`, `/dashboard`, `/admin/refunds` and every `/api/credits/*` route answer 404; no pill, no dashboard link, no price on any screen; the builder, the checker and the export files import no credits code (tests). Checked in Vercel before the merge: the Karak, payments and Ziina variables exist for Preview only.
-- Before the merge, on four builds: production's switches with Karak off 1,187 browser checks; a plain build for `smoke:builder` 68; everything on locally 667 (gates 423, credits 72, 3C share 52, AI fixes 120); production's switches with the cookie banner 73. None failed. Typecheck, lint at 10, all 6 suites, `smoke:pdf`.
+- Before the merge, on four builds: production's switches with Karak off 1,087 browser checks; a plain build for `smoke:builder` 68; everything on locally 667 (gates 423, credits 72, 3C share 52, AI fixes 120); production's switches with the cookie banner 73. None failed. Typecheck, lint at 10, all 6 suites, `smoke:pdf`.
 - NOT done and still blocking any switch-on: accepting a tailoring plan still updates the CV in the builder; the bullet-fix gate; the test rows in the database; the accountant's answer and the privacy wording; GTM; site #74 (not merged).
 **Suggested commit:** merge: wave 3B (Karak Credits code, switch off)
 ## [2026-12-21 15:05] Wave 3A released: guided start, seniority layer, share first, checker 3C (off), CTA wording, year-only dates
