@@ -263,6 +263,14 @@ export const DownloadSupportCard = ({
             </p>
           ) : null}
           <ShareRow showTailor={shareTailor} />
+          {/* Directly under the share actions, and only for a signed-in
+              person when there is a dashboard: the way to it. A plain link
+              with no balance and no credits code behind it
+              (components/nav/DashboardLink.tsx). It is not part of the
+              rotation below: that still shows exactly one row per export.
+              Nothing is drawn for a visitor or while the dashboard is
+              switched off, so the free card is what it was. */}
+          <DashboardLink variant="row" />
         </div>
         {/* 32px visual + .ff-hit-target's 8px bleed = 48px touch target. */}
         <button
@@ -309,13 +317,6 @@ export const DownloadSupportCard = ({
       ) : (
         <RatingStrip surface="post_export" source="post_export" prefillEmail={cvEmail} only={ask} />
       )}
-      {/* Last, and only for a signed-in person when there is a dashboard
-          (2026-12-22): the way to it. A plain link with no balance and no
-          credits code behind it (components/nav/DashboardLink.tsx). It is
-          not part of the rotation above: that still shows exactly one row
-          per export. Nothing is drawn for a visitor or while the dashboard
-          is switched off, so the free card is what it was. */}
-      <DashboardLink variant="row" />
     </div>
   );
 };

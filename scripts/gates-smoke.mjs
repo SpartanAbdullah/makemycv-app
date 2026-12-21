@@ -624,7 +624,7 @@ async function navigation(viewport, name) {
 async function afterDownload(viewport, name) {
   const download = async (page) => {
     await page.goto(`${BASE}/builder?step=review`, { waitUntil: "domcontentloaded" });
-    const btn = page.getByRole("button", { name: "Download CV as PDF" }).first();
+    const btn = page.getByRole("button", { name: /Download CV as PDF|Download my CV/ }).first();
     await btn.waitFor({ timeout: 30000 });
     const got = page.waitForEvent("download", { timeout: 90000 }).catch(() => null);
     await btn.click();
@@ -653,9 +653,11 @@ async function afterDownload(viewport, name) {
         h: a ? Math.round(a.getBoundingClientRect().height) : 0,
         cardText: el.innerText,
         over: el.scrollWidth - el.clientWidth,
+        ordered: (() => { const q = (sel) => el.querySelector(sel); const seq = [q('[data-testid="share-row"]'), q("[data-dashboard-row]"), q("[data-support-line]"), el.lastElementChild]; return seq.every(Boolean) && seq.slice(1).every((n, i) => seq[i].compareDocumentPosition(n) & Node.DOCUMENT_POSITION_FOLLOWING) && q('[data-testid="share-row"]').nextElementSibling === q("[data-dashboard-row]"); })(),
+        dash: el.querySelectorAll("[data-dashboard-row]").length,
       };
     });
-    check(got.rows.length === 3 && got.rows[0] === "sentence" && got.rows[2] === "dashboard" && got.rows.filter((r) => r === "dashboard").length === 1, `${name} after download: the card is the sentence, the one row for this export, then the dashboard row, last`, got.rows);
+    check(got.rows.length === 3 && got.ordered && got.dash === 1, `${name} after download: share actions, the dashboard row directly under them, the support line, then the one row for this export`, got.rows);
     check(got.text === "Keeping track of where you applied? Go to my dashboard" && got.href === "/dashboard" && got.h >= 44, `${name} after download: "Go to my dashboard", a full-size link`, got);
     check(!/credit|\d{1,3},\d{3}/i.test(got.cardText) && (await s.page.getByTestId("credits-pill").count()) === 0, `${name} after download: no balance and no word about credits on the card`, got.cardText.replace(/\s+/g, " ").slice(0, 200));
     check(got.over <= 0, `${name} after download: the card does not overflow`);
@@ -673,8 +675,8 @@ async function afterDownload(viewport, name) {
     check((await s.page.locator("[data-balance]").innerText()) === "24,000" && afterCv === cv, `${name} after download: the row leads to the dashboard, signed in, the CV untouched`, [await s.page.locator("[data-balance]").innerText(), afterCv === cv, afterCv.length, cv.length]);
     // A second download: still one row of the rotation, still the dashboard row last.
     await download(s.page);
-    const again = await s.page.locator("[data-download-support-card]").evaluate((el) => [...el.children].map((k) => (k.hasAttribute("data-dashboard-row") ? "dashboard" : k.querySelector('[aria-label="Dismiss"]') ? "sentence" : "ask")));
-    check(again.length === 3 && again[2] === "dashboard" && again.filter((r) => r === "ask").length === 1, `${name} after a second download: one ask row as before, the dashboard row after it`, again);
+    const again = await s.page.locator("[data-download-support-card]").evaluate((el) => ({ kids: el.children.length, dash: el.querySelectorAll("[data-dashboard-row]").length, under: el.querySelector('[data-testid="share-row"]')?.nextElementSibling?.hasAttribute("data-dashboard-row") ?? false }));
+    check(again.kids === 3 && again.dash === 1 && again.under, `${name} after a second download: one ask row as before, the dashboard row still under the share actions`, again);
     await s.ctx.close();
   }
 
@@ -685,7 +687,7 @@ async function afterDownload(viewport, name) {
     const card = s.page.locator("[data-download-support-card]");
     await s.page.waitForTimeout(800);
     const kids = await card.evaluate((el) => el.children.length);
-    check(file !== null && (await card.locator("[data-dashboard-row]").count()) === 0 && kids === 2 && !/dashboard/i.test(await card.innerText()), `${name} after download, signed out: the card is unchanged (two rows, no dashboard)`, kids);
+    check(file !== null && (await card.locator("[data-dashboard-row]").count()) === 0 && kids === 3 && !/dashboard/i.test(await card.innerText()), `${name} after download, signed out: the card is share-first's three rows, no dashboard`, kids);
     if (process.env.SMOKE_SHOTS) await card.screenshot({ path: `${process.env.SMOKE_SHOTS.replace(/\\/g, "/")}/after-download-signed-out-${name}.png` });
     await s.ctx.close();
   }
@@ -756,7 +758,7 @@ async function tailorCard(viewport, name) {
 
     // THE FREE DOWNLOAD STILL WORKS.
     await page.goto(`${BASE}/builder?step=review`, { waitUntil: "domcontentloaded" });
-    const builderDl = page.getByRole("button", { name: "Download CV as PDF" }).first();
+    const builderDl = page.getByRole("button", { name: /Download CV as PDF|Download my CV/ }).first();
     await builderDl.waitFor({ timeout: 30000 });
     const body = await page.locator("body").innerText();
     check((await builderDl.isEnabled()) && !/credits/i.test(body), `${name} short: the builder's download is enabled and the builder does not mention credits`);
@@ -874,7 +876,7 @@ async function off(viewport, name) {
   check((await page.getByTestId("tailor-price-line").count()) === 0, `${name} off: JD Match's introduction names no price`);
   {
     await page.goto(`${BASE}/builder?step=review`, { waitUntil: "domcontentloaded" });
-    const btn = page.getByRole("button", { name: "Download CV as PDF" }).first();
+    const btn = page.getByRole("button", { name: /Download CV as PDF|Download my CV/ }).first();
     await btn.waitFor({ timeout: 30000 });
     const got = page.waitForEvent("download", { timeout: 90000 }).catch(() => null);
     await btn.click();
@@ -883,7 +885,7 @@ async function off(viewport, name) {
     const card = page.locator("[data-download-support-card]");
     await card.waitFor({ timeout: 30000 });
     await page.waitForTimeout(800);
-    check(file !== null && (await card.locator("[data-dashboard-row]").count()) === 0 && (await card.evaluate((el) => el.children.length)) === 2, `${name} off: the card after a download has no dashboard row, signed in or not`);
+    check(file !== null && (await card.locator("[data-dashboard-row]").count()) === 0 && (await card.evaluate((el) => el.children.length)) === 3, `${name} off: the card after a download has no dashboard row, signed in or not`);
     await page.goto(`${BASE}/jd-match`, { waitUntil: "domcontentloaded" });
     await page.locator("header").first().waitFor({ timeout: 20000 });
   }

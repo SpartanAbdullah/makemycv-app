@@ -939,7 +939,7 @@ describe("the card after a download, and the price said where tailoring is descr
   const strip = (src: string) => src.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, "");
   const importsOf = (src: string) => [...src.matchAll(/from\s+["']([^"']+)["']/g)].map((m) => m[1]);
 
-  test("THE ORDER OF THE POST-DOWNLOAD CARD: the sentence and Dismiss, then the one row for this export, then the dashboard row, last", () => {
+  test("THE ORDER OF THE POST-DOWNLOAD CARD: the share actions, the dashboard row directly under them, the sentence, then the one row for this export", () => {
     const card = read("components", "builder", "DownloadSupportCard.tsx");
     const body = card.slice(card.indexOf("export const DownloadSupportCard"));
     const at = (needle: string) => {
@@ -947,23 +947,26 @@ describe("the card after a download, and the price said where tailoring is descr
       assert.ok(i > 0, `the card must contain ${needle}`);
       return i;
     };
+    // Since share-first (#95): the share actions lead, the dashboard row is
+    // directly under them, then the support sentence, then the one ask.
     const order = [
       at("data-download-support-card"),
-      at('{sentence === "service" ? ('), // the support sentence (karak or the paid review), with the download's confirmation
-      at('aria-label="Dismiss"'),
-      at('{ask === "next" ? ('), // the ONE row of the rotation: next step, follow, or the rating / email strip
+      at("<ShareRow showTailor={shareTailor} />"),
       at('<DashboardLink variant="row" />'),
+      at('aria-label="Dismiss"'),
+      at('{sentence === "service" ? ('), // the support sentence (karak or the paid review)
+      at('{ask === "next" ? ('), // the ONE row of the rotation: next step, follow, or the rating / email strip
     ];
     assert.deepEqual(order, [...order].sort((a, b) => a - b));
-    // Nothing comes after it, and it is drawn once.
     assert.equal((card.match(/<DashboardLink\b/g) ?? []).length, 1);
-    assert.ok(/<DashboardLink variant="row" \/>\s*<\/div>\s*\);\s*\};/.test(body), "the dashboard row is the last thing in the card");
+    assert.ok(/<ShareRow showTailor=\{shareTailor\} \/>\s*(\{\/\*[\s\S]*?\*\/\}\s*)?<DashboardLink variant="row" \/>/.test(body), "the dashboard row is directly under the share actions");
   });
 
   test("the rotation is untouched: still exactly one ask per export, decided where it always was", () => {
     const card = read("components", "builder", "DownloadSupportCard.tsx");
     // The dashboard row is outside the ask switch, so it cannot take a turn in it or push one out.
-    const rotation = card.slice(card.indexOf('{ask === "next" ? ('), card.indexOf('<DashboardLink variant="row" />'));
+    const from = card.indexOf('{ask === "next" ? (');
+    const rotation = card.slice(from, card.indexOf("</div>\n  );\n};", from));
     assert.ok(rotation.includes("<NextStepRow") && rotation.includes("<FollowRow") && rotation.includes("<RatingStrip"));
     assert.ok(!/Dashboard|dashboard/.test(strip(rotation)));
     assert.ok(!/dashboard/i.test(strip(read("lib", "exportAsks.ts"))), "lib/exportAsks.ts, which decides the row, knows nothing of the dashboard");
