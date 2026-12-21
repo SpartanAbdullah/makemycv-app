@@ -6,6 +6,15 @@ considered done. This is the shared handoff record between Cowork, Claude Code a
 Format:
 
 ```
+## [2026-12-22 06:30] Docs: execution pack, six source-branch fixes marked done
+
+**Goal:** owner's brief of 22 Dec: the six safe fixes from the second rehearsal were made on held drafts #94, #109, #87, #99, #104, #91 and #97; section 1.8 now says which are done and which three wait for merge day.
+**Files:**
+- - edited: `docs/merge-wave-execution-2026-12-28.md`.
+**Notes / risks / follow-up:**
+- - Left for merge day as a patch: #101 against 6C, #93 with the Education rule, #112 with the row position and its checks. Site #74 stays gated by its merge at switch-on. The 520px card on a phone is for the owner to look at before wave 3B.
+- Corrected: the bullet-coach header already named its build; the rehearsal ran it the wrong way.
+**Suggested commit:** docs: mark the six source-branch fixes done in the execution pack
 ## [2026-12-22 04:30] Docs: execution pack, second rehearsal results and the band decision
 
 **Goal:** owner's brief of 22 Dec on draft #113: run the second merge rehearsal on throwaway copies (all 24 app branches with #104 and Karak, all 6 site branches with #74), record it, and lock two decisions. Docs only; the throwaway copies were deleted and nothing was pushed from them.

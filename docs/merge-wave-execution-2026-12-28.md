@@ -359,7 +359,7 @@ The combined app is 360 files changed against `main`.
 | Check | Result |
 |---|---|
 | Typecheck | Clean. Before the fixes: 1 break (the two `SUMMARY_GUIDANCE`) |
-| Lint | 10 warnings (the cap is 11: lower it to 10 in the wave that gets there) |
+| Lint | 10 warnings. The cap is 11; guided start (#91) is the branch that removes one, so the cap goes to 10 in the wave that merges it |
 | Unit suites | 6 of 6 pass; 1,939 unit tests. Before the fixes: 2 tests failed |
 | `next build` | Passes in three configurations: no switches; production's switches with Karak off; Karak, the 3C share and AI fixes on |
 | PDF checks (`smoke:pdf`) | Pass, every template |
@@ -403,12 +403,12 @@ these would have stopped a wave on the day.
 **Other findings**
 
 - `smoke:start` (#91) failed 3 checks in one run of three and passed the
-  other two. It measures a card's position while the form is still
-  scrolling, and reads the score chip before the save lands. A wait in each
-  place would make it steady. Treat one failure there as a re-run, two as a
-  fault.
-- `smoke:bullet-coach` needs a build with `NEXT_PUBLIC_AI_FIXES=1`; on a
-  plain build 4 of its checks fail by design. Its header does not say so.
+  other two. It measured a card's position while the form was still
+  scrolling, and wrote its test CV before the builder's own save had landed.
+  Fixed on the branch on 22 Dec with two waits; three runs in a row pass.
+- `smoke:bullet-coach` needs a build with `NEXT_PUBLIC_AI_FIXES=1`, or
+  `SMOKE_FIXES=off` on a build without it. Run the wrong way in the
+  rehearsal, 4 of its checks failed; the header now says so first.
 - On a 390px phone the post-download card is now about 520px tall (share
   actions, the dashboard row, the support line and the pack button): more
   than half the screen. Nothing overflows and the pressed button still holds
@@ -452,22 +452,43 @@ The fixes made after the last merge are kept as a patch for merge day, not
 as a branch: `_cowork/merge-waves-2026-12/rehearsal-2/post-merge-fixes.patch`
 in the parent folder (7 files).
 
-**What must change on source branches before the waves**
+**Source-branch fixes: six done on 22 Dec, three left for merge day**
 
-| Branch (PR) | Change | Before |
+Done on the held drafts (each still a draft, nothing merged; none changes
+what the product does):
+
+| Branch (PR) | What was changed | Checked |
 |---|---|---|
-| `seniority-layer` (#94) | Rename its export to `STAGE_SUMMARY_GUIDANCE` | Wave 3A |
-| `karak-gates` (#109) | `read()` in `spendGate.test.ts` normalises line endings | Wave 3B |
-| `import-5a` (#87), `tools-6c` (#99) | Their checks accept "Import my CV" as well | Wave 3A (harmless earlier) |
-| `checker-3c` (#104) | Its check ignores the `/api/account` request | Wave 3B |
-| `guided-start` (#91) | Two waits in `smoke:start` | Wave 3A |
-| `bullet-coach` check on `experience-4b` (#97) | Say in its header that it needs the AI fixes build | Any time |
-| `cta-pass` (#101) | After `main` has #99: take 6C's side, re-apply the words, update `smoke:tools` and `smoke:carry` | Its own merge |
-| `describe-addendum` (#93) | After `main` has #98: the hand change to `educationEntries.ts`, a unit test for it, the `smoke:education` sentence | Its own merge |
-| `karak-finish` (#112) | After `main` has #95 and #101: the patch above (row position, three tests, the `smoke:gates` checks) | Wave 3B |
+| `seniority-layer` (#94) | Its per-stage table is exported as `STAGE_SUMMARY_GUIDANCE` (break 1 cannot happen now) | Typecheck, lint, all suites |
+| `karak-gates` (#109) | The `read()` helper of the three Karak test files normalises line endings (break 7) | All suites on a Windows checkout |
+| `import-5a` (#87) | `smoke:review` accepts "Import my CV" as well (break 9) | `smoke:review` 37 pass |
+| `tools-6c` (#99) | `smoke:tools` accepts "Import my CV" as well (break 9) | `smoke:tools` 84 pass |
+| `checker-3c` (#104) | Its check sets a bare `GET /api/account` apart, and a new check fails if any request to our routes carries the shared string, the report id, the score or a personal detail (break 12) | `smoke:report-share` 52 pass |
+| `guided-start` (#91) | Two waits in `smoke:start`, each with its reason | Three runs in a row, 78 pass each |
+| `experience-4b` (#97) | The check's header says first which build it needs | Comment only |
 
-The first six can be done now on the held drafts without changing what any
-of them does. The last three can only be done once their base is in `main`.
+Two notes on those. The line-ending fix reaches #110, #111 and #112 only
+when #109 merges (their CI is Linux and is not affected meanwhile). And the
+bullet-coach header already named the build lower down: the four failures
+in the rehearsal came from running it the wrong way, not from the script.
+
+**Left for merge day, because each needs its base in `main` first.** The
+changes are in the patch named above.
+
+| Branch (PR) | Change | When |
+|---|---|---|
+| `cta-pass` (#101) | Against 6C (#99): take 6C's side in the three panels, re-apply the words to its build buttons, update `smoke:tools` and `smoke:carry` (break 5, break 10) | Its own merge, wave 3A |
+| `describe-addendum` (#93) | Against Education (#98): the hand change to `educationEntries.ts`, a unit test for it, the `smoke:education` sentence (break 4, break 8) | Its own merge, wave 2 |
+| `karak-finish` (#112) | Against share-first (#95) and CTA (#101): the dashboard row directly under the share actions, the order and rotation tests, the `smoke:gates` checks of the card and of the download button's name (breaks 6, 10, 11) | Wave 3B |
+
+**Two things that are not fixes**
+
+- **Site #74 is gated by its merge only.** The price sentence is in the
+  built home page unconditionally; the site cannot see the Karak switch. It
+  stays out of every wave and merges in step S9, with the switch.
+- **The post-download card is about 520px tall on a 390px phone** once
+  share-first and the dashboard row are both in. Abdullah looks at it on the
+  Preview before wave 3B; nothing is trimmed without his word.
 
 **Revised effort (estimates, one person, from the time this rehearsal took)**
 
@@ -797,7 +818,7 @@ sitting happens after the cleanup, run the three blocks again before S8.
 | # | Risk or deviation | Effect | Owner | Decide or do by |
 |---|---|---|---|---|
 | 1 | Combined tree built and checked once (22 Dec); five kinds of check not run on it (1.8) | A fault in carry, sign-in, the banner, OCR or the PDF comparison could still show on the day | Claude Code | Each wave day, before "done" |
-| 2 | Seven breaks git does not report, found on 22 Dec; six can be fixed on their branches now, three only at their merge (1.8) | Each would stop a wave at its checks | Claude Code, on Abdullah's word to touch the held drafts | Before wave 3A; the three at their merges |
+| 2 | Seven breaks git does not report, found on 22 Dec. Six source-branch fixes are done; three remain for merge day, as a patch (1.8) | A wave stops at its checks if the patch is forgotten | Claude Code applies the patch at #93, #101 and #112 | Waves 2, 3A, 3B |
 | 3 | Rules locked, band included (22 Dec): in 58.0% to 60.4% waves 2 and 3A go on his word, #91 waits | None open | Abdullah, Muse | Closed |
 | 4 | `email_present = no` share unknown until read; over 10% holds #91 and needs the stronger email ask (brief in 4.5, not built) | #91 leaves wave 3A; a new held draft is needed | Claude Code reads it and builds on Abdullah's word | 28 Dec |
 | 5 | 1B window is split at 20 Dec 13:29, has three other changes on 20 Dec, and no internal-IP rule | No proven-lift claim can be made (rule 1) | Muse and Abdullah, locked 21 Dec | 28 Dec |
@@ -820,7 +841,7 @@ sitting happens after the cleanup, run the three blocks again before S8.
 | 22 | Too little data on 28 Dec | Read extended one week to 4 Jan; waves 2 and 3A move with it | Muse, Abdullah | 28 Dec |
 | 26 | Wave 3A without #91 was not rehearsed | If #91 is held back, 3A's tree differs: fewer conflicts expected, but untested | Claude Code re-runs the 3A part without #91 once the read says so | 28 Dec to 1 Jan |
 | 27 | Post-download card is about 520px tall at 390px once share-first and the dashboard row are both in | More than half a phone screen after a download | Abdullah looks on the Preview; Claude Code trims on his word | Before wave 3B |
-| 28 | Lint is at 10 on the combined tree, cap 11 | The cap can drift back up | Claude Code lowers it in the wave that reaches 10 | Wave 3A |
+| 28 | Lint is at 10 once #91 is in, cap 11 | The cap can drift back up | Claude Code lowers it in the wave that merges #91 | Wave 3A, or later if #91 waits |
 | 24 | Below 58.0% the 1B rollback is a new code change, not a revert | Days between the read and the rollback going live | Claude Code builds on Abdullah's word | 28 Dec, the same day if it applies |
 | 25 | `audit_check` marking in GA4 not confirmed | The exclusion in rule 1 may not be possible as stated | Claude Code confirms in the property | 28 Dec |
 | 23 | A shared score link never expires and can be hand-made | Someone shows a score they did not get | Accepted with the "self-reported" label (21 Dec) | Closed |
