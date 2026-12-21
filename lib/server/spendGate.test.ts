@@ -343,7 +343,7 @@ describe("the pricing page's config", () => {
     assert.equal(launchStartFrom("2027-01-05"), "2027-01-05");
   });
   test("NO FAKE WAS-PRICE on any credits screen: no typed price, no typed percentage, no 'was'", () => {
-    const screens = ["components/credits/CreditsPage.tsx", "components/credits/CreditsPill.tsx", "components/credits/TailorCost.tsx", "components/credits/UseCredits.tsx", "components/dashboard/Dashboard.tsx", "lib/dashboard/client.ts", "lib/credits/client.ts", "lib/credits/policy.ts"];
+    const screens = ["components/credits/CreditsPage.tsx", "components/credits/CreditsPill.tsx", "components/credits/TailorPriceLine.tsx", "components/credits/TailorCost.tsx", "components/credits/UseCredits.tsx", "components/dashboard/Dashboard.tsx", "lib/dashboard/client.ts", "lib/credits/client.ts", "lib/credits/policy.ts"];
     for (const f of screens) {
       const src = read(...f.split("/"));
       const code = src.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, "");
@@ -726,7 +726,7 @@ describe("the dashboard's notes", () => {
     }
     for (const f of ["components/jdmatch/ApplicationPack.tsx", "components/jdmatch/JdMatchPanel.tsx", "components/coverletter/CoverLetterPanel.tsx", "components/linkedin/LinkedinMessagePanel.tsx"]) {
       const src = read(...f.split("/"));
-      for (const m of src.matchAll(/<(TailorCost|UseCredits|CreditsPill)\b/g)) {
+      for (const m of src.matchAll(/<(TailorCost|UseCredits|CreditsPill|TailorPriceLine)\b/g)) {
         const before = src.slice(Math.max(0, m.index! - 320), m.index!);
         assert.ok(before.includes("KARAK_CREDITS_ON &&"), `${f}: <${m[1]}> is drawn without the switch`);
       }
@@ -893,8 +893,9 @@ describe("navigation between the builder, dashboard, checker, JD Match and credi
     const outer = code.slice(code.indexOf("export function DashboardLink"));
     assert.ok(outer.indexOf("if (!DASHBOARD_ON) return null;") < outer.indexOf("<Inner"));
     assert.ok(!/useAccount\(/.test(outer), "the outer component asks nothing");
-    assert.equal((code.match(/href="\/dashboard"/g) ?? []).length, 2);
+    assert.equal((code.match(/href="\/dashboard"/g) ?? []).length, 3, "the top-bar button, the text link, and the row after a download");
     assert.equal((code.match(/My dashboard/g) ?? []).length, 4, "the same words everywhere it is drawn (a name for screen readers, a tooltip, and the two texts)");
+    assert.equal((code.match(/Go to my dashboard/g) ?? []).length, 1, "and one row after a download");
   });
 
   test("the dashboard switch is the credits switch under its own name, and nothing more", () => {
@@ -931,5 +932,67 @@ describe("navigation between the builder, dashboard, checker, JD Match and credi
     const page = read("components", "credits", "CreditsPage.tsx");
     assert.ok(/href="\/dashboard"[^>]*data-next="dashboard"/.test(page));
     assert.ok(page.includes("{nav}"));
+  });
+});
+
+describe("the card after a download, and the price said where tailoring is described (22 Dec 2026)", () => {
+  const strip = (src: string) => src.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, "");
+  const importsOf = (src: string) => [...src.matchAll(/from\s+["']([^"']+)["']/g)].map((m) => m[1]);
+
+  test("THE ORDER OF THE POST-DOWNLOAD CARD: the sentence and Dismiss, then the one row for this export, then the dashboard row, last", () => {
+    const card = read("components", "builder", "DownloadSupportCard.tsx");
+    const body = card.slice(card.indexOf("export const DownloadSupportCard"));
+    const at = (needle: string) => {
+      const i = body.indexOf(needle);
+      assert.ok(i > 0, `the card must contain ${needle}`);
+      return i;
+    };
+    const order = [
+      at("data-download-support-card"),
+      at('{sentence === "service" ? ('), // the support sentence (karak or the paid review), with the download's confirmation
+      at('aria-label="Dismiss"'),
+      at('{ask === "next" ? ('), // the ONE row of the rotation: next step, follow, or the rating / email strip
+      at('<DashboardLink variant="row" />'),
+    ];
+    assert.deepEqual(order, [...order].sort((a, b) => a - b));
+    // Nothing comes after it, and it is drawn once.
+    assert.equal((card.match(/<DashboardLink\b/g) ?? []).length, 1);
+    assert.ok(/<DashboardLink variant="row" \/>\s*<\/div>\s*\);\s*\};/.test(body), "the dashboard row is the last thing in the card");
+  });
+
+  test("the rotation is untouched: still exactly one ask per export, decided where it always was", () => {
+    const card = read("components", "builder", "DownloadSupportCard.tsx");
+    // The dashboard row is outside the ask switch, so it cannot take a turn in it or push one out.
+    const rotation = card.slice(card.indexOf('{ask === "next" ? ('), card.indexOf('<DashboardLink variant="row" />'));
+    assert.ok(rotation.includes("<NextStepRow") && rotation.includes("<FollowRow") && rotation.includes("<RatingStrip"));
+    assert.ok(!/Dashboard|dashboard/.test(strip(rotation)));
+    assert.ok(!/dashboard/i.test(strip(read("lib", "exportAsks.ts"))), "lib/exportAsks.ts, which decides the row, knows nothing of the dashboard");
+  });
+
+  test("the card still imports no credits code, and the row cannot stand between a person and a file", () => {
+    const card = read("components", "builder", "DownloadSupportCard.tsx");
+    for (const imp of importsOf(card)) assert.ok(!/\/credits\/|lib\/credits|lib\/payments|karakCredits|useCredits|CreditsPill/.test(imp), imp);
+    assert.ok(!/KARAK_CREDITS_ON|credits/i.test(strip(card).replace(/tip|karak/gi, "")), "no credits wording in the card");
+    const link = strip(read("components", "nav", "DashboardLink.tsx"));
+    const row = link.slice(link.indexOf('if (variant === "row") {'), link.indexOf('const dark = variant === "onDark";'));
+    assert.ok(row.includes('href="/dashboard"') && row.includes("Go to my dashboard"));
+    assert.ok(!/onClick|disabled|button|preventDefault|fetch/.test(row), "it is a link and nothing else");
+    // The card is only ever shown AFTER a download: recordCvExport runs before it opens.
+    assert.ok(read("components", "builder", "BuilderShell.tsx").includes("recordCvExport("));
+  });
+
+  test("JD Match's introduction says the price of tailoring, from the price list, and what stays free", () => {
+    const line = read("components", "credits", "TailorPriceLine.tsx");
+    const code = strip(line);
+    assert.ok(code.includes("{SPEND.tailor.toLocaleString(\"en-US\")} Karak Credits a time"));
+    assert.ok(code.includes("Your first AI-tailored CV is free") && code.includes("Matching your CV to the ad is free."));
+    assert.ok(code.includes("Building your CV and downloading it stay free, with or without credits."));
+    assert.ok(!/AED|\d{1,2},\d{3}|%|\bwas\b|offer|get hired|guarantee|hurry|limited/i.test(code), "no typed number, no offer, no promise, no urgency");
+    const panel = read("components", "jdmatch", "JdMatchPanel.tsx");
+    assert.equal((panel.match(/<TailorPriceLine\b/g) ?? []).length, 1);
+    assert.ok(panel.includes("{KARAK_CREDITS_ON && <TailorPriceLine />}"));
+    // It sits in the introduction, straight after the sentence about what tailoring sends.
+    assert.ok(panel.indexOf("which tells you what it sends before you press it.") < panel.indexOf("<TailorPriceLine />"));
+    assert.ok(panel.indexOf("<TailorPriceLine />") - panel.indexOf("which tells you what it sends before you press it.") < 420);
   });
 });

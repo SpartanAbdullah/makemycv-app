@@ -429,7 +429,19 @@ its own name so the builder imports no credits code). `spendGate.test.ts`
 lists those imports and follows them two levels down: anything added to that
 component has to pass the same test. With the switch off the part that asks
 who is signed in is not mounted, so the free headers are untouched. Its icon
-is a house because "All templates" beside it is a grid. Deleting an account runs `closeOut()` first
+is a house because "All templates" beside it is a grid. The same link
+is the last line of the card after a download ("Go to my dashboard",
+`variant="row"`), for a signed-in person only: it sits OUTSIDE the one-row
+rotation (`lib/exportAsks.ts` is untouched and still decides exactly one
+ask per export), and `spendGate.test.ts` pins the card's order. When the
+share-first card (held draft #95) merges, that row moves under the share
+actions and the order test changes with it, on purpose. With the switch on,
+JD Match's introduction also says the price of tailoring
+(`TailorPriceLine`, the number from the price list), and the home page card
+on www has a held sentence to match (site branch `karak-home-price`), to be
+released only in the same release as the switch. What still blocks
+switch-on is listed in `docs/karak-credits-part5-finish-2026-12.md`,
+section 6. Deleting an account runs `closeOut()` first
 (`lib/server/closeOut.ts`): paid payment rows are kept 5 years with
 `user_id` null and the refund owed written on them; everything else of the
 account is deleted at once. A column that could name a person never goes on
