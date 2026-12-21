@@ -6,6 +6,17 @@ considered done. This is the shared handoff record between Cowork, Claude Code a
 Format:
 
 ```
+## [2026-12-21 14:10] Wave 2 released: checker 3A and 3B, Experience 4A and 4B, Education, carry 6B, tools 6C, Describe addendum
+
+**Goal:** owner's approval of 21 Dec to release the held work in waves (execution pack, draft #113). Wave 2 merges #83, #96, #85, #97, #98, #86, #99 and #93 in that order.
+**Files:**
+- - merged: `checker-3a`, `checker-3b`, `experience-4a`, `experience-4b`, `education-4a`, `carry-6b`, `tools-6c`, `describe-addendum`.
+- by hand, per the pack: one `action:` line in `lib/analyticsEvents.test.ts`; the closing brace restored at two seams of `lib/analyticsEvents.ts`; `EducationStep.tsx` keeps Education's markup; `MappingReview.tsx` keeps 5A's unplaced block and takes the Describe sentence as a prop; `cvRequirements.ts` takes the Describe rule; `lib/utils/educationEntries.ts` changed to the owner's rule (a year in either box) with a unit test; `scripts/education-smoke.mjs` follows the new sentence.
+**Notes / risks / follow-up:**
+- - `NEXT_PUBLIC_AI_FIXES` stays off: no "Rewrite with AI", no "Improve this bullet", `/api/fix-rewrite` answers 404. The cost-log migration is not applied and is not needed until that switch.
+- On the combined branch before the merge: typecheck clean, lint at the cap, all 6 suites, `next build`, `smoke:pdf`, and 707 browser checks with none failed (builder 68, import 79, review 72, fix queue 114, education 69, experience 105, tools 84, checker 8, AI fixes off 46, bullet coach off 62).
+- New events are sent from now on and reach GA4 only once the owner publishes the GTM version: `fix_queue_viewed`, `fix_queue_action`, `builder_experience_action`, `bullet_coach_action`, `builder_education_action`.
+**Suggested commit:** merge: wave 2 (checker 3A/3B, experience 4A/4B, education, 6B, 6C, describe addendum)
 ## [2026-12-21 13:35] Wave 1 released: fictional samples, import 5A and 5B, checker columns, OCR checks
 
 **Goal:** owner's approval of 21 Dec to release the held work now, in waves, per docs/merge-wave-execution-2026-12-28.md (draft #113). Wave 1 merges #92, #87, #88, #89 and #90 in that order.
