@@ -6,6 +6,17 @@ considered done. This is the shared handoff record between Cowork, Claude Code a
 Format:
 
 ```
+## [2026-12-21 23:30] Docs: merge-wave execution pack for the 28 Dec read
+
+**Goal:** owner's brief of 21 Dec: one document to carry out the held merges in three waves, with GTM, the Karak switch-on sequence, the read's inputs, the cleanup timing and a risks table. Docs only: nothing merged, switched on or published.
+**Files:**
+- - new: `docs/merge-wave-execution-2026-12-28.md`.
+**Notes / risks / follow-up:**
+- - Built from the rehearsal in held draft #102 and the Karak documents on `karak-finish`. The Karak stack, checker 3C and site #74 were not in the rehearsal: their conflicts are from file-level comparison only, and the document says so.
+- Not verified: whether `20261220_ai_usage_fix_rewrite.sql` is on the production database (the dashboard session had expired); the read-only query is in section 1.0.
+- The decision rules for the read are proposals: none is written in either repository.
+- No code, price, title, meta or rubric change.
+**Suggested commit:** docs: merge-wave execution pack for the 28 Dec read
 ## [2026-12-20 13:45] The cookie banner no longer covers the Continue bar
 
 **Goal:** owner's brief of 20 Dec (Muse's first-load check of 18 Dec): on a first visit the consent banner sat on top of the builder's sticky Continue bar and only "Con…" could be read until the banner was answered. Layout only; consent is not changed.
