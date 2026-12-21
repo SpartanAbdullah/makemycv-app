@@ -6,6 +6,16 @@ considered done. This is the shared handoff record between Cowork, Claude Code a
 Format:
 
 ```
+## [2026-12-21 13:35] Wave 1 released: fictional samples, import 5A and 5B, checker columns, OCR checks
+
+**Goal:** owner's approval of 21 Dec to release the held work now, in waves, per docs/merge-wave-execution-2026-12-28.md (draft #113). Wave 1 merges #92, #87, #88, #89 and #90 in that order.
+**Files:**
+- - merged: `fictional-samples`, `import-5a`, `import-5b`, `checker-columns`, `ocr-5c`. Conflicts: this changelog (keep both) and `package.json` script lines (keep both). No other file.
+**Notes / risks / follow-up:**
+- - `NEXT_PUBLIC_OCR_IMPORT` stays off: the OCR code is checks only.
+- On the combined branch before the merge: typecheck clean, lint at the cap, all 6 suites, `next build`, `smoke:pdf`, and in a browser `smoke:builder` 68, `smoke:import` 79, `smoke:review` 72, `smoke:checker` 8, none failed.
+- `import_review_action` is sent from now on and reaches GA4 only once the owner publishes the GTM version.
+**Suggested commit:** merge: wave 1 (samples, import 5A/5B, checker columns, OCR checks)
 ## [2026-12-21 10:30] Sample CVs name no real organisation; tips cite a page or nothing (NOT released: draft PR, waits for the owner after the 28 Dec read)
 
 **Goal:** owner + Muse brief of 21 Dec: the template previews put made-up people at real employers and universities with invented figures, and the tips cited sources nobody could check. Replace the organisations with made-up ones from a checked map (Arabic included); keep a citation only where there is a page to open.
