@@ -373,6 +373,14 @@ Format:
 - - Tests only; no product file changed. All 6 suites pass on a CRLF checkout; typecheck clean, lint at the cap.
 - The drafts stacked on this one (#110, #111, #112) pick the change up when this branch merges; their own CI is Linux and is not affected meanwhile.
 **Suggested commit:** test(credits): read source files with line endings normalised
+## [2026-12-22 09:00] Karak Credits, part 4: navigation between builder, dashboard, checker, JD Match and credits (branch `karak-nav` on `karak-polish`, DRAFT, switch OFF)
+
+**Goal:** owner's brief of 22 Dec after his Preview retest: a signed-in person could not get from the builder to the dashboard, and the way back was unclear. A plain 'My dashboard' link in the builder and checker (no balance, no credits code), one nav on the dashboard and credits pages, the link beside the pill on the tool pages, and a tested round trip.
+**Files:**
+- new: `components/nav/DashboardLink.tsx`, `components/nav/AppNav.tsx`, `lib/config/dashboardNav.ts`, `docs/karak-credits-part4-navigation-2026-12.md`. Edited: one line each in `components/builder/BuilderShell.tsx`, `app/resume-checker/page.tsx`, `app/resume-checker/report/[reportId]/page.tsx`; the headers of `JdMatchPanel.tsx`, `CoverLetterPanel.tsx`, `LinkedinMessagePanel.tsx`; `CreditsPage.tsx` and `Dashboard.tsx` (the nav replaces 'Back to my CV' and the lone 'My main CV' button); `lib/server/spendGate.test.ts` (80 tests); `scripts/gates-smoke.mjs`; `CLAUDE.md`.
+**Notes / risks / follow-up:**
+- NOT released. The pill decision stands: the builder and checker get a plain link, not a balance, and import no credits code (tested by listing the link's imports and following them two levels down). The link knows the Karak switch through one boolean, because the dashboard does not exist without it; with the switch off nothing is mounted. With it on the builder and checker make one new request, GET /api/account. Deviations: the post-download card is unchanged (its row order is the owner's and an exposure test depends on it); the builder's button is icon-only at phone widths and at 1280px, like its neighbours; no click event was added. Not checked on the real Preview.
+**Suggested commit:** feat(nav): a plain My dashboard link in the builder and checker, and one nav across the Karak pages (held, off)
 ## [2026-12-22 07:00] Karak Credits: the pill stays out of the builder and checker (owner's decision); retest steps for the #110 Preview and the cleanup SQL (branch `karak-polish`, DRAFT #110, switch OFF)
 
 **Goal:** owner's brief of 22 Dec: pill permanently out of the builder and ATS checker; confirm the Preview for #110; exact retest steps with the expected balances given his existing 12,000 test credits; cleanup SQL; checklist and PR updated.

@@ -14,6 +14,7 @@ import { useEffect, useMemo, useState } from "react";
 import { KARAK_CREDITS_ON } from "../../lib/config/karakCredits";
 import { UseCredits } from "../credits/UseCredits";
 import { CreditsPill } from "../credits/CreditsPill";
+import { DashboardLink } from "../nav/DashboardLink";
 import { useRouter } from "next/navigation";
 import { bindCvStorage, useCvStore } from "../../lib/store/cvStore";
 import { useCoverLetter } from "../../hooks/useCoverLetter";
@@ -210,7 +211,12 @@ export const CoverLetterPanel = () => {
           Back to the builder
         </button>
         {/* Karak Credits (held, off): the signed-in balance, at the far end. Nothing is drawn for a visitor. */}
-        {KARAK_CREDITS_ON && <CreditsPill pushRight />}
+        {KARAK_CREDITS_ON && (
+          <span style={{ display: "inline-flex", alignItems: "center", gap: 8, flexWrap: "wrap", marginLeft: "auto" }}>
+            <DashboardLink />
+            <CreditsPill />
+          </span>
+        )}
       </header>
 
       <div style={{ width: "100%", maxWidth: 820, margin: "0 auto", padding: "24px 16px 48px", display: "flex", flexDirection: "column", gap: 20 }}>

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { AccountEntry } from "../account/AccountEntry";
 import { Logo } from "../Logo";
 import { CreditsPill } from "./CreditsPill";
+import { AppNav } from "../nav/AppNav";
 import { useAccount } from "../../hooks/useAccount";
 import { EXPIRY_REMINDER_DAYS } from "../../lib/credits/ledger";
 import { CREDIT_VALIDITY_DAYS, FREE_LIST, HERO_PACK, SPEND_ON_SALE, JOB_PACK_SEPARATE, PACKS, SPEND, affordable, formatAed, isPackId, packById, quote, type PackId } from "../../lib/credits/pricing";
@@ -227,14 +228,10 @@ export default function CreditsPage() {
   const header = (
     <header style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap", rowGap: 8 }}>
       <Logo variant="horizontal" height={30} href="/builder" />
-      <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-        <CreditsPill />
-        <Link href="/builder" className="cv-btn-secondary" style={{ width: "auto", textDecoration: "none", minHeight: 44 }}>
-          Back to my CV
-        </Link>
-      </div>
+      <CreditsPill />
     </header>
   );
+  const nav = <AppNav current="credits" />;
   const testBanner = (
     <div data-testid="credits-test-banner" role="note" style={{ ...card, background: "var(--ff-warn-soft)", color: "var(--ff-warn)", fontSize: 13, lineHeight: 1.5, boxShadow: "none" }}>
       <strong>Test mode.</strong> Payments on this page are test payments: no real money is taken and no real card is charged.
@@ -247,6 +244,7 @@ export default function CreditsPage() {
       <div style={shell} data-testid="credits-page" data-view="success">
         <style>{CSS}</style>
         {header}
+        {nav}
         {testBanner}
         <section
           role="status"
@@ -307,6 +305,7 @@ export default function CreditsPage() {
     <div style={shell} data-testid="credits-page" data-view="pricing">
       <style>{CSS}</style>
       {header}
+      {nav}
       {testBanner}
 
       {/* Still being confirmed: its own screen-sized card, and the way to look again. */}

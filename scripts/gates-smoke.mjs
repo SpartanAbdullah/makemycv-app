@@ -459,6 +459,167 @@ async function headerPill(viewport, name) {
   }
 }
 
+// ── The way between the builder, dashboard, checker, JD Match and credits ──
+async function navigation(viewport, name) {
+  const phone = viewport.width < 600;
+  const clip = { x: 0, y: 0, width: viewport.width, height: 150 };
+  const headerShot = async (page, file) => {
+    if (process.env.SMOKE_SHOTS) await page.screenshot({ path: `${process.env.SMOKE_SHOTS.replace(/\\/g, "/")}/${file}.png`, clip });
+  };
+
+  // 1. Signed in: the builder.
+  {
+    const s = await open(viewport, { balance: 24000 });
+    const asked = [];
+    s.page.on("request", (r) => {
+      const u = new URL(r.url());
+      if (u.pathname.startsWith("/api/")) asked.push(u.pathname);
+    });
+    await s.page.goto(`${BASE}/builder`, { waitUntil: "domcontentloaded" });
+    const link = s.page.getByTestId("dashboard-link");
+    await link.waitFor({ timeout: 30000 });
+    const got = await link.evaluate((e) => {
+      const r = e.getBoundingClientRect();
+      const bar = e.parentElement.parentElement;
+      return { href: e.getAttribute("href"), name: e.getAttribute("aria-label"), text: e.innerText.trim(), cls: e.className, left: r.left, right: r.right, w: Math.round(r.width), h: Math.round(r.height), barOver: bar.scrollWidth - bar.clientWidth, vw: document.documentElement.clientWidth };
+    });
+    check(got.href === "/dashboard" && got.name === "My dashboard" && /cv-top-btn-secondary/.test(got.cls), `${name} builder, signed in: a "My dashboard" button in the top bar, like its neighbours`, got);
+    // The bar decides when its buttons show a label (its own width rule). The new one must do what its neighbour does.
+    const neighbour = await s.page.locator('a[aria-label="Match to a job"]').first().evaluate((e) => e.innerText.trim()).catch(() => null);
+    check(phone ? got.text === "" : (got.text === "My dashboard") === (neighbour === "Match to a job"), `${name} builder: ${phone ? "icon only on a phone, still named for a screen reader" : "it shows its label exactly when its neighbour does"}`, [got.text, neighbour]);
+    if (!phone) {
+      await s.page.setViewportSize({ width: 1680, height: 900 });
+      await s.page.waitForTimeout(300);
+      const wide = await s.page.evaluate(() => [document.querySelector('[data-testid="dashboard-link"]').innerText.trim(), document.querySelector('a[aria-label="Match to a job"]').innerText.trim()]);
+      check(wide[0] === "My dashboard" && wide[1] === "Match to a job", `${name} builder at 1680px: the label "My dashboard" is shown`, wide);
+      await s.page.setViewportSize(viewport);
+    }
+    check(got.left >= 0 && got.right <= got.vw && got.barOver <= 0, `${name} builder: the top bar does not overflow and the button is fully on screen`, got);
+    await noSideScroll(s.page, `${name} builder`);
+    const bar = await link.evaluate((e) => e.parentElement.parentElement.innerText);
+    check(!/credit|karak|\d{1,3},\d{3}/i.test(bar) && (await s.page.getByTestId("credits-pill").count()) === 0, `${name} builder: NO balance, no pill and no word about credits in the header`, bar.replace(/\s+/g, " "));
+    await s.page.waitForTimeout(1200);
+    check(!asked.some((a) => a.startsWith("/api/credits")), `${name} builder: the builder asks the credits routes nothing`, [...new Set(asked)]);
+    await headerShot(s.page, `nav-builder-${name}`);
+    // Narrower and wider phones: still no overflow.
+    if (phone) {
+      for (const w of [360, 412]) {
+        await s.page.setViewportSize({ width: w, height: 800 });
+        await s.page.waitForTimeout(300);
+        const fit = await s.page.evaluate(() => {
+          const e = document.querySelector('[data-testid="dashboard-link"]');
+          const bar = e.parentElement.parentElement;
+          const r = e.getBoundingClientRect();
+          return { over: bar.scrollWidth - bar.clientWidth, page: document.documentElement.scrollWidth - document.documentElement.clientWidth, right: Math.round(r.right), vw: document.documentElement.clientWidth, download: Math.round([...bar.querySelectorAll("button")].at(-1).getBoundingClientRect().right) };
+        });
+        check(fit.over <= 0 && fit.page <= 0 && fit.right <= fit.vw && fit.download <= fit.vw, `${name} builder at ${w}px: nothing in the top bar is pushed off screen`, fit);
+      }
+      await s.page.setViewportSize(viewport);
+    }
+    await axe(s.page, `${name} builder header`, '[data-testid="dashboard-link"]');
+
+    // 2. The checker.
+    asked.length = 0;
+    await s.page.goto(`${BASE}/resume-checker`, { waitUntil: "domcontentloaded" });
+    const cl = s.page.getByTestId("dashboard-link");
+    await cl.waitFor({ timeout: 30000 });
+    const c = await cl.evaluate((e) => { const r = e.getBoundingClientRect(); return { href: e.getAttribute("href"), text: e.innerText.trim(), h: Math.round(r.height), left: r.left, right: r.right, vw: document.documentElement.clientWidth }; });
+    check(c.href === "/dashboard" && c.text === "My dashboard" && c.h >= 44 && c.left >= 0 && c.right <= c.vw, `${name} checker, signed in: a plain "My dashboard" link, full size and on screen`, c);
+    check((await s.page.getByTestId("credits-pill").count()) === 0, `${name} checker: no balance pill`);
+    await s.page.waitForTimeout(1000);
+    check(!asked.some((a) => a.startsWith("/api/credits")), `${name} checker: the checker asks the credits routes nothing`, [...new Set(asked)]);
+    await noSideScroll(s.page, `${name} checker`);
+    await axe(s.page, `${name} checker header`, '[data-testid="dashboard-link"]');
+    await headerShot(s.page, `nav-checker-${name}`);
+    await s.ctx.close();
+  }
+
+  // 3. The dashboard's nav, and the round trip.
+  {
+    const s = await open(viewport, { balance: 24000 });
+    await s.page.goto(`${BASE}/dashboard`, { waitUntil: "domcontentloaded" });
+    const nav = s.page.getByTestId("app-nav");
+    await nav.waitFor({ timeout: 30000 });
+    await s.page.locator("[data-balance]").waitFor({ timeout: 15000 });
+    const items = await nav.locator("[data-nav]").evaluateAll((els) => els.map((e) => `${e.textContent.trim()}|${e.tagName}|${e.getAttribute("href") ?? ""}|${e.getAttribute("aria-current") ?? ""}|${Math.round(e.getBoundingClientRect().height)}`));
+    check(JSON.stringify(items) === JSON.stringify(["Dashboard|SPAN||page|44", "My main CV|A|/builder||44", "Check my CV|A|/resume-checker||44", "Tailor for a job|A|/jd-match||44", "Credits|A|/credits||44"]), `${name} dashboard nav: five places, this page marked and not a link, each 44px tall`, items);
+    const order = await s.page.evaluate(() => [document.querySelector('[data-testid="app-nav"]').getBoundingClientRect().top, document.querySelector('[data-testid="dashboard-balance"]').getBoundingClientRect().top, document.querySelector('[data-testid="dashboard-account"]').getBoundingClientRect().top]);
+    check(order[0] < order[1] && order[1] < order[2], `${name} dashboard nav: the navigation is at the top; the account actions are at the bottom`, order);
+    await noSideScroll(s.page, `${name} dashboard nav`);
+    await axe(s.page, `${name} dashboard nav`, '[data-testid="app-nav"]');
+    await headerShot(s.page, `nav-dashboard-${name}`);
+
+    // dashboard → builder
+    await nav.locator('[data-nav="builder"]').click();
+    await s.page.waitForURL(/\/builder/, { timeout: 20000 });
+    const first = s.page.getByLabel(/^First name/);
+    await first.waitFor({ timeout: 30000 });
+    check((await first.inputValue()) === "Pack", `${name} round trip: dashboard → builder opens the CV that was there`);
+    const headline = s.page.getByLabel(/^Headline/);
+    await headline.fill("Senior Accountant, round trip");
+    await headline.blur();
+    await s.page.waitForTimeout(1800);
+    const draft = await storedCv(s.page);
+    check(draft.includes("Senior Accountant, round trip"), `${name} round trip: an edit in the builder is saved in the browser`);
+    // builder → dashboard, by the new link
+    const back = s.page.getByTestId("dashboard-link");
+    await back.waitFor({ timeout: 15000 });
+    await back.click();
+    await s.page.waitForURL(/\/dashboard/, { timeout: 20000 });
+    await s.page.locator("[data-balance]").waitFor({ timeout: 15000 });
+    check((await s.page.getByTestId("dashboard-welcome").innerText()).startsWith("Welcome back") && (await s.page.locator("[data-balance]").innerText()) === "24,000", `${name} round trip: builder → dashboard, still signed in, balance there`);
+    check((await storedCv(s.page)) === draft, `${name} round trip: the dashboard did not touch the CV draft`);
+    // dashboard → builder again
+    await s.page.getByTestId("app-nav").locator('[data-nav="builder"]').click();
+    await s.page.waitForURL(/\/builder/, { timeout: 20000 });
+    await s.page.getByLabel(/^Headline/).waitFor({ timeout: 30000 });
+    await s.page.waitForFunction(() => [...document.querySelectorAll("input")].some((i) => i.value === "Senior Accountant, round trip"), null, { timeout: 10000 }).catch(() => {});
+    check((await s.page.getByLabel(/^Headline/).inputValue()) === "Senior Accountant, round trip" && (await s.page.getByLabel(/^First name/).inputValue()) === "Pack", `${name} round trip: back in the builder the draft is as it was left, edit included`);
+    check((await s.page.getByTestId("dashboard-link").count()) === 1, `${name} round trip: and the person is still signed in`);
+    // The browser's own Back button.
+    await s.page.goBack();
+    await s.page.waitForURL(/\/dashboard/, { timeout: 20000 }).catch(() => {});
+    await s.page.goForward();
+    await s.page.getByLabel(/^Headline/).waitFor({ timeout: 30000 });
+    await s.page.waitForFunction(() => [...document.querySelectorAll("input")].some((i) => i.value === "Senior Accountant, round trip"), null, { timeout: 10000 }).catch(() => {});
+    check((await s.page.getByLabel(/^Headline/).inputValue()) === "Senior Accountant, round trip", `${name} round trip: the browser's Back and Forward keep the draft too`);
+    await s.ctx.close();
+  }
+
+  // 4. The other pages: the link beside the balance, and the nav on the credits page.
+  {
+    const s = await open(viewport, { balance: 24000 });
+    for (const [path, label] of [["/jd-match", "JD Match"], ["/cover-letter", "cover letter"], ["/linkedin-message", "recruiter message"]]) {
+      await s.page.goto(`${BASE}${path}`, { waitUntil: "domcontentloaded" });
+      await s.page.getByTestId("credits-pill").waitFor({ timeout: 30000 }).catch(() => {});
+      const h = await s.page.locator("header").first().evaluate((el) => ({ link: el.querySelector('[data-testid="dashboard-link"]')?.innerText.trim() ?? null, pill: el.querySelector('[data-testid="credits-pill"]')?.innerText.replace(/\s+/g, " ").trim() ?? null, pills: el.querySelectorAll('[data-testid="credits-pill"]').length, over: el.scrollWidth - el.clientWidth }));
+      check(h.link === "My dashboard" && /24,000 credits/.test(h.pill ?? "") && h.pills === 1 && h.over <= 0, `${name} ${label}: "My dashboard" beside the balance pill, once each, no overflow`, h);
+      await noSideScroll(s.page, `${name} ${label} nav`);
+    }
+    await s.page.goto(`${BASE}/credits`, { waitUntil: "domcontentloaded" });
+    await s.page.getByTestId("app-nav").waitFor({ timeout: 30000 });
+    await s.page.getByTestId("credits-pill").waitFor({ timeout: 15000 }).catch(() => {});
+    const cur = await s.page.getByTestId("app-nav").locator("[aria-current=page]").innerText();
+    check(cur === "Credits" && (await s.page.getByTestId("app-nav").locator('[data-nav="dashboard"]').getAttribute("href")) === "/dashboard" && (await s.page.getByTestId("credits-pill").count()) === 1, `${name} credits page: the same nav with "Credits" marked, the dashboard one tap away, the pill kept`);
+    await headerShot(s.page, `nav-credits-${name}`);
+    await s.ctx.close();
+  }
+
+  // 5. A visitor: the builder and the checker are exactly as they were.
+  {
+    const s = await open(viewport, { signedIn: false });
+    for (const path of ["/builder", "/resume-checker"]) {
+      await s.page.goto(`${BASE}${path}`, { waitUntil: "domcontentloaded" });
+      await s.page.waitForTimeout(1500);
+      check((await s.page.getByTestId("dashboard-link").count()) === 0 && (await s.page.getByTestId("credits-pill").count()) === 0 && (await s.page.getByTestId("app-nav").count()) === 0, `${name} signed out, ${path}: no dashboard link, no pill, no nav`);
+    }
+    await s.page.goto(`${BASE}/builder`, { waitUntil: "domcontentloaded" });
+    await s.page.getByLabel(/^First name/).waitFor({ timeout: 30000 });
+    await headerShot(s.page, `nav-builder-signed-out-${name}`);
+    await s.ctx.close();
+  }
+}
+
 // ── The tailor card and the cover letter tool ──────────────────────────
 async function tailorCard(viewport, name) {
   const tailorButton = (page) => page.locator("[data-application-pack]").getByRole("button", { name: "Tailor my CV" });
@@ -617,6 +778,15 @@ async function off(viewport, name) {
   await page.goto(`${BASE}/jd-match`, { waitUntil: "domcontentloaded" });
   await analyse(page);
   check((await page.locator("[data-tailor-cost]").count()) === 0, `${name} off: the tailor card has no cost line`);
+  for (const path of ["/builder", "/resume-checker"]) {
+    await page.goto(`${BASE}${path}`, { waitUntil: "domcontentloaded" });
+    await page.waitForTimeout(1500);
+    check((await page.getByTestId("dashboard-link").count()) === 0 && (await page.getByTestId("app-nav").count()) === 0, `${name} off: ${path} has no dashboard link, signed in or not`);
+  }
+  await page.goto(`${BASE}/jd-match`, { waitUntil: "domcontentloaded" });
+  await page.locator("header").first().waitFor({ timeout: 20000 });
+  check((await page.getByTestId("dashboard-link").count()) === 0, `${name} off: JD Match has no dashboard link`);
+  await analyse(page); // back to where the checks below expect to be: a match done, the pack card showing
   await ctx.unroute("**/api/credits/activity");
   check((await page.getByTestId("credits-pill").count()) === 0 && (await page.evaluate(async () => (await fetch("/api/credits/activity")).status)) === 404, `${name} off: no balance in the header, and the real activity route answers 404`);
   check(!/credits/i.test(await page.locator("[data-application-pack]").innerText()), `${name} off: and does not mention credits`);
@@ -640,7 +810,7 @@ async function off(viewport, name) {
 }
 
 for (const [viewport, size] of [[{ width: 1280, height: 900 }, "laptop"], [{ width: 390, height: 844 }, "phone"]]) {
-  for (const part of OFF ? [off] : [dashboard, deleteQuestion, adminList, pricing, payStates, headerPill, tailorCard]) {
+  for (const part of OFF ? [off] : [dashboard, deleteQuestion, adminList, pricing, payStates, headerPill, navigation, tailorCard]) {
     try {
       await part(viewport, size);
     } catch (err) {

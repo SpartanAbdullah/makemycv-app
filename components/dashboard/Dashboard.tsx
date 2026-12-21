@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { AccountEntry } from "../account/AccountEntry";
 import { Logo } from "../Logo";
+import { AppNav } from "../nav/AppNav";
 import { useCredits } from "../../hooks/useCredits";
 import { CREDITS_CHANGED } from "../../lib/credits/client";
 import { EXPIRY_REMINDER_DAYS } from "../../lib/credits/ledger";
@@ -263,10 +264,11 @@ export default function Dashboard() {
     <div data-testid="dashboard" style={{ margin: "0 auto", width: "100%", maxWidth: 680, padding: "16px 16px 56px", display: "flex", flexDirection: "column", gap: 14 }}>
       <header style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
         <Logo variant="horizontal" height={30} href="/builder" />
-        <Link href="/builder" onClick={() => trackDashboard("open_master")} className="cv-btn-secondary" style={{ width: "auto", textDecoration: "none", minHeight: 44 }}>
-          My main CV
-        </Link>
       </header>
+      <AppNav
+        current="dashboard"
+        onGo={(place) => trackDashboard(place === "builder" ? "open_master" : place === "checker" ? "check_cv" : place === "tailor" ? "tailor_new" : "top_up")}
+      />
 
       {/* Welcome, balance, badge. */}
       <section data-testid="dashboard-balance" style={{ background: NAVY, color: "#fff", borderRadius: 20, padding: 20, display: "flex", flexDirection: "column", gap: 10, boxShadow: "var(--shadow-float)" }}>

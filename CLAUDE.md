@@ -415,7 +415,21 @@ statuses or is not drawn. The header pill is on JD Match, the cover letter,
 the recruiter message and the credits page, signed in only. It is NOT in the
 builder or the checker, and never will be: the owner decided on 22 Dec 2026
 that it stays out permanently, and those files import no credits code (the
-test that keeps downloads free). Do not add it there or propose it again. Deleting an account runs `closeOut()` first
+test that keeps downloads free). Do not add it there or propose it again.
+
+**Navigation (built 2026-12-22, held, same switch;
+`docs/karak-credits-part4-navigation-2026-12.md`).** A signed-in person gets
+a plain "My dashboard" link in the builder's top bar and the checker's
+headers (`components/nav/DashboardLink.tsx`), and the dashboard and credits
+pages share one nav (`components/nav/AppNav.tsx`). The link is NOT the pill
+and must never become it: no balance, no credits wording, no credits route,
+and exactly three imports (`next/link`, `useAccount`, and
+`lib/config/dashboardNav.ts`, which is the Karak switch as one boolean under
+its own name so the builder imports no credits code). `spendGate.test.ts`
+lists those imports and follows them two levels down: anything added to that
+component has to pass the same test. With the switch off the part that asks
+who is signed in is not mounted, so the free headers are untouched. Its icon
+is a house because "All templates" beside it is a grid. Deleting an account runs `closeOut()` first
 (`lib/server/closeOut.ts`): paid payment rows are kept 5 years with
 `user_id` null and the refund owed written on them; everything else of the
 account is deleted at once. A column that could name a person never goes on

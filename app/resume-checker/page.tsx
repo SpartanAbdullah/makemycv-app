@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import UploadDropzone from "@/components/resume-checker/UploadDropzone";
 import ExampleReportPreview from "@/components/resume-checker/ExampleReportPreview";
 import { Logo } from "@/components/Logo";
+import { DashboardLink } from "@/components/nav/DashboardLink";
 import { JsonLd } from "@/components/seo/JsonLd";
 import {
   CHECKLIST,
@@ -191,8 +192,12 @@ export default function ResumeCheckerPage() {
           }}
         />
         <div className="relative mx-auto max-w-5xl px-6 text-center">
-          <div className="mb-8 flex justify-center">
+          <div className="mb-8 flex flex-wrap items-center justify-center gap-3">
             <Logo variant="white" height={32} href="/" />
+            {/* A plain way to the dashboard for a signed-in person, when there
+                is one (2026-12-22). No balance, no credits code; nothing for a
+                visitor. */}
+            <DashboardLink variant="onDark" />
           </div>
           <div className="mb-4 inline-flex rounded-full bg-white/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-white/80">
             Free · No sign-up · UAE-focused
