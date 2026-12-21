@@ -39,6 +39,7 @@
     "smoke:experience": "node scripts/experience-smoke.mjs",
     "smoke:carry": "node scripts/carry-smoke.mjs",
     "smoke:tools": "node scripts/tools-6c-smoke.mjs",
+    "smoke:seniority": "node scripts/seniority-smoke.mjs",
     "fixtures:import": "node scripts/make-import-fixtures.mjs"
   },
   "dependencies": {

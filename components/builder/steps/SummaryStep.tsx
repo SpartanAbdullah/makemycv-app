@@ -10,6 +10,8 @@ import { onExternalWrite } from "../../../lib/externalWrite";
 import { Field } from "../../forms/Field";
 import { NavigationButtons } from "../NavigationButtons";
 import { StepHeader } from "../StepHeader";
+import { STAGE_SUMMARY_GUIDANCE } from "../../../lib/seniority";
+import { useSeniority } from "../../../hooks/useSeniority";
 import { FieldError } from "../../FieldError";
 import { countUnfilled } from "../../../lib/ai/placeholders";
 import { sanitizePlainText, validateSummaryLength } from "../../../lib/sanitize";
@@ -32,6 +34,7 @@ export const SummaryStep = ({
   onBack: () => void;
   onSkip: () => void;
 }) => {
+  const stage = useSeniority();
   const summary = useCvStore((state) => state.data.personal.summary);
   const domain = useCvStore((state) => state.data.settings.domain);
   const updateSection = useCvStore((state) => state.updateSection);
@@ -160,6 +163,11 @@ export const SummaryStep = ({
       style={{ display: "flex", flexDirection: "column", gap: 22 }}
     >
       <StepHeader stepId="summary" />
+      {/* What a summary should lead with depends on the career stage
+          (lib/seniority.ts). Always drawn; advice, never a rule. */}
+      <p className="ff-field-help" data-testid="summary-stage-guidance" style={{ marginTop: -10 }}>
+        {STAGE_SUMMARY_GUIDANCE[stage.seniority]}
+      </p>
 
       {/* Full-width textarea on top, tip card stacked below. The previous
           side-by-side layout squeezed the textarea into ~58% of the form

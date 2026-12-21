@@ -29,6 +29,8 @@ import {
   GRADE_LABELS,
 } from "../../../lib/scoreEngine";
 import { Icon } from "../Icon";
+import { LENGTH_GUIDANCE, SENIORITY_LABELS, SUGGESTED_TEMPLATES } from "../../../lib/seniority";
+import { useSeniority } from "../../../hooks/useSeniority";
 import { CustomizePanel } from "../CustomizePanel";
 import { StartOverDialog } from "../StartOverDialog";
 import { useUiStore } from "../../../lib/store/uiStore";
@@ -117,6 +119,11 @@ export const ReviewStep = ({
   const unjoinedLetters = useMemo(() => unjoinedArabicLetters(JSON.stringify(data)), [data]);
   const parseSignals = useCvStore((state) => state.parseSignals);
   const updateSection = useCvStore((state) => state.updateSection);
+  // Career stage (lib/seniority.ts): which templates to point at, and how long.
+  const stage = useSeniority();
+  const suggestedTemplateNames = SUGGESTED_TEMPLATES[stage.seniority]
+    .map((id) => templates.find((t) => t.id === id)?.name)
+    .filter((n): n is string => Boolean(n));
 
   const [shareCopied, setShareCopied] = useState(false);
   const [startOverOpen, setStartOverOpen] = useState(false);
@@ -840,6 +847,15 @@ export const ReviewStep = ({
             >
               All {templates.length} export as real text, not images. Classic
               and ATS Clean are the safest picks for online applications.
+            </div>
+            {/* By career stage (lib/seniority.ts). A suggestion: nothing is
+                chosen for the person and every template stays available. */}
+            <div
+              data-testid="stage-template-guidance"
+              style={{ fontFamily: "var(--font-body)", fontSize: 12.5, color: "var(--ff-ink-2)", marginTop: 6, lineHeight: 1.5 }}
+            >
+              {SENIORITY_LABELS[stage.seniority]} CVs often suit{" "}
+              {suggestedTemplateNames.join(" or ")}. {LENGTH_GUIDANCE[stage.seniority]}
             </div>
           </div>
 

@@ -82,7 +82,11 @@ describe("normalizeAvailability", () => {
   });
   test("unparseable text is not asserted", () => {
     assert.equal(normalizeAvailability("Negotiable"), null);
-    assert.equal(normalizeAvailability("6 months"), null);
+    // Senior notice periods have their own options since 2026-12.
+    assert.equal(normalizeAvailability("4 months"), "4 months notice");
+    assert.equal(normalizeAvailability("6 months"), "6 months notice");
+    assert.equal(normalizeAvailability("3 months notice period"), "90 days notice");
+    assert.equal(normalizeAvailability("12 months"), null);
   });
 });
 

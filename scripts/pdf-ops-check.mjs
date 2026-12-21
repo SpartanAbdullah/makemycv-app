@@ -44,11 +44,13 @@ for (const f of files) {
   const band = Object.entries(BANDS).find(([id]) => f === `${id}.pdf` || f.startsWith(`${id}-`))?.[1];
   const report = { file: f, pages: doc.numPages, neon: 0, bands: [], overprints: [] };
   const pagesWithBand = new Set();
+  let allText = '';
   for (let p = 1; p <= doc.numPages; p++) {
     const page = await doc.getPage(p);
     const pageWidth = page.view[2] - page.view[0];
     const pageHeight = page.view[3] - page.view[1];
     const text = (await page.getTextContent()).items.filter((it) => "str" in it && it.str.trim());
+    allText += ' ' + text.map((it) => it.str).join(' ');
     const boxes = text.map((it) => ({ str: it.str, x: it.transform[4], y: it.transform[5], w: it.width, h: it.height || Math.hypot(it.transform[2], it.transform[3]) }));
     for (let a = 0; a < boxes.length; a++) for (let b = a + 1; b < boxes.length; b++) {
       const A = boxes[a], B = boxes[b];
@@ -92,7 +94,14 @@ for (const f of files) {
   const bandOk = band ? pagesWithBand.size === doc.numPages : true;
   const onePageOk = f === 'harvard-persona.pdf' ? doc.numPages === 1 : true;
   const overprintOk = report.overprints.length === 0;
-  const ok = report.neon === 0 && bandOk && onePageOk && overprintOk;
+  // <id>-board.pdf: the Board & Advisory section is on the page, with a
+  // seat's title, its dates and a bullet (seniority layer, 2026-12).
+  const flat = allText.replace(/\s+/g, ' ').toLowerCase();
+  const boardOk = !f.endsWith('-board.pdf') || (
+    flat.includes('board & advisory') && flat.includes('independent board member') && flat.includes('safa tree hotels') &&
+    flat.includes('2021') && flat.includes('chaired the audit committee') && flat.includes('advisory council member')
+  );
+  const ok = report.neon === 0 && bandOk && onePageOk && overprintOk && boardOk;
   if (!ok) failures++;
   console.log(`${ok ? 'ok  ' : 'FAIL'} ${f}: pages=${report.pages} neonColourOps=${report.neon}${band ? ` bandPages=${pagesWithBand.size}/${doc.numPages}` : ''}${onePageOk ? '' : ' (expected one page)'}${overprintOk ? '' : ` OVERPRINT ${JSON.stringify(report.overprints.slice(0, 3))}`}`);
 }

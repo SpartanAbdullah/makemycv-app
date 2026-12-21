@@ -4,6 +4,7 @@ import { formatLanguageLevel } from "../language";
 import { getFullName, bulletLiProps } from "./utils";
 import { formatDateRange, normalizeHref } from "../utils/format";
 import { meaningfulProjects } from "../utils/projects";
+import { titledBlocks } from "../utils/board";
 import { meaningfulExperience } from "../utils/experience";
 import {
   attestedLabel,
@@ -90,7 +91,6 @@ const ProfessionalBase = ({
   const hasSkills = data.skills.length > 0;
   const hasLanguages = data.languages.length > 0;
   const hasCertifications = data.certifications.length > 0;
-  const hasProjects = projects.length > 0;
   const skillsFirst = isSkillsFirst(data.settings.domain);
 
   // `showPhoto` here is the template variant (Professional vs Professional
@@ -409,8 +409,8 @@ const ProfessionalBase = ({
         </section>
       )}
 
-      {hasProjects && (
-        <ProSection headingStyle={headingStyle} title="Projects">
+      {titledBlocks(data.board, projects).map(([blockTitle, projects]) => (
+        <ProSection key={blockTitle} headingStyle={headingStyle} title={blockTitle}>
           <div className="space-y-2">
             {projects.map((project) => {
               const bullets = (project.bullets ?? []).map((b) => b.trim()).filter(Boolean);
@@ -436,7 +436,7 @@ const ProfessionalBase = ({
             })}
           </div>
         </ProSection>
-      )}
+      ))}
     </div>
   );
 };

@@ -261,6 +261,28 @@ Format:
 - `smoke:start` 78 of 78 (desktop and 390px, keyboard, accessibility tree, axe); `smoke:builder` and `smoke:import` pass. `smoke:describe` not run. No real screen reader.
 - Conflicts with held drafts: one line of `CLAUDE.md` with 3A and with 4A; 5A's review smoke needs one word.
 **Suggested commit:** feat(builder): guided start cards, four-part progress, score after the basics, "needed" wording (held)
+## [2026-12-22 05:00] Seniority layer: its summary table is exported as STAGE_SUMMARY_GUIDANCE
+
+**Goal:** second merge rehearsal (22 Dec): checker 3A exports a sentence called SUMMARY_GUIDANCE and this branch exported a per-stage table under the same name, so the Summary step did not compile once both were merged. A rename only.
+**Files:**
+- - edited: `lib/seniority.ts`, `components/builder/steps/SummaryStep.tsx`, `lib/seniorityLayer.test.ts`.
+**Notes / risks / follow-up:**
+- - No behaviour change: the same table, the same line on the Summary step. Typecheck clean, lint at the cap, all 6 suites pass. Not re-run in a browser: an identifier rename the compiler checks.
+**Suggested commit:** refactor(seniority): export the per-stage summary table as STAGE_SUMMARY_GUIDANCE
+## [2026-12-20 23:45] Seniority layer: accept without a number, career stage, Board & Advisory, longer notice, print switches (NOT released: draft PR, waits for the owner after the 28 Dec read)
+
+**Goal:** owner + Muse brief of 20 Dec. An AI bullet could not be accepted until its `{{number}}` was filled; the builder assumed a mid-level professional; there was no Board section; notice stopped at 90 days; date of birth, nationality and photo printed without being asked.
+**Files:**
+- new: `lib/seniority.ts`, `lib/utils/board.ts`, `lib/utils/printChoice.ts`, `hooks/useSeniority.ts`, `components/ai/NumberFills.tsx`, `components/builder/BoardRolesEditor.tsx`, `lib/seniorityLayer.test.ts`, `lib/ai/resolvePlaceholders.test.ts`, `scripts/seniority-smoke.mjs` (`npm run smoke:seniority`), `docs/seniority-layer-2026-12.md`.
+- edited: `lib/ai/placeholders.ts` (`resolvePlaceholders()`, `dropPlaceholders()`; the shared pattern no longer remembers its position), `components/builder/steps/ExperienceStep.tsx` and `components/AIResultsModal.tsx` ("How many?" boxes, Accept always available), `components/builder/steps/PersonalStep.tsx` (career stage row, chips by stage), `SummaryStep.tsx`, `ReviewStep.tsx` (advice by stage), `UAEEssentialsStep.tsx` (print switches, the note), `components/builder/PhotoUpload.tsx` (an upload no longer switches the photo on), all 13 files in `lib/templates/`, `components/pdf/CVDocument.tsx` and `lib/utils/docxExport.ts` (Board & Advisory through the Projects block), `lib/types/cv.ts`, `lib/schemas/cvSchemas.ts`, `lib/data/roleFamily.ts` (Executive & General Management), `lib/data/uaeOptions.ts` (4 and 6 months notice), `lib/store/cvStore.ts`, `lib/utils/cvContent.ts`, `lib/validation/cvRequirements.ts`, `lib/analyticsEvents.ts` (`builder_layer_action`), `scripts/pdf-smoke.tsx`, `scripts/pdf-ops-check.mjs`, `scripts/builder-smoke.mjs`, `app/globals.css`, `package.json`, `CLAUDE.md`, `docs/analytics-events.md`.
+**Notes / risks / follow-up:**
+- `lib/scoreEngine.ts` is not touched. The stage changes advice and examples only.
+- "Off by default" is for what is newly typed or uploaded. A saved CV and an imported file keep printing what they printed.
+- Board & Advisory prints just before Projects, with a seat's dates in its title line.
+- `builder_layer_action` is NOT in GTM. Add it only at release.
+- Conflicts: 4A (#85) in `ExperienceStep.tsx`, `analyticsEvents.ts`, `package.json`; 6B (#86) in `package.json`. 5A's "Move to…" needs `board` added at merge.
+- Checks: tsc, lint 11, `npm test`, build, `smoke:pdf` (14 of 14 with board seats), `smoke:seniority` 84 of 84 at desktop and 390px, `smoke:builder`. The AI route was mocked.
+**Suggested commit:** feat(builder): accept AI text without a number, career stage, Board & Advisory, longer notice, print switches (held)
 
 ## [2026-12-20 13:45] The cookie banner no longer covers the Continue bar
 

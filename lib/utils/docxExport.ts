@@ -8,6 +8,7 @@ import type { CvData } from "../types/cv";
 import { formatLanguageLevel } from "../language";
 import { formatDateRange, normalizeHref } from "./format";
 import { meaningfulProjects } from "./projects";
+import { titledBlocks } from "./board";
 import { meaningfulExperience } from "./experience";
 import { meaningfulEducation } from "./education";
 import { getEssentialChips } from "./essentials";
@@ -206,10 +207,10 @@ export async function exportToDocx(data: CvData): Promise<void> {
     }
   }
 
-  // Projects
-  if (projects.length) {
-    children.push(makeSection("Projects"));
-    for (const proj of projects) {
+  // Board & Advisory, then Projects: the same titled blocks every template draws.
+  for (const [blockTitle, items] of titledBlocks(data.board, projects)) {
+    children.push(makeSection(blockTitle));
+    for (const proj of items) {
       children.push(makeText(proj.name, true));
       const projHref = normalizeHref(proj.link);
       if (proj.link && projHref) {

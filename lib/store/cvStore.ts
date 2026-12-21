@@ -291,7 +291,11 @@ export function applyImportedCv(
     Object.entries(partial.personal ?? {}).filter(
       ([key, value]) =>
         !isBlank(value) &&
-        isBlank(current.personal[key as keyof CvData["personal"]]),
+        isBlank(current.personal[key as keyof CvData["personal"]]) &&
+        // A detail the person holds back from printing (printChoice.ts) is
+        // not blank: an imported value must not start printing in its place.
+        !(key === "nationality" && !isBlank(current.personal.nationalityHeld)) &&
+        !(key === "dateOfBirth" && !isBlank(current.personal.dateOfBirthHeld)),
     ),
   );
 
