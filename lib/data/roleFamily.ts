@@ -40,6 +40,7 @@ export const ROLE_FAMILIES = [
   "healthcare",
   "education",
   "customerservice",
+  "executive",
   "generic",
 ] as const satisfies readonly RoleFamily[];
 
@@ -61,6 +62,7 @@ export const ROLE_FAMILY_LABELS: Record<RoleFamily, string> = {
   healthcare: "Healthcare",
   education: "Education & Training",
   customerservice: "Customer Service & Call Centre",
+  executive: "Executive & General Management",
   generic: "General",
 };
 
@@ -136,6 +138,24 @@ const FAMILY_KEYWORDS: Array<{ family: RoleFamily; keywords: string[] }> = [
   { family: "healthcare", keywords: ["nurse", "doctor", "medical", "health", "clinic", "patient", "pharmac", "dha", "haad", "moh"] },
   { family: "education", keywords: ["teacher", "tutor", "lecturer", "trainer", "education", "academic", "instructor", "kg ", "school"] },
   { family: "customerservice", keywords: ["customer service", "call center", "call centre", "support", "csr", "client service", "help desk"] },
+  // Executive & General Management (seniority layer, 2026-12). Only titles
+  // that name the top seat: "Finance Director" stays Finance, "Operations
+  // Manager" stays Operations. The long forms win over "general manager"
+  // and "coo" above by length.
+  {
+    family: "executive",
+    keywords: [
+      "chief executive",
+      "chief operating officer",
+      "managing director",
+      "general manager",
+      "country manager",
+      "board member",
+      "non-executive director",
+      "ceo ",
+      "president",
+    ],
+  },
 ];
 
 // A single-word match this short or shorter is too ambiguous to auto-apply

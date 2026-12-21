@@ -1,0 +1,34 @@
+{
+  "note": "Word: the sidebar and the main column are four text boxes, stored out of reading order, each with its old-Word fallback copy.",
+  "fields": {
+    "personal.name": "Liza Cruz",
+    "personal.headline": "Staff Nurse",
+    "personal.email": "liza.cruz@example.test",
+    "personal.phone": "+971 58 666 7788",
+    "personal.location": "Sharjah, UAE",
+    "experience.count": 2,
+    "experience.0.role": "Staff Nurse",
+    "experience.0.company": "Al Salam Hospital",
+    "experience.0.startDate": "May 2019",
+    "experience.0.isCurrent": true,
+    "experience.0.bullets": 2,
+    "experience.1.role": "Staff Nurse",
+    "experience.1.company": "City Care Clinic",
+    "experience.1.startDate": "Feb 2016",
+    "experience.1.endDate": "Apr 2019",
+    "experience.1.bullets": 1,
+    "education.count": 1,
+    "education.0.degree": "BSc Nursing",
+    "education.0.school": "University of Santo Tomas",
+    "education.0.year": "2015",
+    "skills.count": 3,
+    "skills.has": [
+      "Wound care",
+      "IV therapy"
+    ],
+    "languages.has": [
+      "English",
+      "Tagalog"
+    ]
+  }
+}

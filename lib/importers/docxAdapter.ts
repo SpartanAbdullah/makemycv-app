@@ -19,8 +19,9 @@ import {
   unsupportedTypeMessage,
   withDeadline,
 } from "./importErrors";
-import { contactLinesOnly, readDocxHeaderFooter } from "./docxParts";
-import { parseTextToDocument } from "./textParser";
+import { contactLinesOnly, readDocxDocumentXml, readDocxHeaderFooter } from "./docxParts";
+import { coversText, hasLayoutParts, readDocxLayout } from "./docxLayout";
+import { isColumnAnchorLine, parseTextToDocument } from "./textParser";
 
 /** The slice of mammoth this module uses — structural so the Node fixture
  *  suite can pass the real package and a test can pass a stub. */
@@ -37,6 +38,13 @@ export type MammothModule = {
 export async function extractDocxText(
   buffer: ArrayBuffer,
   mammoth: MammothModule,
+  /**
+   * `layout` (5B, docxLayout.ts): read tables and text boxes in reading
+   * order. The builder import passes it, and since 2026-12-20 the ATS checker
+   * does too (branch checker-columns, held). `onColumns` is told when a layout
+   * table or text boxes were put in column order.
+   */
+  opts: { layout?: boolean; onColumns?: () => void } = {},
 ): Promise<string> {
   const container = sniffContainer(new Uint8Array(buffer));
   if (container === "ole") {
@@ -58,6 +66,24 @@ export async function extractDocxText(
     // Never log the error object — JSZip quotes file bytes in its messages.
     console.warn(`[docxAdapter] extraction failed: ${reason}`);
     throw new ImportParseError(reason);
+  }
+
+  // 5B: a file with a table or a text box is read in reading order. Best
+  // effort, and never at the cost of text: mammoth's reading stays unless the
+  // new one holds every line of it.
+  if (opts.layout) {
+    try {
+      const xml = await readDocxDocumentXml(buffer);
+      if (xml && hasLayoutParts(xml)) {
+        const reading = readDocxLayout(xml, isColumnAnchorLine);
+        if (coversText(reading.text, body)) {
+          body = reading.text;
+          if (reading.columnsRead) opts.onColumns?.();
+        }
+      }
+    } catch {
+      /* mammoth's text */
+    }
   }
 
   // Best-effort: a header we cannot read must not fail an import whose body
@@ -83,11 +109,16 @@ export async function extractDocxText(
  * the checker accepted PDF only although this adapter had existed since
  * June — Word is the most common CV format among UAE job seekers).
  */
-export async function extractDocxTextInBrowser(input: File): Promise<string> {
+export async function extractDocxTextInBrowser(
+  input: File,
+  /** Passed straight to `extractDocxText` (tables and text boxes in reading
+   *  order). The ATS checker passes `layout` since 2026-12-20. */
+  opts: { layout?: boolean; onColumns?: () => void } = {},
+): Promise<string> {
   const deadlineAt = Date.now() + DOCX_TIMEOUT_MS;
   const mammoth = await loadMammoth(deadlineAt);
   return withDeadline(
-    input.arrayBuffer().then((buf) => extractDocxText(buf, mammoth)),
+    input.arrayBuffer().then((buf) => extractDocxText(buf, mammoth, opts)),
     deadlineAt,
     undefined,
     DOCX_TIMEOUT_COPY,
@@ -122,7 +153,8 @@ export async function parseDocxBytes(
   mammoth: MammothModule,
   opts?: { deadlineAt?: number },
 ): Promise<ParsedDocument> {
-  const read = extractDocxText(buffer, mammoth);
+  let columnsRead = false;
+  const read = extractDocxText(buffer, mammoth, { layout: true, onColumns: () => (columnsRead = true) });
   const text = opts?.deadlineAt
     ? await withDeadline(read, opts.deadlineAt, undefined, DOCX_TIMEOUT_COPY)
     : await read;
@@ -130,7 +162,9 @@ export async function parseDocxBytes(
     throw new ImportParseError("empty_text");
   }
   try {
-    return parseTextToDocument(text);
+    const parsed = parseTextToDocument(text);
+    if (columnsRead) parsed.layout = { interleaved: parsed.layout?.interleaved === true, columns: "split" };
+    return parsed;
   } catch (err) {
     throw toImportParseError(err);
   }

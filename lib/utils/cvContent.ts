@@ -20,6 +20,7 @@ export const isCvEmpty = (cv: CvData): boolean => {
   if (cv.skills.length > 0) return false;
   if ((cv.certifications?.length ?? 0) > 0) return false;
   if ((cv.projects?.length ?? 0) > 0) return false;
+  if ((cv.board ?? []).some((b) => b.organisation?.trim() || b.role?.trim())) return false;
   if (cv.experience.some((e) => e.role?.trim() || e.company?.trim() || (e.bullets ?? []).some((b) => b.trim())))
     return false;
   if (cv.education.some((e) => e.school?.trim() || e.degree?.trim() || e.field?.trim())) return false;
@@ -64,7 +65,8 @@ export const hasUserEnteredData = (cv: CvData): boolean =>
   hasTypedContent(cv.skills) ||
   hasTypedContent(cv.languages) ||
   hasTypedContent(cv.certifications) ||
-  hasTypedContent(cv.projects);
+  hasTypedContent(cv.projects) ||
+  hasTypedContent(cv.board ?? []);
 
 /**
  * The same content, ignoring differences no person made: key order, a

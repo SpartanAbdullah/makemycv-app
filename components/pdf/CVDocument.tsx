@@ -13,8 +13,8 @@ import {
 import { Link, Text } from "./ArabicText";
 import { ARABIC_NAME_LINE_HEIGHT, containsArabic, firstStrongDirection } from "../../lib/pdf/arabicText";
 import type { Style } from "@react-pdf/types";
-import { isValidElement, type ReactNode } from "react";
-import type { CvData, PlanTier } from "../../lib/types/cv";
+import { Fragment, isValidElement, type ReactNode } from "react";
+import type { CvData, CvProject, PlanTier } from "../../lib/types/cv";
 import { formatLanguageLevel } from "../../lib/language";
 import { getEssentialChips } from "../../lib/utils/essentials";
 import { resolveTheme } from "../../lib/templates/theme";
@@ -37,13 +37,13 @@ import {
 import { mix } from "../../lib/utils/color";
 import { formatDateRange, normalizeHref } from "../../lib/utils/format";
 import { meaningfulProjects } from "../../lib/utils/projects";
+import { titledBlocks } from "../../lib/utils/board";
 import { meaningfulExperience } from "../../lib/utils/experience";
 import {
   attestedLabel,
   distinctField,
   educationTitle,
-  meaningfulEducation,
-} from "../../lib/utils/education";
+  meaningfulEducation, schoolLine } from "../../lib/utils/education";
 import { isSkillsFirst } from "../../lib/data/sectionOrder";
 import { skillGroups, skillListDirection, skillNames, splitSkills } from "../../lib/utils/skills";
 import { PDF_FAMILY, pdfFontPair, pdfFontsReady, type PdfFontPair } from "../../lib/pdf/fonts";
@@ -660,7 +660,7 @@ const EducationEntry = ({
 }) => {
   const degree = edu.degree?.trim() ?? "";
   const field = edu.field?.trim() ?? "";
-  const school = edu.school?.trim() ?? "";
+  const school = schoolLine(edu) ?? "";
   const notes = edu.notes?.trim() ?? "";
   const body = edu.attestingBody?.trim() ?? "";
   const showAttested =
@@ -1271,7 +1271,6 @@ const ClassicPDFLayout = ({ data }: { data: CvData }) => {
   const hasLanguages = data.languages.length > 0;
   const hasCertifications = data.certifications.length > 0;
   const projects = meaningfulProjects(data.projects);
-  const hasProjects = projects.length > 0;
 
   type ContactItem = { text: string; href?: string };
   const contacts: ContactItem[] = [];
@@ -1538,9 +1537,9 @@ const ClassicPDFLayout = ({ data }: { data: CvData }) => {
       )}
 
       {/* ── Projects: heading, first title mt-2, later projects mt-3, bullets flush under the title ── */}
-      {hasProjects && (
-        <View style={section}>
-          {keepWithFirst(heading("Projects"),
+      {titledBlocks(data.board, projects).map(([blockTitle, projects]) => (
+        <View key={blockTitle} style={section}>
+          {keepWithFirst(heading(blockTitle),
           projects.map((project, i) => {
             const showLink = shouldShowProjectLink(project.link);
             return (
@@ -1568,7 +1567,7 @@ const ClassicPDFLayout = ({ data }: { data: CvData }) => {
             );
           }))}
         </View>
-      )}
+      ))}
     </View>
   );
 };
@@ -1587,7 +1586,7 @@ const ExecutivePDFLayout = ({ data }: { data: CvData }) => {
   const education = meaningfulEducation(data.education);
   const hasEducation = education.length > 0;
   const projects = meaningfulProjects(data.projects);
-  const hasProjects = projects.length > 0;
+  const hasProjects = titledBlocks(data.board, projects).length > 0;
   const theme = resolveTheme(data.settings, "#1E2A4A");
   const fonts = pdfFontPair(data.settings.fontFamily, pdfFontsReady());
   const s = buildStyles(theme, fonts);
@@ -2000,9 +1999,9 @@ const ExecutivePDFLayout = ({ data }: { data: CvData }) => {
         )}
 
         {/* Projects */}
-        {hasProjects && (
-          <View>
-            <PdfHeading fonts={fonts} v={mainHeading("projects")}>Projects</PdfHeading>
+        {titledBlocks(data.board, projects).map(([blockTitle, projects]) => (
+          <View key={blockTitle}>
+            <PdfHeading fonts={fonts} v={mainHeading("projects")}>{blockTitle}</PdfHeading>
             {/* executive.tsx 616–690: 11px bold name, 10px accent link on its
                 own line, disc bullets 12px in at 11px × 1.55, projects 10px apart */}
             {projects.map((project, i) => {
@@ -2034,7 +2033,7 @@ const ExecutivePDFLayout = ({ data }: { data: CvData }) => {
               );
             })}
           </View>
-        )}
+        ))}
       </View>
     </View>
     </>
@@ -2099,7 +2098,7 @@ const ATSCleanPDFLayout = ({ data }: { data: CvData }) => {
   const hasLanguages = data.languages.length > 0;
   const hasCertifications = data.certifications.length > 0;
   const projects = meaningfulProjects(data.projects);
-  const hasProjects = projects.length > 0;
+  const hasProjects = titledBlocks(data.board, projects).length > 0;
   const theme = resolveTheme(data.settings, "#111827");
   // Highlights (opt-in; ats-clean.tsx matches): skills as chips, labels and
   // section headings in the accent colour. Off, black and rule as before.
@@ -2402,9 +2401,9 @@ const ATSCleanPDFLayout = ({ data }: { data: CvData }) => {
       )}
 
       {/* ── Projects ── */}
-      {hasProjects && (
-        <View>
-          {keepWithFirst(heading("projects", "Projects"),
+      {titledBlocks(data.board, projects).map(([blockTitle, projects]) => (
+        <View key={blockTitle}>
+          {keepWithFirst(heading("projects", blockTitle),
           projects.map((project, i) => {
             const showLink = shouldShowProjectLink(project.link);
             return (
@@ -2443,7 +2442,7 @@ const ATSCleanPDFLayout = ({ data }: { data: CvData }) => {
             );
           }))}
         </View>
-      )}
+      ))}
     </View>
   );
 };
@@ -2543,7 +2542,7 @@ const ModernPDFLayout = ({ data }: { data: CvData }) => {
   const hasExperience = experience.length > 0;
   const hasLanguages = data.languages.length > 0;
   const hasCertifications = data.certifications.length > 0;
-  const hasProjects = projects.length > 0;
+  const hasProjects = titledBlocks(data.board, projects).length > 0;
   const hasEducation = education.length > 0;
   const hasSkills = data.skills.length > 0;
   const showPhoto = Boolean(
@@ -2870,8 +2869,8 @@ const ModernPDFLayout = ({ data }: { data: CvData }) => {
             </>
           )}
 
-          {hasProjects && (
-            <View style={gapFor(mainOrder, "projects")}>
+          {titledBlocks(data.board, projects).map(([blockTitle, projects]) => (
+            <View key={blockTitle} style={gapFor(mainOrder, "projects")}>
               {projects.map((project, index) => {
                 const bullets = (project.bullets ?? [])
                   .map((b) => b.trim())
@@ -2884,7 +2883,7 @@ const ModernPDFLayout = ({ data }: { data: CvData }) => {
                         first bullet stay on one page; the rest may break */}
                     <View wrap={false}>
                       {index === 0 ? (
-                        <ModernHeading style={heading}>Projects</ModernHeading>
+                        <ModernHeading style={heading}>{blockTitle}</ModernHeading>
                       ) : null}
                       <Text style={{ ...bodyStrong, marginTop: 9 }}>
                         {project.name?.trim() || "Project"}
@@ -2908,7 +2907,7 @@ const ModernPDFLayout = ({ data }: { data: CvData }) => {
                 );
               })}
             </View>
-          )}
+          ))}
         </View>
 
         {/* ── Aside: the 1fr track, with the live 200px / flex-shrink-0 column inside it ── */}
@@ -2931,7 +2930,7 @@ const ModernPDFLayout = ({ data }: { data: CvData }) => {
                       style={{ marginTop: i > 0 ? 9 : 0 }}
                     >
                       <Text style={bodyStrong}>
-                        {edu.school?.trim() || "School"}
+                        {schoolLine(edu) || "School"}
                       </Text>
                       <Text style={small}>
                         {educationTitle(edu.degree, edu.field, " - ")}
@@ -3007,7 +3006,6 @@ const ExecSplitPDFLayout = ({ data }: { data: CvData }) => {
   const hasLanguages = data.languages.length > 0;
   const hasCertifications = data.certifications.length > 0;
   const projects = meaningfulProjects(data.projects);
-  const hasProjects = projects.length > 0;
 
   const contactParts: Array<{ text: string; href?: string }> = [];
   if (data.personal.email?.trim())
@@ -3234,9 +3232,9 @@ const ExecSplitPDFLayout = ({ data }: { data: CvData }) => {
             </View>
           )}
 
-          {hasProjects && (
-            <View>
-              {keepWithFirst(<PdfHeading fonts={fonts} v={heading}>Projects</PdfHeading>,
+          {titledBlocks(data.board, projects).map(([blockTitle, projects]) => (
+            <View key={blockTitle}>
+              {keepWithFirst(<PdfHeading fonts={fonts} v={heading}>{blockTitle}</PdfHeading>,
               projects.map((project) => {
                 const showLink = shouldShowProjectLink(project.link);
                 return (
@@ -3264,7 +3262,7 @@ const ExecSplitPDFLayout = ({ data }: { data: CvData }) => {
                 );
               }))}
             </View>
-          )}
+          ))}
         </View>
 
         {/* Right — sidebar content */}
@@ -3369,7 +3367,6 @@ const CorpSidebarPDFLayout = ({ data }: { data: CvData }) => {
   const hasLanguages = data.languages.length > 0;
   const hasCertifications = data.certifications.length > 0;
   const projects = meaningfulProjects(data.projects);
-  const hasProjects = projects.length > 0;
 
   // A long email or link wraps inside the band (SidebarLine); until 2026-12
   // it was set in 6.2pt type and still ran off the paper edge (F35).
@@ -3559,9 +3556,9 @@ const CorpSidebarPDFLayout = ({ data }: { data: CvData }) => {
           </View>
         )}
 
-        {hasProjects && (
-          <View>
-            {keepWithFirst(<PdfHeading fonts={fonts} v={mainHeading("projects")}>Projects</PdfHeading>,
+        {titledBlocks(data.board, projects).map(([blockTitle, projects]) => (
+          <View key={blockTitle}>
+            {keepWithFirst(<PdfHeading fonts={fonts} v={mainHeading("projects")}>{blockTitle}</PdfHeading>,
             projects.map((project) => {
               const showLink = shouldShowProjectLink(project.link);
               return (
@@ -3589,7 +3586,7 @@ const CorpSidebarPDFLayout = ({ data }: { data: CvData }) => {
               );
             }))}
           </View>
-        )}
+        ))}
       </View>
 
       {/* ── Right sidebar (transparent; the fixed band is its fill). Margins
@@ -3870,7 +3867,6 @@ const ProfessionalPDFLayout = ({
   const hasSkills = data.skills.length > 0;
   const hasLanguages = data.languages.length > 0;
   const hasCertifications = data.certifications.length > 0;
-  const hasProjects = projects.length > 0;
   const skillsFirst = isSkillsFirst(data.settings.domain);
   // Variant AND the user's "Show photo on CV" switch — see the live template.
   const photo =
@@ -4109,9 +4105,9 @@ const ProfessionalPDFLayout = ({
         />
       )}
 
-      {hasProjects && (
-        <View>
-          {keepWithFirst(heading("Projects"),
+      {titledBlocks(data.board, projects).map(([blockTitle, projects]) => (
+        <View key={blockTitle}>
+          {keepWithFirst(heading(blockTitle),
           projects.map((project, i) => (
             <View key={project.id} style={{ marginTop: i > 0 ? pt(8) : 0 }} wrap={false}>
               <Text style={{ ...bold, fontSize: pt(12) * fs, lineHeight: rootLine, color: SLATE_800 }}>
@@ -4130,7 +4126,7 @@ const ProfessionalPDFLayout = ({
             </View>
           )))}
         </View>
-      )}
+      ))}
     </View>
   );
 };
@@ -4184,7 +4180,7 @@ const OnyxPDFLayout = ({ data }: { data: CvData }) => {
   const hasCertifications = data.certifications.length > 0;
   const hasExperience = experience.length > 0;
   const hasEducation = education.length > 0;
-  const hasProjects = projects.length > 0;
+  const hasProjects = titledBlocks(data.board, projects).length > 0;
   const showPhoto = Boolean(
     data.personal.photo && data.personal.showPhoto && theme.photoVisible,
   );
@@ -4444,9 +4440,9 @@ const OnyxPDFLayout = ({ data }: { data: CvData }) => {
           </View>
         )}
 
-        {hasProjects && (
-          <View>
-            {keepWithFirst(<PdfHeading fonts={fonts} v={mainHeading("projects")}>Projects</PdfHeading>,
+        {titledBlocks(data.board, projects).map(([blockTitle, projects]) => (
+          <View key={blockTitle}>
+            {keepWithFirst(<PdfHeading fonts={fonts} v={mainHeading("projects")}>{blockTitle}</PdfHeading>,
             projects.map((project, i) => (
               <View key={project.id} style={{ marginTop: i > 0 ? pt(10) : 0 }} wrap={false}>
                 <Text style={{ fontSize: pt(11.5) * fs, lineHeight: LH_NORMAL, fontFamily: fonts.bold, fontWeight: 700, color: "#111827" }}>
@@ -4480,7 +4476,7 @@ const OnyxPDFLayout = ({ data }: { data: CvData }) => {
               </View>
             )))}
           </View>
-        )}
+        ))}
       </View>
     </View>
     </>
@@ -4536,7 +4532,7 @@ const SandstonePDFLayout = ({ data }: { data: CvData }) => {
   const hasCertifications = data.certifications.length > 0;
   const hasExperience = experience.length > 0;
   const hasEducation = education.length > 0;
-  const hasProjects = projects.length > 0;
+  const hasProjects = titledBlocks(data.board, projects).length > 0;
   const showPhoto = Boolean(
     data.personal.photo && data.personal.showPhoto && theme.photoVisible,
   );
@@ -4800,9 +4796,9 @@ const SandstonePDFLayout = ({ data }: { data: CvData }) => {
           </View>
         )}
 
-        {hasProjects && (
-          <View>
-            {keepWithFirst(<PdfHeading fonts={fonts} v={mainHeading("projects")}>Projects</PdfHeading>,
+        {titledBlocks(data.board, projects).map(([blockTitle, projects]) => (
+          <View key={blockTitle}>
+            {keepWithFirst(<PdfHeading fonts={fonts} v={mainHeading("projects")}>{blockTitle}</PdfHeading>,
             projects.map((project, i) => (
               <View key={project.id} style={{ marginTop: i > 0 ? pt(10) : 0 }} wrap={false}>
                 <Text style={{ fontSize: pt(11.5) * fs, lineHeight: LH_NORMAL, fontFamily: fonts.bold, fontWeight: 700, color: "#292524" }}>
@@ -4836,7 +4832,7 @@ const SandstonePDFLayout = ({ data }: { data: CvData }) => {
               </View>
             )))}
           </View>
-        )}
+        ))}
       </View>
     </View>
     </>
@@ -4880,7 +4876,7 @@ const BannerPDFLayout = ({ data }: { data: CvData }) => {
   const hasLanguages = data.languages.length > 0;
   const hasCertifications = data.certifications.length > 0;
   const hasEducation = education.length > 0;
-  const hasProjects = projects.length > 0;
+  const hasProjects = titledBlocks(data.board, projects).length > 0;
   const showPhoto = Boolean(
     data.personal.photo && data.personal.showPhoto && theme.photoVisible,
   );
@@ -4931,7 +4927,7 @@ const BannerPDFLayout = ({ data }: { data: CvData }) => {
     hasLanguages && "Languages",
     hasCertifications && "Certifications",
     hasEducation && "Education",
-    hasProjects && "Projects",
+    hasProjects && titledBlocks(data.board, projects)[0]?.[0],
   ].find(Boolean);
   const heading = (label: string) => {
     const isFirst = label === firstHeading;
@@ -5233,7 +5229,7 @@ const BannerPDFLayout = ({ data }: { data: CvData }) => {
           <>
             {keepWithFirst(heading("Education"),
             education.map((edu, idx) => {
-              const school = edu.school?.trim();
+              const school = schoolLine(edu);
               const notes = edu.notes?.trim();
               const attestingBody = edu.attestingBody?.trim();
               return (
@@ -5282,9 +5278,9 @@ const BannerPDFLayout = ({ data }: { data: CvData }) => {
           </>
         )}
 
-        {hasProjects && (
-          <>
-            {keepWithFirst(heading("Projects"),
+        {titledBlocks(data.board, projects).map(([blockTitle, projects]) => (
+          <Fragment key={blockTitle}>
+            {keepWithFirst(heading(blockTitle),
             projects.map((project, idx) => {
               const showLink = shouldShowProjectLink(project.link);
               return (
@@ -5306,8 +5302,8 @@ const BannerPDFLayout = ({ data }: { data: CvData }) => {
                 </View>
               );
             }))}
-          </>
-        )}
+          </Fragment>
+        ))}
       </View>
     </View>
   );
@@ -5378,7 +5374,7 @@ const GulfStandardPDFLayout = ({ data }: { data: CvData }) => {
   const hasExperience = experience.length > 0;
   const hasEducation = education.length > 0;
   const hasCertifications = certifications.length > 0;
-  const hasProjects = projects.length > 0;
+  const hasProjects = titledBlocks(data.board, projects).length > 0;
 
   // First rendered section gets marginTop 0; spaceScale touches ONLY the
   // gap between sections (16pt at level 3), never the spacing inside one.
@@ -5620,7 +5616,7 @@ const GulfStandardPDFLayout = ({ data }: { data: CvData }) => {
         <>
           {keepWithFirst(heading("education", "EDUCATION"),
           education.map((edu, i) => {
-            const school = edu.school?.trim() || "";
+            const school = schoolLine(edu) || "";
             const notes = edu.notes?.trim() || "";
             const attestingBody = edu.attestingBody?.trim() || "";
             return (
@@ -5673,9 +5669,9 @@ const GulfStandardPDFLayout = ({ data }: { data: CvData }) => {
       ) : null}
 
       {/* ── Projects ── */}
-      {hasProjects ? (
-        <>
-          {keepWithFirst(heading("projects", "PROJECTS"),
+      {titledBlocks(data.board, projects).map(([blockTitle, projects]) => (
+        <Fragment key={blockTitle}>
+          {keepWithFirst(heading("projects", blockTitle.toUpperCase()),
           projects.map((project, i) => {
             const link = project.link?.trim() || "";
             const showLink = shouldShowProjectLink(link);
@@ -5700,8 +5696,8 @@ const GulfStandardPDFLayout = ({ data }: { data: CvData }) => {
               </View>
             );
           }))}
-        </>
-      ) : null}
+        </Fragment>
+      ))}
     </View>
   );
 };
@@ -5765,7 +5761,7 @@ const ChroniclePDFLayout = ({ data }: { data: CvData }) => {
   const hasSummary = summary.length > 0;
   const hasExperience = experience.length > 0;
   const hasEducation = education.length > 0;
-  const hasProjects = projects.length > 0;
+  const hasProjects = titledBlocks(data.board, projects).length > 0;
   const hasSkills = generalSkills.length > 0 || technicalSkills.length > 0;
   const hasLanguages = languages.length > 0;
   const hasCertifications = certifications.length > 0;
@@ -5953,13 +5949,14 @@ const ChroniclePDFLayout = ({ data }: { data: CvData }) => {
       key: edu.id,
       date: formatDateRange(edu.startDate, edu.endDate),
       title: chronicleDegreeTitle(edu),
-      subtitle: companyLine(edu.school?.trim() ?? "", ""),
+      subtitle: companyLine(schoolLine(edu) ?? "", ""),
       lines,
       bullets: [],
     };
   });
 
-  const projectEntries: ChroniclePdfEntry[] = projects.map((project) => {
+  // One timeline per titled block: Board & Advisory, then Projects.
+  const projectEntriesOf = (items: CvProject[]): ChroniclePdfEntry[] => items.map((project) => {
     const link = project.link?.trim() || "";
     const lines: ReactNode[] = [];
     if (shouldShowProjectLink(link))
@@ -6108,12 +6105,12 @@ const ChroniclePDFLayout = ({ data }: { data: CvData }) => {
         </>
       ) : null}
 
-      {hasProjects ? (
-        <>
-          {keepWithFirst(heading("projects", "Projects"),
-          timeline(projectEntries))}
-        </>
-      ) : null}
+      {titledBlocks(data.board, projects).map(([blockTitle, projects]) => (
+        <Fragment key={blockTitle}>
+          {keepWithFirst(heading("projects", blockTitle),
+          timeline(projectEntriesOf(projects)))}
+        </Fragment>
+      ))}
 
       {hasSkills ? (
         <>
@@ -6202,7 +6199,7 @@ const HarvardPDFLayout = ({ data }: { data: CvData }) => {
   const hasObjective = summary.length > 0;
   const hasEducation = education.length > 0;
   const hasExperience = experience.length > 0;
-  const hasProjects = projects.length > 0;
+  const hasProjects = titledBlocks(data.board, projects).length > 0;
   const hasSkills = skillLines.length > 0;
 
   // Education-first; an empty education list falls through to experience
@@ -6319,7 +6316,7 @@ const HarvardPDFLayout = ({ data }: { data: CvData }) => {
         <>
           {keepWithFirst(heading("education", "EDUCATION"),
           education.map((edu, i) => {
-            const school = edu.school?.trim() || "";
+            const school = schoolLine(edu) || "";
             const notes = edu.notes?.trim() || "";
             const attestingBody = edu.attestingBody?.trim() || "";
             return (
@@ -6375,9 +6372,9 @@ const HarvardPDFLayout = ({ data }: { data: CvData }) => {
         </>
       ) : null}
 
-      {hasProjects ? (
-        <>
-          {keepWithFirst(heading("projects", "PROJECTS"),
+      {titledBlocks(data.board, projects).map(([blockTitle, projects]) => (
+        <Fragment key={blockTitle}>
+          {keepWithFirst(heading("projects", blockTitle.toUpperCase()),
           projects.map((project, i) => {
             const link = project.link?.trim() || "";
             return (
@@ -6392,8 +6389,8 @@ const HarvardPDFLayout = ({ data }: { data: CvData }) => {
               </View>
             );
           }))}
-        </>
-      ) : null}
+        </Fragment>
+      ))}
 
       {hasSkills ? (
         <>

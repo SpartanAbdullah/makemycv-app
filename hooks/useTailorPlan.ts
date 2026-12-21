@@ -5,11 +5,15 @@ import { countAiCall } from "../lib/aiFetch";
 import type { TailorRequest } from "../lib/tailor/payload";
 import type { TailorDropped, TailorPlan } from "../lib/tailor/reply";
 import { NOTHING_TO_CHANGE } from "../lib/tailor/outcome";
+import { KARAK_CREDITS_ON } from "../lib/config/karakCredits";
+import { balanceBand, creditsChanged, fetchCredits, getTailorPay, newSpendRef, notePackPaid, paidHeaders, readCreditsRefusal } from "../lib/credits/client";
+import { trackCreditsRefused, trackCreditsSpent } from "../lib/analyticsEvents";
 
 // Same error shape as useJdMatch / useCoverLetter so the panel reuses the
 // rate-limit pattern (message + Ko-fi support link on 429).
 export type TailorPlanError = {
-  code: "RATE_LIMITED" | "OTHER";
+  /** CREDITS (Karak Credits, held): the spend gate said no. Nothing was charged. */
+  code: "RATE_LIMITED" | "OTHER" | "CREDITS";
   message: string;
   supportUrl?: string;
   retryAfter?: number;
@@ -63,10 +67,14 @@ export function useTailorPlan() {
     setError(null);
     setNothingToChange(false);
     const failed = "Something went wrong preparing your changes. Nothing was lost — please try again.";
+    // Karak Credits (held, off): how this attempt is paid. "auto" sends
+    // nothing and the server uses the free trial if there is one.
+    const pay = KARAK_CREDITS_ON ? getTailorPay() : "auto";
+    const payRef = pay === "auto" ? null : newSpendRef();
     try {
       const res = await countAiCall("tailor", fetch("/api/tailor", {
         method: "POST",
-        headers: { "content-type": "application/json" },
+        headers: { "content-type": "application/json", ...(pay !== "auto" && payRef ? paidHeaders(pay, payRef) : {}) },
         body: JSON.stringify(req),
       }));
       const data = (await res.json().catch(() => null)) as
@@ -80,6 +88,23 @@ export function useTailorPlan() {
           }
         | null;
 
+      if (KARAK_CREDITS_ON) {
+        const refusal = readCreditsRefusal(res.status, data);
+        if (refusal) {
+          if (refusal.kind !== "unavailable") trackCreditsRefused(pay === "auto" ? "tailor" : pay, refusal.kind);
+          setError({ code: "CREDITS", message: refusal.message });
+          return null;
+        }
+        if (res.ok) {
+          const used = res.headers.get("x-credits-used");
+          if (used === "paid" && pay === "job_pack" && payRef) notePackPaid(payRef);
+          if (used === "paid" || used === "trial") {
+            const action = used === "trial" ? "trial" : pay === "auto" ? "tailor" : pay;
+            void fetchCredits().then((info) => trackCreditsSpent(action, balanceBand(info?.balance)));
+          }
+        }
+        creditsChanged();
+      }
       if (res.status === 429) {
         setError({
           code: "RATE_LIMITED",

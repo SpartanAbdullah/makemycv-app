@@ -104,8 +104,56 @@ test and here, never typed at a call site):
 step's missing list), `export_gate` (the dialog before a download),
 `jd_match`.
 
-The checker's findings are text to read, not buttons, so the checker sends
-no fix events: its hand-off is `report_carried_to_builder`.
+The checker's findings were text to read until checker 3A; the four fix
+events above are still not sent from the checker. The fix queue has its own
+two events, below.
+
+### The fix queue (checker 3A, built 18 Dec 2026; NOT live)
+
+Built on branch `checker-3a` (draft PR). Nothing here reaches GA4 until the
+branch is merged AND the two event names are added to a GTM trigger and tag
+(no new parameter key, so no new Data Layer Variable and no new GA4
+dimension: `action`, `fix_type`, `surface` and `changes` exist).
+
+| Event | When | Parameters |
+|---|---|---|
+| `fix_queue_viewed` | the queue came on screen: on a report when the list is scrolled to, in the builder when the panel is drawn. Once per tab and surface | `surface`, `changes` (how many fixes the queue holds: a count, capped at 40) |
+| `fix_queue_action` | a press on a queue card | `action`, `fix_type`, `surface` |
+| `bullet_coach_action` | Experience 4B (held, not in GTM): the tip under a bullet on the Experience step | `action`, `fix_type` |
+| `fix_rewrite_action` | checker 3B (held, not in GTM): what was done with an AI rewrite in the fix queue | `action`, `fix_type` |
+
+`surface`: `checker_report`, `builder`.
+
+`bullet_coach_action`: `action` is `nudge_shown` (once per page load),
+`nudge_dismissed`, `number_inserted`, `starter_inserted`, `consented`,
+`requested`, `nothing`, `rate_limited`, `error`, `accepted`,
+`accepted_edited`, `skipped`, `undone`; `fix_type` is `action_verbs`,
+`metrics`, `bullet_length`, `filler` or `none`. Never the bullet, the number
+typed or the rewrite.
+
+`fix_rewrite_action`: `action` is `consented`, `requested`, `nothing`,
+`rate_limited`, `error`, `accepted`, `accepted_edited`, `skipped`, `undone`;
+`fix_type` is the finding: `action_verbs`, `metrics`, `bullet_length`,
+`filler`, `summary`. Never the text, before or after. The report's job panel
+sends `cta_click` only (`cta_id` `report_job_target_open`,
+`report_tailor_to_job`; `cta_location` `checker_report`).
+
+`action`: `opened` ("Fix this in the builder", a top fix on the report, "Take
+me to it" in the builder), `done` ("Done" and the check now passes or scores
+higher), `not_yet` ("Done" and the check reads the same), `skipped`.
+
+`fix_type` here is the issue's category, from `ISSUE_CATEGORIES`
+(`lib/resumeChecker/issueCategories.ts`): `gulf_field`, `contact`, `summary`,
+`action_verbs`, `metrics`, `bullets`, `wording`, `experience`, `education`,
+`skills`, `dates`, `layout`, `length`, `links`. These are different words
+from the fix events' `fix_type` list above, in the same parameter: filter by
+event name.
+
+Never sent: the check's wording, the evidence, anything from the CV, the
+score as a number, the projected score, the report's id. A press on the
+report also sends `report_carried_to_builder` (score band), as before.
+Readings: queue viewed → opened → done, by category; `not_yet` / `done` per
+category says which fixes people cannot complete.
 
 ### Builder, first screen
 
@@ -145,7 +193,8 @@ stands in for "went away".
 | `ai_helper_used` | one AI request came back or failed | `helper`, `outcome` |
 
 - `helper`: `improve_bullets`, `improve_summary`, `suggest_skills`,
-  `bullet_rewrite`, `describe`, `tailor`, `cover_letter`, `linkedin_message`.
+  `bullet_rewrite`, `describe`, `tailor`, `cover_letter`, `linkedin_message`,
+  `fix_rewrite` (checker 3B, held).
 - `outcome`, read from the HTTP status only: `ok`, `nothing` (the route's
   honest decline, 422), `rate_limited` (429), `error`.
 
@@ -196,6 +245,15 @@ Continue on the first screen no longer stops on an empty name or email, so
   - `email_prompt_skipped`: "Download anyway" was pressed on the question.
     A question that was closed (Escape, "Go back and fix") is `shown` minus
     the other two.
+- **Guided start (built 2026-12-21, NOT released).** Four more `action`
+  values on the same event, so no new tag or variable is needed:
+  - `start_shown`: the three start cards were drawn (an empty CV), once per
+    tab.
+  - `hand_clicked`: the "Fill by hand" card. The other two cards send the
+    existing `import_clicked` and `describe_clicked`.
+  - `headline_chip`: an example headline was tapped. Never which one, never
+    its text.
+  - `headline_later`: "Not sure yet" under the headline.
 - `next_clicked` now means every press of Continue, not only the ones that
   passed validation. **The kept rate (Step 1 to Step 2) is still read from
   `builder_step`**, which did not change; `next_clicked` counts before and
@@ -205,6 +263,43 @@ Continue on the first screen no longer stops on an empty name or email, so
 
 No new event name and no new trigger: the new values ride on
 `builder_step1_action`. One new parameter key, `email_present`.
+
+### Import review 5A (built 20 Dec 2026, NOT released, NOT in GTM)
+
+| Event | When | Parameters |
+|---|---|---|
+| `import_review_action` | see `action` | `action`, `changes` |
+
+`action`: `flags_shown` (the review opened with places marked "Check this";
+`changes` is how many, capped at 99), `warning_two_columns`, `warning_scan`,
+`warning_much_unplaced`, `warning_sections_not_found` (a warning about the
+whole file was shown), `entry_moved`, `move_undone`, `unplaced_copied`.
+5B adds one action word: `columns_read` (the file's two columns were read
+one after the other; once, when the review opens).
+No field, no reason per field, no text. Both keys already have their Data
+Layer Variables. At release the event name goes on the
+`CE - builder funnel events` trigger; not before the owner's yes.
+## The Experience step (4A, built 2026-12-20, not released)
+
+One new event, sent only through `trackExperienceAction()`:
+
+| Event | When | Parameters |
+|---|---|---|
+| `builder_experience_action` | see `action` below | `action`, `error_reason` (only on `continue_blocked`) |
+| `builder_education_action` | Education step (held, not in GTM): `continue_blocked`, `empty_entries_removed`, `empty_entries_restored`, `dates_swapped`, `skip_clicked` | `action` |
+
+- `action`: `continue_blocked` (Continue stopped on a role with something
+  missing), `empty_roles_removed` (Continue took cards nobody typed in off
+  the list), `empty_roles_restored` (the toast's Undo put them back),
+  `dates_swapped` ("Swap the dates" under an end before its start),
+  `skip_clicked` ("Skip for now" on this step).
+- `error_reason` on `continue_blocked`: `title_missing`, `company_missing`,
+  `start_missing`, `achievements_missing`, `several`, `other`. The kind of
+  field, never what was typed, never how many roles.
+
+Both parameter keys already exist (`PARAM_KEYS`, and their Data Layer
+Variables in GTM). **The event needs a trigger and a tag in GTM before it
+reaches GA4**; that is left undone until the branch is approved for release.
 
 ## Rename mapping
 
@@ -272,3 +367,30 @@ output tokens, outcome, duration band, estimated cost. No text, no IP
 address, no user, session or request id. Kept 12 months. Views:
 `ai_usage_daily` and `ai_usage_per_report`; the migration ends with the
 cost-per-export query.
+
+## Free tools 6C (held, 2026-12-20)
+
+No new event name. `cta_click` gains these ids (`cta_location` in brackets):
+`cover_letter_end_build_cv`, `cover_letter_end_check_cv`,
+`linkedin_message_end_build_cv`, `linkedin_message_end_check_cv`,
+`jd_match_end_build_cv`, `jd_match_end_check_cv`, `jd_match_copy_result`
+(`tool_end`); `jd_match_landing_upload_cv`, `jd_match_landing_paste_cv`,
+`jd_match_landing_build_cv`, `jd_match_sample_open`,
+`jd_match_sample_use_ad` (`jd_match_landing`);
+`cover_letter_standalone_build_cv` (`cover_letter`). `cv_import` and
+`cv_import_failed` gain `file_type=pasted_text`. Nothing typed is sent.
+## Seniority layer (built 2026-12-20, NOT released)
+
+One new event, `builder_layer_action`, with one parameter, `action`, from the closed list
+`LAYER_ACTIONS` in `lib/analyticsEvents.ts`. It is **not in GTM**: the trigger and tag are
+added only at release, on the owner's yes. `action` already has its Data Layer Variable.
+
+| `action` | When |
+|---|---|
+| `stage_chosen` | the career-stage control was used. Never which stage: the stage stays in the browser |
+| `board_opened`, `board_added`, `board_removed` | the Board & advisory roles row on the Experience step |
+| `print_dob_on`, `print_dob_off`, `print_nationality_on`, `print_nationality_off` | a "print on my CV" switch was flipped. Never the value |
+| `ai_accept_numbers_filled` | an AI suggestion was accepted with every "How many?" box filled |
+| `ai_accept_number_dropped` | an AI suggestion was accepted with at least one box left empty |
+
+No text, no organisation, no date and no stage is ever a parameter.

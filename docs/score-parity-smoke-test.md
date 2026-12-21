@@ -82,6 +82,6 @@ Users upload a CV to /resume-checker, see a score, click "Fix in Builder — $5"
 ## Known non-parity-breaking differences
 
 These are cosmetic, not score-altering:
-- Builder pill shows grade as "Good" / "Excellent" / "Needs Work" / "Poor" (title case).
+- Both surfaces show the engine's one label for a grade (`GRADE_CHIP_LABELS`): "Excellent" / "Strong" / "Almost there" / "Getting started". Since checker 3A (2026-12-18) the report's ring reads that table too; before, it had its own words (Good / Needs work / Poor). `npm run smoke:queue` checks the label and the number on five made-up reports and against the builder's chip.
 - Checker and Builder use the same green/amber/red hue per grade; checker shows the raw grade label, builder shows GRADE_CHIP_LABELS wording.
 - Issue copy differs by mode (imperative in Builder, diagnostic in Checker) — the **same issues fire**, just worded differently.

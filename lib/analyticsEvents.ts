@@ -18,6 +18,7 @@
  * (lib/analytics.ts, both repos). See docs/analytics-events.md.
  */
 import { track, trackOncePerSession } from "./analytics";
+import { type IssueCategory } from "./resumeChecker/issueCategories";
 
 // ── Bands ───────────────────────────────────────────────────────────────
 
@@ -171,11 +172,41 @@ export function trackFixBatch(
   for (const [type, n] of counts) trackFix(event, type, surface, n);
 }
 
+// ── The fix queue (checker 3A, 2026-12-18) ──────────────────────────────
+
+/** Where the queue is drawn: on a checker report, or in the builder after
+ *  the report's CV was imported. */
+export const QUEUE_SURFACES = ["checker_report", "builder"] as const;
+export type QueueSurface = (typeof QUEUE_SURFACES)[number];
+
+/**
+ *   opened  — "Fix this" on a card, or one of the top fixes on the report;
+ *   done    — "Done" and the check now passes (or scores higher);
+ *   not_yet — "Done" and the check reads the same as before;
+ *   skipped — "Skip".
+ */
+export const QUEUE_ACTIONS = ["opened", "done", "not_yet", "skipped"] as const;
+export type QueueAction = (typeof QUEUE_ACTIONS)[number];
+
+/** The queue came into view. `changes` is how many fixes it holds: a count. */
+export const trackQueueViewed = (surface: QueueSurface, fixes: number) =>
+  trackOncePerSession(`mmcv_evt_queue_${surface}`, "fix_queue_viewed", {
+    surface,
+    changes: Math.max(0, Math.min(40, Math.round(fixes))),
+  });
+
+/** One press on a queue card. The category of the issue, never the issue's
+ *  text, the score, the report or anything from the CV. */
+export const trackQueueAction = (action: QueueAction, category: IssueCategory, surface: QueueSurface) =>
+  track("fix_queue_action", { action, fix_type: category, surface });
+
 // ── AI helpers ──────────────────────────────────────────────────────────
 
 export const AI_HELPERS = [
   "improve_bullets", "improve_summary", "suggest_skills", "bullet_rewrite",
   "describe", "tailor", "cover_letter", "linkedin_message",
+  // Checker 3B: one bullet or the summary reworded from the fix queue.
+  "fix_rewrite",
 ] as const;
 export type AiHelper = (typeof AI_HELPERS)[number];
 
@@ -226,6 +257,14 @@ export const STEP1_ACTIONS = [
   //                    that was closed is shown minus the other two.
   "skip_clicked", "missing_shown",
   "email_prompt_shown", "email_prompt_accepted", "email_prompt_skipped",
+  // Guided start (2026-12-21, held). The first screen offers three ways to
+  // start as cards:
+  //   start_shown    — the cards were drawn (an empty CV), once per tab;
+  //   hand_clicked   — "Fill by hand" (import_clicked and describe_clicked
+  //                    above are the other two cards);
+  //   headline_chip  — an example headline was tapped (never which one);
+  //   headline_later — "Not sure yet" under the headline.
+  "start_shown", "hand_clicked", "headline_chip", "headline_later",
 ] as const;
 export type Step1Action = (typeof STEP1_ACTIONS)[number];
 
@@ -271,6 +310,73 @@ export function step1Error(failed: readonly string[], emailEmpty: boolean): Step
   return "other";
 }
 
+/* ── The Experience step (4A, 2026-12-20) ──────────────────────────────────
+ * What Continue and Skip did there, as categories. Nothing typed, no role
+ * count, no date.
+ *
+ *   continue_blocked       — Continue stopped on a role with something
+ *                            missing (error_reason says which kind of field)
+ *   empty_roles_removed    — Continue took cards nobody typed in off the list
+ *   empty_roles_restored   — the toast's Undo put them back
+ *   dates_swapped          — "Swap the dates" under an end before its start
+ *   skip_clicked           — "Skip for now" on this step
+ */
+export const EXPERIENCE_ACTIONS = [
+  "continue_blocked", "empty_roles_removed", "empty_roles_restored", "dates_swapped", "skip_clicked",
+] as const;
+export type ExperienceAction = (typeof EXPERIENCE_ACTIONS)[number];
+
+/** `error_reason` on continue_blocked: which kind of required field was missing. */
+export const EXPERIENCE_ERRORS = [
+  "title_missing", "company_missing", "start_missing", "achievements_missing", "several", "other",
+] as const;
+export type ExperienceError = (typeof EXPERIENCE_ERRORS)[number];
+
+/** The form's field names as one category. More than one kind is "several". */
+export function experienceBlockReason(fields: readonly string[]): ExperienceError {
+  const kinds = new Set(fields);
+  if (kinds.size > 1) return "several";
+  if (kinds.has("role")) return "title_missing";
+  if (kinds.has("company")) return "company_missing";
+  if (kinds.has("startDate")) return "start_missing";
+  if (kinds.has("bullets")) return "achievements_missing";
+  return "other";
+}
+
+export function trackExperienceAction(action: ExperienceAction, error?: ExperienceError): void {
+  track("builder_experience_action", {
+    action,
+    ...(action === "continue_blocked" && error ? { error_reason: error } : {}),
+  });
+}
+/* ── Seniority layer (2026-12, held) ─────────────────────────────────────────
+ *
+ * One event, `builder_layer_action`, with one word from a closed list. It
+ * says THAT something was used, never what was typed or chosen: not the
+ * career stage, not a board seat's organisation, not a date of birth. The
+ * stage itself stays in the browser (lib/seniority.ts). Not in GTM until the
+ * release.
+ */
+export const LAYER_ACTIONS = [
+  // Career stage: the control was used (never which stage).
+  "stage_chosen",
+  // Board & Advisory on the Experience step.
+  "board_opened", "board_added", "board_removed",
+  // A "print on my CV" switch was flipped.
+  "print_dob_on", "print_dob_off", "print_nationality_on", "print_nationality_off",
+  // An AI suggestion was accepted with every "How many?" box filled, or
+  // with at least one left empty (the number phrase was taken out).
+  "ai_accept_numbers_filled", "ai_accept_number_dropped",
+] as const;
+export type LayerAction = (typeof LAYER_ACTIONS)[number];
+
+export function trackLayerAction(action: LayerAction): void {
+  track("builder_layer_action", { action });
+}
+
+export const trackBoardAction = (what: "opened" | "added" | "removed") =>
+  trackLayerAction(`board_${what}` as LayerAction);
+
 export const trackBuilderStart = (entryPath: EntryPath) =>
   trackOncePerSession("mmcv_evt_builder_start", "builder_start", { entry_path: entryPath });
 
@@ -298,5 +404,149 @@ export function trackStep1ActionOnce(
     entry_path: entryPath,
     ...(detail.fieldGroup ? { field_group: detail.fieldGroup } : {}),
     ...(detail.error ? { error_reason: detail.error } : {}),
+  });
+}
+
+// ── Import review (5A, 2026-12-20; NOT in GTM until it is released) ─────
+
+/**
+ * `action` on import_review_action: what the import review said or what was
+ * done in it. A category only: never a field's text, a file name or which
+ * entry. `flags_shown` carries `changes`, the number of places marked
+ * "Check this" when the review opened (a count).
+ */
+export const IMPORT_REVIEW_ACTIONS = [
+  "flags_shown",
+  "warning_two_columns", "warning_scan", "warning_much_unplaced", "warning_sections_not_found",
+  "entry_moved", "move_undone", "unplaced_copied",
+  // 5B: the file's two columns were read one after the other.
+  "columns_read",
+] as const;
+export type ImportReviewAction = (typeof IMPORT_REVIEW_ACTIONS)[number];
+
+export function trackImportReview(action: ImportReviewAction | string, changes?: number): void {
+  if (!(IMPORT_REVIEW_ACTIONS as readonly string[]).includes(action)) return;
+  track("import_review_action", {
+    action,
+    ...(typeof changes === "number" && changes > 0 ? { changes: Math.min(Math.round(changes), 99) } : {}),
+  });
+}
+
+/* ── Checker 3B: AI rewrites in the fix queue (2026-12-20, held) ─────────────
+ * `fix_rewrite_action { action, fix_type }`: what was done with a rewrite,
+ * and for which kind of finding. Never the text. `fix_type` is the FixKind
+ * (a closed list; the key already exists). Not in GTM until the release.
+ */
+export const FIX_REWRITE_ACTIONS = [
+  "consented", "requested", "nothing", "rate_limited", "error",
+  "accepted", "accepted_edited", "skipped", "undone",
+] as const;
+export type FixRewriteAction = (typeof FIX_REWRITE_ACTIONS)[number];
+
+export function trackFixRewrite(action: FixRewriteAction, kind: string): void {
+  track("fix_rewrite_action", { action, fix_type: kind });
+}
+
+/* ── Experience 4B: coaching on a bullet (2026-12-20, held) ──────────────────
+ * `bullet_coach_action { action, fix_type }`: what was done with the tip
+ * under a bullet on the Experience step. `fix_type` is the kind of finding
+ * (a FixKind) or "none". Never the bullet, the number typed or the rewrite.
+ * `nudge_shown` is sent once per page load, not once per bullet.
+ */
+export const BULLET_COACH_ACTIONS = [
+  "nudge_shown", "nudge_dismissed", "number_inserted", "starter_inserted",
+  "consented", "requested", "nothing", "rate_limited", "error",
+  "accepted", "accepted_edited", "skipped", "undone",
+] as const;
+export type BulletCoachAction = (typeof BULLET_COACH_ACTIONS)[number];
+export const BULLET_COACH_KINDS = ["action_verbs", "metrics", "bullet_length", "filler", "none"] as const;
+export type BulletCoachKind = (typeof BULLET_COACH_KINDS)[number];
+
+export function trackBulletCoach(action: BulletCoachAction, kind: BulletCoachKind): void {
+  track("bullet_coach_action", { action, fix_type: kind });
+}
+
+/* ── Education step (2026-12-20, held) ───────────────────────────────────────
+ * `builder_education_action { action }`: the Education step's own moments,
+ * the same words as the Experience step's. Nothing typed, no count.
+ */
+export const EDUCATION_ACTIONS = [
+  "continue_blocked", "empty_entries_removed", "empty_entries_restored", "dates_swapped", "skip_clicked",
+] as const;
+export type EducationAction = (typeof EDUCATION_ACTIONS)[number];
+
+export function trackEducationAction(action: EducationAction): void {
+  track("builder_education_action", { action });
+}
+
+/* ── Checker 3C: sharing a report without the CV (2026-12-21, held) ──────────
+ * `report_share_action { action }`: one closed-list word. Never the score as
+ * a number, the shared string, a report id or an address. A word that is
+ * not on the list is not sent.
+ */
+export const REPORT_SHARE_ACTIONS = [
+  "summary_shared", "summary_copied", "pdf_downloaded", "pdf_failed",
+  "shared_page_viewed", "shared_page_invalid", "shared_page_check_cta",
+] as const;
+export type ReportShareAction = (typeof REPORT_SHARE_ACTIONS)[number];
+
+export function trackReportShare(action: ReportShareAction): void {
+  if (!(REPORT_SHARE_ACTIONS as readonly string[]).includes(action)) return;
+  track("report_share_action", { action });
+}
+// ── Karak Credits (2026-12-21, held; none of these is in GTM) ───────────────
+// pricing_view; checkout_started { variant, rail }; checkout_completed,
+// checkout_pending, checkout_failed { rail?, outcome }. `variant` is the pack
+// id, `rail` the provider, `outcome` the word the return page was given.
+// Never an amount, a payment id, an email address or anything from a CV.
+export const CREDITS_EVENTS = ["pricing_view", "checkout_started", "checkout_completed", "checkout_pending", "checkout_failed"] as const;
+export type CreditsEvent = (typeof CREDITS_EVENTS)[number];
+export const CHECKOUT_BACKS = ["paid", "pending", "failed", "cancelled", "signed_out", "unknown"] as const;
+export type CheckoutBack = (typeof CHECKOUT_BACKS)[number];
+export const CREDIT_PACK_IDS = ["starter", "job_hunter", "pro"] as const;
+export const CREDIT_RAILS = ["ziina", "paypal"] as const;
+
+export function trackCredits(
+  event: CreditsEvent,
+  params: { variant?: (typeof CREDIT_PACK_IDS)[number]; rail?: (typeof CREDIT_RAILS)[number]; outcome?: CheckoutBack } = {},
+): void {
+  track(event, {
+    ...(params.variant && (CREDIT_PACK_IDS as readonly string[]).includes(params.variant) ? { variant: params.variant } : {}),
+    ...(params.rail && (CREDIT_RAILS as readonly string[]).includes(params.rail) ? { rail: params.rail } : {}),
+    ...(params.outcome && (CHECKOUT_BACKS as readonly string[]).includes(params.outcome) ? { outcome: params.outcome } : {}),
+  });
+}
+
+// Karak Credits, part 2 (2026-12-21, held; not in GTM).
+// credits_spent { action, context }: `action` is what was paid for, or
+//   "trial" for the free tailoring; `context` is the balance afterwards as a
+//   band (none | under_1000 | 1000_to_4999 | 5000_plus). Never the balance.
+// credits_refused { action, outcome }: the gate said no (sign_in | top_up).
+// dashboard_action { action, outcome? }: a tap on the dashboard. For
+//   "status", `outcome` is the status chosen. Never a title or a company.
+export const CREDIT_SPEND_ACTIONS = ["trial", "tailor", "job_pack", "cover_letter", "linkedin_message", "bullet_fix_session", "premium_template"] as const;
+export type CreditSpendAction = (typeof CREDIT_SPEND_ACTIONS)[number];
+export const BALANCE_BANDS = ["none", "under_1000", "1000_to_4999", "5000_plus"] as const;
+export type BalanceBand = (typeof BALANCE_BANDS)[number];
+
+export function trackCreditsSpent(action: CreditSpendAction, band: BalanceBand): void {
+  if (!(CREDIT_SPEND_ACTIONS as readonly string[]).includes(action) || !(BALANCE_BANDS as readonly string[]).includes(band)) return;
+  track("credits_spent", { action, context: band });
+}
+
+export function trackCreditsRefused(action: CreditSpendAction, outcome: "sign_in" | "top_up"): void {
+  if (!(CREDIT_SPEND_ACTIONS as readonly string[]).includes(action) || (outcome !== "sign_in" && outcome !== "top_up")) return;
+  track("credits_refused", { action, outcome });
+}
+
+export const DASHBOARD_ACTIONS = ["view", "tailor_new", "top_up", "status", "company", "open_application", "open_master", "check_cv", "build_cv"] as const;
+export type DashboardAction = (typeof DASHBOARD_ACTIONS)[number];
+export const DASHBOARD_STATUSES = ["applied", "interview", "offer", "rejected", "cleared"] as const;
+
+export function trackDashboard(action: DashboardAction, status?: (typeof DASHBOARD_STATUSES)[number]): void {
+  if (!(DASHBOARD_ACTIONS as readonly string[]).includes(action)) return;
+  track("dashboard_action", {
+    action,
+    ...(action === "status" && status && (DASHBOARD_STATUSES as readonly string[]).includes(status) ? { outcome: status } : {}),
   });
 }

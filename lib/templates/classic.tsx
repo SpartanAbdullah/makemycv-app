@@ -1,12 +1,12 @@
 import type { CvData, PlanTier } from "../types/cv";
 import { formatDateRange, normalizeHref } from "../utils/format";
 import { meaningfulProjects } from "../utils/projects";
+import { titledBlocks } from "../utils/board";
 import { meaningfulExperience } from "../utils/experience";
 import {
   attestedLabel,
   distinctField,
-  meaningfulEducation,
-} from "../utils/education";
+  meaningfulEducation, schoolLine } from "../utils/education";
 import { isSkillsFirst } from "../data/sectionOrder";
 import { skillNames, splitSkills } from "../utils/skills";
 import { formatLanguageLevel } from "../language";
@@ -37,7 +37,6 @@ export const ClassicTemplate = ({ data }: { data: CvData; plan?: PlanTier }) => 
   const hasCertifications = data.certifications.length > 0;
   const hasLanguages = data.languages.length > 0;
   const projects = meaningfulProjects(data.projects);
-  const hasProjects = projects.length > 0;
 
   const sectionClass = "cv-section mt-[calc(1.5rem*var(--sp))]";
   const headingWrapClass = "avoid-orphan border-b border-slate-200 pb-1 [break-after:avoid]";
@@ -347,7 +346,7 @@ export const ClassicTemplate = ({ data }: { data: CvData; plan?: PlanTier }) => 
                     <div className="text-[calc(12px*var(--fs))] font-semibold text-slate-800">
                       {edu.degree?.trim() || "Degree"}
                       <span className="font-normal text-slate-700">
-                        {edu.school ? ` | ${edu.school.trim()}` : ""}
+                        {schoolLine(edu) ? ` | ${schoolLine(edu)}` : ""}
                       </span>
                     </div>
                     <span className="whitespace-nowrap text-[calc(11px*var(--fs))] font-normal text-slate-500">
@@ -418,8 +417,8 @@ export const ClassicTemplate = ({ data }: { data: CvData; plan?: PlanTier }) => 
           </section>
         )}
 
-        {hasProjects && (
-          <section className={sectionClass}>
+        {titledBlocks(data.board, projects).map(([blockTitle, projects]) => (
+          <section key={blockTitle} className={sectionClass}>
             {projects.map((project, index) => {
               const bullets = (project.bullets ?? []).map((bullet) => bullet.trim()).filter(Boolean);
               const [firstBullet, ...remainingBullets] = bullets;
@@ -448,7 +447,7 @@ export const ClassicTemplate = ({ data }: { data: CvData; plan?: PlanTier }) => 
                   <div key={project.id}>
                     <div className="keep-with-next">
                       <div className={headingWrapClass}>
-                        <h2 className={headingClass} style={headingStyle}>Projects</h2>
+                        <h2 className={headingClass} style={headingStyle}>{blockTitle}</h2>
                       </div>
                       {titleRow}
                       {firstBullet && (
@@ -489,7 +488,7 @@ export const ClassicTemplate = ({ data }: { data: CvData; plan?: PlanTier }) => 
               );
             })}
           </section>
-        )}
+        ))}
       </div>
     </div>
   );

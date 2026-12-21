@@ -422,7 +422,7 @@ async function secondDevice(browser, address) {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "account-smoke-"));
   const { ctx, page } = await open(browser, 375, "10.20.0.2", { cv: false });
   try {
-    await page.getByText("First, you'll need a CV to match").waitFor({ timeout: 10000 });
+    await page.getByRole("heading", { name: "Match your CV to a job ad" }).waitFor({ timeout: 10000 });
     await entry(page, "out").waitFor({ timeout: 10000 });
     check(
       (await page.locator('[data-saved-applications="account-only"]').count()) === 1 &&

@@ -3,12 +3,12 @@ import { formatLanguageLevel } from "../language";
 import { getFullName, bulletLiProps } from "./utils";
 import { formatDateRange, normalizeHref } from "../utils/format";
 import { meaningfulProjects } from "../utils/projects";
+import { titledBlocks } from "../utils/board";
 import { meaningfulExperience } from "../utils/experience";
 import {
   attestedLabel,
   educationTitle,
-  meaningfulEducation,
-} from "../utils/education";
+  meaningfulEducation, schoolLine } from "../utils/education";
 import { getEssentialChips } from "../utils/essentials";
 import { skillGroups } from "../utils/skills";
 import { resolveTheme } from "./theme";
@@ -154,7 +154,6 @@ export const CorpSidebarTemplate = ({
   const hasLanguages = data.languages.length > 0;
   const hasCertifications = data.certifications.length > 0;
   const projects = meaningfulProjects(data.projects);
-  const hasProjects = projects.length > 0;
 
   const showPhoto = Boolean(
     data.personal.photo && data.personal.showPhoto && theme.photoVisible,
@@ -390,7 +389,7 @@ export const CorpSidebarTemplate = ({
                         color: "#475569",
                       }}
                     >
-                      {edu.school?.trim() || ""}
+                      {schoolLine(edu) || ""}
                     </span>
                     {edu.attested && (
                       <span
@@ -426,9 +425,9 @@ export const CorpSidebarTemplate = ({
         )}
 
         {/* Projects */}
-        {hasProjects && (
-          <section>
-            <MainHeading theme={theme}>Projects</MainHeading>
+        {titledBlocks(data.board, projects).map(([blockTitle, projects]) => (
+          <section key={blockTitle}>
+            <MainHeading theme={theme}>{blockTitle}</MainHeading>
             <div
               style={{
                 display: "flex",
@@ -504,7 +503,7 @@ export const CorpSidebarTemplate = ({
               })}
             </div>
           </section>
-        )}
+        ))}
       </div>
 
       {/* ── Right Sidebar (Dark) ── */}

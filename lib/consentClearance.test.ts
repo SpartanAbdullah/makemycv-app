@@ -88,6 +88,12 @@ describe("controls pinned to the bottom of the window make room", () => {
     assert.ok(usesVar(read("components/ui/SegmentedViewToggle.tsx")));
   });
 
+  it("the tool pages: the last button can be scrolled clear of the banner", () => {
+    for (const page of ["app/cover-letter/page.tsx", "app/linkedin-message/page.tsx", "app/jd-match/page.tsx", "app/resume-checker/page.tsx"]) {
+      assert.ok(/paddingBottom: "var\(--mmcv-consent-clear, 0px\)"/.test(read(page)), page);
+    }
+  });
+
   it("the checker report's Fix bar", () => {
     assert.ok(usesVar(read("app/resume-checker/report/[reportId]/page.tsx")));
   });

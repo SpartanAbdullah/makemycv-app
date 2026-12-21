@@ -1,5 +1,6 @@
 "use client";
 
+import { useFixFocusRequest } from "@/hooks/useFixFocusRequest";
 import { useEffect, useRef, useState } from "react";
 import {
   AVAILABILITY_OPTIONS,
@@ -7,6 +8,16 @@ import {
   VISA_STATUS_OPTIONS,
 } from "../../../lib/data/uaeOptions";
 import { useForm } from "react-hook-form";
+import { Switch } from "../../forms/Switch";
+import { trackLayerAction } from "../../../lib/analyticsEvents";
+import {
+  PRINT_BIAS_NOTE,
+  printValue,
+  printsOnCv,
+  setPrintSwitch,
+  setPrintValue,
+  type PrintField,
+} from "../../../lib/utils/printChoice";
 import { useCvStore } from "../../../lib/store/cvStore";
 import { Field } from "../../forms/Field";
 import { NavigationButtons } from "../NavigationButtons";
@@ -56,6 +67,17 @@ const OWNED_FIELDS = [
   "website",
 ] as const;
 
+/**
+ * The personal details as this form shows them: nationality and date of
+ * birth appear in their boxes whether the CV prints them or holds them
+ * (lib/utils/printChoice.ts). The form never sees the "held" fields.
+ */
+const formView = (p: CvPersonal): CvPersonal => ({
+  ...p,
+  nationality: printValue(p, "nationality"),
+  dateOfBirth: printValue(p, "dateOfBirth"),
+});
+
 const pickOwned = (source: Record<string, unknown>) => {
   const out: Record<string, unknown> = {};
   for (const key of OWNED_FIELDS) {
@@ -92,8 +114,19 @@ export const UAEEssentialsStep = ({
   const personal = useCvStore((state) => state.data.personal);
   const updateSection = useCvStore((state) => state.updateSection);
   const lastSerializedRef = useRef<string>(
-    serializeOwned(personal as unknown as Record<string, unknown>),
+    serializeOwned(formView(personal) as unknown as Record<string, unknown>),
   );
+  // "Print on my CV" for nationality and date of birth (seniority layer,
+  // 2026-12). Off for a value typed here for the first time; on for a value
+  // the CV already prints (a saved CV, an imported file). The switch moves
+  // the text between the printed field and a held one: nothing is deleted
+  // and no template has to know.
+  const [printOn, setPrintOn] = useState<Record<PrintField, boolean>>(() => ({
+    nationality: printsOnCv(personal, "nationality"),
+    dateOfBirth: printsOnCv(personal, "dateOfBirth"),
+  }));
+  const printOnRef = useRef(printOn);
+  printOnRef.current = printOn;
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   // The pending (debounced) form→store write, so it can be FLUSHED when this
   // step unmounts. Until 2026-10 the cleanup only cleared the timer, which
@@ -119,14 +152,34 @@ export const UAEEssentialsStep = ({
 
   // Extras are optional → folded by default. Open on mount only if the user
   // already has content in there (e.g. an imported CV) so nothing hides silently.
+  // The fix queue can ask for a field inside the folded extras (checker 3A).
+  useFixFocusRequest((field) => {
+    if (["linkedin", "website", "country", "dateOfBirth"].includes(field)) setExtrasOpen(true);
+  });
   const [extrasOpen, setExtrasOpen] = useState(() =>
     Boolean(
       (personal.linkedin ?? "").trim() ||
         (personal.website ?? "").trim() ||
         (personal.country ?? "").trim() ||
-        (personal.dateOfBirth ?? "").trim(),
+        printValue(personal, "dateOfBirth").trim(),
     ),
   );
+
+  const togglePrint = (field: PrintField, on: boolean) => {
+    setPrintOn((prev) => ({ ...prev, [field]: on }));
+    printOnRef.current = { ...printOnRef.current, [field]: on };
+    // Which switch and which way; never the value.
+    trackLayerAction(`print_${field === "dateOfBirth" ? "dob" : "nationality"}_${on ? "on" : "off"}`);
+    // Anything typed a moment ago goes in first, then the text is moved.
+    if (debounceRef.current) {
+      clearTimeout(debounceRef.current);
+      debounceRef.current = null;
+      flushRef.current?.();
+      flushRef.current = null;
+    }
+    const current = useCvStore.getState().data.personal;
+    updateSection("personal", setPrintSwitch(current, field, on));
+  };
 
   const {
     register,
@@ -135,7 +188,7 @@ export const UAEEssentialsStep = ({
     reset,
     setValue,
   } = useForm<CvPersonal>({
-    defaultValues: personal,
+    defaultValues: formView(personal),
   });
 
   // Store → form. lastSerializedRef holds the owned fields as this form last
@@ -148,7 +201,7 @@ export const UAEEssentialsStep = ({
   // same reason. The form's own writes match the ref, so typing never resets.
   useEffect(() => {
     const serialized = serializeOwned(
-      personal as unknown as Record<string, unknown>,
+      formView(personal) as unknown as Record<string, unknown>,
     );
     if (serialized === lastSerializedRef.current) return;
     if (debounceRef.current) {
@@ -157,7 +210,12 @@ export const UAEEssentialsStep = ({
     }
     flushRef.current = null;
     lastSerializedRef.current = serialized;
-    reset(personal);
+    // A CV from outside (an import, a reset) brings its own print state.
+    setPrintOn((prev) => ({
+      nationality: printValue(personal, "nationality").trim() ? printsOnCv(personal, "nationality") : prev.nationality,
+      dateOfBirth: printValue(personal, "dateOfBirth").trim() ? printsOnCv(personal, "dateOfBirth") : prev.dateOfBirth,
+    }));
+    reset(formView(personal));
   }, [personal, reset]);
 
   useEffect(() => {
@@ -171,14 +229,19 @@ export const UAEEssentialsStep = ({
           // Merge only this step's fields over the live store — never replace
           // the slice. See the header comment and PersonalStep.
           const current = useCvStore.getState().data.personal;
-          const merged = {
+          let merged = {
             ...current,
             ...pickOwned(value as Record<string, unknown>),
           } as CvPersonal;
-          // What the store will hold, so the store → form effect above
-          // recognises this write as the form's own.
+          // Nationality and date of birth go where their switch says:
+          // into the printed field, or into the held one.
+          for (const field of ["nationality", "dateOfBirth"] as const) {
+            merged = setPrintValue(merged, field, String((value as Record<string, unknown>)[field] ?? ""), printOnRef.current[field]);
+          }
+          // What the form will see of the store, so the store → form effect
+          // above recognises this write as the form's own.
           lastSerializedRef.current = serializeOwned(
-            merged as unknown as Record<string, unknown>,
+            formView(merged) as unknown as Record<string, unknown>,
           );
           updateSection("personal", merged);
         }
@@ -316,6 +379,15 @@ export const UAEEssentialsStep = ({
             />
           </Field>
         </div>
+        <PrintSwitchRow
+          id="print-nationality"
+          label="Print nationality on my CV"
+          checked={printOn.nationality}
+          onChange={(on) => togglePrint("nationality", on)}
+        />
+        <p className="ff-field-help" style={{ marginTop: 8 }} data-testid="print-bias-note">
+          {PRINT_BIAS_NOTE}
+        </p>
       </section>
 
       {/* Extras */}
@@ -500,6 +572,12 @@ export const UAEEssentialsStep = ({
             />
           </Field>
         </div>
+        <PrintSwitchRow
+          id="print-dob"
+          label="Print date of birth on my CV"
+          checked={printOn.dateOfBirth}
+          onChange={(on) => togglePrint("dateOfBirth", on)}
+        />
           </>
         )}
       </section>
@@ -520,3 +598,28 @@ export const UAEEssentialsStep = ({
     </form>
   );
 };
+
+/** One "print on my CV" switch with its label. The row is always drawn, so
+ *  nothing moves when a field is filled or left. */
+const PrintSwitchRow = ({
+  id,
+  label,
+  checked,
+  onChange,
+}: {
+  id: string;
+  label: string;
+  checked: boolean;
+  onChange: (on: boolean) => void;
+}) => (
+  <div
+    data-testid={id}
+    style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, marginTop: 12, minHeight: 40 }}
+  >
+    <span id={`${id}-label`} style={{ fontFamily: "var(--font-body)", fontSize: 13, color: "var(--ff-ink-2)" }}>
+      {label}
+      <span style={{ color: "var(--ff-muted)", marginLeft: 6, fontSize: 12 }}>{checked ? "on" : "off"}</span>
+    </span>
+    <Switch checked={checked} onChange={onChange} ariaLabelledby={`${id}-label`} />
+  </div>
+);

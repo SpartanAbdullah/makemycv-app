@@ -47,7 +47,7 @@ describe("/api/tailor", () => {
       // Switched off, the route is not there at all.
       at('if (!APPLICATION_PACK_ON) return NextResponse.json({ error: "Not found" }, { status: 404 });'),
       at("process.env.ANTHROPIC_API_KEY"),
-      at("checkRateLimit(ip, limits)"),
+      at("checkRateLimit(ip, opts.paid ? paidLimits : limits)"),
       at("parseTailorRequest(body)"),
       at("takePackCall()"),
       at("askWithOneRetry<Attempt>("),

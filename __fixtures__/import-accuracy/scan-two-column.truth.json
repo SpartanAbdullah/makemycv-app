@@ -1,0 +1,44 @@
+{
+  "note": "A flatbed scan of the two-column CV, with a tinted sidebar.",
+  "viaOcr": true,
+  "twin": "two-column",
+  "fields": {
+    "personal.name": "Imran Sheikh",
+    "personal.headline": "Site Engineer",
+    "personal.email": "imran.sheikh@example.test",
+    "personal.phone": "+971 52 444 5566",
+    "personal.location": "Abu Dhabi, UAE",
+    "personal.nationality": "Indian",
+    "personal.visaStatus": "Employment visa",
+    "personal.availability": [
+      "60 days",
+      "60 days notice"
+    ],
+    "experience.count": 2,
+    "experience.0.role": "Site Engineer",
+    "experience.0.company": "Al Noor Contracting LLC",
+    "experience.0.startDate": "Feb 2021",
+    "experience.0.isCurrent": true,
+    "experience.0.bullets": 2,
+    "experience.1.role": "Junior Site Engineer",
+    "experience.1.company": "Gulf Bridge Builders",
+    "experience.1.startDate": "Aug 2017",
+    "experience.1.endDate": "Jan 2021",
+    "experience.1.bullets": 1,
+    "education.count": 1,
+    "education.0.degree": "B.Tech Civil Engineering",
+    "education.0.school": "Anna University",
+    "education.0.startDate": "2013",
+    "education.0.endDate": "2017",
+    "skills.count": 4,
+    "skills.has": [
+      "AutoCAD",
+      "Primavera P6"
+    ],
+    "languages.has": [
+      "English",
+      "Urdu",
+      "Hindi"
+    ]
+  }
+}

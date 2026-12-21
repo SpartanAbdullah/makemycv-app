@@ -11,8 +11,9 @@ import type {
 import { formatLanguageLevel } from "../language";
 import { formatDateRange, normalizeHref } from "../utils/format";
 import { meaningfulProjects } from "../utils/projects";
+import { titledBlocks } from "../utils/board";
 import { meaningfulExperience } from "../utils/experience";
-import { educationTitle, meaningfulEducation } from "../utils/education";
+import { educationTitle, meaningfulEducation, schoolLine } from "../utils/education";
 import { getEssentialChips } from "../utils/essentials";
 import { skillNames, splitSkills } from "../utils/skills";
 import { getFullName, bulletLiProps } from "./utils";
@@ -228,7 +229,7 @@ export const HarvardTemplate = ({ data }: { data: CvData; plan?: PlanTier }) => 
   const hasObjective = summary.length > 0;
   const hasEducation = education.length > 0;
   const hasExperience = experience.length > 0;
-  const hasProjects = projects.length > 0;
+  const hasProjects = titledBlocks(data.board, projects).length > 0;
   const hasSkills = skillLines.length > 0;
 
   // Education-first order; when education is empty the list simply falls
@@ -420,7 +421,7 @@ export const HarvardTemplate = ({ data }: { data: CvData; plan?: PlanTier }) => 
             {heading("EDUCATION")}
             <div style={stackStyle}>
               {education.map((edu) => {
-                const school = edu.school?.trim() || "";
+                const school = schoolLine(edu) || "";
                 const notes = edu.notes?.trim() || "";
                 const attestingBody = edu.attestingBody?.trim() || "";
                 return (
@@ -483,9 +484,9 @@ export const HarvardTemplate = ({ data }: { data: CvData; plan?: PlanTier }) => 
         ) : null}
 
         {/* ── Projects ── */}
-        {hasProjects ? (
-          <section style={sectionStyle("projects")}>
-            {heading("PROJECTS")}
+        {titledBlocks(data.board, projects).map(([blockTitle, projects]) => (
+          <section key={blockTitle} style={sectionStyle("projects")}>
+            {heading(blockTitle.toUpperCase())}
             <div style={stackStyle}>
               {projects.map((project) => {
                 const link = project.link?.trim() || "";
@@ -510,7 +511,7 @@ export const HarvardTemplate = ({ data }: { data: CvData; plan?: PlanTier }) => 
               })}
             </div>
           </section>
-        ) : null}
+        ))}
 
         {/* ── Skills & Interests: label-prefixed lines ── */}
         {hasSkills ? (

@@ -110,6 +110,14 @@ export function paragraphsFromWordXml(xml: string): string[] {
   return out;
 }
 
+/** The text of word/document.xml, or null when the file has none. Throws on a broken zip. */
+export async function readDocxDocumentXml(buffer: ArrayBuffer): Promise<string | null> {
+  const bytes = new Uint8Array(buffer);
+  const entry = readEntries(bytes).find((e) => e.name === "word/document.xml");
+  if (!entry) return null;
+  return new TextDecoder().decode(await inflateEntry(bytes, entry));
+}
+
 export type DocxParts = { headers: string[]; footers: string[] };
 
 /** Distinct paragraph lines from every header and footer part of a .docx.

@@ -9,6 +9,8 @@ import type { PackItem } from "../../lib/tailor/staged";
 import type { TailorPlanError } from "../../hooks/useTailorPlan";
 import type { JdCategory } from "../../lib/jdMatch/types";
 import { APPLICATIONS_HEADING_ID, ApplicationTitleField } from "./SavedApplications";
+import { KARAK_CREDITS_ON } from "../../lib/config/karakCredits";
+import { TailorCost } from "../credits/TailorCost";
 
 /**
  * The application pack on JD Match (2026-12-05, behind
@@ -541,6 +543,8 @@ export const ApplicationPack = (props: Props) => {
       <p data-pack-disclosure style={quiet}>
         {TAILOR_DISCLOSURE}
       </p>
+      {/* Karak Credits (held, off): what pressing the button will cost. */}
+      {KARAK_CREDITS_ON && <TailorCost />}
       <div>
         <button
           type="button"
@@ -584,6 +588,11 @@ const PackError = ({ error }: { error: TailorPlanError }) => (
     style={{ padding: "10px 12px", borderRadius: 10, background: "#FBEFED", border: "1px solid #F2D2CE" }}
   >
     <p style={{ fontSize: 12.5, color: "var(--ff-red)", fontWeight: 500, margin: 0 }}>{error.message}</p>
+    {error.code === "CREDITS" && (
+      <Link href="/credits" data-pack-credits-link style={{ fontSize: 12, fontWeight: 600, color: "var(--ff-accent-dark)", textDecoration: "underline" }}>
+        See credits
+      </Link>
+    )}
     {error.code === "RATE_LIMITED" && error.supportUrl && (
       <a
         href={error.supportUrl}

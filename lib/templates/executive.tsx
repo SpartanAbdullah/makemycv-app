@@ -3,12 +3,12 @@ import type { CvData, PlanTier } from "../types/cv";
 import { formatLanguageLevel } from "../language";
 import { formatDateRange, normalizeHref } from "../utils/format";
 import { meaningfulProjects } from "../utils/projects";
+import { titledBlocks } from "../utils/board";
 import { meaningfulExperience } from "../utils/experience";
 import {
   attestedLabel,
   educationTitle,
-  meaningfulEducation,
-} from "../utils/education";
+  meaningfulEducation, schoolLine } from "../utils/education";
 import { getEssentialChips } from "../utils/essentials";
 import { skillGroups } from "../utils/skills";
 import { resolveTheme } from "./theme";
@@ -165,7 +165,6 @@ export const ExecutiveTemplate = ({
   const hasExperience = experience.length > 0;
   const hasEducation = education.length > 0;
   const projects = meaningfulProjects(data.projects);
-  const hasProjects = projects.length > 0;
   const showPhoto = Boolean(
     data.personal.photo && data.personal.showPhoto && theme.photoVisible,
   );
@@ -587,7 +586,7 @@ export const ExecutiveTemplate = ({
                     }}
                   >
                     <span style={{ fontSize: `${11 * fs}px`, color: "#374151" }}>
-                      {edu.school?.trim() || ""}
+                      {schoolLine(edu) || ""}
                     </span>
                     {edu.attested && (
                       <span
@@ -623,15 +622,15 @@ export const ExecutiveTemplate = ({
         )}
 
         {/* Projects */}
-        {hasProjects && (
-          <section>
+        {titledBlocks(data.board, projects).map(([blockTitle, projects]) => (
+          <section key={blockTitle}>
             <RightHeading
               isFirst={!hasSummary && !hasExperience && !hasEducation}
               accent={theme.accentText}
               fontScale={fs}
               spaceScale={sp}
             >
-              Projects
+              {blockTitle}
             </RightHeading>
             <div
               style={{ display: "flex", flexDirection: "column", gap: "10px" }}
@@ -696,7 +695,7 @@ export const ExecutiveTemplate = ({
               })}
             </div>
           </section>
-        )}
+        ))}
       </div>
     </div>
   );

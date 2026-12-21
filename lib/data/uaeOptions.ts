@@ -46,6 +46,9 @@ export const AVAILABILITY_OPTIONS = [
   "30 days notice",
   "60 days notice",
   "90 days notice",
+  // Senior contracts run past three months (seniority layer, 2026-12).
+  "4 months notice",
+  "6 months notice",
 ] as const;
 
 export const DRIVING_LICENCE_OPTIONS = [
@@ -117,7 +120,9 @@ export function normalizeAvailability(raw: string): AvailabilityOption | null {
   if (days <= 16) return "2 weeks notice";
   if (days <= 45) return "30 days notice";
   if (days <= 75) return "60 days notice";
-  if (days <= 120) return "90 days notice";
+  if (days <= 105) return "90 days notice";
+  if (days <= 150) return "4 months notice";
+  if (days <= 195) return "6 months notice";
   return null;
 }
 
@@ -125,7 +130,13 @@ export function normalizeAvailability(raw: string): AvailabilityOption | null {
 export function normalizeDrivingLicence(raw: string): DrivingLicenceOption | null {
   const exact = exactOption(DRIVING_LICENCE_OPTIONS, raw);
   if (exact) return exact;
-  const v = clean(raw).toLowerCase();
+  // "No. 4", "No: 123456", "no 4": a category or a licence number, not the
+  // word no. Until 5A (2026-12-20) "UAE heavy vehicle (No. 4)" was imported as
+  // "None": a CV that said the person holds a licence said they hold none.
+  const v = clean(raw)
+    .toLowerCase()
+    .replace(/\bno\s*[.:#]\s*\d+|\bno\s+\d+|\bnumber\s*[.:#]?\s*\d+/g, " ")
+    .trim();
   if (!v) return null;
   if (/\b(none|no|not yet|n\/a|nil)\b/.test(v)) return "None";
   if (/\b(heavy|hgv|truck|bus|lorry)\b/.test(v)) return "Heavy Vehicle";

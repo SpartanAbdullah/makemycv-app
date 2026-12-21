@@ -4,12 +4,12 @@ import { formatLanguageLevel } from "../language";
 import { getFullName, bulletLiProps } from "./utils";
 import { formatDateRange, normalizeHref } from "../utils/format";
 import { meaningfulProjects } from "../utils/projects";
+import { titledBlocks } from "../utils/board";
 import { meaningfulExperience } from "../utils/experience";
 import {
   attestedLabel,
   educationTitle,
-  meaningfulEducation,
-} from "../utils/education";
+  meaningfulEducation, schoolLine } from "../utils/education";
 import { isSkillsFirst } from "../data/sectionOrder";
 import { skillNames, splitSkills } from "../utils/skills";
 import { getEssentialChips } from "../utils/essentials";
@@ -91,7 +91,6 @@ const ProfessionalBase = ({
   const hasSkills = data.skills.length > 0;
   const hasLanguages = data.languages.length > 0;
   const hasCertifications = data.certifications.length > 0;
-  const hasProjects = projects.length > 0;
   const skillsFirst = isSkillsFirst(data.settings.domain);
 
   // `showPhoto` here is the template variant (Professional vs Professional
@@ -352,7 +351,7 @@ const ProfessionalBase = ({
                   <div className="text-[calc(12px*var(--fs))] font-semibold text-slate-800">
                     {educationTitle(edu.degree, edu.field, " · ")}
                     <span className="font-normal text-slate-600">
-                      {edu.school ? ` | ${edu.school.trim()}` : ""}
+                      {schoolLine(edu) ? ` | ${schoolLine(edu)}` : ""}
                     </span>
                   </div>
                   <span className="whitespace-nowrap text-[calc(11px*var(--fs))] text-slate-500">
@@ -410,8 +409,8 @@ const ProfessionalBase = ({
         </section>
       )}
 
-      {hasProjects && (
-        <ProSection headingStyle={headingStyle} title="Projects">
+      {titledBlocks(data.board, projects).map(([blockTitle, projects]) => (
+        <ProSection key={blockTitle} headingStyle={headingStyle} title={blockTitle}>
           <div className="space-y-2">
             {projects.map((project) => {
               const bullets = (project.bullets ?? []).map((b) => b.trim()).filter(Boolean);
@@ -437,7 +436,7 @@ const ProfessionalBase = ({
             })}
           </div>
         </ProSection>
-      )}
+      ))}
     </div>
   );
 };

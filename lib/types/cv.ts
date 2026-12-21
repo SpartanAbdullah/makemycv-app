@@ -29,6 +29,16 @@ export type CvPersonal = {
   nationality?: string;
   country?: string;
   dateOfBirth?: string;
+  /**
+   * Date of birth and nationality while their "print on CV" switch is OFF
+   * (seniority layer, 2026-12). A value the person does not want printed is
+   * MOVED here, out of the field the templates read, so no template, PDF or
+   * Word export can print it: the same reason a set-aside skill leaves
+   * `cv.skills`. Switching print on moves it back. Nothing is deleted.
+   * lib/utils/printChoice.ts is the only code that writes these.
+   */
+  dateOfBirthHeld?: string;
+  nationalityHeld?: string;
   drivingLicense?: string;
   // UAE-essentials block on the Contact step. Both are optional strings so
   // imported CVs (PDF/DOCX/LinkedIn) that don't carry these still validate.
@@ -55,6 +65,8 @@ export type CvEducation = {
   startDate: string;
   endDate: string;
   notes?: string;
+  /** Where the school is (optional, free text). Printed after the school's name. */
+  location?: string;
   attested?: boolean;
   attestingBody?: string;
 };
@@ -119,7 +131,25 @@ export type RoleFamily =
   | "healthcare"
   | "education"
   | "customerservice"
+  | "executive"
   | "generic";
+
+/** Career stage (seniority layer, 2026-12; lib/seniority.ts). Kept in the
+ *  browser with the CV; never sent to analytics or to an AI route. */
+export type Seniority = "entry" | "mid" | "senior";
+
+/** A board, advisory or committee seat. Shaped like a job (so "Move to…"
+ *  can carry an entry here), with the organisation where a job has its
+ *  employer. */
+export type CvBoardRole = {
+  id: string;
+  organisation: string;
+  role: string;
+  startDate: string;
+  endDate: string;
+  isCurrent: boolean;
+  bullets: string[];
+};
 
 export type CvSettings = {
   templateId: string;
@@ -152,6 +182,9 @@ export type CvSettings = {
   // fine with no migration; domain is inferred lazily on first headline blur.
   domain?: RoleFamily;
   domainSource?: "inferred" | "user";
+  /** Chosen by the person on the first screen. Unset = read from the
+   *  headline when it says so plainly, else mid-level (lib/seniority.ts). */
+  seniority?: Seniority;
 };
 
 export type CvData = {
@@ -162,5 +195,7 @@ export type CvData = {
   languages: CvLanguage[];
   certifications: CvCertification[];
   projects: CvProject[];
+  /** Board & Advisory. Optional: a CV saved before 2026-12 has none. */
+  board?: CvBoardRole[];
   settings: CvSettings;
 };

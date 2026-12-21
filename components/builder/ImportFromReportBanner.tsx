@@ -1,9 +1,12 @@
 "use client";
 
+import { buildChecks, buildFixQueue } from "@/lib/resumeChecker/checks";
+import { clearFixQueue, requestFieldFocus, startFixQueue, takeFixStart } from "@/lib/fixQueueState";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import dynamic from "next/dynamic";
 import { useCvStore, type ImportUndo } from "@/lib/store/cvStore";
+import { hasJdCarry, takeJdCarry } from "@/lib/jdMatch/carry";
 import { hasUserEnteredData } from "@/lib/utils/cvContent";
 import {
   countSectionsFilled,
@@ -176,6 +179,16 @@ export default function ImportFromReportBanner() {
           // the same signals the live score uses, or the delta measures the
           // signals arriving rather than the user improving anything.
           captureScoreBaseline();
+          // Checker 3A: the report's fix queue starts here, on the CV as it
+          // now is in the builder (a merge can differ from the report's CV),
+          // scored with the same signals. A fix pressed on the report goes
+          // first and the builder opens at its field.
+          const after = useCvStore.getState();
+          const checks = buildChecks(after.data, { mode: "builder", parseSignals: after.parseSignals });
+          const queue = buildFixQueue(checks);
+          const pressed = takeFixStart();
+          startFixQueue(queue.map((q) => q.id), checks.total, pressed);
+          const first = pressed ? queue.find((q) => q.id === pressed) : undefined;
           // Same event and params as the file import in BuilderShell, so
           // both entry points land in one GA4 report. No CV content.
           track("cv_import", {
@@ -194,8 +207,21 @@ export default function ImportFromReportBanner() {
             undoRecord,
           });
           stripParam();
+          // 3B: the person pasted a job ad on the report and asked to tailor
+          // the CV to it. The CV is in the store now, so JD Match can open
+          // with the ad in its box (it takes the ad out of sessionStorage).
+          if (hasJdCarry()) {
+            router.push("/jd-match");
+            return;
+          }
+          if (first) {
+            if (first.target.field) requestFieldFocus(first.target.field);
+            router.push(`/builder?step=${first.target.step}`);
+          }
         }}
         onCancel={() => {
+          takeFixStart();
+          takeJdCarry();
           setPhase({ kind: "imported", outcome: "cancelled", missingUae: false, undoRecord: null });
           stripParam();
         }}
@@ -236,6 +262,8 @@ export default function ImportFromReportBanner() {
                 type="button"
                 onClick={() => {
                   if (undoImport()) {
+                    // The queue was made from the imported CV: it goes with it.
+                    clearFixQueue();
                     setPhase({ kind: "imported", outcome: "undone", missingUae: false, undoRecord: null });
                   }
                 }}

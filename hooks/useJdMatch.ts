@@ -1,5 +1,6 @@
 "use client";
 
+import { withoutLocations } from "../lib/jdMatch/locations";
 import { useState, useCallback } from "react";
 import type { JdRequirements } from "../lib/jdMatch/types";
 import { trackJdMatchFailed, trackJdMatchStarted } from "../lib/analyticsEvents";
@@ -75,7 +76,9 @@ export function useJdMatch() {
         return;
       }
 
-      setRequirements(data.requirements);
+      // A place is not a skill: "Dubai" never counts against the CV and is
+      // never offered as something to add (lib/jdMatch/locations.ts).
+      setRequirements(withoutLocations(data.requirements));
     } catch {
       trackJdMatchFailed("network");
       setError({ code: "OTHER", message: "Something went wrong analysing the job." });

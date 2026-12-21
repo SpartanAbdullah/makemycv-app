@@ -1,13 +1,16 @@
 "use client";
 
 import { useCallback, useState } from "react";
+import { KARAK_CREDITS_ON } from "../lib/config/karakCredits";
+import { balanceBand, creditsChanged, fetchCredits, packHeaders, paidHeaders, readCreditsRefusal } from "../lib/credits/client";
+import { trackCreditsRefused, trackCreditsSpent } from "../lib/analyticsEvents";
 import { countAiCall } from "../lib/aiFetch";
 import type { CoverLetterRequest } from "../lib/coverLetter/payload";
 
 // Same error shape as useJdMatch / useBulletRewrite so the panel reuses the
 // rate-limit pattern (message + Ko-fi support link on 429).
 export type CoverLetterError = {
-  code: "RATE_LIMITED" | "OTHER";
+  code: "RATE_LIMITED" | "OTHER" | "CREDITS";
   message: string;
   supportUrl?: string;
   retryAfter?: number;
@@ -24,19 +27,35 @@ export function useCoverLetter() {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<CoverLetterError | null>(null);
 
-  const generate = useCallback(async (req: CoverLetterRequest) => {
+  const generate = useCallback(async (req: CoverLetterRequest, opts: { useCredits?: boolean } = {}) => {
     setIsLoading(true);
     setError(null);
     try {
       const res = await countAiCall("cover_letter", fetch("/api/cover-letter", {
         method: "POST",
-        headers: { "content-type": "application/json" },
+        // Karak Credits (held, off): a paid job pack covers one of these; or
+        // the person chose to use credits after the free allowance ran out.
+        headers: {
+          "content-type": "application/json",
+          ...(KARAK_CREDITS_ON ? (opts.useCredits ? paidHeaders("cover_letter") : packHeaders()) : {}),
+        },
         body: JSON.stringify(req),
       }));
       const data = (await res.json().catch(() => null)) as
         | { letter?: string; error?: string; message?: string; supportUrl?: string; retryAfter?: number }
         | null;
 
+      if (KARAK_CREDITS_ON) {
+        const refusal = readCreditsRefusal(res.status, data);
+        if (refusal) {
+          if (refusal.kind !== "unavailable") trackCreditsRefused("cover_letter", refusal.kind);
+          setError({ code: "CREDITS", message: refusal.message });
+          return null;
+        }
+        const used = res.ok ? res.headers.get("x-credits-used") : null;
+        if (used === "paid") void fetchCredits().then((info) => trackCreditsSpent("cover_letter", balanceBand(info?.balance)));
+        if (used) creditsChanged();
+      }
       if (res.status === 429) {
         setError({
           code: "RATE_LIMITED",

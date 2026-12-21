@@ -159,8 +159,12 @@ export function getMissingItems(data: CvData): MissingItem[] {
       if (!fieldValidators.entryText(e.degree)) {
         missing.push(item("education", `Degree is still empty${nth}`));
       }
-      if (!fieldValidators.entryText(e.startDate)) {
-        missing.push(item("education", `Start year is still empty${nth}`));
+      // One year is enough, in either box (Describe addendum, 2026-12-20).
+      // A degree with its graduation year in "End year" was reported as
+      // missing a required detail; a draft made from a description puts a
+      // single year there, a file import puts it in "Start year".
+      if (!fieldValidators.entryText(e.startDate) && !fieldValidators.entryText(e.endDate ?? "")) {
+        missing.push(item("education", `Year is still empty${nth}`));
       }
     });
   }
@@ -229,6 +233,26 @@ export function getFirstIncompleteSection(data: CvData): SectionId | null {
   return getMissingItems(data)[0]?.sectionId ?? null;
 }
 
+/**
+ * Does a required section hold anything the person entered or imported?
+ * The progress bar reads it: a section with a job in it is never "not
+ * started", whatever is still missing from that job.
+ */
+export function sectionHasContent(sectionId: SectionId, data: CvData): boolean {
+  switch (sectionId) {
+    case "personal":
+      return filled(data.personal.firstName) || filled(data.personal.lastName) || filled(data.personal.email);
+    case "experience":
+      return realExperience(data).length > 0;
+    case "education":
+      return realEducation(data).length > 0;
+    case "skills":
+      return data.skills.some((s) => filled(s.name));
+    default:
+      return false;
+  }
+}
+
 // ── Section completeness — for ALL sections, required and optional ─────────
 //
 // Required sections: complete ⇔ no missing items.
@@ -253,7 +277,9 @@ export function isSectionComplete(
         filled(p.visaStatus) ||
           filled(p.availability) ||
           filled(p.drivingLicense) ||
-          filled(p.nationality),
+          filled(p.nationality) ||
+          // Typed but not printed (lib/utils/printChoice.ts): still filled in.
+          filled(p.nationalityHeld ?? ""),
       );
     }
     case "summary":

@@ -315,7 +315,7 @@ async function run() {
         const wall0 = Date.now();
         const [download] = await Promise.all([
           page.waitForEvent("download", { timeout: 90000 }),
-          page.getByRole("button", { name: "Download CV as PDF" }).click(),
+          page.getByRole("button", { name: "Download my CV — no watermark" }).click(),
         ]);
         const wall1 = Date.now();
         const blobAt = await page.evaluate(() => window.__perf.pdfBlobAt);
@@ -351,7 +351,7 @@ async function run() {
         let fc = null;
         for (let attempt = 0; attempt < 6 && !fc; attempt++) {
           const chooser = page.waitForEvent("filechooser", { timeout: 4000 }).catch(() => null);
-          await page.getByRole("button", { name: /Import existing CV/ }).click();
+          await page.getByRole("button", { name: /Import (existing|my) CV/ }).click();
           fc = await chooser;
         }
         if (!fc) { record("import", `${name}: chooser`, NaN); continue; }

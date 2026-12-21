@@ -223,7 +223,9 @@ const SECTION_PATTERNS: Array<{ key: string; re: RegExp }> = [
   { key: "languages", re: /^languages?(?:\s+spoken|\s+known)?$/i },
   {
     key: "certifications",
-    re: /^(?:certif(?:ications?|icates?)|licens(?:es?|ures?)|accreditations?|professional\s+development|trainings?)$/i,
+    // "Licences and Certifications" (British spelling, joined pairs) was not a
+    // heading until 5A: its lines fell into the section above it.
+    re: /^(?:(?:professional\s+)?(?:certif(?:ications?|icates?)|licen[sc](?:es?|ures?)|accreditations?|trainings?)(?:\s*(?:and|&|\/)\s*(?:certif(?:ications?|icates?)|licen[sc](?:es?|ures?)|accreditations?|trainings?|courses?))?|professional\s+development|courses?\s*(?:and|&)\s*certifications?)$/i,
   },
   {
     key: "projects",
@@ -243,6 +245,15 @@ const SECTION_PATTERNS: Array<{ key: string; re: RegExp }> = [
     key: "personal",
     re: /^(?:additional\s+)?personal\s+(?:details?|information|info|data|particulars)$/i,
   },
+  // A sidebar's "Contact" heading (5B, 2026-12-20). Until it was a section,
+  // the email, phone and city under it went to whatever section came before:
+  // read column by column, a sidebar after Education became two more
+  // "schools". Its lines are read as contact details wherever they stand
+  // (harvestContactSections); what is left goes to `unplaced`.
+  {
+    key: "contact",
+    re: /^(?:contact(?:\s+(?:details?|information|info|me))?|get\s+in\s+touch|reach\s+me)$/i,
+  },
 ];
 
 /** Section keys whose heading does NOT end the contact block. "Personal
@@ -250,7 +261,7 @@ const SECTION_PATTERNS: Array<{ key: string; re: RegExp }> = [
  *  beneath it, so treating it as a hard stop would truncate contact
  *  harvesting — the exact behaviour that existed before it became a section
  *  at all. Every other heading still ends the header block. */
-const CONTACT_TRANSPARENT_SECTIONS = new Set(["personal"]);
+const CONTACT_TRANSPARENT_SECTIONS = new Set(["personal", "contact"]);
 
 function normalizeHeader(line: string): string {
   return line.trim().replace(/[:\-_=*•·]+$/, "").trim();
@@ -276,6 +287,20 @@ function despaceIfLetterSpaced(line: string): string | null {
   if (avg > 2.6) return null;
   if (!tokens.every((t) => /^[A-Za-z&]+$/.test(t))) return null;
   return tokens.join("");
+}
+
+/**
+ * A line that marks a column of a CV: a section heading, an email address, a
+ * phone number or a LinkedIn address. pdfColumns.ts splits a page only when
+ * each side of the gutter has one (5B).
+ */
+export function isColumnAnchorLine(line: string): boolean {
+  const t = line.trim();
+  if (!t || t.length > 60) return false;
+  if (detectSection(t) !== null) return true;
+  if (/^[\w.+-]+@[\w-]+(?:\.[\w-]+)+$/.test(t)) return true;
+  if (/linkedin\.com\/in\//i.test(t) && !/\s/.test(t)) return true;
+  return t.replace(/\D/g, "").length >= 9 && /^\+?\d[\d\s()-]+\d$/.test(t);
 }
 
 function detectSection(line: string): string | null {
@@ -311,12 +336,24 @@ function stripBulletPrefix(line: string): string {
   return line.replace(BULLET_PREFIX_RE, "").replace(NUMBERED_BULLET_RE, "").trim();
 }
 
+let placeHintRe: RegExp | null = null;
+const PLACE_HINT_RE = {
+  test(line: string): boolean {
+    placeHintRe ??= new RegExp(
+      `(?<![A-Za-z])(?:${[...CITY_HINTS, ...COUNTRY_HINTS].map((h) => h.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/ /g, "\\s+")).join("|")})(?![A-Za-z])`,
+      "i",
+    );
+    return placeHintRe.test(line);
+  },
+};
+
 function looksLikeLocation(line: string): boolean {
   if (!line || line.length > 80) return false;
   if (extractDates(line).length > 0) return false;
-  const lower = line.toLowerCase();
-  if (CITY_HINTS.some((c) => lower.includes(c))) return true;
-  if (COUNTRY_HINTS.some((c) => lower.includes(c))) return true;
+  // Whole words only (5B, 2026-12-20). As a bare substring, "uk" made a
+  // place of "Omar Farouk" and "Mukesh Kumar", and "oman" of "Roman": the
+  // name went into Location and the CV had no name.
+  if (PLACE_HINT_RE.test(line)) return true;
   if (ARABIC_LOCATION_RE.test(line)) return true;
   // Generic "City, Country" / "City, ST" pattern with no obvious title words.
   if (/^[A-Za-z .'-]+,\s*[A-Za-z .'-]{2,}$/.test(line) && !/\b(at|the)\b/i.test(line)) {
@@ -1647,7 +1684,11 @@ function harvestUaeFields(lines: string[]): {
    *  option (e.g. "Driving Licence: Valid"), plus unlabeled segments sharing a
    *  consumed line. Surfaced in MappingReview — never silently dropped. */
   leftovers: string[];
+  /** The file's own words for a field whose value was changed to a list
+   *  option (5A): shown beside the option in the review. */
+  raw: Partial<Record<keyof ParsedUaeFields, string>>;
 } {
+  const raw: Partial<Record<keyof ParsedUaeFields, string>> = {};
   const uae: ParsedUaeFields = {};
   const consumed = new Set<number>();
   const leftovers: string[] = [];
@@ -1676,8 +1717,11 @@ function harvestUaeFields(lines: string[]): {
         if (!m) continue;
         hit = true;
         const mapped = normalizeUaeValue(key, m[1]);
-        if (mapped && !uae[key]) uae[key] = mapped;
-        else if (!mapped) leftovers.push(seg);
+        if (mapped && !uae[key]) {
+          uae[key] = mapped;
+          const written = m[1].trim();
+          if (written.toLowerCase() !== mapped.toLowerCase()) raw[key] = written;
+        } else if (!mapped) leftovers.push(seg);
         break;
       }
       if (hit) matchedAny = true;
@@ -1689,7 +1733,74 @@ function harvestUaeFields(lines: string[]): {
       if (segments.length > 1) leftovers.push(...unmatched);
     }
   }
-  return { uae, consumedLines: consumed, leftovers };
+  return { uae, consumedLines: consumed, leftovers, raw };
+}
+
+/**
+ * Do these lines read like two columns woven together? (5A, 2026-12-20.)
+ *
+ * pdf.js reads a page line by line across its full width, so a sidebar beside
+ * a main column comes out as alternating lines: "SKILLS", "EXPERIENCE",
+ * "AutoCAD", "Site Engineer", … The section parsers then file a skill as a job
+ * title. This does not untangle anything (that is the column engine, 5B). It
+ * only notices, from the headings, that the order cannot be trusted, so the
+ * review can say so before the person reads a single field.
+ *
+ * Three signs, each rare in a one-column CV:
+ *   - two section headings back to back, nothing between them;
+ *   - an email address or a phone number under a heading that is not about
+ *     contact or personal details (the sidebar's line fell into the profile);
+ *   - two headings on one line ("EXPERIENCE SKILLS").
+ * One merged line is enough; the other two need a file with four or more
+ * headings. A section with a single line under it is NOT a sign: a skills
+ * list on one line is ordinary. A missed two-column file is the cheap error
+ * (the review reads as it did before); a false alarm on a tidy CV would teach
+ * people to ignore the warning.
+ */
+export function looksInterleaved(lines: readonly string[]): boolean {
+  const content = lines.map((l) => l.trim()).filter(Boolean);
+  const sections = content.map((l) => detectSection(l));
+  const headingCount = sections.filter((k) => k !== null).length;
+
+  // Two headings on one line: every word run is itself a heading.
+  const merged = content.some((line, i) => {
+    if (line.length > 60 || sections[i] !== null) return false;
+    // Split at wide gaps first ("WORK EXPERIENCE    TECHNICAL SKILLS"), then
+    // word by word ("Languages Certifications").
+    for (const parts of [line.split(/\s{2,}/), line.split(/\s+/)]) {
+      const words = parts.map((w) => w.trim()).filter(Boolean);
+      if (words.length < 2 || words.length > 3) continue;
+      const keys = new Set(words.map((w) => detectSection(w)));
+      if (!keys.has(null) && keys.size === words.length) return true;
+    }
+    return false;
+  });
+  if (merged) return true;
+  if (headingCount < 4) return false;
+
+  let current: string | null = null;
+  let previousWasHeading = false;
+  for (let i = 0; i < content.length; i++) {
+    const key = sections[i];
+    if (key !== null) {
+      if (previousWasHeading) return true;
+      current = key;
+      previousWasHeading = true;
+      continue;
+    }
+    const firstUnderHeading = previousWasHeading;
+    previousWasHeading = false;
+    if (current === null || current === "personal" || current === "contact") continue;
+    const line = content[i];
+    // The first line of a profile is a sentence, not a bare place name: a
+    // "Abu Dhabi, UAE" there is the sidebar's address.
+    if (firstUnderHeading && current === "summary" && line.split(/\s+/).length <= 4 && looksLikeLocation(line)) return true;
+    // A line that is only an email address or only a phone number.
+    // (Nine digits or more: "2011 - 2015" is a pair of years, not a phone.)
+    const digits = line.replace(/\D/g, "").length;
+    if (/^[\w.+-]+@[\w-]+(?:\.[\w-]+)+$/.test(line) || (digits >= 9 && /^\+?\d[\d\s()-]+\d$/.test(line))) return true;
+  }
+  return false;
 }
 
 // ── Phone normalization ──────────────────────────────────────────────────────
@@ -1981,6 +2092,34 @@ function harvestContact(lines: string[]): {
   return { contact, nameLine, consumedLines: consumed };
 }
 
+/**
+ * Contact details under a "Contact" heading anywhere in the file (5B). The
+ * header scan above stops at the first real heading, so a sidebar that is
+ * read after the main column never reached it. Fills only what is still
+ * empty, never the name or the headline, and returns the lines it used.
+ */
+function harvestContactSections(
+  lines: string[],
+  contact: NonNullable<ParsedDocument["contact"]>,
+): Set<number> {
+  const used = new Set<number>();
+  for (let i = 0; i < lines.length; i++) {
+    if (detectSection(lines[i]) !== "contact") continue;
+    let end = i + 1;
+    while (end < lines.length && end - i <= 12 && (!lines[end] || detectSection(lines[end]) === null)) end++;
+    const found = harvestContact(lines.slice(i + 1, end));
+    for (const key of ["email", "phone", "location", "linkedin", "website"] as const) {
+      if (!contact[key] && found.contact[key]) contact[key] = found.contact[key];
+    }
+    for (const k of found.consumedLines) {
+      const line = lines[i + 1 + k];
+      if (k === found.nameLine || line === found.contact.headline) continue;
+      used.add(i + 1 + k);
+    }
+  }
+  return used;
+}
+
 // ── Public entry point ───────────────────────────────────────────────────────
 
 export function parseTextToDocument(
@@ -2005,6 +2144,7 @@ export function parseTextToDocument(
   };
 
   const { contact, consumedLines } = harvestContact(lines);
+  for (const i of harvestContactSections(lines, contact)) consumedLines.add(i);
   result.contact = contact;
 
   // UAE labeled fields can appear anywhere (header block or a "Personal
@@ -2014,8 +2154,11 @@ export function parseTextToDocument(
     uae,
     consumedLines: uaeConsumed,
     leftovers: uaeLeftovers,
+    raw: uaeRaw,
   } = harvestUaeFields(lines);
   result.uae = uae;
+  if (Object.keys(uaeRaw).length > 0) result.uaeRaw = uaeRaw;
+  if (looksInterleaved(lines)) result.layout = { interleaved: true };
   for (const i of uaeConsumed) consumedLines.add(i);
 
   // Section routing — start AFTER the first section header (so headline /
@@ -2035,6 +2178,9 @@ export function parseTextToDocument(
     // They land in `unplaced`; before this section existed they were appended
     // to whatever section preceded them.
     personal: [],
+    // The same for a "Contact" section: harvestContactSections took the
+    // email, phone and city; anything else under it is shown, not guessed.
+    contact: [],
   };
 
   // Find the first section header — everything before it is the contact /
@@ -2077,8 +2223,8 @@ export function parseTextToDocument(
 
   // Personal-details leftovers surface as "we couldn't place this" rather than
   // being dropped — same contract as the header block above.
-  if (buffers.personal.length > 0) {
-    result.unplaced = [...unplaced, ...buffers.personal];
+  if (buffers.personal.length > 0 || buffers.contact.length > 0) {
+    result.unplaced = [...unplaced, ...buffers.personal, ...buffers.contact];
   }
 
   // PDF text column width in characters (0 for DOCX / pasted text), used to

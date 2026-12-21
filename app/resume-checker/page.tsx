@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import UploadDropzone from "@/components/resume-checker/UploadDropzone";
 import ExampleReportPreview from "@/components/resume-checker/ExampleReportPreview";
 import { Logo } from "@/components/Logo";
+import { DashboardLink } from "@/components/nav/DashboardLink";
 import { JsonLd } from "@/components/seo/JsonLd";
 import {
   CHECKLIST,
@@ -155,7 +156,7 @@ const FAQS: Array<{ q: string; a: string; aJsx?: React.ReactNode }> = [
 
 export default function ResumeCheckerPage() {
   return (
-    <main className="min-h-screen bg-paper-2">
+    <main className="min-h-screen bg-paper-2" style={{ paddingBottom: "var(--mmcv-consent-clear, 0px)" }}>
       {/* JSON-LD — emitted server-side so crawlers and AI fetchers see schema
           in the initial HTML. WebSite is this subdomain, pointing by @id at
           the Organization and the WebApplication that www.makemycv.ae owns
@@ -191,8 +192,12 @@ export default function ResumeCheckerPage() {
           }}
         />
         <div className="relative mx-auto max-w-5xl px-6 text-center">
-          <div className="mb-8 flex justify-center">
+          <div className="mb-8 flex flex-wrap items-center justify-center gap-3">
             <Logo variant="white" height={32} href="/" />
+            {/* A plain way to the dashboard for a signed-in person, when there
+                is one (2026-12-22). No balance, no credits code; nothing for a
+                visitor. */}
+            <DashboardLink variant="onDark" />
           </div>
           <div className="mb-4 inline-flex rounded-full bg-white/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-white/80">
             Free · No sign-up · UAE-focused
@@ -392,7 +397,7 @@ export default function ResumeCheckerPage() {
             className="mt-7 inline-flex items-center gap-2 rounded-full bg-ff-accent px-6 py-3.5 text-sm font-semibold text-white shadow-cta transition hover:-translate-y-0.5 hover:brightness-[1.08] hover:shadow-cta-hover"
             style={{ backgroundImage: "linear-gradient(135deg, var(--ff-accent) 0%, var(--ff-accent-dark) 100%)" }}
           >
-            Upload your CV
+            See what ATS sees in my CV
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" className="h-4 w-4">
               <path strokeLinecap="round" strokeLinejoin="round" d="M5 12h14M13 5l7 7-7 7" />
             </svg>

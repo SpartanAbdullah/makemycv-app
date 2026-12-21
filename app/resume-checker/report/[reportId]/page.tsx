@@ -2,7 +2,14 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { getReport } from "@/lib/resumeChecker/storage";
 import ScoreSidebar from "@/components/resume-checker/ScoreSidebar";
-import CategoryCard from "@/components/resume-checker/CategoryCard";
+import ChecksCard from "@/components/resume-checker/ChecksCard";
+import FixQueue from "@/components/resume-checker/FixQueue";
+import ReportJobTarget from "@/components/resume-checker/ReportJobTarget";
+import ShareWithoutCv from "@/components/resume-checker/ShareWithoutCv";
+import { CHECKER_SHARE_ON } from "@/lib/config/checkerShare";
+import { encodeShared } from "@/lib/resumeChecker/sharedSummary";
+import { buildChecks, buildFixQueue, CHECK_GROUP_LABELS, type CheckGroupId } from "@/lib/resumeChecker/checks";
+import { GRADE_CHIP_LABELS } from "@/lib/scoreEngine";
 import ShareButton from "@/components/resume-checker/ShareButton";
 import FixInBuilderButton from "@/components/resume-checker/FixInBuilderButton";
 import HumanReviewLine from "@/components/resume-checker/HumanReviewLine";
@@ -11,6 +18,7 @@ import ReportAtsTextPreview from "@/components/resume-checker/ReportAtsTextPrevi
 import ReportViewed from "@/components/resume-checker/ReportViewed";
 import { RatingStrip } from "@/components/feedback/RatingStrip";
 import { Logo } from "@/components/Logo";
+import { DashboardLink } from "@/components/nav/DashboardLink";
 import { SUPPORT_URL } from "@/lib/config/support";
 
 export const runtime = "nodejs";
@@ -84,13 +92,21 @@ export default async function ReportPage({
   }
 
   const { cv, score } = stored;
+  // Checker 3A: the page is drawn from the checks, worked out here from the
+  // stored CV with today's rules, so the score, its label, the list and the
+  // queue are one calculation. `score` (stored at upload) is read only for
+  // the category FAQs.
+  const report = buildChecks(cv, { mode: "checker", parseSignals: stored.parseSignals });
+  const queue = buildFixQueue(report);
+  const groups: CheckGroupId[] = ["gulf", "content", "sections", "atsEssentials", "design"];
+  const faqsFor = (g: CheckGroupId) => score.categories.find((c) => c.id === g)?.faqs ?? [];
   const firstName = getFirstName(cv.personal.firstName, cv.personal.lastName, "your");
 
   return (
     <main className="min-h-screen bg-paper-2 pb-24 lg:pb-16">
       {/* ats_report_viewed, with the score as a band. Only for a report
           that exists: the "not found or expired" page above returns first. */}
-      <ReportViewed reportId={reportId} total={score.total} />
+      <ReportViewed reportId={reportId} total={report.total} />
       {/* Sticky top bar */}
       <header className="sticky top-0 z-40 border-b border-line bg-paper/85 backdrop-blur">
         <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-4 px-6">
@@ -102,7 +118,10 @@ export default async function ReportPage({
             <span className="hidden text-xs text-slate-500 sm:inline">
               Report <span className="font-mono text-slate-700">{shortReportId(reportId)}</span> · available 24h
             </span>
-            <ShareButton />
+            <DashboardLink />
+            {/* 3C: one way to share. With the score-only share on, the old
+                button (it shares the report, CV included) is not drawn. */}
+            {!CHECKER_SHARE_ON && <ShareButton />}
           </div>
         </div>
       </header>
@@ -136,13 +155,43 @@ export default async function ReportPage({
       {/* Main two-column */}
       <section className="mx-auto max-w-6xl px-6 pt-8">
         <div className="grid gap-6 lg:grid-cols-[320px_minmax(0,1fr)]">
-          <ScoreSidebar score={score} reportId={reportId} />
+          <ScoreSidebar report={report} queue={queue} reportId={reportId} />
           <div className="space-y-4">
             {/* "What the ATS sees" (B3) — client-only; renders only in the
                 tab that uploaded the file (sessionStorage carry-over). */}
             <ReportAtsTextPreview reportId={reportId} />
-            {score.categories.map((cat) => (
-              <CategoryCard key={cat.id} category={cat} />
+            <FixQueue items={queue} total={report.total} reportId={reportId} />
+            {/* 3B: the job the person is aiming for. Optional, closed until asked. */}
+            <ReportJobTarget reportId={reportId} total={report.total} />
+            {/* 3C: a share that shows the score and not the CV, and the
+                report as a PDF. Behind NEXT_PUBLIC_CHECKER_SHARE. */}
+            {CHECKER_SHARE_ON && (
+              <ShareWithoutCv
+                encoded={encodeShared(report)}
+                pdf={{
+                  total: report.total,
+                  gradeLabel: GRADE_CHIP_LABELS[report.grade],
+                  madeOn: new Date().toISOString().slice(0, 10),
+                  counts: {
+                    pass: report.checks.filter((c) => c.status === "pass").length,
+                    toFix: report.checks.filter((c) => c.status === "fail" || c.status === "partial").length,
+                  },
+                  groups: groups.map((g) => ({
+                    title: CHECK_GROUP_LABELS[g],
+                    checks: report.checks
+                      .filter((c) => c.group === g)
+                      .map((c) => ({ label: c.label, status: c.status, evidence: c.evidence, fix: c.fix, group: g })),
+                  })),
+                }}
+              />
+            )}
+            {groups.map((g) => (
+              <ChecksCard
+                key={g}
+                group={g}
+                checks={report.checks.filter((c) => c.group === g)}
+                faqs={faqsFor(g)}
+              />
             ))}
             {/* Sentinel for PostReportTipJar — the tip prompt waits until
                 the reader actually reaches the end of the report. */}
@@ -178,7 +227,7 @@ export default async function ReportPage({
         className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-paper/95 p-3 backdrop-blur lg:hidden"
         style={{ paddingBottom: "calc(0.75rem + var(--mmcv-consent-clear, 0px))" }}
       >
-        <FixInBuilderButton reportId={reportId} total={score.total} />
+        <FixInBuilderButton reportId={reportId} total={report.total} />
       </div>
 
       {/* Tip jar — opens when the reader reaches the end of the report (or

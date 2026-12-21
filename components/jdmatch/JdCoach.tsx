@@ -1,10 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useMemo, useState, useSyncExternalStore } from "react";
+import { declineTerm, declinedTerms, declinedTermsOnServer, isDeclined, subscribeDeclined } from "../../lib/jdMatch/declined";
 import { Icon } from "../builder/Icon";
 import { WEIGHTS } from "../../lib/jdMatch/match";
-import type { JdCategory, JdTerm } from "../../lib/jdMatch/types";
+import { JD_CATEGORY_LABELS, type JdCategory, type JdTerm } from "../../lib/jdMatch/types";
 import { UAE_FIELD_LABELS, uaeFieldFor } from "../../lib/jdMatch/uaeFields";
 
 // Mirror the per-category fix affordances used elsewhere in the panel.
@@ -81,12 +82,6 @@ export const JdCoach = ({
 
   const total = terms.length;
   const covered = useMemo(() => terms.filter((t) => t.matched).length, [terms]);
-  const weightedTotal = useMemo(
-    () => terms.reduce((s, t) => s + WEIGHTS[t.category], 0),
-    [terms],
-  );
-  const lift = (c: JdCategory) =>
-    weightedTotal ? Math.max(1, Math.round((WEIGHTS[c] / weightedTotal) * 100)) : 0;
 
   // Highest-impact gaps first; skipped ones drop to the back of the mind.
   const missing = useMemo(
@@ -96,7 +91,10 @@ export const JdCoach = ({
         .sort((a, b) => WEIGHTS[b.category] - WEIGHTS[a.category]),
     [terms],
   );
-  const queue = missing.filter((t) => !skipped.has(t.term));
+  // "Not mine": the person said this is not true of them. It still counts as
+  // a gap (the ad asks for it), and it is never put forward as a fix again.
+  const declined = useSyncExternalStore(subscribeDeclined, declinedTerms, declinedTermsOnServer);
+  const queue = missing.filter((t) => !skipped.has(t.term) && !isDeclined(t.term, declined));
   const skippedRemaining = missing.filter((t) => skipped.has(t.term));
   const current = queue[0] ?? null;
   const pct = total ? Math.round((covered / total) * 100) : 0;
@@ -165,7 +163,10 @@ export const JdCoach = ({
           {current.term}
         </span>
         <span style={{ display: "inline-flex", alignItems: "center", gap: 4, padding: "2px 8px", borderRadius: 999, background: "var(--ff-accent-soft)", color: "var(--ff-accent-dark)", fontSize: 12, fontWeight: 700 }}>
-          +{lift(current.category)}%
+          {/* What kind of thing the ad asks for. No figure: until 2026-12-20
+              this chip showed a percentage, a share of the match score that looked
+              like a promised result. Nothing here states an uplift. */}
+          {JD_CATEGORY_LABELS[current.category]}
         </span>
       </div>
       <p style={{ fontSize: 13, color: "var(--ff-muted)", margin: "5px 0 0", lineHeight: 1.5 }}>
@@ -199,6 +200,15 @@ export const JdCoach = ({
           )}
           <button type="button" onClick={() => setSkipped((p) => new Set(p).add(current.term))} style={linkBtn}>
             Skip
+          </button>
+          <button
+            type="button"
+            data-decline
+            title={`“${current.term}” is not true for me: do not offer it again`}
+            onClick={() => declineTerm(current.term)}
+            style={linkBtn}
+          >
+            Not mine
           </button>
         </div>
       ) : (

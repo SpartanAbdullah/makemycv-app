@@ -19,6 +19,11 @@ export default function JdMatchPage() {
         display: "flex",
         flexDirection: "column",
         height: "100dvh",
+        // Room for the cookie banner while it shows (lib/consentClearance.ts).
+        // The shell is one screen tall and its columns scroll inside it, so
+        // the padding shortens them and their last buttons end above the banner.
+        boxSizing: "border-box",
+        paddingBottom: "var(--mmcv-consent-clear, 0px)",
         background: "var(--ff-paper)",
         fontFamily: "var(--font-body)",
         overflow: "hidden",

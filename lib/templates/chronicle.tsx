@@ -3,13 +3,15 @@ import type {
   CvData,
   CvEducation,
   CvPersonal,
+  CvProject,
   PlanTier,
 } from "../types/cv";
 import { formatLanguageLevel } from "../language";
 import { formatDateRange, normalizeHref } from "../utils/format";
 import { meaningfulProjects } from "../utils/projects";
+import { titledBlocks } from "../utils/board";
 import { meaningfulExperience } from "../utils/experience";
-import { educationTitle, meaningfulEducation } from "../utils/education";
+import { educationTitle, meaningfulEducation, schoolLine } from "../utils/education";
 import { getEssentialChips, type EssentialKey } from "../utils/essentials";
 import { skillNames, splitSkills } from "../utils/skills";
 import { mix } from "../utils/color";
@@ -194,7 +196,7 @@ export const ChronicleTemplate = ({ data }: { data: CvData; plan?: PlanTier }) =
   const hasSummary = summary.length > 0;
   const hasExperience = experience.length > 0;
   const hasEducation = education.length > 0;
-  const hasProjects = projects.length > 0;
+  const hasProjects = titledBlocks(data.board, projects).length > 0;
   const hasSkills = generalSkills.length > 0 || technicalSkills.length > 0;
   const hasLanguages = languages.length > 0;
   const hasCertifications = certifications.length > 0;
@@ -394,13 +396,14 @@ export const ChronicleTemplate = ({ data }: { data: CvData; plan?: PlanTier }) =
       key: edu.id,
       date: formatDateRange(edu.startDate, edu.endDate),
       title: chronicleDegreeTitle(edu),
-      subtitle: companyLine(edu.school?.trim() ?? "", ""),
+      subtitle: companyLine(schoolLine(edu) ?? "", ""),
       lines,
       bullets: [],
     };
   });
 
-  const projectEntries: TimelineEntry[] = projects.map((project) => {
+  // One timeline per titled block: Board & Advisory, then Projects.
+  const projectEntriesOf = (items: CvProject[]): TimelineEntry[] => items.map((project) => {
     const link = project.link?.trim() || "";
     const lines: React.ReactNode[] = [];
     if (shouldShowProjectLink(link)) {
@@ -596,12 +599,12 @@ export const ChronicleTemplate = ({ data }: { data: CvData; plan?: PlanTier }) =
         ) : null}
 
         {/* ── Projects (timeline, undated) ── */}
-        {hasProjects ? (
-          <section style={sectionStyle("projects")}>
-            {heading("Projects")}
-            {renderTimeline(projectEntries)}
+        {titledBlocks(data.board, projects).map(([blockTitle, items]) => (
+          <section key={blockTitle} style={sectionStyle("projects")}>
+            {heading(blockTitle)}
+            {renderTimeline(projectEntriesOf(items))}
           </section>
-        ) : null}
+        ))}
 
         {/* ── Skills: text items under bold sub-labels, no chips ── */}
         {hasSkills ? (

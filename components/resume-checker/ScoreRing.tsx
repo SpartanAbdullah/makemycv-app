@@ -1,4 +1,5 @@
 import type { ScoreGrade } from "@/lib/resumeChecker/types";
+import { GRADE_CHIP_LABELS } from "@/lib/scoreEngine";
 
 // Grade hues must track the builder ScoreChip tiers (green/green/amber/red)
 // so a score never changes color language across surfaces — see
@@ -21,12 +22,10 @@ const GRADE_TEXT_COLOR: Record<ScoreGrade, string> = {
   poor: "var(--severity-error-text)",
 };
 
-const GRADE_LABEL: Record<ScoreGrade, string> = {
-  excellent: "Excellent",
-  good: "Good",
-  "needs-work": "Needs work",
-  poor: "Poor",
-};
+// The words come from the engine's one label table, so a score reads the
+// same here as on the builder's score chip (checker 3A, 2026-12-18). Until
+// then this file had its own (Good / Needs work / Poor) and a 70 was "Good"
+// on the report and "Strong" in the builder.
 
 export default function ScoreRing({
   score,
@@ -87,7 +86,7 @@ export default function ScoreRing({
           background: `color-mix(in oklab, ${GRADE_COLOR[grade]} 12%, transparent)`,
         }}
       >
-        {GRADE_LABEL[grade]}
+        {GRADE_CHIP_LABELS[grade]}
       </div>
     </div>
   );

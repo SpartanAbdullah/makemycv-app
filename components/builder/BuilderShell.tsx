@@ -22,13 +22,17 @@ import {
   getMissingItems,
   getSectionMissing,
   getUnfilledBlanks,
+  sectionHasContent,
 } from "../../lib/validation/cvRequirements";
 import { Toaster } from "../ui/Toaster";
+import { CarryIntake } from "./CarryIntake";
 import { ProcessSteps } from "../ui/ProcessSteps";
 import { ExportGateDialog } from "./ExportGateDialog";
 import { bindCvStorage, useCvStore } from "../../lib/store/cvStore";
 import { useUiStore } from "../../lib/store/uiStore";
 import dynamic from "next/dynamic";
+import { useRouter } from "next/navigation";
+import { takeJdReturn } from "../../lib/jdMatch/returnToMatch";
 import { PreviewPanel } from "../preview/PreviewPanel";
 import {
   DOCX_TIMEOUT_COPY,
@@ -77,7 +81,9 @@ import { hasUserEnteredData } from "../../lib/utils/cvContent";
 import { computeScore } from "../../lib/scoreEngine";
 import type { ScoreReport } from "../../lib/resumeChecker/types";
 import { ScoreChip } from "./ScoreChip";
+import { scoreReadiness, type ScoreReadiness } from "../../lib/scoreReadiness";
 import { Logo } from "../Logo";
+import { DashboardLink } from "../nav/DashboardLink";
 import { DownloadSupportCard } from "./DownloadSupportCard";
 import { canAskAfterExport } from "../feedback/RatingStrip";
 import type { ExportAsk, ExportSentence } from "../../lib/exportAsks";
@@ -117,6 +123,10 @@ export const useImport = () => {
 const ScoreReportContext = createContext<ScoreReport | null>(null);
 
 export const useSharedScoreReport = () => useContext(ScoreReportContext);
+// Whether the score's number is drawn yet (guided start, lib/scoreReadiness.ts):
+// the top bar and the Review step must agree, so they read one value.
+const ScoreReadinessContext = createContext<ScoreReadiness | null>(null);
+export const useSharedScoreReadiness = () => useContext(ScoreReadinessContext);
 
 // Guarded download (founder feedback round, B6): every export — TopBar,
 // ReviewStep actions, TemplatePreviewModal, PDF or DOCX — must flow through
@@ -269,6 +279,7 @@ const PreviewOverlay = ({ onClose }: { onClose: () => void }) => {
 const TopBar = ({
   saveError,
   scoreReport,
+  scoreReadiness: readiness,
   scoreDelta,
   onTemplates,
   onDownload,
@@ -276,6 +287,8 @@ const TopBar = ({
 }: {
   saveError: boolean;
   scoreReport: ScoreReport;
+  /** Whether the number is drawn yet (lib/scoreReadiness.ts). */
+  scoreReadiness: ScoreReadiness;
   /** Points gained/lost since import. undefined = no baseline, pill hidden. */
   scoreDelta?: number;
   onTemplates: () => void;
@@ -328,7 +341,12 @@ const TopBar = ({
 
       {/* Right — score chip + JD match + templates + download */}
       <div style={{ display: "flex", alignItems: "center", gap: 12, flexShrink: 0 }}>
-        <ScoreChip report={scoreReport} delta={scoreDelta} />
+        <ScoreChip report={scoreReport} delta={scoreDelta} readiness={readiness} />
+        {/* The way to the dashboard, for a signed-in person, when there is a
+            dashboard (2026-12-22). A plain link: no balance, no credits
+            wording, and no credits code behind it. Nothing is drawn for a
+            visitor or while the dashboard is switched off. */}
+        <DashboardLink variant="topbar" />
         {/* Free CV-vs-job diagnosis. Icon-only on phones from 400px
             (2026-11-21): it used to be hidden below lg, so a phone user met
             it only on the last step. Below 400px there is no room beside the
@@ -804,6 +822,7 @@ export const BuilderShell = ({
   children: React.ReactNode;
   onStepChange: (stepId: string) => void;
 }) => {
+  const router = useRouter();
   const data = useCvStore((state) => state.data);
   const hydrated = useCvStore((state) => state.hydrated);
   const saveError = useCvStore((state) => state.saveError);
@@ -922,8 +941,8 @@ export const BuilderShell = ({
   useEffect(() => {
     const main = mainRef.current;
     if (!main) return;
-    const clearOfCover = (e: FocusEvent) => {
-      const el = e.target;
+    const clearOfCover = (target: EventTarget | null) => {
+      const el = target;
       if (!(el instanceof HTMLElement) || !el.matches(":focus-visible")) return;
       requestAnimationFrame(() => {
         if (!el.isConnected) return;
@@ -935,9 +954,11 @@ export const BuilderShell = ({
           const over = cover.getBoundingClientRect();
           if (over.height === 0) continue;
           const gap = 12;
+          // Under the cover, or past it: with the keyboard up the window
+          // ends where the bar ends, and the field can be wholly below both
+          // (until 4A a field there was left where it was).
           const under =
             field.bottom > over.top - gap &&
-            field.top < over.bottom &&
             field.right > over.left &&
             field.left < over.right;
           if (!under) continue;
@@ -950,8 +971,25 @@ export const BuilderShell = ({
         }
       });
     };
-    main.addEventListener("focusin", clearOfCover);
-    return () => main.removeEventListener("focusin", clearOfCover);
+    const onFocus = (e: FocusEvent) => clearOfCover(e.target);
+    // The on-screen keyboard (4A, 2026-12-20). On a phone the field takes
+    // the keyboard FIRST and the window gets shorter a moment later: the bar
+    // moves up with the bottom of the window and lands on the field that was
+    // clear of it when it was focused. So when the window changes height,
+    // the field that has the keyboard is checked again. Only a field inside
+    // the form, and only while it has the keyboard: nothing moves otherwise.
+    const onResize = () => {
+      const active = document.activeElement;
+      if (active instanceof HTMLElement && main.contains(active)) clearOfCover(active);
+    };
+    main.addEventListener("focusin", onFocus);
+    window.addEventListener("resize", onResize);
+    window.visualViewport?.addEventListener("resize", onResize);
+    return () => {
+      main.removeEventListener("focusin", onFocus);
+      window.removeEventListener("resize", onResize);
+      window.visualViewport?.removeEventListener("resize", onResize);
+    };
   }, []);
 
   // ---- The button just pressed stays where it is (detail sweep F13) ----
@@ -1144,14 +1182,16 @@ export const BuilderShell = ({
         result[step.id] = "active";
       } else if (completionMap[step.id]) {
         result[step.id] = "done";
-      } else if (step.required && visitedSections[step.id]) {
+      } else if (step.required && (visitedSections[step.id] || sectionHasContent(step.id, data))) {
+        // Visited and left incomplete, or filled by an import and never
+        // opened: either way it is not "not started" (Describe addendum).
         result[step.id] = "attention";
       } else {
         result[step.id] = "incomplete";
       }
     });
     return result;
-  }, [completionMap, stepId, visitedSections]);
+  }, [completionMap, stepId, visitedSections, data]);
 
   // Section-leave feedback: when the user navigates away from a required
   // section that's still incomplete, mark it visited (amber bead) and show
@@ -1240,6 +1280,13 @@ export const BuilderShell = ({
     scoreBaseline && scoreReport.total > 0
       ? scoreReport.total - scoreBaseline.total
       : undefined;
+  // The number is drawn once four basics are in, or at once for someone who
+  // arrived with a score (an import, a checker report). Same deferred data
+  // as the report, so the two never disagree for a frame.
+  const readiness = useMemo(
+    () => scoreReadiness(deferredData, { hasBaseline: Boolean(scoreBaseline) }),
+    [deferredData, scoreBaseline],
+  );
 
   // ---- Template cycling (drawer chevrons) ----
   const handleCycleTemplate = (direction: 1 | -1) => {
@@ -1566,6 +1613,9 @@ export const BuilderShell = ({
           }
         : { tone: "success", key: "import" },
     );
+    // 6C: the import was started from the JD Match landing, which is waiting
+    // for this CV. A client-side move, so the pending save is not lost.
+    if (takeJdReturn()) router.push("/jd-match");
   };
 
   const stepIsReview = stepId === "review";
@@ -1573,6 +1623,7 @@ export const BuilderShell = ({
   return (
     <ImportContext.Provider value={{ handleImport, handleDescribe }}>
       <ScoreReportContext.Provider value={scoreReport}>
+      <ScoreReadinessContext.Provider value={readiness}>
       <DownloadContext.Provider
         value={{ requestDownload: handleDownload, isDownloading }}
       >
@@ -1582,7 +1633,11 @@ export const BuilderShell = ({
         className="cv-shell"
         style={{
           display: "flex",
-          height: "100dvh",
+          // The full screen, less whatever app/builder/BuilderClient.tsx
+          // draws above the builder (the report banner, the fix queue): it
+          // sets --builder-h to the room that is left. Until checker 3A this
+          // was 100dvh under the banner, so the page scrolled as a whole.
+          height: "var(--builder-h, 100dvh)",
           width: "100%",
           overflow: "hidden",
           fontFamily: "var(--font-body)",
@@ -1604,6 +1659,7 @@ export const BuilderShell = ({
         <TopBar
           saveError={saveError}
           scoreReport={scoreReport}
+          scoreReadiness={readiness}
           scoreDelta={scoreDelta}
           onTemplates={() => onStepChange("review")}
           onDownload={() => handleDownload("pdf")}
@@ -1963,7 +2019,8 @@ export const BuilderShell = ({
                   <p style={{ margin: 0 }}>
                     This PDF is a scan, so the text is being read from the page
                     images. That takes longer: up to a minute, and a little
-                    more the first time.
+                    more the first time. It is read on this device: the file
+                    is not uploaded.
                   </p>
                   <p
                     style={{
@@ -2063,6 +2120,8 @@ export const BuilderShell = ({
 
         {/* Guided-feedback toasts (section leave/done) — aria-live polite. */}
         <Toaster />
+        {/* What a page of www handed over (6B): lib/carry.ts. */}
+        <CarryIntake />
 
         {/* Export gate (guided feedback) — the only blocking dialog. */}
         <ExportGateDialog
@@ -2218,6 +2277,7 @@ export const BuilderShell = ({
         `}</style>
       </div>
       </DownloadContext.Provider>
+      </ScoreReadinessContext.Provider>
       </ScoreReportContext.Provider>
     </ImportContext.Provider>
   );

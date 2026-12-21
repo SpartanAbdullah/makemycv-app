@@ -13,6 +13,7 @@ import {
   toImportParseError,
 } from "@/lib/importers/importErrors";
 import AtsTextPreview from "./AtsTextPreview";
+import { forgetForChecker, peekForChecker } from "@/lib/lastExport";
 import {
   trackCheckerStart,
   trackUploadFailed,
@@ -23,12 +24,20 @@ import {
 } from "@/lib/analyticsEvents";
 import {
   saveExtractionPreview,
+  type ColumnsRead,
   type ExtractionKind,
 } from "@/lib/resumeChecker/extractionPreview";
+import { columnsVerdict } from "@/lib/resumeChecker/columnsVerdict";
 
 /** The text the browser pulled out of the file — shown as "What the ATS
  *  sees" (B3) and the very same string that is posted for the report. */
-type Extracted = { text: string; kind: ExtractionKind; pages?: number; fileName: string };
+type Extracted = {
+  text: string;
+  kind: ExtractionKind;
+  pages?: number;
+  fileName: string;
+  columns?: ColumnsRead;
+};
 
 type Phase =
   | "idle"
@@ -67,6 +76,11 @@ export default function UploadDropzone() {
   const [extracted, setExtracted] = useState<Extracted | null>(null);
 
   const isBusy = phase !== "idle" && phase !== "error";
+  // A CV handed over from the builder's Review step ("Check this CV",
+  // share-first 2026-12). It is NOT read until the person says so here: the
+  // checker sends a file's text to our AI service, and that is said on this
+  // page, not on the one they came from.
+  const [handed, setHanded] = useState<File | null>(() => peekForChecker());
 
   // The checker funnel's first step (analytics audit 2026-12: this screen
   // fired nothing, so nobody could say how many people saw it and never
@@ -132,13 +146,24 @@ export default function UploadDropzone() {
       const kind: ExtractionKind = isDocx ? "docx" : "pdf";
       let rawText: string;
       let pages: number | undefined;
+      // The same reading as the builder import (5B): a PDF page with one
+      // sure gutter column by column, Word tables and text boxes in reading
+      // order. `columnsRead` is the reader's own verdict, never the file's
+      // content.
+      let columnsRead: "split" | "unsure" | "none" = "none";
       try {
         if (isDocx) {
-          rawText = await extractDocxTextInBrowser(file);
+          rawText = await extractDocxTextInBrowser(file, {
+            layout: true,
+            onColumns: () => {
+              columnsRead = "split";
+            },
+          });
         } else {
-          const out = await extractPdfTextInBrowserDetailed(file);
+          const out = await extractPdfTextInBrowserDetailed(file, { columns: true });
           rawText = out.text;
           pages = out.pages;
+          columnsRead = out.columns ?? "none";
         }
       } catch (err) {
         // The adapters throw a typed ImportParseError (password, damaged,
@@ -160,7 +185,13 @@ export default function UploadDropzone() {
 
       // Show what came out BEFORE anything is sent — also on the too-short
       // path, where seeing the handful of characters explains the error.
-      const preview: Extracted = { text: rawText, kind, pages, fileName: file.name };
+      const preview: Extracted = {
+        text: rawText,
+        kind,
+        pages,
+        fileName: file.name,
+        columns: columnsVerdict(columnsRead, rawText),
+      };
       setExtracted(preview);
 
       if (rawText.trim().length < MIN_TEXT_LENGTH) {
@@ -249,14 +280,56 @@ export default function UploadDropzone() {
     if (inputRef.current) inputRef.current.value = "";
   }, []);
 
+  // The site's "Check my CV" buttons link straight here
+  // (…/resume-checker#resume-checker-dropzone, checker 3A): a visitor who has
+  // read the landing page on www lands on the upload box, not on a second
+  // landing page. scroll-mt keeps the box clear of the top edge.
   return (
-    <div id="resume-checker-dropzone" className="w-full">
+    <div id="resume-checker-dropzone" className="w-full scroll-mt-4">
       <div className="rounded-2xl bg-paper p-6 shadow-float sm:p-8">
         {/* Keyboard focus: the file input is sr-only, so the visible ring is
             surfaced on the label via :has(input:focus-visible) — scoped to the
             input so the error-state "Try again" button (also a descendant)
             doesn't ring the whole dropzone. Keyboard-only, matching the
             documented globals.css focus convention. */}
+        {handed && phase === "idle" && (
+          <div
+            data-testid="checker-handed-cv"
+            className="mb-4 rounded-xl border border-line bg-paper-2 p-4 text-left"
+          >
+            <p className="font-display text-sm font-semibold text-slate-900">
+              Check the CV from your builder?
+            </p>
+            <p className="mt-1 text-xs leading-relaxed text-slate-600">
+              <span className="break-all">{handed.name}</span> was made in this browser just now. Checking it
+              reads its text here and sends that text to our AI service, the same as a file you upload.
+            </p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <button
+                type="button"
+                className="inline-flex min-h-11 items-center rounded-full bg-ff-accent px-4 text-sm font-semibold text-white"
+                onClick={() => {
+                  const file = handed;
+                  forgetForChecker();
+                  setHanded(null);
+                  submit(file);
+                }}
+              >
+                Check this CV
+              </button>
+              <button
+                type="button"
+                className="inline-flex min-h-11 items-center rounded-full border border-line bg-paper px-4 text-sm font-medium text-slate-700"
+                onClick={() => {
+                  forgetForChecker();
+                  setHanded(null);
+                }}
+              >
+                Use another file
+              </button>
+            </div>
+          </div>
+        )}
         <label
           htmlFor="resume-checker-file"
           onDrop={onDrop}
@@ -411,6 +484,7 @@ export default function UploadDropzone() {
               text={extracted.text}
               kind={extracted.kind}
               pages={extracted.pages}
+              columns={extracted.columns}
               fileName={extracted.fileName}
               surface="upload"
               defaultOpen={phase === "error"}

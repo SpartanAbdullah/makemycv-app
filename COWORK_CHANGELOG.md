@@ -59,6 +59,465 @@ Format:
 - The decision rules for the read are proposals: none is written in either repository.
 - No code, price, title, meta or rubric change.
 **Suggested commit:** docs: merge-wave execution pack for the 28 Dec read
+## [2026-12-21 16:05] Wave 3B released: Karak Credits code, switched OFF in production
+
+**Goal:** owner's approval of 21 Dec to release the held work in waves (execution pack, draft #113). Wave 3B merges #108, #109, #110, #111 and #112 in that order. Nothing a visitor can see changes: `NEXT_PUBLIC_KARAK_CREDITS` is set for Preview only.
+**Files:**
+- - merged: `karak-credits`, `karak-gates`, `karak-polish`, `karak-nav`, `karak-finish`.
+- by hand, per the pack: the report page's header has the dashboard link, then the old Share button only while the 3C switch is off; the builder bar keeps the guided start's `readiness` on the score chip with the dashboard link after it.
+- the dashboard row on the card after a download now sits directly under share-first's share actions (`components/builder/DownloadSupportCard.tsx`); the order and rotation tests in `lib/server/spendGate.test.ts` and the card checks in `scripts/gates-smoke.mjs` say so; `CLAUDE.md` too.
+**Notes / risks / follow-up:**
+- - Production: `/credits`, `/dashboard`, `/admin/refunds` and every `/api/credits/*` route answer 404; no pill, no dashboard link, no price on any screen; the builder, the checker and the export files import no credits code (tests). Checked in Vercel before the merge: the Karak, payments and Ziina variables exist for Preview only.
+- Before the merge, on four builds: production's switches with Karak off 1,187 browser checks; a plain build for `smoke:builder` 68; everything on locally 667 (gates 423, credits 72, 3C share 52, AI fixes 120); production's switches with the cookie banner 73. None failed. Typecheck, lint at 10, all 6 suites, `smoke:pdf`.
+- NOT done and still blocking any switch-on: accepting a tailoring plan still updates the CV in the builder; the bullet-fix gate; the test rows in the database; the accountant's answer and the privacy wording; GTM; site #74 (not merged).
+**Suggested commit:** merge: wave 3B (Karak Credits code, switch off)
+## [2026-12-21 15:05] Wave 3A released: guided start, seniority layer, share first, checker 3C (off), CTA wording, year-only dates
+
+**Goal:** owner's approval of 21 Dec to release the held work in waves (execution pack, draft #113). Wave 3A merges #91, #94, #95, #104, #101 and #100 in that order.
+**Files:**
+- - merged: `guided-start`, `seniority-layer`, `share-first`, `checker-3c`, `cta-pass`, `checker-year-only`.
+- by hand, per the pack: the Accept button keeps 4A's markup with one `aria-label`; 4B's coaching CSS is kept once; `cvStore.ts` keeps both sets of `reset()` lines; the closing brace restored in `lib/analyticsEvents.ts` at 3C's seam; for the CTA pass against 6C, 6C's side of the three panels with the words "Build my UAE CV — free" re-applied to its three empty-state buttons (`JdEmptyGuide` stays deleted).
+- checks follow: `scripts/tools-6c-smoke.mjs` (new button names; only our own routes count as "sent", a bare `GET /api/account` is set apart, and a new check reads every request for what was typed), `scripts/carry-smoke.mjs` (button name).
+**Notes / risks / follow-up:**
+- - Switches: `NEXT_PUBLIC_CHECKER_SHARE` stays OFF (the privacy page says nothing about a shared score, so it was not switched on in this release); `NEXT_PUBLIC_EMAIL_MY_CV` stays off (no backend); `NEXT_PUBLIC_AI_FIXES` and `NEXT_PUBLIC_OCR_IMPORT` off.
+- Lint cap is now 10 (guided start removed a warning).
+- Before the merge: typecheck, lint, all 6 suites, `next build` twice (no switches; production's switches), `smoke:pdf`, and 853 browser checks on the plain build plus guided start 78, describe 82, pack 252, tools 86 and the banner check 73 with production's switches, none failed.
+- Known and NOT changed here, true of production before today: on a desktop first visit the cookie banner covers "Start a new CV" at the foot of the Review step until the banner is answered.
+- `builder_layer_action` and `report_share_action` are new event names; they reach GA4 only once the owner publishes the GTM version.
+**Suggested commit:** merge: wave 3A (guided start, seniority, share first, checker 3C off, CTA wording, year-only dates)
+## [2026-12-22 14:20] Cookie banner no longer covers the last button of the tool pages
+
+**Goal:** production check after wave 2 (21 Dec): on a first visit the consent banner sat on "Write my cover letter" and it could not be scrolled clear. The same was true of "Write my message", JD Match's sign-in line and, on a phone, the checker's "Upload your CV". Layout only; consent is not changed.
+**Files:**
+- - edited: `app/cover-letter/page.tsx`, `app/linkedin-message/page.tsx`, `app/jd-match/page.tsx`, `app/resume-checker/page.tsx` (each `<main>` pads its bottom by `--mmcv-consent-clear`), `lib/consentClearance.ts` (the note), `lib/consentClearance.test.ts` (one test), `scripts/banner-overlap-smoke.mjs` (the four tool pages, desktop and phone), `CLAUDE.md`.
+**Notes / risks / follow-up:**
+- - `components/consent/*` and `lib/consent.ts` are untouched: same banner, same two buttons, same defaults, same cookie. With no banner the property is unset and the pages are exactly as before.
+- `smoke:banner`: 73 checks pass on the fixed build (was 49). Run against production before the fix, the new part failed on all four pages at both sizes, which is what it is for.
+- The local build has no accounts switch, so JD Match's sign-in line was checked on production after the release, not before.
+**Suggested commit:** fix(layout): the tool pages leave room for the cookie banner
+## [2026-12-21 14:10] Wave 2 released: checker 3A and 3B, Experience 4A and 4B, Education, carry 6B, tools 6C, Describe addendum
+
+**Goal:** owner's approval of 21 Dec to release the held work in waves (execution pack, draft #113). Wave 2 merges #83, #96, #85, #97, #98, #86, #99 and #93 in that order.
+**Files:**
+- - merged: `checker-3a`, `checker-3b`, `experience-4a`, `experience-4b`, `education-4a`, `carry-6b`, `tools-6c`, `describe-addendum`.
+- by hand, per the pack: one `action:` line in `lib/analyticsEvents.test.ts`; the closing brace restored at two seams of `lib/analyticsEvents.ts`; `EducationStep.tsx` keeps Education's markup; `MappingReview.tsx` keeps 5A's unplaced block and takes the Describe sentence as a prop; `cvRequirements.ts` takes the Describe rule; `lib/utils/educationEntries.ts` changed to the owner's rule (a year in either box) with a unit test; `scripts/education-smoke.mjs` follows the new sentence.
+**Notes / risks / follow-up:**
+- - `NEXT_PUBLIC_AI_FIXES` stays off: no "Rewrite with AI", no "Improve this bullet", `/api/fix-rewrite` answers 404. The cost-log migration is not applied and is not needed until that switch.
+- On the combined branch before the merge: typecheck clean, lint at the cap, all 6 suites, `next build`, `smoke:pdf`, and 707 browser checks with none failed (builder 68, import 79, review 72, fix queue 114, education 69, experience 105, tools 84, checker 8, AI fixes off 46, bullet coach off 62).
+- New events are sent from now on and reach GA4 only once the owner publishes the GTM version: `fix_queue_viewed`, `fix_queue_action`, `builder_experience_action`, `bullet_coach_action`, `builder_education_action`.
+**Suggested commit:** merge: wave 2 (checker 3A/3B, experience 4A/4B, education, 6B, 6C, describe addendum)
+## [2026-12-21 13:35] Wave 1 released: fictional samples, import 5A and 5B, checker columns, OCR checks
+
+**Goal:** owner's approval of 21 Dec to release the held work now, in waves, per docs/merge-wave-execution-2026-12-28.md (draft #113). Wave 1 merges #92, #87, #88, #89 and #90 in that order.
+**Files:**
+- - merged: `fictional-samples`, `import-5a`, `import-5b`, `checker-columns`, `ocr-5c`. Conflicts: this changelog (keep both) and `package.json` script lines (keep both). No other file.
+**Notes / risks / follow-up:**
+- - `NEXT_PUBLIC_OCR_IMPORT` stays off: the OCR code is checks only.
+- On the combined branch before the merge: typecheck clean, lint at the cap, all 6 suites, `next build`, `smoke:pdf`, and in a browser `smoke:builder` 68, `smoke:import` 79, `smoke:review` 72, `smoke:checker` 8, none failed.
+- `import_review_action` is sent from now on and reaches GA4 only once the owner publishes the GTM version.
+**Suggested commit:** merge: wave 1 (samples, import 5A/5B, checker columns, OCR checks)
+## [2026-12-21 10:30] Sample CVs name no real organisation; tips cite a page or nothing (NOT released: draft PR, waits for the owner after the 28 Dec read)
+
+**Goal:** owner + Muse brief of 21 Dec: the template previews put made-up people at real employers and universities with invented figures, and the tips cited sources nobody could check. Replace the organisations with made-up ones from a checked map (Arabic included); keep a citation only where there is a page to open.
+**Files:**
+- new: `lib/data/sampleNames.ts` + test (the map, the list of real names, `realOrganisationsIn()`), `lib/data/tips.test.ts`, `docs/fictional-samples-2026-12.md` (inventory, map, citations).
+- edited: `lib/data/preview-profiles.ts` (28 real organisations out, in Latin, Arabic and Urdu), `lib/data/tips.ts` (citation is a label and an address; 5 kept as links, 20 cut, wording softened), `components/builder/TodaysTipCard.tsx` and `app/globals.css` (the link), `scripts/capture-previews.js` (system Chrome fallback), `artifacts/template-previews/*.png` (recaptured).
+**Notes / risks / follow-up:**
+- "NoorRide", the sample name live on the home page, is a real Dubai cab app's name. Both branches use NasimRide. Site PR: same branch name in `makemycv-site`.
+- Certificates keep their real names and issuers; three placeholders ("e.g. Emaar Properties") are left; both listed in the doc.
+- Names were searched on the web, not checked against a trade-licence register.
+- No builder logic, analytics, score, parser or title change. The byline is untouched.
+- Checks: 126 preview pages opened and scanned, `smoke:pdf`, `smoke:arabic` 98 of 98, tsc, lint 11, `npm test`, build.
+**Suggested commit:** fix(samples): made-up employers and universities in every preview, tips cite a page or nothing (held)
+## [2026-12-22 05:20] Import review check: accepts the import button under either name
+
+**Goal:** second merge rehearsal (22 Dec): guided start (#91) names the empty-CV import button "Import my CV", and this branch's browser check waited for "Import existing CV" and stopped at its first step on the combined tree.
+**Files:**
+- - edited: `scripts/import-review-smoke.mjs` (two locators).
+**Notes / risks / follow-up:**
+- - The check script only; no product file. `smoke:review` passes here (37 checks, 0 failed), where the button still has its old name; on the combined tree it passed with the same change (72). Typecheck clean, lint at the cap, all 6 suites pass.
+**Suggested commit:** test(import): the review check accepts either name of the import button
+## [2026-12-21 02:30] The ATS checker reads two columns the way the import does (NOT released: draft PR on top of 5B, waits for the owner after the 28 Dec read)
+
+**Goal:** owner + Muse brief of 20 Dec after 5B: the same file was read better by the import than by the checker. Give the checker the same PDF gutter reading and Word table / text-box reading, the same fallback and warning, and report how scores move. No rubric change.
+**Files:**
+- new: `lib/resumeChecker/columnsVerdict.ts` + test, `scripts/checker-columns-score.cjs` (`npm run score:checker-columns`), `docs/checker-columns-2026-12.md`.
+- edited: `components/resume-checker/UploadDropzone.tsx` (passes `columns` and `layout`), `components/resume-checker/AtsTextPreview.tsx` and `ReportAtsTextPreview.tsx` (the note), `lib/resumeChecker/extractionPreview.ts` + test (`columns-read`, `columns-mixed`; the carried-over record keeps the verdict), `lib/importers/pdfAdapter.ts` and `docxAdapter.ts` (the browser entry points take the options), `package.json`, `CLAUDE.md`.
+**Notes / risks / follow-up:**
+- Score movement with the real model, three readings per text: two-column PDF 68 to 75, Canva-style 72 to 78, Word layout table 66 to 69, Word text boxes 68 to 69, an older Word table 75 to 76, an older header table 95 to 95. 16 files give the same text and cannot move. No file lost points. Same numbers on a local merge with `checker-3a`.
+- `lib/scoreEngine.ts` and `lib/resumeChecker/parseReply.ts` are not touched. The January prompt (`YYYY-01`) is not touched.
+- The scoring script called the real model 72 times with made-up CVs (the six files, twice over for the two rubrics); `ai_usage` was not written because no Supabase variable was set.
+- 3A and 5A conflict with each other in two one-line places (keep both); this branch adds none.
+- Browser check at 390px on a local build (21 Dec): the panel shows the right note for four files and nothing is wider than the phone. The report page was not opened (no model key locally).
+**Suggested commit:** feat(checker): read two-column PDFs and Word tables the way the import does (held)
+## [2026-12-21 03:30] 5C: OCR checks for scanned CVs (NOT released: draft PR on top of 5B; the switch stays off)
+
+**Goal:** owner + Muse brief of 20 Dec: before any switch-on of `NEXT_PUBLIC_OCR_IMPORT`, measure the OCR import on synthetic scans (accuracy against the 13% row), its download, time and memory, confirm the privacy claims, and say go or no-go.
+**Files:**
+- new: `scripts/make-scan-fixtures.mjs`, `scripts/ocr-check.mjs` (`npm run check:ocr`), `__fixtures__/import-accuracy/scan-{clean,photo,two-column,low-contrast,arabic-name}.{pdf,truth.json,ocr.txt}`, `docs/import-5c-ocr-checks-2026-12.md`.
+- edited: `scripts/import-accuracy.cjs` (five scan rows), `lib/importers/reviewFlags.ts` + test (on a scan, a name with no capital letter is marked), `components/builder/BuilderShell.tsx` (one sentence in the scan notice: read on this device, not uploaded), `package.json`, `CLAUDE.md`.
+**Notes / risks / follow-up:**
+- Accuracy: clean scan, photo of a printout and low contrast 30 of 30 fields each; Arabic name line 26 of 27 (the name, now marked); two-column scan 8 of 27 (all marked or under a warning). Silent wrong 0. The 13% row is a typed stand-in, not an OCR read, and is unchanged.
+- Download 2.98 MB for a first scan, none after. One page: 1.2 to 1.5 s on this computer, 4.5 to 5.5 s with the tab held to a quarter of a core (measured 7 to 9 times slower). Tab memory peaks near 390 MB. No request to another origin in ten runs.
+- NOT measured: a real phone, Safari, in-app browsers. One real-device check is the condition for a switch-on.
+- There is no paste-text fallback in the product; the doc says so and prices one.
+- The scans are clean typed pages. Creases, stamps, steep angles and second pages were not tested.
+- Run on 21 Dec on a local build with the switch on: `SMOKE_OCR=1 npm run smoke:import` passed, and three scans imported at 390px with their warnings and no sideways scroll. `npm run smoke:review` (5A and 5B screens, 390px): 72 of 72 after one stale expectation was fixed on `import-5b`.
+**Suggested commit:** test(import): OCR checks on five synthetic scans, with size, time and memory (5C checks, held)
+
+## [2026-12-20 23:30] Import 5B: two columns are read as two columns (NOT released: draft PR on top of 5A, waits for the owner after the 28 Dec read)
+
+**Goal:** owner + Muse brief of 20 Dec after 5A (silent wrong 55 to 0, two-column still 44% right). Read a PDF with a sidebar column by column, read Word tables and text boxes in reading order, keep 5A's marks, and fall back to the old reading plus 5A's warning where the layout cannot be read safely.
+**Files:**
+- new: `lib/importers/pdfColumns.ts` (`readColumns()`: gutter detection, "none" / "split" / "unsure"), `lib/importers/docxLayout.ts` (`readDocxLayout()`, `coversText()`), `lib/importers/columns.test.ts` (21 tests), `scripts/make-accuracy-fixtures.mjs` and six files with answer keys in `__fixtures__/import-accuracy/` (two-column PDF, Canva-style PDF, three-zone PDF, dates at the right margin, Word layout table, Word text boxes), `docs/import-5b-2026-12.md`.
+- edited: `lib/importers/pdfAdapter.ts` (`columns` option, passed only by the builder import; `ExtractedPdf.columns`), `lib/importers/docxAdapter.ts` (`layout` option, passed only by the builder import), `lib/importers/docxParts.ts` (`readDocxDocumentXml()`), `lib/importers/adapter.ts` (`layout.columns`), `lib/importers/textParser.ts` ("Contact" is a section and its lines are contact details wherever it stands; place names match whole words; `isColumnAnchorLine()`), `lib/importers/reviewFlags.ts` (`name_missing`; "only a school or only a qualification" sits on the entry), `components/import/MappingReview.tsx` (one line in the banner when columns were read), `lib/analyticsEvents.ts` (`columns_read`), `scripts/import-accuracy.cjs` (reads real PDF and Word files, prints parse time), `scripts/import-review-smoke.mjs` (six 5B cases), `CLAUDE.md`, `docs/analytics-events.md`.
+**Notes / risks / follow-up:**
+- Corpus, 13 files and 334 fields, 5A branch against this one: right 214 (64%) to 256 (77%); two-column PDF 48% to 96%, Canva-style 28% to 88%, Word table 73% to 92%, Word text boxes 57% to 96%; silent wrong 0 and 0; false flags 6 to 3; clean 100%; the seven text rows unchanged. Parse time unchanged within a millisecond.
+- The ATS checker is NOT changed: both new readings are options only the builder import passes. The same file is now read better by the import than by the checker. Owner's decision.
+- The 11 readable PDFs in `__fixtures__/import/` give byte-identical text with column reading on. `DUMP=1 npm run test:parser` before and after: three values changed, all three were wrong before ("CONTACT" unplaced, "Nationality: Indian" and "Jordanian" as locations).
+- The new files are made by us, not real Canva exports. Not run: `smoke:review` (the local server needs an approval at the computer).
+- Stacked on `import-5a`: merge 5A first, or both together.
+**Suggested commit:** feat(import): read a sidebar PDF column by column and Word tables and text boxes in reading order (5B, held)
+
+## [2026-12-20 19:30] Import 5A: the review says where it is not sure (NOT released: draft PR, waits for the owner after the 28 Dec read)
+
+**Goal:** owner + Muse brief of 20 Dec. The import audit scored two-column CVs 2 of 10 with nothing on the screen to say so. 5A is the trust shell: marks with reasons, a way to move what landed in the wrong section, an accurate banner, a two-column warning, unplaced text with a copy button. Not a better parser (that is 5B, proposed only).
+**Files:**
+- new: `lib/importers/reviewFlags.ts` (field and file flags, closed lists of reasons, `uaeDetailsFound()`), `lib/importers/moveEntry.ts`, `lib/importers/reviewFlags.test.ts` (24 tests for both), `__fixtures__/import-accuracy/` (seven made-up CVs with answer keys), `scripts/import-accuracy.cjs` (`npm run accuracy:import`), `scripts/import-review-smoke.mjs` (`npm run smoke:review`), `docs/import-5a-2026-12.md` (the before/after table and the 5B / 5C proposal).
+- edited: `components/import/MappingReview.tsx` (flags under fields and on cards, "Move to…" with Undo in the footer, the banner, file warnings first, the unplaced block with its copy button), `lib/importers/textParser.ts` (`looksInterleaved()`, `uaeRaw`, "Licences and Certifications" is a heading), `lib/importers/adapter.ts` (`uaeRaw`, `layout`), `lib/data/uaeOptions.ts` ("heavy vehicle (No. 4)" is no longer "no licence"), `lib/analyticsEvents.ts` + test (`import_review_action`), `package.json`, `CLAUDE.md`, `docs/analytics-events.md`.
+**Notes / risks / follow-up:**
+- Corpus, 188 fields: right 133 to 136; wrong with nothing said 55 to 0 (22 marked on the field, 30 under a warning about the whole file); 2 false flags, both "your CV says X, we matched it to Y", kept on purpose.
+- `import_review_action` is NOT in GTM. It is added only at release, on the owner's yes.
+- Not changed: the checker's AI prompt still writes "YYYY-01" for a year alone (the brief rules out checker changes). The review marks such a date. Changing the prompt is the owner's decision.
+- Not run when this entry was written: `smoke:review` (the browser check and the 390px pictures). The local server needed an approval at the computer. tsc, lint (11), `npm test` (6 suites), `next build` passed.
+- The headline's old hint ("Seeded from your most recent role") is gone: the same thing is now said as a mark, and only when the file had no headline.
+**Suggested commit:** feat(import): review marks what it is not sure of, move an entry with Undo, two-column warning (5A, held)
+
+## [2026-12-22 06:15] Bullet coach check: the build it needs is the first line of its header
+
+**Goal:** second merge rehearsal (22 Dec): the check was run on a build without AI fixes and four checks failed. The header already named the build further down; it now says so first, with the switch-off way to run it.
+**Files:**
+- - edited: `scripts/bullet-coach-smoke.mjs` (a comment).
+**Notes / risks / follow-up:**
+- - A comment only. Typecheck clean, lint at the cap, all 6 suites pass. Not re-run in a browser on this branch: on the combined tree it passed with the right build (116 checks).
+**Suggested commit:** docs(coach): say first which build the bullet-coach check needs
+## [2026-12-20 23:55] Experience 4B: tips under a bullet, improve-this-bullet, examples, number chips; JD Match states no uplift (branch `experience-4b` on `base-3b-4a`, DRAFT, not merged)
+
+**Goal:** owner + Muse brief of 20 Dec. Part A: remove every percentage that reads as a promise from the JD Match coach and gaps. Part B: on the Experience step, an inline tip on a weak bullet (dismissible, never blocks), an AI rewrite of the actual bullet with 3B's guards (Accept replaces, Edit, exact Undo, "How many?" boxes), example bullets on the first job with no made-up figures, and chips that insert the person's own number only.
+**Files:**
+- new: `lib/bulletCoach.ts`, `lib/bulletCoach.test.ts`, `components/builder/BulletCoach.tsx`, `scripts/bullet-coach-smoke.mjs` (`npm run smoke:bullet-coach`), `docs/experience-4b-2026-12.md`.
+- edited: `components/builder/steps/ExperienceStep.tsx` (the tip under each bullet, the examples on the first job), `components/jdmatch/JdCoach.tsx` (the "+N%" chip is now the kind of requirement), `app/globals.css` (`.ff-bullet-coach*`), `lib/analyticsEvents.ts` (`bullet_coach_action`), `package.json`, `docs/analytics-events.md`, `CLAUDE.md`.
+- the base branch `base-3b-4a` is the merge of `checker-3b` and `experience-4a` and nothing else (three conflicts, all "keep both": `CLAUDE.md`, this file, `lib/analyticsEvents.test.ts`).
+**Notes / risks / follow-up:**
+- NOT released. Release order: 3A (#83), 3B (#96), 4A (#85), then this, each on the owner's yes after the 28 Dec read.
+- "Improve this bullet" is behind `NEXT_PUBLIC_AI_FIXES` (off), with 3B's release list. The tips, examples and number chips are NOT behind a switch: they go live with the merge. They send nothing.
+- The cost log label is `fix_rewrite`, shared with 3B, so the log cannot tell the fix queue from the Experience step. A second label is a migration and the owner's call.
+- The tip can change the height under a bullet while the person types (it follows the value). It never appears or goes on blur, so a click on Continue is not moved; `smoke:builder` and `smoke:experience` pass.
+- Browser: `smoke:bullet-coach` 116 checks with the switch on, 62 without; `smoke:experience` 105, `smoke:fix-rewrite` 120, `smoke:queue` and `smoke:builder` pass on this branch. The AI route is answered by the check itself. No real screen reader, no real phone.
+- Not done: the Projects step's bullets get no tip. The existing tip box ("Start each line with an action verb…") and the "Need ideas?" panel are unchanged.
+- Expected conflicts: `ExperienceStep.tsx` and `app/globals.css` with the seniority layer (#94); `lib/analyticsEvents.ts`, `package.json`, `CLAUDE.md`, this file with several held drafts.
+**Suggested commit:** feat(experience): tips under a bullet, improve-this-bullet, examples and number chips; JD Match states no uplift (4B, held)
+## [2026-12-22 05:50] Checker 3C check: the sign-in question is set apart, and nothing sent carries the score
+
+**Goal:** second merge rehearsal (22 Dec): with Karak Credits on, the report's dashboard link asks GET /api/account who is signed in, and this branch's check "sharing sends nothing to any API" failed on it.
+**Files:**
+- - edited: `scripts/report-share-smoke.mjs`.
+**Notes / risks / follow-up:**
+- - The check script only; no product file. A bare GET to `/api/account` (no query, no body) is not counted as sharing; anything else to that route still is. A new check reads every request to our routes and fails if one carries the shared string, the report id, the score or a personal detail.
+- `smoke:report-share` passes here with the switch on (52 checks, 0 failed; was 50). On this branch no sign-in question is asked (no Karak), so the exclusion itself was exercised only on the combined tree of the rehearsal.
+**Suggested commit:** test(checker): 3C share check sets the sign-in question apart and proves nothing leaks
+## [2026-12-22 00:30] Checker 3C: self-reported label, one way to share, no email-a-report
+
+**Goal:** owner's decisions of 21 Dec on held draft #104: the shared score is called self-reported, the old Share report button gives way when the score-only share is on, and the email-a-report box and its switch are removed. Still held, switch off.
+**Files:**
+- - edited: `components/resume-checker/SharedSummaryView.tsx`, `ShareWithoutCv.tsx`, `app/resume-checker/shared/page.tsx`, `app/resume-checker/report/[reportId]/page.tsx`, `lib/config/checkerShare.ts`, `lib/analyticsEvents.ts`, `lib/resumeChecker/sharedSummary.test.ts`, `scripts/report-share-smoke.mjs`, `.env.example`, `docs/checker-3c-2026-12.md`.
+**Notes / risks / follow-up:**
+- - The old Share report button is removed only where the switch is on. With the switch off it stays, so production is unchanged until the owner switches 3C on.
+- `NEXT_PUBLIC_REPORT_EMAIL`, `ReportEmailLater` and the `email_interest` word are gone; a test fails if any comes back.
+- `report_share_action` carries one parameter, `action`, from a closed list of seven words, and now refuses a word that is not on it. No score, id or address.
+- Browser, desktop and 390px: 50 checks with the switch on, 8 with it off (old button present, shared page 404, no email field); `smoke:queue` passes. Not checked on a real phone.
+**Suggested commit:** feat(checker): 3C shared score is self-reported, one share path, no email box
+## [2026-12-21 03:00] Checker 3C: share a score without the CV, report PDF, email box as a screen only (branch `checker-3c` on `checker-3b`, DRAFT, both switches off)
+
+**Goal:** owner's unattended queue, item 5: a redacted shareable report (no name, contact detail or CV text in the link), a report PDF download, and an optional email-after-value screen with no sending behind it.
+**Files:**
+- new: `lib/resumeChecker/sharedSummary.ts` (+ test), `lib/config/checkerShare.ts`, `components/resume-checker/ShareWithoutCv.tsx`, `SharedSummaryView.tsx`, `ReportPdf.tsx`, `app/resume-checker/shared/page.tsx`, `scripts/report-share-smoke.mjs`, `docs/checker-3c-2026-12.md`; edited: the report page, `lib/analyticsEvents.ts`, `.env.example`, `package.json`.
+**Notes / risks / follow-up:**
+- NOT released; `NEXT_PUBLIC_CHECKER_SHARE` and `NEXT_PUBLIC_REPORT_EMAIL` are off everywhere. Nothing is stored or sent by either: the summary travels in the link's fragment and the PDF is made in the browser. The email box never sends and says so; switching it on without a backend would be showing a feature that does not exist. A shared link never expires and can be hand-made with any score: the page calls it a shared score, not a verified one. `report_share_action` is in no GTM trigger.
+**Suggested commit:** feat(checker): share a score without the CV, and a report PDF (3C, held, off)
+## [2026-12-20 23:30] Checker 3B: AI-guided fixing, the report's job panel, "Not mine" and an exact Undo (branch `checker-3b` on `checker-3a`, DRAFT, not merged)
+
+**Goal:** owner + Muse brief of 20 Dec. On top of 3A's fix queue: an AI rewrite of the person's own bullet per finding (Accept, Edit, Skip, Undo, "How many?" boxes, Accept never blocked, no invented figures, employers or dates), a summary rewrite from the person's facts only, a target role and optional job ad on the report with a keyword heatmap, never offering again what the person said is not true, tailoring with an exact Undo of the main CV, the anonymous cost log on every call, and consent before the first call.
+**Files:**
+- new: `lib/fixRewrite/shared.ts`, `prompt.ts`, `reply.ts`, `fixRewrite.test.ts`; `app/api/fix-rewrite/route.ts`; `hooks/useFixRewrite.ts`; `components/builder/FixRewrites.tsx`; `lib/externalWrite.ts`; `lib/config/aiFixes.ts` (`NEXT_PUBLIC_AI_FIXES`, off); `components/resume-checker/ReportJobTarget.tsx`; `lib/jdMatch/locations.ts`, `roleWords.ts`, `carry.ts`, `declined.ts`, `threeB.test.ts`; `scripts/fix-rewrite-smoke.mjs` (`npm run smoke:fix-rewrite`), `scripts/fix-rewrite-eval.mjs`; `supabase/migrations/20261220_ai_usage_fix_rewrite.sql`; `docs/checker-3b-2026-12.md`.
+- copied byte-identical from `seniority-layer` (PR #94) so the two merge cleanly: `lib/ai/placeholders.ts`, `lib/ai/resolvePlaceholders.test.ts`, `components/ai/NumberFills.tsx`, the `.ff-number-fill` block of `app/globals.css`.
+- edited: `components/builder/FixQueuePanel.tsx`, `ImportFromReportBanner.tsx`, `steps/ExperienceStep.tsx`, `steps/SummaryStep.tsx`; `components/jdmatch/JdMatchPanel.tsx`, `JdCoach.tsx`, `JdHeatmap.tsx`; `hooks/useJdMatch.ts`; the report page; `lib/analyticsEvents.ts`, `lib/server/aiUsage.ts`, `lib/store/cvStore.ts`, `startOver.test.ts`, `supabase/migrations/20261211_ai_usage.sql` (the label list), `.env.example`, `package.json`, `docs/analytics-events.md`, `CLAUDE.md`.
+**Notes / risks / follow-up:**
+- NOT released and not to be merged before the owner's yes after the 28 Dec read, and after 3A (#83). The AI rewrites are behind `NEXT_PUBLIC_AI_FIXES`, off everywhere: it is the fifth feature that sends CV text to a server, so it also needs the privacy policy on www to name it (not written) and the new migration applied.
+- Not behind the switch, because they send nothing new: the report's job panel, the place filter (JD Match's match score no longer counts "Dubai" or "UAE" as a requirement, so scores on ads that named a place can move up a little), "Not mine", the ad carried to JD Match, and the Undo after "Accept all".
+- Real-model run on made-up CVs (18 calls, USD 0.0034): about USD 0.0002 a call; a whole fix session on the weak-bullets CV USD 0.0023. The first run found every summary cut off at 600 tokens; the limits are now 1,500 / 3,000 and the second run had none. 18 calls are a smoke test, not a rate.
+- Browser: `smoke:fix-rewrite` 120 checks with the switch on, 46 without; `smoke:queue` and `smoke:builder` pass. The browser check answers the AI routes itself. No real screen reader, no real phone.
+- The check found one real fault before release: an accepted line jumped to the end of the list; the list now stays in the CV's order.
+- No rubric change, no score change, the checker's parse prompt untouched. The JD Match coach still shows its "+N%" beside a gap (there before; the owner's call).
+- Expected conflicts when the held drafts merge: `COWORK_CHANGELOG.md` with all of them; `lib/analyticsEvents.ts`, `package.json` and `CLAUDE.md` with several; `JdMatchPanel.tsx` with share-first (#95); `ExperienceStep.tsx` with 4A (#85) and the seniority layer (#94).
+**Suggested commit:** feat(checker): AI rewrites in the fix queue, a job panel on the report, "Not mine" and an exact Undo (3B, held)
+## [2026-12-20 23:58] Education step: parity with the Experience step (branch `education-4a` on `experience-4a`, DRAFT, not merged)
+
+**Goal:** owner + Muse brief of 20 Dec, Part B. Labels and wording as 4A, month and year, "Swap the dates" on reversed dates, empty cards ignored, toasts above Continue; the achievement optional with a gentle prompt that never blocks; emirate / city suggestions with free text.
+**Files:**
+- new: `lib/utils/educationEntries.ts` (+ test), `scripts/education-smoke.mjs` (`npm run smoke:education`), `docs/education-parity-2026-12.md`.
+- edited: `components/builder/steps/EducationStep.tsx`; `lib/types/cv.ts` and `lib/schemas/cvSchemas.ts` (`education[].location`, optional); `lib/utils/education.ts` (`schoolLine()`); the 13 template files, `components/pdf/CVDocument.tsx` and `lib/utils/docxExport.ts` (print the school through `schoolLine()`); `lib/validation/cvRequirements.ts` ("Start date is still empty"); `lib/analyticsEvents.ts` (`builder_education_action`); `scripts/builder-smoke.mjs` (new labels); `package.json`.
+**Notes / risks / follow-up:**
+- NOT released: after 4A (#85), on the owner's yes after the 28 Dec read.
+- No validation rule changed for a started entry (qualification, school, start date). What changed is that an untouched card is no longer judged, and is removed with an Undo.
+- The city is a new stored field printed by every renderer. With no city nothing prints differently. The import does not fill it.
+- Conflicts to expect: the describe addendum (#93) in `EducationStep.tsx` and `cvRequirements.ts` (it changes the date rule); the seniority layer (#94) and fictional samples (#92) touch the template files, on other lines; `lib/analyticsEvents.ts`, `package.json` and this file with several.
+- Browser: `smoke:education` 69 checks (1280 and 390 px), `smoke:experience` 105, `smoke:builder`. No real phone or screen reader.
+**Suggested commit:** feat(education): labels, month and year, swap, empty cards ignored, optional achievement and a city (held)
+## [2026-12-20 19:30] Experience step 4A: empty roles, labelled messages, month and year, one AI button (branch `experience-4a`, DRAFT, not merged)
+
+**Goal:** owner + Muse brief of 20 Dec. 19.3% of people are lost between the Experience and Education steps (1,015 to 819). No-regret friction only; no coaching (4B), no restructure (4C), no AI prompt change. **Held: not to be merged or deployed before Abdullah approves after the 28 Dec read of Step 1 experiment 1B.**
+**Files:**
+- new: `lib/utils/experienceRoles.ts` (+ test, 22): what Continue does with the roles. `components/forms/MonthYearField.tsx`: the date as a month list and a year box. `lib/toastPlacement.ts` (+ test, 8): where the toast stack sits. `scripts/experience-smoke.mjs` (`npm run smoke:experience`, 105 checks).
+- edited: `components/builder/steps/ExperienceStep.tsx` — its own rule in place of the shared zod schema; labels from one list with "required" / "optional"; Continue takes untouched cards off the list with an Undo toast; the dates; "Swap the dates"; one AI button; Accept / Edit / Reject in words.
+- edited: `lib/utils/format.ts` (`formatDateRange` never prints a range backwards), `lib/utils/dateOrder.ts` (+ tests: `readMonthYear`, `writeMonthYear`, `isPresentWord`), `components/ui/Toaster.tsx` (lifted above the Continue bar, the view pill and the cookie banner), `components/builder/BuilderShell.tsx` (a field that has the keyboard is checked again when the window changes height), `lib/analyticsEvents.ts` (+ test), `app/globals.css`, `scripts/builder-smoke.mjs` (the start date is a list and a box now), `docs/analytics-events.md`, `CLAUDE.md`, `package.json`.
+**Notes / risks / follow-up:**
+- **Found while building, each fixed here:** an empty achievement row stopped Continue with no message drawn anywhere; the messages said "Role is required" and "Start date is required" on fields labelled "Job title" and "Start"; with the keyboard up, the field being typed in could sit under the Continue bar or below the window.
+- **What Continue asks is unchanged in substance:** a role with something in it still needs a job title, a company, a start date and one achievement. What changed: an untouched card is never judged, every message is drawn, and each starts with its field's label.
+- **Dates.** What is stored is the same string as before ("Mar 2021", or "2021"). An older or imported date in words the list cannot hold ("Summer 2019") is shown as text and left alone; "Type it instead" keeps free text possible. Half a year is never stored.
+- **A reversed range.** The prompt offers "Swap the dates"; nothing is blocked. Until it is fixed, every template, the PDF and the Word file print the earlier date first. That applies to Education's years as well, since they print through the same function. Dates that cannot be read print as typed.
+- **Deviations, for the owner:** (1) the Education step keeps its "Start year" / "End year" text boxes and has no "required" marks yet; (2) "Present" is the existing "I currently work here" tick, and "Present" typed as an end date is kept as text, not turned into the tick; (3) "one achievement" is still required of a role, now with a visible message that also points to "Skip for now"; making it optional is a product call; (4) "Skip for now" does not remove empty cards (they do not print).
+- **Analytics.** One new event, `builder_experience_action` (`action`, and `error_reason` on a stopped Continue), closed lists only. Before release it needs a GTM trigger and tag; no new variable (`action` and `error_reason` exist). Not added on purpose: nothing goes live before approval.
+- **Checks.** `tsc`, lint (11, the cap), `npm test` (6 suites). On a production build: `smoke:experience` 105, `smoke:builder` 68, `smoke:import` 79, `smoke:pdf`. The keyboard is not a real one: the check cuts a 390 px window from 844 px to 460 px tall after the field is tapped. Not tried on a real phone.
+- Pictures: `_cowork/experience-4a-2026-12-20/` in the parent folder.
+**Suggested commit:** feat(builder): Experience step 4A: empty roles removed with Undo, labelled messages, month and year dates, one AI button
+## [2026-12-22 05:35] Tools check: accepts the import button under either name
+
+**Goal:** second merge rehearsal (22 Dec): guided start (#91) names the empty-CV import button "Import my CV"; this branch's browser check waited for the old name on the JD Match path and timed out on the combined tree.
+**Files:**
+- - edited: `scripts/tools-6c-smoke.mjs` (one locator).
+**Notes / risks / follow-up:**
+- - The check script only; no product file. `smoke:tools` passes here (84 checks, 0 failed). Typecheck clean, lint at the cap, all 6 suites pass.
+- Not changed here: the same check's "Build my CV" names, which the CTA pass (#101) renames; that is fixed at #101's own merge.
+**Suggested commit:** test(tools): the tools check accepts either name of the import button
+## [2026-12-20 23:59] Free tools 6C: cover letter from a typed summary, JD Match landing, every tool ends with build / check and a copy (branch `tools-6c` on `carry-6b`, DRAFT, not merged)
+
+**Goal:** owner + Muse brief of 20 Dec, Part A (free tools: 354 sessions, 0 exports). No dead ends in the app's tools: a cover letter without a CV, a JD Match first screen that explains itself and takes a CV three ways with a made-up example, the same build / check pair and a copy of the result at the end of every tool, working links, categorical analytics and nothing personal in an address.
+**Files:**
+- new: `lib/coverLetter/standalone.ts` (+ test); `components/jdmatch/JdLanding.tsx`; `lib/jdMatch/sample.ts`, `returnToMatch.ts`, `resultText.ts`, `landing.test.ts`; `lib/jdMatch/carry.ts` (byte-identical copy of 3B's); `components/ui/BuildCheckPair.tsx`; `scripts/tools-6c-smoke.mjs` (`npm run smoke:tools`); `docs/tools-6c-2026-12.md`.
+- edited: `components/coverletter/CoverLetterPanel.tsx`, `components/linkedin/LinkedinMessagePanel.tsx`, `components/jdmatch/JdMatchPanel.tsx` (the landing replaces `JdEmptyGuide`; copy result and the pair at the end), `components/builder/BuilderShell.tsx` (back to JD Match after an import that started there), `scripts/carry-smoke.mjs` and `scripts/account-smoke.mjs` (new wording), `package.json`, `docs/analytics-events.md`, `CLAUDE.md`.
+**Notes / risks / follow-up:**
+- NOT released: after 6B (#86 with site #69), on the owner's yes after the 28 Dec read.
+- The cover letter's typed summary is a new way into an existing AI route. It is said above the button and contact details are removed in the browser, but the privacy policy on www should name it before release (not written). No switch was added: the cover letter is already live and the route is unchanged.
+- No change on www: its four tools already end with the pair and a copy button since 6A.
+- Browser: `smoke:tools` 84 checks (1280 and 390 px), `smoke:builder`, `smoke:import`. `smoke:carry` and `smoke:account` were edited for the new screens and not run.
+- Conflicts to expect: `JdMatchPanel.tsx` with 3B (#96) and share-first (#95); `CoverLetterPanel.tsx` with share-first; `BuilderShell.tsx` with several; `package.json`, `CLAUDE.md` and this file with most.
+**Suggested commit:** feat(tools): cover letter from a summary, JD Match landing with an example, build / check pair on every tool (6C, held)
+## [2026-12-20 23:00] Context carry 6B: what a page of www may hand to the builder (branch `carry-6b`, DRAFT, not merged)
+
+**Goal:** owner + Muse brief of 20 Dec, Part B. Someone who worked out a notice period, read a CV example or typed their name into the resignation letter arrived at an empty builder. **Held: not to be merged or deployed before Abdullah approves after the 28 Dec read of Step 1 experiment 1B.** The site half is the draft PR on `makemycv-site` (`carry-6b`); the two go out together.
+**Files:**
+- new: `lib/carry.ts` (+ test, 19): the closed list of words, the message check, what is filled and what is never replaced. `components/builder/CarryIntake.tsx`: reads the word, asks the opening tab, writes to the store, says what it did. `scripts/carry-smoke.mjs` (`npm run smoke:carry`, 63 checks).
+- edited: `components/builder/BuilderShell.tsx` (mounts the intake), `components/coverletter/CoverLetterPanel.tsx` (no CV: "Build your CV first" with Build and Import at the same weight; this is item 2 of 6A, which is an app change), `package.json`, `CLAUDE.md`.
+**Mechanism (for the PR and for anyone changing it):**
+- **Nothing personal** (a notice period of 14, 30, 60 or 90 days; one of ten example job titles; the city Dubai): one word in the address, `?carry=<word>`, from a closed list. Any other word is ignored. The word is removed from the address as it is read; it is not in `KEPT_QUERY_KEYS`, so analytics never sees it.
+- **Personal** (the name, job title and company typed into the resignation letter): never in an address, a cookie, storage or a request. The letter page opens the builder itself with `?carry=letter`; the builder asks the tab that opened it; that tab answers with `postMessage` addressed to this app's origin. The builder accepts an answer only from `https://www.makemycv.ae` or `https://makemycv.ae` and only from the tab that opened it. Each field is cut to 80 characters and passed through the builder's own filter for that field.
+- **What is done with it:** a value goes only into an EMPTY field; nothing on a CV is replaced. A toast says what was added, with Undo. No analytics event is fired by the intake.
+**Notes / risks / follow-up:**
+- `smoke:carry` runs both projects' production builds at their real addresses (requests to www and app are answered by the local builds), on a 390 px phone: seven paths, plus a page on another origin that offers details and is ignored, plus the privacy checks (nothing typed in any address requested, any cookie or any analytics event).
+- **JD Match (item 4):** the site's "Build & match" now opens the app's JD Match screen. With a CV in the browser that is the box where the job is pasted; with none it still says "First, you'll need a CV to match". Letting someone paste the job before they have a CV is a larger change and is not built.
+- The letter page opens the builder WITHOUT `noopener`, on purpose: the builder has to be able to ask it.
+- A role added to the examples on www needs a line in `CARRY_ROLES`, or its button opens the builder with nothing carried.
+- The job title from the letter goes on the first role card, not into the headline: it is the job being left.
+- Checks: `tsc`, lint (11), `npm test` (6 suites); on production builds `smoke:carry` 63 and `smoke:builder` 68. Pictures: `_cowork/carry-6b-2026-12-20/`.
+**Suggested commit:** feat(carry): take a notice period, an example's job title, a city or the letter's details into the builder
+## [2026-12-20 21:30] Describe addendum: date of birth, unplaced sentences, section state, "1 role has" (NOT released: draft PR, waits for the owner after the 28 Dec read)
+
+**Goal:** owner + Muse brief of 20 Dec. Four faults seen on the describe path: a typed date of birth vanished without a word; "We couldn't place this" never appeared; imported sections read "not started" and the download said "2 required details missing" with the jobs and the degree present; "1 role have no bullets".
+**Files:**
+- new: `lib/describe/leftovers.ts` + test (`readBirth()`, `unplacedSentences()`, `withLeftovers()`), `scripts/describe-leftovers-smoke.mjs` (`npm run smoke:describe-leftovers`), `docs/describe-addendum-2026-12.md`.
+- edited: `hooks/useDescribeCv.ts` (the draft gains the date of birth and the unplaced sentences, read in the browser), `components/import/MappingReview.tsx` (two "not imported" sentences; the unplaced list's line speaks of what was typed), `lib/importers/adapter.ts` (`viaDescription.notImported`), `lib/validation/cvRequirements.ts` (a degree needs one year, in either box; `sectionHasContent()`), `lib/schemas/cvSchemas.ts` and `components/builder/steps/EducationStep.tsx` (the same rule on the step), `components/builder/BuilderShell.tsx` (a required section with content is never "not started"), `lib/scoreEngine.ts` (the sentence's verb), `package.json`, `CLAUDE.md`.
+**Notes / risks / follow-up:**
+- Root causes are in the doc. In short: the degree's single year sat in the end-year box while the rule read only the start-year box (a false "missing"); the job really had no dates (a true "missing"), but an imported section was labelled as never started.
+- The Education step's Continue now accepts an end year alone. Nothing that passed before fails.
+- The score rubric is not touched: one string in `scoreEngine.ts` changed its verb.
+- What is sent to the AI service is unchanged.
+- Likely text conflict with 5A (#87) in `MappingReview.tsx`.
+- Checks: tsc, lint 11, `npm test`, build, `smoke:describe-leftovers` 19 of 19 at 390px, `smoke:builder`.
+**Suggested commit:** fix(describe): show the date of birth, list unplaced sentences, honest section state, "1 role has" (held)
+## [2026-12-22 06:05] Guided start check: two waits so it reads a settled page
+
+**Goal:** second merge rehearsal (22 Dec): `smoke:start` failed 3 checks in one run of three on the combined tree and passed the other two. It measured a card while the form was still scrolling, and wrote a test CV while the builder's own delayed save was still pending.
+**Files:**
+- - edited: `scripts/start-smoke.mjs` (two waits, each with its reason).
+**Notes / risks / follow-up:**
+- - The check script only; no product file and no change to what is checked. Three runs in a row here: 78 checks, 0 failed, each time. Typecheck clean, all 6 suites pass.
+- Lint is at 10 warnings on this branch (the cap is 11): the cap is to be lowered to 10 in the wave that merges it, as the repo rule asks.
+**Suggested commit:** test(start): two waits so the guided-start check reads a settled page
+## [2026-12-21 06:30] Guided start: three start cards, four parts, a score that waits (NOT released: draft PR, waits for the owner after the 28 Dec read)
+
+**Goal:** owner + Muse brief of 20 Dec: starters keep 75 to 89%, and the non-import 49% includes people who do nothing. Make the first screen offer the ways in, describe the journey as four parts, stop judging an empty CV with a number, and bring the "required" labels in line with 1B.
+**Files:**
+- new: `components/builder/StartCards.tsx`, `components/builder/ScoreBasics.tsx`, `lib/startPaths.ts`, `lib/builderPhases.ts`, `lib/scoreReadiness.ts`, `lib/startPaths.test.ts`, `lib/builderPhases.test.ts`, `scripts/start-smoke.mjs` (`npm run smoke:start`), `docs/guided-start-2026-12.md`.
+- edited: `components/builder/steps/PersonalStep.tsx` (cards for an empty CV, "needed on your CV", chip taps counted), `components/builder/StepBeads.tsx` and `StepHeader.tsx` (parts), `components/builder/ScoreChip.tsx`, `BuilderShell.tsx` and `steps/ReviewStep.tsx` (the list until the basics are in), `components/forms/Field.tsx` (`needed`), `app/globals.css`, `lib/analyticsEvents.ts` (four words on `builder_step1_action`), `lib/scoreEngine.test.ts` (the pinned strings), `scripts/builder-smoke.mjs`, `import-smoke.mjs`, `describe-smoke.mjs`, `perf-measure.mjs` (the import control's name), `package.json` (lint cap 11 to 10), `CLAUDE.md`, `docs/analytics-events.md`.
+**Notes / risks / follow-up:**
+- `lib/scoreEngine.ts`, `personalSchema` and every validation rule are untouched. The checker and JD Match are untouched.
+- The times on the cards are estimates, not measurements.
+- On a phone the name field now starts about a screen down, under the cards.
+- It changes the screen 1B measures: not before the 28 Dec read.
+- `smoke:start` 78 of 78 (desktop and 390px, keyboard, accessibility tree, axe); `smoke:builder` and `smoke:import` pass. `smoke:describe` not run. No real screen reader.
+- Conflicts with held drafts: one line of `CLAUDE.md` with 3A and with 4A; 5A's review smoke needs one word.
+**Suggested commit:** feat(builder): guided start cards, four-part progress, score after the basics, "needed" wording (held)
+## [2026-12-22 05:00] Seniority layer: its summary table is exported as STAGE_SUMMARY_GUIDANCE
+
+**Goal:** second merge rehearsal (22 Dec): checker 3A exports a sentence called SUMMARY_GUIDANCE and this branch exported a per-stage table under the same name, so the Summary step did not compile once both were merged. A rename only.
+**Files:**
+- - edited: `lib/seniority.ts`, `components/builder/steps/SummaryStep.tsx`, `lib/seniorityLayer.test.ts`.
+**Notes / risks / follow-up:**
+- - No behaviour change: the same table, the same line on the Summary step. Typecheck clean, lint at the cap, all 6 suites pass. Not re-run in a browser: an identifier rename the compiler checks.
+**Suggested commit:** refactor(seniority): export the per-stage summary table as STAGE_SUMMARY_GUIDANCE
+## [2026-12-20 23:45] Seniority layer: accept without a number, career stage, Board & Advisory, longer notice, print switches (NOT released: draft PR, waits for the owner after the 28 Dec read)
+
+**Goal:** owner + Muse brief of 20 Dec. An AI bullet could not be accepted until its `{{number}}` was filled; the builder assumed a mid-level professional; there was no Board section; notice stopped at 90 days; date of birth, nationality and photo printed without being asked.
+**Files:**
+- new: `lib/seniority.ts`, `lib/utils/board.ts`, `lib/utils/printChoice.ts`, `hooks/useSeniority.ts`, `components/ai/NumberFills.tsx`, `components/builder/BoardRolesEditor.tsx`, `lib/seniorityLayer.test.ts`, `lib/ai/resolvePlaceholders.test.ts`, `scripts/seniority-smoke.mjs` (`npm run smoke:seniority`), `docs/seniority-layer-2026-12.md`.
+- edited: `lib/ai/placeholders.ts` (`resolvePlaceholders()`, `dropPlaceholders()`; the shared pattern no longer remembers its position), `components/builder/steps/ExperienceStep.tsx` and `components/AIResultsModal.tsx` ("How many?" boxes, Accept always available), `components/builder/steps/PersonalStep.tsx` (career stage row, chips by stage), `SummaryStep.tsx`, `ReviewStep.tsx` (advice by stage), `UAEEssentialsStep.tsx` (print switches, the note), `components/builder/PhotoUpload.tsx` (an upload no longer switches the photo on), all 13 files in `lib/templates/`, `components/pdf/CVDocument.tsx` and `lib/utils/docxExport.ts` (Board & Advisory through the Projects block), `lib/types/cv.ts`, `lib/schemas/cvSchemas.ts`, `lib/data/roleFamily.ts` (Executive & General Management), `lib/data/uaeOptions.ts` (4 and 6 months notice), `lib/store/cvStore.ts`, `lib/utils/cvContent.ts`, `lib/validation/cvRequirements.ts`, `lib/analyticsEvents.ts` (`builder_layer_action`), `scripts/pdf-smoke.tsx`, `scripts/pdf-ops-check.mjs`, `scripts/builder-smoke.mjs`, `app/globals.css`, `package.json`, `CLAUDE.md`, `docs/analytics-events.md`.
+**Notes / risks / follow-up:**
+- `lib/scoreEngine.ts` is not touched. The stage changes advice and examples only.
+- "Off by default" is for what is newly typed or uploaded. A saved CV and an imported file keep printing what they printed.
+- Board & Advisory prints just before Projects, with a seat's dates in its title line.
+- `builder_layer_action` is NOT in GTM. Add it only at release.
+- Conflicts: 4A (#85) in `ExperienceStep.tsx`, `analyticsEvents.ts`, `package.json`; 6B (#86) in `package.json`. 5A's "Move to…" needs `board` added at merge.
+- Checks: tsc, lint 11, `npm test`, build, `smoke:pdf` (14 of 14 with board seats), `smoke:seniority` 84 of 84 at desktop and 390px, `smoke:builder`. The AI route was mocked.
+**Suggested commit:** feat(builder): accept AI text without a number, career stage, Board & Advisory, longer notice, print switches (held)
+## [2026-12-21 01:30] Share first: the card after a download leads with the file (NOT released: draft PR, waits for the owner after the 28 Dec read)
+
+**Goal:** owner + Muse brief of 20 Dec. After a download the card led with an offer and had no Open, WhatsApp or Email; 34 shares in 30 days. Put the file's actions first, the offer below; add "Check this CV" without a re-upload and "Tailor for a job"; an opt-in "Email me this CV" only as far as it can be honest.
+**Files:**
+- new: `lib/shareCv.ts` + test, `lib/lastExport.ts`, `components/builder/ShareRow.tsx`, `scripts/share-smoke.mjs` (`npm run smoke:share`), `docs/share-first-2026-12.md`.
+- edited: `components/builder/DownloadSupportCard.tsx` (confirmation and share row first, support line after), `hooks/useDownloadCV.ts` (`renderCvPdf()`; the export is remembered in memory), `lib/utils/docxExport.ts` (the same), `lib/store/cvStore.ts` (`reset()` forgets the remembered file), `components/builder/steps/ReviewStep.tsx` ("Check this CV in the ATS checker"), `components/resume-checker/UploadDropzone.tsx` (the handed-over CV, read only after a press), `components/jdmatch/JdMatchPanel.tsx` (no "Tailor" in its own card), `package.json`, `CLAUDE.md`.
+**Notes / risks / follow-up:**
+- "Email me this CV" has NO backend and none was built: the UI sits behind `NEXT_PUBLIC_EMAIL_MY_CV` (off) and says nothing was sent. A real one is a privacy decision with a policy change.
+- WhatsApp and Email open with one line naming the file; the person attaches it. "Share file" (phones) sends the file itself.
+- Taps are `cta_click` with nine closed `cta_id` values: no GTM work.
+- The card is taller, about half a phone screen.
+- Checks: tsc, lint 11, `npm test`, build, `smoke:share` 52 of 52 (laptop and 390px, fallbacks), `smoke:builder`.
+**Suggested commit:** feat(export): the card after a download leads with open, share and copy; check this CV without a re-upload (held)
+
+## [2026-12-20 23:59] CTA pass: outcome-led wording on five app buttons (branch `cta-pass`, DRAFT, not merged)
+
+**Goal:** owner's brief (unattended queue, item 2), app side.
+**Files:**
+- edited (words only): `components/builder/steps/ReviewStep.tsx` ("Download my CV — no watermark", "Tailor my CV to a job ad", "Write my cover letter"), `app/resume-checker/page.tsx` (the closing button: "See what ATS sees in my CV"), the "no CV yet" button on `/cover-letter`, `/linkedin-message` and `/jd-match` ("Build my UAE CV — free"), `scripts/builder-smoke.mjs` and `scripts/perf-measure.mjs` (the PDF button's new name).
+- new: `scripts/cta-inventory.mjs` (lists every call to action of a rendered page, for this repo and the site), `docs/cta-inventory-2026-12.md`.
+**Notes / risks / follow-up:**
+- NOT merged. No event, id or destination changed: the app's click ids live in handlers, and none was touched.
+- Deliberately not changed: "Continue →" and "Skip for now" (CLAUDE.md pins them and every browser check clicks them), the top bar's "Download" (one word in a crowded bar), "Download as Word" (one name in three places by rule), and "Import existing CV (PDF / DOCX)" on the first step: eleven browser checks and the held guided start (#91) depend on that name. Proposed wording for it is in the PR.
+- Conflicts to expect: 6B / 6C (#86, #99) replace the "no CV yet" cards on the three tool pages; share-first (#95) and 4A stack edit `ReviewStep.tsx` near these lines.
+**Suggested commit:** feat(cta): outcome-led wording on the Review step and the tools' empty states
+## [2026-12-20 23:59] Checker: a year stays a year (no invented January) (branch `checker-year-only`, DRAFT, not merged)
+
+**Goal:** owner's approved fix, brief of 20 Dec. The checker's parse prompt said "If only a year is given, use YYYY-01", so a CV that read "2019 - 2021" came back as "2019-01" to "2021-01": a January nobody wrote, shown on the report and carried into the builder.
+**Files:**
+- edited: `lib/resumeChecker/parseReply.ts` (the rule now reads: a year alone is written as YYYY, and no month, day or year is ever added; the example's education dates are years), `lib/resumeChecker/parse.ts` (runs the guard on every reply), `lib/describe/reply.test.ts` (one test).
+- new: `lib/resumeChecker/datePrecision.ts` (a `YYYY-01` date is kept only when the CV's own text states January for that year), `datePrecision.test.ts` (11 tests), `scripts/checker-year-only-check.mjs` (manual, two real calls on made-up CVs).
+**Notes / risks / follow-up:**
+- NOT merged: on the owner's yes after the 28 Dec read. No rubric change. The made-up years-only CV scores 69 with the invented months and 69 with years.
+- Real model, made-up CVs: the years-only CV came back as seven bare years; the CV that states "Jan 2020" kept `2020-01`. The guard changed nothing in either, which is what it should do when the prompt is obeyed.
+- The guard judges January only, and only when the text writes the year in full. A CV that writes "Jan '19" keeps what the model returned.
+- Describe and the browser's own import were checked for the same fault and do not have it: Describe's prompt says dates are copied as written and its reply reader drops a date that is not the person's own words (new test: an added "January" empties the date); the import reads dates out of the text and cannot add one (new test).
+- Reports already stored keep their invented January until they expire (24 hours).
+- Not checked: the other AI routes do not return dates.
+**Suggested commit:** fix(checker): a year-only date stays a year
+## [2026-12-22 05:10] Karak tests: source files are read with line endings normalised
+
+**Goal:** second merge rehearsal (22 Dec): a test that reads CreditsPage.tsx and searches for a line break failed on a Windows checkout, where the file has CRLF. CI is Linux and never saw it.
+**Files:**
+- - edited: `lib/server/spendGate.test.ts`, `lib/payments/payments.test.ts`, `lib/credits/credits.test.ts` (the `read()` helper in each).
+**Notes / risks / follow-up:**
+- - Tests only; no product file changed. All 6 suites pass on a CRLF checkout; typecheck clean, lint at the cap.
+- The drafts stacked on this one (#110, #111, #112) pick the change up when this branch merges; their own CI is Linux and is not affected meanwhile.
+**Suggested commit:** test(credits): read source files with line endings normalised
+## [2026-12-22 11:00] Karak Credits, part 5: a dashboard row on the post-download card, the price sentence on JD Match, and the list of what still blocks switch-on (branch `karak-finish` on `karak-nav`, DRAFT, switch OFF)
+
+**Goal:** owner's brief of 22 Dec: signed-in Karak users see 'Go to my dashboard' on the card after a download; truthful price sentences for the www home card and JD Match's introduction; the Preview steps; the remaining blockers written down.
+**Files:**
+- new: `components/credits/TailorPriceLine.tsx`, `docs/karak-credits-part5-finish-2026-12.md`. Edited: `components/nav/DashboardLink.tsx` (a `row` variant), `components/builder/DownloadSupportCard.tsx` (one line, last in the card), `components/jdmatch/JdMatchPanel.tsx` (one line in the introduction), `lib/server/spendGate.test.ts` (84 tests; one count changed on purpose), `scripts/gates-smoke.mjs`, `docs/karak-preview-test-pack-2026-12.md`, `CLAUDE.md`. Site repo, separate held draft: `components/home/ApplyToJob.tsx`.
+**Notes / risks / follow-up:**
+- NOT released. The card's rotation is untouched (still one ask per export; `lib/exportAsks.ts` not edited); the new row is outside it and is drawn only for a signed-in person with the switch on. It is last in the card here because the share actions the brief places it under belong to held draft #95, which is not in this stack: when #95 merges the row moves under them. The card and the builder still import no credits code. The site sentence is untrue until the switch goes on and must be released with it, never before. Not checked on the real Preview.
+**Suggested commit:** feat(credits): dashboard row after a download, the price on JD Match, and the switch-on blockers (held, off)
+## [2026-12-22 09:00] Karak Credits, part 4: navigation between builder, dashboard, checker, JD Match and credits (branch `karak-nav` on `karak-polish`, DRAFT, switch OFF)
+
+**Goal:** owner's brief of 22 Dec after his Preview retest: a signed-in person could not get from the builder to the dashboard, and the way back was unclear. A plain 'My dashboard' link in the builder and checker (no balance, no credits code), one nav on the dashboard and credits pages, the link beside the pill on the tool pages, and a tested round trip.
+**Files:**
+- new: `components/nav/DashboardLink.tsx`, `components/nav/AppNav.tsx`, `lib/config/dashboardNav.ts`, `docs/karak-credits-part4-navigation-2026-12.md`. Edited: one line each in `components/builder/BuilderShell.tsx`, `app/resume-checker/page.tsx`, `app/resume-checker/report/[reportId]/page.tsx`; the headers of `JdMatchPanel.tsx`, `CoverLetterPanel.tsx`, `LinkedinMessagePanel.tsx`; `CreditsPage.tsx` and `Dashboard.tsx` (the nav replaces 'Back to my CV' and the lone 'My main CV' button); `lib/server/spendGate.test.ts` (80 tests); `scripts/gates-smoke.mjs`; `CLAUDE.md`.
+**Notes / risks / follow-up:**
+- NOT released. The pill decision stands: the builder and checker get a plain link, not a balance, and import no credits code (tested by listing the link's imports and following them two levels down). The link knows the Karak switch through one boolean, because the dashboard does not exist without it; with the switch off nothing is mounted. With it on the builder and checker make one new request, GET /api/account. Deviations: the post-download card is unchanged (its row order is the owner's and an exposure test depends on it); the builder's button is icon-only at phone widths and at 1280px, like its neighbours; no click event was added. Not checked on the real Preview.
+**Suggested commit:** feat(nav): a plain My dashboard link in the builder and checker, and one nav across the Karak pages (held, off)
+## [2026-12-22 07:00] Karak Credits: the pill stays out of the builder and checker (owner's decision); retest steps for the #110 Preview and the cleanup SQL (branch `karak-polish`, DRAFT #110, switch OFF)
+
+**Goal:** owner's brief of 22 Dec: pill permanently out of the builder and ATS checker; confirm the Preview for #110; exact retest steps with the expected balances given his existing 12,000 test credits; cleanup SQL; checklist and PR updated.
+**Files:**
+- `docs/karak-preview-test-pack-2026-12.md` (the retest and the cleanup), `docs/karak-credits-part3-redesign-2026-12.md`, `docs/karak-credits-part2-2026-12.md`, `CLAUDE.md`. No code change.
+**Notes / risks / follow-up:**
+- The Preview for `karak-polish` exists and answers with the switch on and Ziina offered. Read from the database before the retest: 7 accounts, 1 paid test payment, 1 credit line of +12,000, 0 live payments. So signing in with the same address reads 12,000 before and 24,000 after a second Job Hunter purchase. The retest and the cleanup are the owner's to run; neither was run when this was written. The cleanup deletes whole tables' worth of rows and is only safe while every row is a test row.
+**Suggested commit:** docs(credits): pill decision, the #110 retest steps and the cleanup SQL
+## [2026-12-22 06:00] Karak Credits, part 3: pricing compare, thank-you screen, header balance, richer dashboard (branch `karak-polish` on `karak-gates`, DRAFT, switch OFF)
+
+**Goal:** owner's brief of 22 Dec after his Ziina test payment succeeded: redesign pricing, post-payment, header balance and dashboard for delight and clarity, without touching checkout, ledger, gates, prices or spend values; honest copy; reduced motion; browser checks at both sizes.
+**Files:**
+- rewritten: `components/credits/CreditsPage.tsx`, `components/dashboard/Dashboard.tsx`. New: `components/credits/CreditsPill.tsx`, `app/api/credits/activity/route.ts`, `docs/karak-credits-part3-redesign-2026-12.md`. Edited: `lib/server/credits.ts` (`activity()`), `lib/server/checkout.ts` (`settleRecentCredits()`), `app/api/credits/route.ts` (`justPaidCredits`), `app/api/credits/return/route.ts` (the pack word), `lib/dashboard/client.ts`, `lib/analyticsEvents.ts` (two dashboard actions), one header line each in `JdMatchPanel.tsx`, `CoverLetterPanel.tsx`, `LinkedinMessagePanel.tsx`, the tests, both smoke scripts, `CLAUDE.md`.
+**Notes / risks / follow-up:**
+- NOT released. No price, credit amount, spend value, ledger rule, gate or payment adapter changed. Deviations: the header balance is not in the builder or the checker (those files import no credits code, and the builder bar has no room at 390px: owner's call); no comparison rows for bullet fixes or templates (not on sale); no crosses in the comparison (every pack has every feature); 'Recommended' replaces 'Most popular' (no data behind it). The redesigned screens have not been seen on the real Preview with a real Ziina test payment.
+**Suggested commit:** feat(credits): pricing compare, thank-you screen, header balance and a richer dashboard (held, off)
+## [2026-12-22 03:40] Karak Credits: both migrations applied to the production database; the short Preview test and its cleanup (branch `karak-gates`, DRAFT #109, switch OFF)
+
+**Goal:** owner's decision of 22 Dec: apply the two Karak migrations to production (Preview shares that database), verify production is untouched, and write the exact test purchase, the rows it creates and the cleanup.
+**Files:**
+- `docs/karak-preview-test-pack-2026-12.md` (status, the short test, rows, cleanup SQL), `docs/karak-credits-part2-2026-12.md` (checklist steps 4 and 5), `CLAUDE.md`. No code change.
+**Notes / risks / follow-up:**
+- Applied through the Supabase SQL editor of project `makemycv`; the SQL run was checked by hash against the two files; each answered Success. Verified after: eight `pro_*` tables, `pro_payments` 16 columns with its account link 'set null', the ledger 8 columns, RLS on; 7 accounts and 0 rows in every Karak table. Production after: every credits address 404, builder, checker, JD Match and cover letter 200. NOT done: nobody has signed in on the Preview (the code is the owner's to read), so the signed-in page and the first Ziina call are still his sitting. No key was seen or logged.
+**Suggested commit:** docs(credits): migrations applied to production; the short Preview test and cleanup
+## [2026-12-22 03:00] Karak Credits: refunds stop at 60 days, the owner's refunds list, the Preview test pack (branch `karak-gates`, DRAFT #109, switch OFF)
+
+**Goal:** owner's brief of 22 Dec: cap refunds at 60 days in copy and logic; on deletion pro-rata only inside 60 days, otherwise a plain warning; an admin list of refunds owed behind the safest existing auth (amount, Ziina reference, date, mark paid; no email, name or CV); a Preview test pack; boundary and admin-denial tests.
+**Files:**
+- new: `lib/server/adminRefunds.ts`, `app/api/admin/refunds/route.ts`, `app/admin/refunds/page.tsx`, `components/admin/AdminRefunds.tsx`, `docs/karak-preview-test-pack-2026-12.md`. Edited: `lib/credits/policy.ts` (`lastDay: 60`, `refundable()`, three delete warnings), `lib/credits/ledger.ts` (a lot's purchase date), `app/api/credits/route.ts` (`refundableCredits`), `hooks/useCredits.ts`, `Dashboard.tsx`, `CreditsPage.tsx`, `lib/server/spendGate.test.ts` (65 tests), both gates smoke files, `.env.example` (`ADMIN_EMAILS`), `docs/karak-credits-part2-2026-12.md`, `CLAUDE.md`.
+**Notes / risks / follow-up:**
+- NOT released. The refunds list is behind the existing email-code sign-in plus a server-side allowlist (`ADMIN_EMAILS`); there was no admin system and this does not start one, so it is as safe as the owner's mailbox. Marking paid sends no money. The Preview test pack has never been run: it is the first real call to Ziina, and it says where I could not check something from here (whether Preview shares production's database; what Ziina's test page shows). Privacy wording stays unpublished until the accountant confirms 5 years. The key was never seen, asked for, committed or logged.
+**Suggested commit:** feat(credits): 60-day refund cap, the owner's refunds list and the Preview test pack (held, off)
+## [2026-12-22 00:30] Karak Credits, part 2: the owner's nine decisions replace the defaults (branch `karak-gates`, DRAFT #109, switch OFF)
+
+**Goal:** owner's locked decisions of 21 Dec: refund in full while unspent within 30 days, pro rata after; unused credits refunded pro rata on account deletion; payment records kept 5 years after deletion; keep the 6-digit code; launch offer dated at switch-on and four weeks long; cover letter and message as built; accepting a tailoring plan must stop updating the main CV (after the merge wave); the no-account trial under a hashed address for 90 days; Ziina per its spec.
+**Files:**
+- new: `lib/server/closeOut.ts`, `lib/server/trialKey.ts`. Edited: `lib/credits/policy.ts` (rewritten: `refundDue()`, `RETENTION`), `lib/credits/pricing.ts` (`LAUNCH_DAYS`, the end date follows the start), `lib/server/gateHttp.ts` and `app/api/credits/route.ts` (hashed trial key, 90 days, `justPaid`), `app/api/account/route.ts` (close-out before delete, behind the switch), `supabase/migrations/20261222_karak_gates.sql` (payments: user link set null, `account_deleted_at`, `refund_due_minor`, `refund_done_at`), `lib/server/accountTestDb.ts`, `components/credits/CreditsPage.tsx` (Check again on a pending payment), tests, both smoke scripts, `.env.example` (`TRIAL_HASH_SECRET`), `docs/karak-credits-part2-2026-12.md`, `CLAUDE.md`. Merged `karak-credits` (the Ziina tests and re-check).
+**Notes / risks / follow-up:**
+- NOT released. Refunds are worked out by code and PAID BY HAND in the provider's dashboard: no code sends money. On deletion the refund owed is written on the kept payment row; there is no screen or reminder for it yet (a weekly look at the table). Open for the owner: Ziina refunds only within 60 days, pro-rata refunds can be asked for up to 12 months; 5 years to be confirmed with an accountant. Decision 7 (tailoring must not update the main CV) is NOT built, on his instruction, and blocks switch-on. The key was never seen, asked for, committed or logged.
+**Suggested commit:** feat(credits): the owner's refund, deletion, retention, trial and launch decisions (held, off)
+## [2026-12-21 23:30] Karak Credits, part 2: spend gates, dashboard, pricing page (branch `karak-gates` on `karak-credits`, DRAFT, switch OFF)
+
+**Goal:** owner's brief of 21 Dec: one-screen dashboard with tap-change status; spend gates at the locked prices with one free tailoring trial and auto-refund; Job Hunter as the pricing hero with a dated launch config and no fake was-price; refund and deletion rules; categorical analytics; tests and a switch-off regression.
+**Files:**
+- new: `lib/server/spendGate.ts` (+test), `gateHttp.ts`, `tracking.ts`; `lib/credits/client.ts`, `policy.ts`; `lib/dashboard/tracking.ts`, `client.ts`; `hooks/useCredits.ts`; `components/credits/TailorCost.tsx`, `UseCredits.tsx`; `components/dashboard/Dashboard.tsx`, `app/dashboard/page.tsx`; `app/api/account/applications/tracking/route.ts`; `supabase/migrations/20261222_karak_gates.sql`; `scripts/gates-smoke.mjs`, `gates-smoke-lib.mjs`; `docs/karak-credits-part2-2026-12.md`. Edited: the three AI routes (one gate line each, a paid rate-limit window), `app/api/credits/route.ts`, `hooks/useTailorPlan.ts`, `useCoverLetter.ts`, `useLinkedinMessage.ts`, `ApplicationPack.tsx`, `JdMatchPanel.tsx` (score before/after), `CoverLetterPanel.tsx`, `LinkedinMessagePanel.tsx`, `AccountEntry.tsx` (optional delete warning), `CreditsPage.tsx`, `lib/credits/pricing.ts`, `lib/analyticsEvents.ts`, `lib/server/accountTestDb.ts`, `scripts/credits-smoke.mjs`, three test pins, `.env.example`, `package.json`, `CLAUDE.md`.
+**Notes / risks / follow-up:**
+- NOT released; the switch is off and no provider or model was called. The brief's 'locked decisions' text did not reach the session: refund (14 days, unspent only), deletion (unused credits lost, payment rows deleted) and sign-in (the 6-digit code) are cautious defaults in `lib/credits/policy.ts`. The cover letter and message tools stay free inside their daily allowance; credits buy one more past it (charging for them outright would paywall a free tool). Not wired: bullet-fix (its route is on held #96) and premium templates (none exist). Not done: tailoring still updates the CV in the builder on Accept, so 'main CV never overwritten' is true of the dashboard only. The no-account trial is per address and keeps that address for up to a year: it needs a policy line and the owner's yes.
+**Suggested commit:** feat(credits): spend gates, dashboard and pricing page for Karak Credits (held, off)
+## [2026-12-21 23:50] Karak Credits: Ziina checked against the spec Ziina sent, pending payments end without a webhook, end-to-end tests against a stand-in (branch `karak-credits`, DRAFT #108, switch OFF)
+
+**Goal:** owner's brief of 21 Dec: he holds the Ziina key (never pasted, committed or logged); adapter per the spec; grant only on a server-fetched completed status with a matching amount, idempotent on the intent; plain cancel / pending / failure states with a retry; mocked tests for success, cancel, pending, replay and mismatch; the exact environment variables.
+**Files:**
+- `lib/server/checkout.ts` (`settleRecent`, one intent per payment), `app/api/credits/route.ts` (`justPaid`), `lib/payments/ziina.ts` (header only), `lib/payments/payments.test.ts` (14 new tests), `docs/karak-credits-2026-12.md` (section 5a).
+**Notes / risks / follow-up:**
+- The adapter already matched the spec; no request shape changed. New: the balance page asks Ziina again about a person's open payments of the last day (three at most), so 'pending' ends with no webhook. The key is read in one file and goes only into the Authorization header; a test checks addresses, bodies, errors, rows and log lines. Still never done: a real call to Ziina. Nothing switched on.
+**Suggested commit:** feat(credits): Ziina end-to-end tests and a re-check for pending payments (held, off)
+## [2026-12-21 14:00] Karak Credits: ledger, pricing, Ziina (primary) and PayPal (secondary) checkout, the /credits page (branch `karak-credits`, DRAFT, switch OFF, test mode only)
+
+**Goal:** owner's payment update of 21 Dec: Ziina primary, PayPal secondary, provider-agnostic ledger; verify fees, caps, payout and refund terms from official pages; a net-per-pack table; test mode only, no live keys, no account creation, switch off.
+**Files:**
+- new: `lib/credits/pricing.ts`, `ledger.ts`, `credits.test.ts`; `lib/payments/provider.ts`, `mode.ts`, `ziina.ts`, `paypal.ts`, `fees.ts`, `payments.test.ts`; `lib/server/credits.ts`, `checkout.ts`, `creditsHttp.ts`; `lib/config/karakCredits.ts`; `app/api/credits/*` (balance, checkout, return, webhook); `app/credits/page.tsx`, `components/credits/CreditsPage.tsx`; `supabase/migrations/20261221_karak_credits.sql`; `scripts/credits-smoke.mjs`; `docs/karak-credits-2026-12.md`. Edited: `lib/server/accountTestDb.ts`, `lib/analyticsEvents.ts`, `.env.example`, `package.json`.
+**Notes / risks / follow-up:**
+- NOT released. `NEXT_PUBLIC_KARAK_CREDITS` is off; payments need `PAYMENTS_MODE=test` and there is no live mode in the code. No provider account was created, no terms accepted, no key is in the repository, and neither adapter has ever been run against the real provider. Findings: PayPal cannot charge in AED (charged in USD at the peg); PayPal's UAE fee page could not be read (bot check, not worked around), so its figures are unverified; Ziina's Professional account needs no trade licence, is capped at AED 50,000 a month, and Ziina should be asked in writing whether prepaid credits are allowed. NOT built: spend gates on the AI tools, the free tailor trial, the dashboard, a magic link (the existing 6-digit code is reused), data export. Credits must not be sold before the gates exist.
+**Suggested commit:** feat(credits): ledger, pricing and a test-mode checkout with Ziina and PayPal (held, off)
 ## [2026-12-20 13:45] The cookie banner no longer covers the Continue bar
 
 **Goal:** owner's brief of 20 Dec (Muse's first-load check of 18 Dec): on a first visit the consent banner sat on top of the builder's sticky Continue bar and only "Con…" could be read until the banner was answered. Layout only; consent is not changed.
@@ -73,6 +532,23 @@ Format:
 - Not changed: the toast and JD Match's own bars were not looked at for the same overlap.
 - The property is set after the page hydrates. The Continue bar is drawn after that, so it does not jump.
 **Suggested commit:** fix(layout): keep the Continue bar and other bottom bars clear of the cookie banner
+## [2026-12-18 19:30] Checker 3A: one list of checks with evidence, Gulf blockers, and a fix queue (branch `checker-3a`, DRAFT, not merged)
+
+**Goal:** owner + Muse brief of 18 Dec. Truth and the queue's skeleton, no AI changes: name each weakness once, show every check with what was found, one word count / summary length / label / sample score, a nationality check, Gulf blockers on top, and an ordered fix queue that opens the builder at the field and reads the score again after each fix. Held until the owner approves after the 28 Dec read of experiment 1B. Not built: 3B, 3C, JD Match, rubric changes, 1C, title/meta.
+**Files:**
+- new: `lib/resumeChecker/checks.ts` (23 checks over the engine's 44 signals, evidence, fix targets, `buildFixQueue`), `checks.test.ts`, `corpus.ts` (five made-up CVs), `issueCategories.ts`, `sample.ts`; `lib/summaryGuidance.ts`; `lib/fixQueueState.ts` + test; `hooks/useFixFocusRequest.ts`.
+- new: `components/resume-checker/CheckRow.tsx`, `ChecksCard.tsx`, `FixQueue.tsx`; `components/builder/FixQueuePanel.tsx`; `scripts/mock-report-store.mjs`, `scripts/checker-queue-smoke.mjs` (`npm run smoke:queue`).
+- removed: `components/resume-checker/CategoryCard.tsx`, `IssueCard.tsx`.
+- edited: `lib/scoreEngine.ts` (exports `evaluateSignals`, `totalFromPoints`, `cvWordCount`; summary sentences read `SUMMARY_WORDS`; "About N words"), `lib/sanitize.ts`, `components/builder/steps/SummaryStep.tsx` (one summary length), `lib/analyticsEvents.ts` + test (two events), `lib/store/cvStore.ts` + `startOver.test.ts` (two session keys).
+- edited: `app/resume-checker/report/[reportId]/page.tsx`, `ScoreSidebar.tsx` (counts of rows, clickable top fixes), `ScoreRing.tsx` (the one label table), `FixInBuilderButton.tsx`, `ExampleReportPreview.tsx`, `AtsTextPreview.tsx`, `UploadDropzone.tsx` (anchor); `app/builder/BuilderClient.tsx`, `BuilderShell.tsx` (`--builder-h`), `ImportFromReportBanner.tsx` (starts the queue), the UAE Essentials, Experience, Education and Skills steps (open the card a fix points at); `CLAUDE.md`, `docs/analytics-events.md`, `docs/score-parity-smoke-test.md`, `package.json`.
+**Notes / risks / follow-up:**
+- No score changes: the five corpus CVs score 98 / 94 / 94 / 67 / 49 before and after, and the rubric version stays 4. Rows to fix went 1→1, 3→2, 4→5 (nationality added), 14→9, 20→6.
+- Nationality carries no points. The word count is still the engine's estimate, now stated once as "about N words"; a true count moved scores in testing and belongs to the rubric work.
+- "Weak bullets" still scores 67 "Strong". The label table was not touched.
+- Done / Skip / re-score live in the builder; the report's cards are the way in. The queue exists only after a report's CV was imported in that tab.
+- The builder's root height is now `var(--builder-h, 100dvh)`. `smoke:builder` passes; a page that draws `BuilderShell` elsewhere keeps 100dvh.
+- Before release: add `fix_queue_viewed` and `fix_queue_action` to a GTM trigger and tag (no new variable). Until then they reach no report. Release the site PR (buttons to the upload box, sample score 82 "Strong") in the same step.
+**Suggested commit:** feat(checker): one list of checks with evidence, Gulf blockers and a fix queue into the builder
 
 ## [2026-12-18 15:30] Step 1 experiment 1B: Continue always advances; the email is asked once before a download
 

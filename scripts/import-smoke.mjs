@@ -141,7 +141,7 @@ const rows = [];
 /** Pick `file` through the real Import button; record what happened. */
 async function runCase(name, file, expected) {
   await page.goto(`${BASE}/builder?step=personal`, { waitUntil: "domcontentloaded" });
-  await page.getByRole("button", { name: /Import existing CV/ }).waitFor({ timeout: 30000 });
+  await page.getByRole("button", { name: /Import (existing|my) CV/ }).waitFor({ timeout: 30000 });
   await page.evaluate(() => { window.dataLayer = []; });
 
   // The picker is a detached <input> created on click; before hydration the
@@ -150,7 +150,7 @@ async function runCase(name, file, expected) {
   let fc = null;
   for (let attempt = 0; attempt < 6 && !fc; attempt++) {
     const chooser = page.waitForEvent("filechooser", { timeout: 4000 }).catch(() => null);
-    await page.getByRole("button", { name: /Import existing CV/ }).click();
+    await page.getByRole("button", { name: /Import (existing|my) CV/ }).click();
     fc = await chooser;
   }
   if (!fc) {
@@ -334,11 +334,11 @@ const CONSENT_VIEWPORTS = [
  *  the review dialog. Returns the dialog locator, or null. */
 async function openReview(pg, file) {
   await pg.goto(`${BASE}/builder?step=personal`, { waitUntil: "domcontentloaded" });
-  await pg.getByRole("button", { name: /Import existing CV/ }).waitFor({ timeout: 30000 });
+  await pg.getByRole("button", { name: /Import (existing|my) CV/ }).waitFor({ timeout: 30000 });
   let fc = null;
   for (let attempt = 0; attempt < 6 && !fc; attempt++) {
     const chooser = pg.waitForEvent("filechooser", { timeout: 4000 }).catch(() => null);
-    await pg.getByRole("button", { name: /Import existing CV/ }).click();
+    await pg.getByRole("button", { name: /Import (existing|my) CV/ }).click();
     fc = await chooser;
   }
   if (!fc) return null;
@@ -360,7 +360,7 @@ async function checkConsentOverlap(width, height) {
     }
     const banner = pg.getByRole("region", { name: "Cookie settings" });
     await pg.goto(`${BASE}/builder?step=personal`, { waitUntil: "domcontentloaded" });
-    await pg.getByRole("button", { name: /Import existing CV/ }).waitFor({ timeout: 30000 });
+    await pg.getByRole("button", { name: /Import (existing|my) CV/ }).waitFor({ timeout: 30000 });
     // Client-only render; give hydration a beat before concluding it is absent.
     await pg.waitForTimeout(800);
     const bannerUp = await banner.isVisible().catch(() => false);
@@ -429,7 +429,7 @@ async function checkImportAfterTyping() {
     let fc = null;
     for (let attempt = 0; attempt < 6 && !fc; attempt++) {
       const chooser = pg.waitForEvent("filechooser", { timeout: 4000 }).catch(() => null);
-      await pg.getByRole("button", { name: /Import existing CV/ }).click();
+      await pg.getByRole("button", { name: /Import (existing|my) CV/ }).click();
       fc = await chooser;
     }
     if (!fc) {
@@ -766,7 +766,7 @@ async function pickInPlace(pg, file) {
   let fc = null;
   for (let attempt = 0; attempt < 6 && !fc; attempt++) {
     const chooser = pg.waitForEvent("filechooser", { timeout: 4000 }).catch(() => null);
-    await pg.getByRole("button", { name: /Import existing CV/ }).click();
+    await pg.getByRole("button", { name: /Import (existing|my) CV/ }).click();
     fc = await chooser;
   }
   if (fc) await fc.setFiles(file);
@@ -785,7 +785,7 @@ async function checkErrorClearedByNextPick() {
   await pg.route(/googletagmanager\.com|google-analytics\.com/, (route) => route.abort("blockedbyclient"));
   try {
     await pg.goto(`${BASE}/builder?step=personal`, { waitUntil: "domcontentloaded" });
-    await pg.getByRole("button", { name: /Import existing CV/ }).waitFor({ timeout: 30000 });
+    await pg.getByRole("button", { name: /Import (existing|my) CV/ }).waitFor({ timeout: 30000 });
     const errorBar = pg.getByTestId("import-error");
     if (!(await pickInPlace(pg, path.join(FIXTURE_DIR, "not-a-cv.pdf")))) return fail(label, "file chooser never opened");
     if (!(await errorBar.waitFor({ timeout: 30000 }).then(() => true).catch(() => false))) {
@@ -819,7 +819,7 @@ async function checkFirstImportToast() {
   await pg.route(/googletagmanager\.com|google-analytics\.com/, (route) => route.abort("blockedbyclient"));
   try {
     await pg.goto(`${BASE}/builder?step=personal`, { waitUntil: "domcontentloaded" });
-    await pg.getByRole("button", { name: /Import existing CV/ }).waitFor({ timeout: 30000 });
+    await pg.getByRole("button", { name: /Import (existing|my) CV/ }).waitFor({ timeout: 30000 });
     if (!(await pickInPlace(pg, path.join(FIXTURE_DIR, "text-cv.pdf")))) return fail(label, "file chooser never opened");
     const review = pg.getByRole("dialog", { name: /Import from/ });
     if (!(await review.waitFor({ timeout: 60000 }).then(() => true).catch(() => false))) {
@@ -849,7 +849,7 @@ async function withWorkerRoute(routeWorker, fn) {
   await c.route("**/pdf.worker.min.mjs", routeWorker);
   try {
     await pg.goto(`${BASE}/builder?step=personal`, { waitUntil: "domcontentloaded" });
-    await pg.getByRole("button", { name: /Import existing CV/ }).waitFor({ timeout: 30000 });
+    await pg.getByRole("button", { name: /Import (existing|my) CV/ }).waitFor({ timeout: 30000 });
     await pg.evaluate(() => { window.dataLayer = []; });
     return await fn(pg);
   } finally {
@@ -932,7 +932,7 @@ async function checkDocxUnderDeadline() {
   await pg.route(/googletagmanager\.com|google-analytics\.com/, (route) => route.abort("blockedbyclient"));
   try {
     await pg.goto(`${BASE}/builder?step=personal`, { waitUntil: "load" });
-    await pg.getByRole("button", { name: /Import existing CV/ }).waitFor({ timeout: 30000 });
+    await pg.getByRole("button", { name: /Import (existing|my) CV/ }).waitFor({ timeout: 30000 });
     await pg.waitForLoadState("networkidle").catch(() => {});
     await pg.evaluate(() => { window.dataLayer = []; });
     let held = 0;

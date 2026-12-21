@@ -1,6 +1,9 @@
 "use client";
 
 import { useCallback, useState } from "react";
+import { KARAK_CREDITS_ON } from "../lib/config/karakCredits";
+import { balanceBand, creditsChanged, fetchCredits, packHeaders, paidHeaders, readCreditsRefusal } from "../lib/credits/client";
+import { trackCreditsRefused, trackCreditsSpent } from "../lib/analyticsEvents";
 import { countAiCall } from "../lib/aiFetch";
 import type { LinkedinMessageRequest } from "../lib/linkedinMessage/payload";
 
@@ -9,7 +12,7 @@ import type { LinkedinMessageRequest } from "../lib/linkedinMessage/payload";
 // honest outcome (CLAUDE.md truthfulness rules) and the panel words it as
 // one, not as a failure.
 export type LinkedinMessageError = {
-  code: "RATE_LIMITED" | "REFUSED" | "OTHER";
+  code: "RATE_LIMITED" | "REFUSED" | "OTHER" | "CREDITS";
   message: string;
   supportUrl?: string;
   retryAfter?: number;
@@ -36,19 +39,35 @@ export function useLinkedinMessage() {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<LinkedinMessageError | null>(null);
 
-  const generate = useCallback(async (req: LinkedinMessageRequest): Promise<LinkedinMessageResult> => {
+  const generate = useCallback(async (req: LinkedinMessageRequest, opts: { useCredits?: boolean } = {}): Promise<LinkedinMessageResult> => {
     setIsLoading(true);
     setError(null);
     try {
       const res = await countAiCall("linkedin_message", fetch("/api/linkedin-message", {
         method: "POST",
-        headers: { "content-type": "application/json" },
+        // Karak Credits (held, off): a paid job pack covers one of these; or
+        // the person chose to use credits after the free allowance ran out.
+        headers: {
+          "content-type": "application/json",
+          ...(KARAK_CREDITS_ON ? (opts.useCredits ? paidHeaders("linkedin_message") : packHeaders()) : {}),
+        },
         body: JSON.stringify(req),
       }));
       const data = (await res.json().catch(() => null)) as
         | { message?: string; outcome?: string; error?: string; supportUrl?: string; retryAfter?: number }
         | null;
 
+      if (KARAK_CREDITS_ON) {
+        const refusal = readCreditsRefusal(res.status, data);
+        if (refusal) {
+          if (refusal.kind !== "unavailable") trackCreditsRefused("linkedin_message", refusal.kind);
+          setError({ code: "CREDITS", message: refusal.message });
+          return { ok: false, code: "OTHER" };
+        }
+        const used = res.ok ? res.headers.get("x-credits-used") : null;
+        if (used === "paid") void fetchCredits().then((info) => trackCreditsSpent("linkedin_message", balanceBand(info?.balance)));
+        if (used) creditsChanged();
+      }
       if (res.status === 429) {
         setError({
           code: "RATE_LIMITED",

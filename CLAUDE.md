@@ -87,6 +87,25 @@ on the import button). The root redirect lives in `next.config.ts`, not in
 `app/page.tsx`, because the page version dropped every query string (campaign
 tags included). Keep it there, and keep it temporary.
 
+**What a page of www may hand to the builder (6B, built 2026-12-20, branch
+`carry-6b`; NOT released: it waits for the owner's word after the 28 Dec
+read; `lib/carry.ts`, and `lib/carry.ts` in the site repo).** Two channels,
+split by what the value is. Nothing personal (a notice period of 14, 30, 60
+or 90 days, one of ten example job titles, the city Dubai) is ONE word in
+the address, `?carry=<word>`, from a closed list; it is removed as it is
+read and is not in `KEPT_QUERY_KEYS`. What is personal (the name, job title
+and company from the resignation letter) is never in an address, a cookie,
+storage or a request: the letter page opens the builder, the builder asks
+the tab that opened it, and that tab answers with `postMessage` to this
+app's origin; the builder takes an answer only from www and only from that
+tab. A value goes only into an EMPTY field, a toast says what was added
+with Undo, and the intake fires no analytics event. A new thing to carry is
+a new word on the list (never free text in the address) with a line in
+`carry.test.ts`; anything about the person goes through the message, and
+the sentence on the letter page that says how it travels changes with it.
+`npm run smoke:carry` is the browser check (both projects' builds, served
+at their real addresses).
+
 Since 2026-12-07 the home page on www also has a card that leads to
 `/jd-match` for the application pack ("Tailor my CV to a job ad",
 `components/home/ApplyToJob.tsx` in the site repo, `cta_click` with
@@ -272,6 +291,30 @@ implementation detail.
 
 Primary market is the UAE, so PDPL — not just GDPR — is the governing regime.
 
+## The tools with no CV in the browser (6C, built 2026-12-20, held)
+
+Branch `tools-6c` on `carry-6b`; `docs/tools-6c-2026-12.md`. Not released.
+
+- **No tool page is a dead end.** `/cover-letter` with no CV writes the
+  letter from a summary typed on the page (`lib/coverLetter/standalone.ts`:
+  the same request as the CV path, filled from three boxes, nothing made up,
+  contact details removed in the browser by `stripContact`;
+  `STANDALONE_DISCLOSURE` is the sentence above the button). `/jd-match`
+  with no CV is `JdLanding`: the ad box, three ways to bring a CV and a
+  made-up example (`lib/jdMatch/sample.ts`, matched in the browser, nothing
+  sent). A file goes through the builder's import and comes back
+  (`makemycv:jdReturn`, a "1"; the ad in `makemycv:jdCarry`); pasted text is
+  read by `parseTextToDocument` and shown in `MappingReview` before it is
+  kept. Nothing typed is ever put in an address.
+- **Every tool ends with `BuildCheckPair`** (`components/ui/`): "Build my
+  CV" / "Check my CV" at the same weight, `cta_click` ids
+  `<tool>_end_build_cv` and `<tool>_end_check_cv`. A new tool page gets one,
+  and a way to copy its result. `npm run smoke:tools` is the browser check;
+  it also follows every link on the tool pages to a 200.
+- Places that change together for the typed summary: `buildStandaloneRequest()`,
+  `STANDALONE_DISCLOSURE`, the "AI features" paragraph of the policy on www
+  (not yet written), and this note.
+
 ---
 
 ## Dormant Pro / coupon scaffolding — KEEP IT
@@ -301,6 +344,117 @@ email and a one-time code, saved applications in the account, and an empty
 credit ledger (`pro_credit_ledger`, read by `creditBalance()`; nothing writes
 to it until payments exist). Credits and payments are not built. See "Pro
 accounts" under "Checks before shipping".
+
+**Karak Credits (built 2026-12-21, held, `NEXT_PUBLIC_KARAK_CREDITS` off;
+`docs/karak-credits-2026-12.md`).** One-time credit packs on the existing
+ledger. Prices, credits, spends and the dated offer live in
+`lib/credits/pricing.ts` and nowhere else; a crossed-out price is drawn only
+from `quote()`, which has one only inside a dated offer. The balance is
+never stored: `balanceAt()` in `lib/credits/ledger.ts` works it out from the
+lines (lots with their own 12-month expiry; a refund cancels its spend; a
+reversal takes only what is left; never below zero). Every write is one
+insert with a unique `ref`, so a payment grants once however often it is
+delivered. Providers sit behind `lib/payments/provider.ts`: Ziina first,
+PayPal second (PayPal cannot charge in AED: US dollars at the peg). Credits
+are granted in one place, `settle()` in `lib/server/checkout.ts`, and only
+after this server has asked the provider and the amount and currency match;
+a webhook or a return address is only a reason to ask. **Test mode only:**
+`PAYMENTS_MODE` must be `test`, Ziina requests carry `test: true` from one
+line, PayPal has only the sandbox host, and `payments.test.ts` fails if any
+of that changes. Going live is a reviewed code change, never a setting. No
+provider key is ever committed. Nothing about a card or a payer is stored
+or logged.
+
+**Karak Credits, part 2 (built 2026-12-21, held, same switch;
+`docs/karak-credits-part2-2026-12.md`).** The spend gate
+(`lib/server/spendGate.ts`) is the one place that decides free, trial, paid,
+covered by a pack or refused, and the one place that gives back what was
+taken: `/api/tailor`, `/api/cover-letter` and `/api/linkedin-message` each
+call `gated()` behind `KARAK_CREDITS_ON` and are otherwise untouched. Rules
+that must hold: the browser sends an action and an id, never a price; a
+route may charge only its own actions; anything but a 200 refunds before the
+answer leaves; a used id is refused, never honoured (it could be replayed
+into a refund); **no builder, export or checker file imports credits code**
+(`spendGate.test.ts` fails on one), so not having credits can never stop a
+download. The cover letter and message tools stay free inside their daily
+allowance: credits only buy one more past it, and a job pack covers one of
+each (owner's decision). Tailoring is one free trial, then paid; with no
+account the trial is remembered for 90 days under a keyed hash of the
+address (`lib/server/trialKey.ts`), never the address. The refund, deletion
+and retention rules are the owner's of 21 Dec 2026 and live in
+`lib/credits/policy.ts`, with every sentence about them: a refund is in full
+while unspent within 30 days, pro rata for unused credits up to day 60,
+and nothing after day 60 (`refundDue()`; the provider cannot refund later),
+and is made BY HAND in the provider's dashboard: no code sends one. The
+delete question says which credits are refunded and which are simply
+deleted (`deletionCreditsWarning(balance, refundableCredits)`). Refunds owed
+after deletions are listed for the owner at `/admin/refunds`
+(`lib/server/adminRefunds.ts`): the existing email-code sign-in plus the
+server-side `ADMIN_EMAILS` list, a 404 to everyone else, eleven named
+columns of `pro_payments` and no other table. It is not an admin system:
+anything else an owner needs to see gets the same treatment, column list
+and test included, or it is not built. The privacy wording about payments
+is NOT published until an accountant confirms the 5 years. Both Karak migrations
+were applied to the production Supabase project on 22 Dec 2026 (Preview
+shares it); production still has the switch off. A new environment needs
+both, in date order.
+
+**Karak Credits, part 3 (built 2026-12-22, held, same switch;
+`docs/karak-credits-part3-redesign-2026-12.md`).** The pricing page, the
+states after a payment, the header balance (`CreditsPill`) and the dashboard
+were redesigned; nothing about money changed. Rules that hold: every number
+on these screens is worked out from `pricing.ts` or `policy.ts`, never
+typed; the packs differ only in credits, so the comparison shows numbers
+where they differ and the same ticks on all three, never a cross; "paid" is
+a whole screen and shows "+N credits" only when N is known (the pack word on
+the way back, or `justPaidCredits`); every animation sits inside
+`prefers-reduced-motion: no-preference` and runs once; the copy promises no
+job and uses no urgency or claim about other buyers ("Recommended", never
+"Most popular"); dashboard encouragement counts real applications and
+statuses or is not drawn. The header pill is on JD Match, the cover letter,
+the recruiter message and the credits page, signed in only. It is NOT in the
+builder or the checker, and never will be: the owner decided on 22 Dec 2026
+that it stays out permanently, and those files import no credits code (the
+test that keeps downloads free). Do not add it there or propose it again.
+
+**Navigation (built 2026-12-22, held, same switch;
+`docs/karak-credits-part4-navigation-2026-12.md`).** A signed-in person gets
+a plain "My dashboard" link in the builder's top bar and the checker's
+headers (`components/nav/DashboardLink.tsx`), and the dashboard and credits
+pages share one nav (`components/nav/AppNav.tsx`). The link is NOT the pill
+and must never become it: no balance, no credits wording, no credits route,
+and exactly three imports (`next/link`, `useAccount`, and
+`lib/config/dashboardNav.ts`, which is the Karak switch as one boolean under
+its own name so the builder imports no credits code). `spendGate.test.ts`
+lists those imports and follows them two levels down: anything added to that
+component has to pass the same test. With the switch off the part that asks
+who is signed in is not mounted, so the free headers are untouched. Its icon
+is a house because "All templates" beside it is a grid. The same link
+is on the card after a download, directly under the share actions ("Go to my dashboard",
+`variant="row"`), for a signed-in person only: it sits OUTSIDE the one-row
+rotation (`lib/exportAsks.ts` is untouched and still decides exactly one
+ask per export), and `spendGate.test.ts` pins the card's order. Since the share-first card (#95) is in, that row sits directly under the
+share actions, and the order test says so. With the switch on,
+JD Match's introduction also says the price of tailoring
+(`TailorPriceLine`, the number from the price list), and the home page card
+on www has a held sentence to match (site branch `karak-home-price`), to be
+released only in the same release as the switch. What still blocks
+switch-on is listed in `docs/karak-credits-part5-finish-2026-12.md`,
+section 6. Deleting an account runs `closeOut()` first
+(`lib/server/closeOut.ts`): paid payment rows are kept 5 years with
+`user_id` null and the refund owed written on them; everything else of the
+account is deleted at once. A column that could name a person never goes on
+`pro_payments`. The dashboard (`/dashboard`) keeps statuses on the server
+only (`pro_application_tracking`) and never writes the CV in the builder or
+the saved application. A price is shown only for what can be bought
+(`SPEND_ON_SALE`); the launch offer starts on
+`NEXT_PUBLIC_KARAK_LAUNCH_START` and runs four weeks. `ZIINA_API_TOKEN` is
+read in `lib/payments/ziina.ts` only and goes into the Authorization header
+only; the owner sets it in the hosting environment and it is never asked
+for, pasted, committed or logged. Not built: the bullet-fix gate (its route
+is on held draft #96), premium templates, and the owner's decision that
+accepting a tailoring plan must stop updating the CV in the builder (after
+the merge wave that touches the JD Match panel; **no switch-on before it**).
 
 `canTailorByDomain()` in `lib/utils/entitlements.ts` is the single checkpoint
 for the free-vs-Pro line on domain personalisation. Every tailoring branch calls
@@ -412,6 +566,56 @@ are each an editable field in `MappingReview` when the file held one, and
 the date of birth has a Remove button. Until then the date of birth was
 imported unseen and ten templates printed it. A new field the mapper fills
 gets a field in the review in the same change.
+
+**The import review says where it is not sure (5A, built 2026-12-20, branch
+`import-5a`; NOT released: it waits for the owner's word after the 28 Dec
+read; `docs/import-5a-2026-12.md`).** `reviewFlags(parsed, edited)`
+(`lib/importers/reviewFlags.ts`) returns marks for a field or an entry
+("Check this" and a reason) and warnings about the whole file (two columns,
+a scan, much unplaced text, a main section not found). Rules: a flag never
+changes a value; it describes the document and asks for a look, never says
+the value is wrong; it needs a sign that is rare in a correct import
+(`npm run accuracy:import` counts false flags on the corpus in
+`__fixtures__/import-accuracy/`: a new flag is run against it); its reason
+is a word on a closed list. "Move to…" is `moveEntry()` (pure); the review
+keeps the lists from before the move for Undo, and ANY other edit ends the
+Undo, because it would discard the edit. `looksInterleaved()` in
+`textParser.ts` decides the two-column warning: a false alarm on a tidy CV
+is the costly error there, so a single-line section is never a sign.
+Analytics: `import_review_action` with an action from
+`IMPORT_REVIEW_ACTIONS` and a count, never text; it is not in GTM until the
+release. `npm run smoke:review` is the browser check (390px). The builder
+import never adds a month to a year; the checker's AI prompt does
+(`YYYY-01`), and the review marks such a date: changing that prompt is the
+owner's call.
+
+**Two columns are read as two columns (5B, built 2026-12-20, branch
+`import-5b` on top of `import-5a`; NOT released; `docs/import-5b-2026-12.md`).**
+`readColumns()` (`lib/importers/pdfColumns.ts`) splits a PDF page at a
+gutter only when all of these hold: one empty band, four lines on each side,
+no line across it except at the very top or bottom, and a section heading or
+a contact detail on EACH side (`isColumnAnchorLine`). That last rule is what
+keeps right-aligned dates and label | value grids in one column: do not
+relax it without `dates-right` and the grid test still passing. A wrong
+split of a one-column CV is the costly error; a missed split is cheap (the
+old reading plus 5A's warning). "unsure" (three zones, a full-width line
+between the columns) is read as before and sets `layout.interleaved`.
+`readDocxLayout()` (`lib/importers/docxLayout.ts`) reads Word tables and
+text boxes in reading order, only for a file that has one, and its text is
+used only when `coversText()` says it holds every line mammoth read. Both are options (`columns` on `parsePdfBytes` and
+`extractPdfTextInBrowserDetailed`, `layout` on `extractDocxText`). **The ATS
+checker passes them too on branch `checker-columns` (built 2026-12-20, NOT
+released, on top of 5B; `docs/checker-columns-2026-12.md`)**: same reading,
+same fallback, and one note in the "What the ATS sees" panel
+(`columnsVerdict()` in `lib/resumeChecker/columnsVerdict.ts`: "split" or
+"mixed"). The rubric and the model's prompt are not touched; the text is
+what changes, so scores of two-column and table CVs move (0 to +7 on the
+corpus: `npm run score:checker-columns`, which uses the real model when
+`ANTHROPIC_API_KEY` is set). The note describes the text on screen and never
+says what an employer's software does; the verdict is never an analytics
+parameter. A new layout gets a real file and an answer key through
+`scripts/make-accuracy-fixtures.mjs` (a text file has no positions) and a
+row in `npm run accuracy:import`, which also prints the parse time.
 
 **A sentence cannot become a role (2026-12-13, `parseExperienceBlock`).**
 mammoth drops Word's list markers and a PDF can lose its glyphs, so bullets
@@ -544,6 +748,23 @@ to do all three (JD Match's "Download for this job" did none until 2026-11):
   other scripts kept, and `CV.<ext>` — never the product's name — when the CV
   has no name.
 
+**Share first (built 2026-12-20, branch `share-first`, NOT released;
+`docs/share-first-2026-12.md`).** The card after a download opens with the
+confirmation and `ShareRow` (Open CV, Share file where the browser can,
+WhatsApp, Email, two copy buttons, Tailor for a job); the support line and
+the one ask come after. Rules: the links carry ONE line that names the file
+and nothing else of the CV, and no recipient (`lib/shareCv.ts`,
+`shareCv.test.ts`); the exported file is remembered in memory only
+(`lib/lastExport.ts`; `reset()` forgets it; never storage); a tap is
+`cta_click` with a `cta_id` from `SHARE_ACTIONS`. "Check this CV" on the
+Review step makes the PDF and hands it to the checker page
+(`handToChecker`), which reads NOTHING until its own button is pressed and
+says there what checking sends. **"Email me this CV" has no backend**: the
+screen is behind `NEXT_PUBLIC_EMAIL_MY_CV` (off) and `emailCvToMe()` sends
+nothing and says so. Building the route is a privacy decision (the server
+has never received a CV file) with a policy change; do not add a route
+that accepts a CV without the owner's yes.
+
 `exportAsks.test.ts` and `fileName.test.ts` fail when a download path fires
 the event itself or sets `a.download` itself.
 
@@ -666,8 +887,45 @@ alternation — the exposure test depends on it; leave it alone.
   consent files are not touched (they are shared with the site). A new
   control pinned to the bottom of the window uses
   `var(--mmcv-consent-clear, 0px)` too, and goes into
-  `consentClearance.test.ts`. `npm run smoke:banner` is the browser check
+  `consentClearance.test.ts`. A page whose last button can end at the
+  bottom of the window pads its `<main>` by the same property (the four
+  tool pages since 2026-12-21: on a first visit "Write my cover letter",
+  "Write my message" and the checker's "Upload your CV" on a phone could
+  not be scrolled clear of the banner). `npm run smoke:banner` is the browser check
   (the server needs `NEXT_PUBLIC_GTM_ID`, or there is no banner).
+- **The Experience step (4A, built 2026-12-20, branch `experience-4a`; NOT
+  released: it waits for the owner's word after the 28 Dec read).** Five
+  rules, each from a fault on that step.
+  *Continue* (`lib/utils/experienceRoles.ts`): the step has its own resolver,
+  not `experienceSchema`. A card nobody typed in (`isUntouchedRole`) is never
+  judged and comes off the list on Continue, with an Undo toast that writes
+  to the store (the step is gone by then); when every card is untouched one
+  stays. A role with something in it needs a job title, a company, a start
+  date and one achievement.
+  *Words*: every label on the role card comes from `ROLE_FIELD_LABELS` and
+  every message starts with its label (`experienceRoles.test.ts` fails on a
+  label typed by hand). A message for a thing must be drawn where the thing
+  is: the achievements rule had no message at all until this.
+  *Dates* (`components/forms/MonthYearField.tsx`): a month list and a year
+  box with `inputMode="numeric"`. Stored and printed as before, one string
+  ("Mar 2021" or "2021"); half a year is never stored; a date in words the
+  list cannot hold is shown as text and never changed for the person. It is
+  not inside `Field` (two controls). After `getValues()`, copy what you need
+  before the first `setValue()`: it returns the form's own object ("Swap the
+  dates" wrote the same date into both boxes).
+  *A range is never printed backwards*: `formatDateRange` prints the earlier
+  date first when `endsBeforeStart` is sure, for every template, the PDF and
+  the Word file (`dateOrder.test.ts` fails on a renderer that joins two dates
+  itself). The step says so and offers "Swap the dates"; nothing is blocked.
+  *Nothing sits on Continue*: the Toaster lifts itself above
+  `[data-sticky-nav]`, `[data-view-toggle]` and the cookie banner
+  (`lib/toastPlacement.ts`), and `BuilderShell` checks the field that has the
+  keyboard again when the window changes height (the on-screen keyboard
+  arrives after the focus). One "Suggest bullets with AI" button, inside the
+  role, with `AiDisclosure` beside it; Accept / Edit / Reject are words.
+  Events: `builder_experience_action` (closed lists; needs a GTM trigger and
+  tag at release). `npm run smoke:experience` is the browser check (phone,
+  laptop and a phone window cut short for the keyboard).
 - **The Continue bar is sticky on every step (Step 1 experiment 1A,
   released 2026-12-11; 1B released 2026-12-18, see the next item; 1C is NOT
   built).** `NavigationButtons` is the bar: `.cv-nav-bar` in `globals.css`,
@@ -690,6 +948,47 @@ alternation — the exposure test depends on it; leave it alone.
   never blur; the day's tip comes after the bar. 1A changed no validation
   rule, event or parameter (1B did, below). The chips are examples to edit:
   a new one is a job title, never a claim about the person.
+- **The first screen offers three ways to start, the bar counts four
+  parts, and the score waits for four basics (guided start, built
+  2026-12-21, branch `guided-start`; NOT released: it waits for the owner's
+  word after the 28 Dec read; `docs/guided-start-2026-12.md`).** Three
+  rules, each with a test.
+  *Cards.* Someone whose CV is still empty gets "Import my CV", "Describe
+  yourself" (only where that switch is on) and "Fill by hand" as cards
+  (`StartCards`, words in `lib/startPaths.ts`); everyone else keeps the two
+  quiet rows. Import is first and drawn stronger and that is the whole
+  nudge: the cards are one size, none can be disabled, and the form is
+  under them the whole time, so nobody has to pick one to type. Whether the
+  cards show is decided ONCE, when the saved CV has been read
+  (`startDecision`), never from the values: cards that vanished at the
+  first letter would pull every field up under the person's hands. The
+  times on the cards are our own estimates and say "About"; replace them
+  when there is a measured figure. A new card goes into `START_PATHS` and
+  `startPaths.test.ts` (which bans words that talk a choice down or hurry
+  it).
+  *Parts.* `lib/builderPhases.ts` groups the ten steps into four parts. The
+  bar prints "Part 1 of 4" and the part's name and draws four groups; the
+  ten steps are still ten buttons with one tab stop and arrow keys across
+  the groups. Nothing prints a count of ten any more (`formatStepCounter`
+  is unused). A new step goes into a part in the same change
+  (`builderPhases.test.ts` fails otherwise).
+  *Score.* `scoreReadiness()` (`lib/scoreReadiness.ts`) says whether the
+  score's NUMBER is drawn: first and last name, an email or a phone, one
+  job or one qualification, three skills; or at once for someone who
+  arrived with a score (an import or a checker report: `scoreBaseline`).
+  Until then the chip reads "CV basics: 2 of 4" and its panel and the
+  Review step show the list (`ScoreBasics`). The rubric is not touched and
+  the score is still computed; when the number is shown it is the report's
+  `total`, as before. A new place that prints the score reads
+  `useSharedScoreReadiness()` first.
+  *Wording.* Since 1B nothing on the first screen stops Continue, so the
+  name and email labels say "needed on your CV" (`Field`'s `needed`), not
+  "required", and carry no `aria-required`. `personalSchema` and every
+  rule are unchanged. Analytics: four new words on `builder_step1_action`
+  (`start_shown`, `hand_clicked`, `headline_chip`, `headline_later`), never
+  which chip or what it says. `npm run smoke:start` is the browser check
+  (desktop and 390px, keyboard, the accessibility tree, axe; build with
+  `NEXT_PUBLIC_DESCRIBE_CV=1`).
 - **Nothing on the first screen stops Continue (Step 1 experiment 1B,
   2026-12-18, owner + Muse brief after the 18 Dec read: 13.2% of Continue
   presses hit an error and the email was in 45 of 50).** The Personal step's
@@ -714,15 +1013,214 @@ alternation — the exposure test depends on it; leave it alone.
   `recordCvExport()` for both download paths. Events ride on
   `builder_step1_action` (`skip_clicked`, `missing_shown`,
   `email_prompt_shown` / `_accepted` / `_skipped`); `error_shown` is no
-  longer sent. The labels still say "required" and `personalSchema` still
+  longer sent. The labels said "required" until the guided start (below;
+  held) and `personalSchema` still
   requires the three fields for anything else that reads it: rewording the
   screen is 1C, not built.
+- **Seniority layer (built 2026-12-20, branch `seniority-layer`, NOT
+  released; `docs/seniority-layer-2026-12.md`).** Five rules.
+  *AI text.* A suggestion can always be accepted. Each `{{number}}` is a
+  "How many?" box (`NumberFills`); `resolvePlaceholders()` puts the person's
+  figure in or, for an empty box, takes the number phrase out. Nothing with
+  a placeholder is ever inserted and the AI never supplies a figure; a new
+  sentence shape that comes out clumsy gets a rule and a line in
+  `resolvePlaceholders.test.ts` (which also checks that removing a number
+  never adds a word). The cover letter and the LinkedIn message still hold
+  back a copy until their numbers are filled. `PLACEHOLDER_RE` is global:
+  never call `matchAll` on it directly (it remembers its position).
+  *Career stage.* `lib/seniority.ts` is the one place that says what the
+  stage changes: headline chips, Summary advice, suggested templates,
+  length advice. The person's choice is `settings.seniority`; with none it
+  is READ from the headline (`readSeniority`) and never written, because an
+  automatic write ends an import's Undo. It is not an analytics value, no
+  AI route gets it, and it changes no score and nothing printed.
+  *Board & Advisory.* `cv.board` (optional). All 30 renderers draw it
+  through `titledBlocks(data.board, projects)` (`lib/utils/board.ts`): the
+  template's own Projects block, under a second heading. A new renderer
+  maps over `titledBlocks`, never over `projects` alone; `smoke:pdf`
+  renders `<id>-board.pdf` for every template and fails when the section is
+  missing from the text.
+  *Print switches.* Date of birth and nationality print only while their
+  switch is on. Off MOVES the text to `dateOfBirthHeld` / `nationalityHeld`
+  (`lib/utils/printChoice.ts`), out of the field the templates read, so no
+  renderer has to know; nothing may read the held fields except that file
+  and the UAE Essentials form (`seniorityLayer.test.ts`). A value the CV
+  already prints stays on; a newly typed one starts off; an uploaded photo
+  no longer switches itself on.
+  *Analytics.* `builder_layer_action` with a word from `LAYER_ACTIONS`,
+  never the stage, a value or an organisation. `npm run smoke:seniority` is
+  the browser check (three made-up people, laptop and 390px).
 - **The Design panel says so when a control changes little**
   (2026-12-11). `accentNote()` in `capabilities.ts` is the sentence under
   the colour swatches for a template that, with Highlights off, draws one
   small thing in the colour (ATS Clean: the line under the header).
   `capabilities.test.ts` fails when that template starts using the colour
   elsewhere without the sentence changing.
+- **The Education step follows the Experience step's rules (2026-12-20, held, branch
+  `education-4a`; `docs/education-parity-2026-12.md`).**
+  `lib/utils/educationEntries.ts` is its `experienceRoles.ts`: an untouched
+  card is never judged and leaves with an Undo, a started entry needs a
+  qualification, a school and a start date (unchanged), and the labels and
+  messages come from one list. Dates are `MonthYearField` (a year alone is
+  still a whole date). The city (`education[].location`, optional, free
+  text with suggestions) prints after the school through `schoolLine()` in
+  `lib/utils/education.ts`: no renderer reads `edu.school` directly, and
+  `educationEntries.test.ts` fails on one that does. `npm run
+  smoke:education` is the browser check.
+
+---
+
+## The checker report and the fix queue (checker 3A, built 2026-12-18)
+
+**Not released.** Branch `checker-3a`, draft PR. The owner approves the
+merge after the 28 Dec read of Step 1 experiment 1B: more checker → builder
+traffic before then would change who reaches Step 1 and spoil that read.
+The two new event names are in no GTM trigger yet, on purpose.
+
+- **One layer between the score engine and every sentence the report shows:
+  `lib/resumeChecker/checks.ts`.** `buildChecks()` groups the engine's 44
+  sub-signals into 23 checks, each signal in exactly one check, so a
+  weakness is named once (action verbs, figures, thin content and skills
+  were each listed two to five times before). The points add up to the
+  engine's total: this layer changes no score, and `SCORING_RUBRIC_VERSION`
+  did not move. A check that has nothing to read until another is fixed
+  (bullets with no experience) is `waiting`, and its points are credited to
+  the fix that unlocks it. `checks.test.ts` fails when an engine signal is
+  in no check or in two, and when a check's evidence states a number or a
+  year that was not counted from the CV or is not a threshold of the rubric.
+  Evidence never repeats what the person typed.
+- **Every check is shown, pass or fail, with what was found.** The counts
+  beside the score ("9 to fix", "14 pass") are counts of the rows on the
+  page; `smoke:queue` compares them.
+- **Gulf blockers are a group of their own, first in the report and first
+  in the queue**: visa status, notice period, nationality, each with a
+  plain reason (`GULF_WHY`). Nationality is a check with NO points (adding
+  points is a rubric change, which was out of scope). Links and the driving
+  licence stay marked optional and go last.
+- **The fix queue** (`buildFixQueue()`): open checks in order, Gulf blockers
+  first, then by points. A card says about how many points it is worth and
+  the score after it; the figures come from the rubric's points and are
+  always "about". On the report a card (and each of the top three fixes in
+  the score card) is a button: it carries the check's id to the builder in
+  sessionStorage (`makemycv:fixStart`), never in the address. In the builder
+  the queue is `components/builder/FixQueuePanel.tsx`, drawn only after a
+  report's CV was imported in that tab: "Fix 2 of 7", "Take me to it" (the
+  step, the folded card opened, the keyboard in the field, through
+  `requestFieldFocus()` and `hooks/useFixFocusRequest.ts`), "Done" (reads
+  the score again from the store; a check that reads the same says "Not
+  there yet" and stays), "Skip", and a history of before → after scores.
+  State is `lib/fixQueueState.ts` (`makemycv:fixQueue`, sessionStorage,
+  shape and rubric version in the payload; both keys are in
+  `CV_SESSION_KEYS`). The queue is built from the BUILDER's score after the
+  import, so its numbers are the top-bar chip's numbers.
+- **The builder is one screen tall under the queue.** `BuilderClient.tsx`
+  is a column of the report banner, the queue and the builder, and passes
+  the room that is left as `--builder-h`; `BuilderShell` uses it in place
+  of `100dvh`. Anything new drawn above the builder goes in that column, or
+  the page scrolls as a whole and the Continue bar leaves the screen.
+- **One of each.** Summary length is `SUMMARY_WORDS` / `SUMMARY_GUIDANCE`
+  in `lib/summaryGuidance.ts` (40–120 words) for the engine's sentences,
+  the Summary step's counter and its amber line. The word count is the
+  engine's `cvWordCount()` and is stated as "about N words"; the report's
+  text preview no longer prints the file's own count beside it. A grade has
+  one label on both surfaces (`GRADE_CHIP_LABELS`; `ScoreRing` had its own
+  words). The sample report on the checker's landing reads
+  `lib/resumeChecker/sample.ts`, and the site's hero shows the same score
+  and word. The site's "check my CV" buttons link to
+  `/resume-checker#resume-checker-dropzone`, the upload box.
+- **Events**: `fix_queue_viewed { surface, changes }` and
+  `fix_queue_action { action, fix_type, surface }`, closed lists only
+  (`docs/analytics-events.md`). `analyticsEvents.test.ts` reads the three
+  components that send them and fails on any other argument.
+- **To check it in a browser**: `npx tsc -p tsconfig.test.json`,
+  `node scripts/mock-report-store.mjs` (a stand-in for the report store on
+  :4547 holding the five made-up CVs of `lib/resumeChecker/corpus.ts`),
+  `npm run build`, `next start -p 3241` with `.env.smoke.local` (the
+  `app-wt-checker-3a` launch entry; never the real `.env.local`), then
+  `SMOKE_BASE=http://localhost:3241 npm run smoke:queue`. It runs a phone
+  and a laptop size and blocks every analytics host.
+- **Not built** (each needs its own brief; AI-guided fixing, 3B, is the next section): sharing
+  or a report PDF (3C), a true word count and any other rubric change. A
+  CV of weak bullets still scores 67 and reads "Strong": that is the
+  rubric, not this layer.
+
+---
+
+## AI rewrites in the fix queue (checker 3B, built 2026-12-20)
+
+**Not released.** Branch `checker-3b`, stacked on `checker-3a`, draft PR;
+the owner approves the merge after the 28 Dec read, after 3A. Details, the
+cost table and the release list are in `docs/checker-3b-2026-12.md`.
+
+- **The fifth feature that sends CV text to a server, behind
+  `NEXT_PUBLIC_AI_FIXES` (off everywhere; `lib/config/aiFixes.ts`).** Off,
+  the queue shows no "Rewrite with AI" and `/api/fix-rewrite` answers 404.
+  One press sends ONE bullet with the job title of its role, or the summary
+  with the headline, job titles with years and up to 12 skill names
+  (`lib/fixRewrite/shared.ts` is the one place that decides; never the name,
+  contact details or employers). Nothing is sent before the consent press
+  (`FIX_DISCLOSURE`, mark `mmcv_ai_fix_consent`). Do not switch it on before
+  the owner's yes and the policy on www naming it. Places that change
+  together: `bulletRequest()` / `summaryRequest()`, `FIX_DISCLOSURE`, the
+  "AI features" paragraph of the policy on www, and this note.
+- **The model proposes, `lib/fixRewrite/reply.ts` decides.** A rewrite with
+  a figure, tool, licence, name, month or stronger claim that was not sent,
+  or with nothing but a cosmetic change, is dropped, never repaired: 422
+  `nothing_to_rewrite`, shown in plain ink. A figure the model cannot know is
+  `{{number}}` (figures finding: at most two; summary: one), drawn as a "How
+  many?" box. **Accept is never blocked**: left empty, the blank is dropped
+  (`resolvePlaceholders`, shared with the seniority layer, PR #94; the three
+  files under `lib/ai/` and `components/ai/` and the `.ff-number-fill` CSS
+  are byte-identical copies of that branch's so the two merge cleanly).
+- **Accept replaces, Undo restores exactly.** A write to the store from
+  outside a form is followed by `announceWrite()` (`lib/externalWrite.ts`);
+  the Experience and Summary steps listen and reload, or the next keystroke
+  writes the old line back. Undo puts back the exact text and only while the
+  line still reads as accepted. Anything new that writes a bullet or the
+  summary from outside its form needs the same call.
+- **Room for a reply is `FIX_MAX_TOKENS` (1,500 / 3,000).** The model's
+  thinking counts against it: at 600 every summary of the first real run
+  came back cut off. A mocked route proves the page, not the model: run
+  `node scripts/fix-rewrite-eval.mjs --key-file=<env file>` after any change
+  to the prompt, the limits or the checks (about USD 0.004 a run).
+- **Not behind the switch (they send nothing new):** the report's job panel
+  (`ReportJobTarget.tsx`: job-title words and the ad's heatmap; only the ad
+  goes to `/api/jd-match`; no percentage is ever promised),
+  `withoutLocations()` in `useJdMatch` (a place is never a skill, on JD
+  Match too), the ad carried to JD Match in sessionStorage
+  (`makemycv:jdCarry`, in `CV_SESSION_KEYS`), "Not mine"
+  (`lib/jdMatch/declined.ts`, `mmcv_declined_terms`, cleared by `reset()`: a
+  declined term still counts as a gap and is never offered again, in the
+  coach, the chips, the ad view, the pack's list and the gaps sent to the
+  tailoring prompt), and the exact Undo after "Accept all" with the CV score
+  either side.
+- **Events**: `fix_rewrite_action { action, fix_type }` (closed lists, not in
+  GTM) and `ai_helper_used` with `helper=fix_rewrite`. The cost log label is
+  `fix_rewrite`; a new environment needs
+  `supabase/migrations/20261220_ai_usage_fix_rewrite.sql`.
+- **To check it in a browser**: `npx tsc -p tsconfig.test.json`,
+  `node scripts/mock-report-store.mjs`, `NEXT_PUBLIC_AI_FIXES=1 npm run
+  build`, `next start` with `KV_REST_API_URL=http://localhost:4547` and
+  `KV_REST_API_TOKEN=smoke` (never the real `.env.local`),
+  `npm run smoke:fix-rewrite`; then a build without the switch and
+  `SMOKE_FIXES=off npm run smoke:fix-rewrite`.
+
+- **Experience 4B (built 2026-12-20, held; `docs/experience-4b-2026-12.md`).**
+  Branch `experience-4b` on `base-3b-4a` (the merge of 3B and 4A). Under each
+  bullet of the Experience step, `BulletCoach` draws one plain tip
+  (`bulletNudge()` in `lib/bulletCoach.ts`): it follows the VALUE, never
+  blur, never marks the box as an error and never blocks. "Improve this
+  bullet" is the 3B rewrite of that bullet (same route, guards, consent and
+  switch); it writes through the form's `setValue`, so no `announceWrite()`
+  is needed there. Number chips add a phrase with the person's OWN number
+  (`withNumber()`; nothing without one, and no phrase may hold a figure).
+  The first job shows up to three examples from the idea bank, and
+  `starterExamples()` drops any that holds a digit: an example leaves a
+  blank, never a figure. `npm run smoke:bullet-coach` is the browser check.
+- **JD Match states no uplift (Part A, same branch).** The coach's chip
+  beside a gap names the kind of requirement; until 2026-12-20 it read
+  "+13%". `bulletCoach.test.ts` fails on a "+N%" or a word like "boost" in
+  any file of `components/jdmatch/` or the report's job panel.
 
 ---
 
@@ -805,6 +1303,21 @@ These are product invariants, repeatedly re-derived; do not relax them casually.
   change of meaning made of the person's own words. That is why the draft
   goes through the import review screen and is never written to the CV
   directly.
+- **What a description held and the draft does not is shown, never
+  dropped in silence (Describe addendum, built 2026-12-20, branch
+  `describe-addendum`, NOT released; `docs/describe-addendum-2026-12.md`).**
+  `withLeftovers()` (`lib/describe/leftovers.ts`) runs in the browser after
+  the draft comes back: a full date beside a birth cue goes into the date
+  of birth field, which the review shows with its Remove button, as for a
+  file; a birth year alone or an age is said to be not imported; typed
+  sentences with fewer than half their content words in the draft are
+  listed under "We couldn't place this". A date without a birth cue is
+  never a date of birth. Nothing more is sent than before. Same change:
+  a degree needs ONE year, in either box (`cvRequirements.ts`,
+  `educationSchema` and the step's hint say the same), and a required
+  section that holds content is "needs attention", never "not started"
+  (`sectionHasContent()`). `npm run smoke:describe-leftovers` is the
+  browser check (390px, mocked route).
 - The AI rewrite endpoint is **refuse-capable** — an empty result is an honest
   decline and must surface as one, not as an error or a silent no-op.
   `/api/ai-improve` reads each reply with `readImproveReply()`
@@ -826,6 +1339,30 @@ These are product invariants, repeatedly re-derived; do not relax them casually.
   step's chips and paste, AI skill suggestions, and JD Match through
   `lib/jdMatch/credentialGuard.ts`). Until 2026-11 only the Skills step asked;
   a new add path without the check repeats that bug.
+- **Sample CVs name no real organisation, and a tip cites a page or
+  nothing (built 2026-12-21, branch `fictional-samples`, NOT released;
+  `docs/fictional-samples-2026-12.md`).** A real company beside invented
+  figures is a claim about that company. Every employer, client and school
+  in `lib/data/preview-profiles.ts` comes from the map in
+  `lib/data/sampleNames.ts`, each searched for before use, in Arabic and
+  Urdu script too; `sampleNames.test.ts` fails on a real name. A new sample
+  name is searched first ("NoorRide", used on www until then, turned out to
+  be a real Dubai cab app). Certificates keep their real names and issuers.
+  In `lib/data/tips.ts` a citation is a label and an https address from
+  `TIP_SOURCES`, printed as a link; a tip without one is advice in our own
+  voice and states no measured fact about recruiters or software
+  (`tips.test.ts`). Never "from our review of listings": nothing published
+  stands behind it. Before adding a source, open the page and check it says
+  what the tip says.
+- **A date is never more exact than the person wrote it** (2026-12-20).
+  The checker's parse prompt asked for `YYYY-01` when a CV gave only a
+  year, and every such CV gained a January. The prompt now asks for the
+  year alone, and `keepStatedPrecision()` in
+  `lib/resumeChecker/datePrecision.ts` takes a returned `YYYY-01` back to
+  `YYYY` unless the CV's text states January for that year. Describe drops
+  a date that is not the person's own words; the browser import reads
+  dates from the text. A new prompt that returns dates says "copy as
+  written" and gets the same kind of check.
 - **Ready-made text leaves a blank, never a figure**: `__` and `[your …]` in
   `lib/data/ideaSuggestions.ts` and `summaryStarters.ts`. `countUnfilled()` in
   `lib/ai/placeholders.ts` has to recognise whatever blank a new line uses
@@ -847,7 +1384,9 @@ npm run test:parser
 npm run test:phantom-roles
 npm run smoke:pdf
 npm run smoke:builder  # drives the real builder against `next start` (see scripts/builder-smoke.mjs)
-npm run lint      # --max-warnings=11
+npm run smoke:queue    # report + fix queue, phone and laptop (see "The checker report and the fix queue")
+npm run smoke:experience  # the Experience step: phone, laptop, keyboard up (4A)
+npm run lint      # --max-warnings=10
 npm run build
 ```
 
@@ -1009,13 +1548,24 @@ npm run build
   (`scripts/copy-ocr-assets.mjs`, git-ignored) and the English data is
   committed. Never point tesseract.js at a CDN. To check it in a browser:
   build with the flag, `next start`, then `SMOKE_OCR=1 npm run smoke:import`.
+  **5C checks (2026-12-20, branch `ocr-5c`, NOT released; the switch stays
+  off; `docs/import-5c-ocr-checks-2026-12.md`):** `npm run check:ocr` reads
+  the five scans in `__fixtures__/import-accuracy/` (`scan-*.pdf`, made by
+  `scripts/make-scan-fixtures.mjs`) with the compiled OCR code in a real
+  Chrome, with no server, and reports download size, time and memory; it
+  fails on any request to another origin and rewrites `scan-*.ocr.txt`, which
+  `npm run accuracy:import` scores. Chrome's CPU throttle does not reach a
+  worker, so the slow run pins the tab to one shared core (Windows only).
+  Run it after any change to `ocr.ts` / `ocrBrowser.ts` or a tesseract.js
+  bump. Two-column scans are read straight across (30% right, all marked):
+  feeding the OCR's word positions to `readColumns()` is the known next step.
 - CI (`.github/workflows/ci.yml`, pushes to `main`/`stagingmmc` and PRs) runs
   typecheck → lint → test on Node 22. It does **not** run `next build`; Vercel
   does that on deploy.
 - `npm test` **does not fail fast** (changed 2026-08-02, audit A-W5-016) — it
   runs every suite and reports at the end, so one broken suite cannot hide the
   rest.
-- `npm run lint` is capped at **exactly 11** warnings. Do not add warnings; if
+- `npm run lint` is capped at **exactly 10** warnings (11 until the guided start, 2026-12-21). Do not add warnings; if
   you remove some, lower the cap so it cannot drift back up.
 - **PDF output is not visually verifiable from here** and `@react-pdf/renderer`
   is not fully deterministic. `smoke:pdf` proves it renders, not that it looks
