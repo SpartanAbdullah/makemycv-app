@@ -364,6 +364,22 @@ Format:
 - Reports already stored keep their invented January until they expire (24 hours).
 - Not checked: the other AI routes do not return dates.
 **Suggested commit:** fix(checker): a year-only date stays a year
+## [2026-12-21 23:50] Karak Credits: Ziina checked against the spec Ziina sent, pending payments end without a webhook, end-to-end tests against a stand-in (branch `karak-credits`, DRAFT #108, switch OFF)
+
+**Goal:** owner's brief of 21 Dec: he holds the Ziina key (never pasted, committed or logged); adapter per the spec; grant only on a server-fetched completed status with a matching amount, idempotent on the intent; plain cancel / pending / failure states with a retry; mocked tests for success, cancel, pending, replay and mismatch; the exact environment variables.
+**Files:**
+- `lib/server/checkout.ts` (`settleRecent`, one intent per payment), `app/api/credits/route.ts` (`justPaid`), `lib/payments/ziina.ts` (header only), `lib/payments/payments.test.ts` (14 new tests), `docs/karak-credits-2026-12.md` (section 5a).
+**Notes / risks / follow-up:**
+- The adapter already matched the spec; no request shape changed. New: the balance page asks Ziina again about a person's open payments of the last day (three at most), so 'pending' ends with no webhook. The key is read in one file and goes only into the Authorization header; a test checks addresses, bodies, errors, rows and log lines. Still never done: a real call to Ziina. Nothing switched on.
+**Suggested commit:** feat(credits): Ziina end-to-end tests and a re-check for pending payments (held, off)
+## [2026-12-21 14:00] Karak Credits: ledger, pricing, Ziina (primary) and PayPal (secondary) checkout, the /credits page (branch `karak-credits`, DRAFT, switch OFF, test mode only)
+
+**Goal:** owner's payment update of 21 Dec: Ziina primary, PayPal secondary, provider-agnostic ledger; verify fees, caps, payout and refund terms from official pages; a net-per-pack table; test mode only, no live keys, no account creation, switch off.
+**Files:**
+- new: `lib/credits/pricing.ts`, `ledger.ts`, `credits.test.ts`; `lib/payments/provider.ts`, `mode.ts`, `ziina.ts`, `paypal.ts`, `fees.ts`, `payments.test.ts`; `lib/server/credits.ts`, `checkout.ts`, `creditsHttp.ts`; `lib/config/karakCredits.ts`; `app/api/credits/*` (balance, checkout, return, webhook); `app/credits/page.tsx`, `components/credits/CreditsPage.tsx`; `supabase/migrations/20261221_karak_credits.sql`; `scripts/credits-smoke.mjs`; `docs/karak-credits-2026-12.md`. Edited: `lib/server/accountTestDb.ts`, `lib/analyticsEvents.ts`, `.env.example`, `package.json`.
+**Notes / risks / follow-up:**
+- NOT released. `NEXT_PUBLIC_KARAK_CREDITS` is off; payments need `PAYMENTS_MODE=test` and there is no live mode in the code. No provider account was created, no terms accepted, no key is in the repository, and neither adapter has ever been run against the real provider. Findings: PayPal cannot charge in AED (charged in USD at the peg); PayPal's UAE fee page could not be read (bot check, not worked around), so its figures are unverified; Ziina's Professional account needs no trade licence, is capped at AED 50,000 a month, and Ziina should be asked in writing whether prepaid credits are allowed. NOT built: spend gates on the AI tools, the free tailor trial, the dashboard, a magic link (the existing 6-digit code is reused), data export. Credits must not be sold before the gates exist.
+**Suggested commit:** feat(credits): ledger, pricing and a test-mode checkout with Ziina and PayPal (held, off)
 ## [2026-12-20 13:45] The cookie banner no longer covers the Continue bar
 
 **Goal:** owner's brief of 20 Dec (Muse's first-load check of 18 Dec): on a first visit the consent banner sat on top of the builder's sticky Continue bar and only "Con…" could be read until the banner was answered. Layout only; consent is not changed.
