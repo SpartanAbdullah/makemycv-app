@@ -6,6 +6,17 @@ considered done. This is the shared handoff record between Cowork, Claude Code a
 Format:
 
 ```
+## [2026-12-22 04:30] Docs: execution pack, second rehearsal results and the band decision
+
+**Goal:** owner's brief of 22 Dec on draft #113: run the second merge rehearsal on throwaway copies (all 24 app branches with #104 and Karak, all 6 site branches with #74), record it, and lock two decisions. Docs only; the throwaway copies were deleted and nothing was pushed from them.
+**Files:**
+- - edited: `docs/merge-wave-execution-2026-12-28.md` (new section 1.8, the band row, section 4.5, risks, effort).
+**Notes / risks / follow-up:**
+- - The combined app builds in three switch configurations, typechecks, lints at 10 warnings, passes all 6 unit suites (1,939 tests), the PDF checks and 2,041 browser checks, but only after the fixes in 1.8: the five known breaks all recurred, and seven more that git does not report were found (one placement with its tests, six checks that pin a word or a count another branch changes).
+- Not run on the combined tree: the carry, account, banner and OCR checks, the PDF comparison, a real phone. A tree without #91 was not built.
+- Locked: in the 58.0% to 60.4% band waves 2 and 3A go on the owner's word and only #91 waits; the stronger email ask replaces the existing one-time dialog.
+- Nothing on any source branch was changed by this. The post-merge fixes are kept as a patch in the parent folder's `_cowork/merge-waves-2026-12/rehearsal-2/`.
+**Suggested commit:** docs: second rehearsal results and the band decision in the execution pack
 ## [2026-12-22 00:45] Docs: execution pack, low kept-rate rule, stronger email ask brief, 3C confirmed
 
 **Goal:** owner + Muse decisions of 22 Dec on draft #113: the rule for a kept rate under 60.5%, a design brief for the stronger email ask, and the 3C facts now that #104 carries its three changes. Docs only.

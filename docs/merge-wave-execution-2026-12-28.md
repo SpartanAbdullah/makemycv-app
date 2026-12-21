@@ -10,14 +10,18 @@ stood on 21 Dec (app `main` 8ef2fa7).
 
 **Read this first: what is and is not known.**
 
-- The rehearsal covered 18 app branches and 5 site branches. It did NOT cover
-  the Karak stack (#108 to #112), checker 3C (#104) or site #74. Their
-  conflicts below come from a file-level comparison against single branches,
-  not from a build of the combined tree. A second rehearsal that includes all
-  of them is now a gate for waves 3A and 3B (section 1.7). It has not been
-  run.
-- `next build`, the PDF checks and every browser check have never been run on
-  a combined tree. They run on merge day, per wave.
+- A second rehearsal was run on 22 Dec on throwaway copies of both
+  repositories (deleted afterwards, nothing pushed): all 24 app branches in
+  wave order, including checker 3C (#104) and Karak #108 to #112, and all 6
+  site branches including #74. The combined app builds, typechecks, lints
+  and passes every unit suite and every browser check that was run, but only
+  after the fixes listed in section 1.8. **Seven of those fixes are things
+  git does not report**, on top of the five already known.
+- Still not done on a combined tree: the www-to-builder carry check, the
+  account sign-in check, the cookie-banner check, the OCR check, the
+  preview-against-PDF comparison, a real phone and a screen reader. A tree
+  WITHOUT guided start (#91) was not built: if rule 2 or rule 4 holds #91
+  back, wave 3A is a different tree from the one rehearsed.
 - Whether `20261220_ai_usage_fix_rewrite.sql` is on the production database
   was NOT confirmed while writing this: the dashboard session in the browser
   pane had expired. The check is one read-only query (section 1.0). The two
@@ -322,7 +326,7 @@ the switch is off).
 - Record: time, pages, pass or fail, and one screenshot per changed screen,
   in `_cowork/merge-waves-2026-12/wave-N/`.
 
-### 1.7 The second rehearsal (gate for waves 3A and 3B; not run yet)
+### 1.7 The second rehearsal (run 22 Dec; results in 1.8)
 
 Locked on 21 Dec: before #104 joins wave 3A, one throwaway combined merge
 and build that includes **everything**: the 18 app branches of the first
@@ -339,9 +343,146 @@ site #74.
 - Output: every conflict with file, line and rule, and every break git does
   not report, added to sections 1.4 and 1.5 of this document. The site
   build with #74 is checked by eye for the home card.
-- When: #104's three changes are on its branch since 22 Dec, so it can run
-  any day before wave 3A's. Proposed 31 Dec or 1 Jan. Claude Code runs it on Abdullah's word; it
+- Run on 22 Dec. What it found is section 1.8. It is worth running once
+  more, in an hour, on the eve of wave 3A if any source branch changed. Proposed 31 Dec or 1 Jan. Claude Code runs it on Abdullah's word; it
   merges nothing.
+
+### 1.8 Second rehearsal: results (22 Dec 2026)
+
+**What was merged.** App, onto `main` 8ef2fa7, in this order: #92, #87, #88,
+#89, #90, #83, #96, #85, #97, #98, #86, #99, #93, #91, #94, #95, #104, #101,
+#100, then #108, #109, #110, #111, #112. Site: #70, #65, #69, #73, #72, #74.
+The combined app is 360 files changed against `main`.
+
+**Final state of the combined tree (after the fixes below)**
+
+| Check | Result |
+|---|---|
+| Typecheck | Clean. Before the fixes: 1 break (the two `SUMMARY_GUIDANCE`) |
+| Lint | 10 warnings (the cap is 11: lower it to 10 in the wave that gets there) |
+| Unit suites | 6 of 6 pass; 1,939 unit tests. Before the fixes: 2 tests failed |
+| `next build` | Passes in three configurations: no switches; production's switches with Karak off; Karak, the 3C share and AI fixes on |
+| PDF checks (`smoke:pdf`) | Pass, every template |
+| Browser, no switches | 795 checks pass, 0 fail: builder 68, import 79, import review 72, fix queue 114, share-first 52, education 69, experience 105, seniority 84, tools 84, checker 8, 3C off 8, credits off 6, AI fixes off 46 |
+| Browser, production's switches, Karak off | 465 pass, 0 fail: gates off 28, credits off 6, application pack 252, guided start 78, describe 82 and 19 |
+| Browser, Karak + 3C share + AI fixes on | 781 pass, 0 fail: gates 423, credits 72, 3C share 50, AI fixes 120, bullet coach 116 |
+| Site | Lint 2 warnings (its cap), 102 tests and the carry check pass, build passes. Typecheck is clean once the build has generated the blog content (a fresh checkout fails it before that) |
+
+Every browser check runs at a laptop size and at 390px, on made-up CVs,
+with the AI and payment routes answered by the check itself. First-run
+failures, before the fixes: 22 checks in 6 scripts (plus 4 in a seventh
+that fail by design on a build without AI fixes).
+
+**The five known breaks, each checked**
+
+| # | Break | Seen again? | What was done |
+|---|---|---|---|
+| 1 | Two `SUMMARY_GUIDANCE` | Yes, typecheck failed at #94 | Imported as `STAGE_SUMMARY_GUIDANCE` in `SummaryStep.tsx`. Better: rename on `seniority-layer` first |
+| 2 | Missing `}` in `lib/analyticsEvents.ts` | Yes, at three seams: #96, #98, #104. Not at #94 or #108 | Brace restored at each. With the brace the file compiled first time |
+| 3 | Several `action:` lines in `analyticsEvents.test.ts` | Yes, at #85 | One line: `...STEP1_ACTIONS, ...QUEUE_ACTIONS, ...EXPERIENCE_ACTIONS` |
+| 4 | Education date rule | Yes | `educationProblems()` and its message changed by hand to "a year in either box" |
+| 5 | CTA (#101) meeting 6C (#99) | Yes, three files | 6C's side taken, the words re-applied to its build buttons, `JdEmptyGuide` stays deleted |
+
+**New breaks git does not report (seven)**
+
+| # | Break | How it showed | Fix in the rehearsal | Where it belongs |
+|---|---|---|---|---|
+| 6 | #112's dashboard row is last on a card that #95 rebuilt, and #112's order test pins the old order | 2 unit tests failed | Row moved directly under the share actions; the order test and the rotation test rewritten | `karak-finish`, after #95 is in `main` |
+| 7 | `spendGate.test.ts` reads source files and searches for `"\n"`; on a Windows checkout the files have CRLF | 1 unit test failed on this machine only (CI is Linux and passes) | `read()` normalises line endings | `karak-gates` (#109), any time |
+| 8 | The Education rule change (break 4) makes `smoke:education` wrong: it expects the old message | 2 browser checks failed | The check's sentence updated | With #93's merge |
+| 9 | Guided start (#91) renames the empty-CV import button to "Import my CV"; `smoke:review` (#87) and `smoke:tools` (#99) wait for "Import existing CV" | `smoke:review` stopped at its first step; 2 checks in `smoke:tools` | Both accept either name | `import-5a` and `tools-6c`, any time (harmless before #91) |
+| 10 | CTA (#101) renames the Review step's download button and the empty-state build buttons; `smoke:gates` (Karak), `smoke:tools` and `smoke:carry` look for the old names | 2 checks in `smoke:gates`, 2 in `smoke:tools`; `smoke:carry` was edited the same way but not run | Names accepted in both forms | `karak-finish` and `cta-pass` |
+| 11 | Karak's checks count the rows of the post-download card (2 signed out, 3 signed in); share-first makes it 3 and reorders it | 8 checks in `smoke:gates` (on and off) | The checks now assert position (share actions, dashboard row, support line, the one ask) | `karak-finish`, with break 6 |
+| 12 | 3C's check says "sharing sends nothing to any API"; with Karak on, the report's dashboard link asks `/api/account` who is signed in | 2 checks in `smoke:report-share` | That one request is excluded, with a comment | `checker-3c`, any time |
+
+None of the seven is a fault a visitor would see: 6 is a placement and its
+tests, 7 to 12 are checks that pin a word or a count another branch changes.
+They matter because a wave is not "done" until its checks pass, and each of
+these would have stopped a wave on the day.
+
+**Other findings**
+
+- `smoke:start` (#91) failed 3 checks in one run of three and passed the
+  other two. It measures a card's position while the form is still
+  scrolling, and reads the score chip before the save lands. A wait in each
+  place would make it steady. Treat one failure there as a re-run, two as a
+  fault.
+- `smoke:bullet-coach` needs a build with `NEXT_PUBLIC_AI_FIXES=1`; on a
+  plain build 4 of its checks fail by design. Its header does not say so.
+- On a 390px phone the post-download card is now about 520px tall (share
+  actions, the dashboard row, the support line and the pack button): more
+  than half the screen. Nothing overflows and the pressed button still holds
+  its place. For Abdullah to look at on the Preview before 3B.
+- 6C's own "Build my CV / Check my CV" pair at the foot of the tool pages
+  keeps its words: the CTA pass was written before that pair existed. The
+  three empty-state buttons took "Build my UAE CV — free". Whether the pair
+  should too is his call (it is `cta_id`-neutral).
+- The site's price sentence (#74) is in the built home page
+  unconditionally. The site cannot see the Karak switch, so the only gate is
+  the merge itself: #74 stays out of every wave and merges in step S9.
+
+**Every conflict git reported (app, second rehearsal)**
+
+| Merging | Files | Rule applied |
+|---|---|---|
+| #92 | none | |
+| #87, #88, #89 | changelog | keep both |
+| #90 | changelog, `package.json` | keep both |
+| #83 | `analyticsEvents.test.ts` (event-name list), `package.json` | keep both |
+| #96 | changelog, `analyticsEvents.ts` | keep both blocks, restore the `}` |
+| #85 | `CLAUDE.md`, changelog, `docs/analytics-events.md`, `analyticsEvents.test.ts` (two places) | keep both; one `action:` line |
+| #97 | changelog, `analyticsEvents.test.ts` (event-name list) | keep both |
+| #98 | changelog, `analyticsEvents.ts` | keep both blocks, restore the `}` |
+| #86 | changelog, `package.json` | keep both |
+| #99 | changelog, `JdMatchPanel.tsx` (two places) | keep both sides |
+| #93 | changelog, `EducationStep.tsx` (two), `MappingReview.tsx`, `cvRequirements.ts` | #98's markup; 5A's `UnplacedBlock` with #93's sentence as a prop; #93's rule; then `educationEntries.ts` by hand |
+| #91 | `CLAUDE.md`, changelog, `package.json` | keep both |
+| #94 | changelog, `globals.css`, `ExperienceStep.tsx`, `docs/analytics-events.md`, `analyticsEvents.ts`, `package.json` | 4B's CSS block kept once; 4A's Accept markup with one `aria-label` and no `title`; keep both elsewhere |
+| #95 | changelog, `cvStore.ts` (two) | keep both imports and both `reset()` lines |
+| #104 | changelog, `analyticsEvents.ts` | keep both blocks, restore the `}` |
+| #101 | changelog, `CoverLetterPanel.tsx`, `JdMatchPanel.tsx`, `LinkedinMessagePanel.tsx` | 6C's side, words re-applied |
+| #100 | `CLAUDE.md`, changelog | keep both |
+| #108 | changelog, `analyticsEvents.ts` | keep both blocks (no brace lost here) |
+| #109, #110, #112 | changelog | keep both |
+| #111 | changelog, the report page, `BuilderShell.tsx` | report header: the dashboard link, then the old Share button only when the 3C switch is off; builder bar: `ScoreChip` keeps #91's `readiness` and the dashboard link follows it |
+
+Site: changelog only, at #70, #69, #72 and #74. #65 and #73 merged clean.
+
+The fixes made after the last merge are kept as a patch for merge day, not
+as a branch: `_cowork/merge-waves-2026-12/rehearsal-2/post-merge-fixes.patch`
+in the parent folder (7 files).
+
+**What must change on source branches before the waves**
+
+| Branch (PR) | Change | Before |
+|---|---|---|
+| `seniority-layer` (#94) | Rename its export to `STAGE_SUMMARY_GUIDANCE` | Wave 3A |
+| `karak-gates` (#109) | `read()` in `spendGate.test.ts` normalises line endings | Wave 3B |
+| `import-5a` (#87), `tools-6c` (#99) | Their checks accept "Import my CV" as well | Wave 3A (harmless earlier) |
+| `checker-3c` (#104) | Its check ignores the `/api/account` request | Wave 3B |
+| `guided-start` (#91) | Two waits in `smoke:start` | Wave 3A |
+| `bullet-coach` check on `experience-4b` (#97) | Say in its header that it needs the AI fixes build | Any time |
+| `cta-pass` (#101) | After `main` has #99: take 6C's side, re-apply the words, update `smoke:tools` and `smoke:carry` | Its own merge |
+| `describe-addendum` (#93) | After `main` has #98: the hand change to `educationEntries.ts`, a unit test for it, the `smoke:education` sentence | Its own merge |
+| `karak-finish` (#112) | After `main` has #95 and #101: the patch above (row position, three tests, the `smoke:gates` checks) | Wave 3B |
+
+The first six can be done now on the held drafts without changing what any
+of them does. The last three can only be done once their base is in `main`.
+
+**Revised effort (estimates, one person, from the time this rehearsal took)**
+
+| Wave | Merging and resolving | Build and checks | Total |
+|---|---|---|---|
+| 1 | 30 min | 40 min | about 1 h 10 |
+| 2 | 1 h 45 | 1 h | about 2 h 45 |
+| 3A | 1 h 30 | 1 h 15 | about 2 h 45 |
+| 3B | 45 min | 1 h 15 (three builds: off, production's switches, all on) | about 2 h |
+
+About eight and three-quarter hours in all, against five and a half in the
+first rehearsal, which counted no build and no browser check. Each wave
+still fits a day with room for the production check and a rollback.
+Waiting for CI on every stacked draft as it is retargeted adds about 5
+minutes a merge and is included.
 
 ---
 
@@ -552,14 +693,12 @@ What follows for the waves:
 |---|---|---|---|---|---|
 | 60.5% or above, guardrail holds | kept | goes | goes | goes | in 3A |
 | 60.5% or above, over 10% of exports with no email | kept, with the stronger email ask (4.5) | goes | goes | goes without #91 | waits for the stronger ask |
-| 58.0% to 60.4% | stays; read extended one week | goes on his word | goes on his word (the rule holds back only #91) | goes without #91 | waits |
+| 58.0% to 60.4% | stays; read extended one week | goes on his word | goes on his word | goes on his word, without #91 | waits |
 | Below 58.0% | soft gate rolled back, Skip removed, guardrail kept | goes on his word | paused for review | paused for review | waits |
 | Under about 300 Step 1 users in either part | no decision; read extended one week | may go with his approval | waits | waits | waits |
 
-One reading of mine in that table, for him to confirm: in the 58.0% to
-60.4% row the locked rule names only #91 as waiting, so waves 2 and 3A are
-shown as going on his word. If he meant them to wait for the extended read
-too, the row changes.
+Locked on 22 Dec: in the 58.0% to 60.4% band, waves 2 and 3A go on
+Abdullah's word; only guided start (#91) waits for the extended read.
 
 ### 4.5 The stronger email ask (design brief, only if the guardrail breaks)
 
@@ -585,9 +724,12 @@ Not built. Built only if more than 10% of exports from 18 Dec 14:30 have
 - **Measured by:** the same `email_present` share, plus the existing
   `email_prompt_shown` / `_accepted` / `_skipped` values. No new event name
   and no new parameter key.
-- **Open for him:** whether the existing one-time dialog before a download
-  is replaced by this field or kept beside it. Recommended: replaced, so a
-  person is asked in one place.
+- **It replaces the existing one-time dialog** (locked 22 Dec). A CV with
+  no email no longer opens `ExportGateDialog` for that reason; the person is
+  asked in one place, on the Review step. The dialog stays for what it
+  lists today (a malformed email, unfilled blanks, missing items), and a
+  download from the top bar, where there is no Review field, goes through
+  with the same "once per CV" mark.
 
 ### 4.6 To confirm on the read day
 
@@ -654,9 +796,9 @@ sitting happens after the cleanup, run the three blocks again before S8.
 
 | # | Risk or deviation | Effect | Owner | Decide or do by |
 |---|---|---|---|---|
-| 1 | Combined tree never built or browser-checked | A wave can fail on merge day | Claude Code | Each wave day, before "done" |
-| 2 | Karak stack, #104 and site #74 not in any rehearsal yet | Unknown conflicts in 3A and 3B | Claude Code runs the second rehearsal (1.7) on Abdullah's word | 31 Dec or 1 Jan; gate for 3A and 3B |
-| 3 | Low-rate rule locked 22 Dec. Open: whether waves 2 and 3A wait in the 58.0% to 60.4% band (4.3) | A wave could go or wait against his intent | Abdullah | 28 Dec, before the numbers are opened |
+| 1 | Combined tree built and checked once (22 Dec); five kinds of check not run on it (1.8) | A fault in carry, sign-in, the banner, OCR or the PDF comparison could still show on the day | Claude Code | Each wave day, before "done" |
+| 2 | Seven breaks git does not report, found on 22 Dec; six can be fixed on their branches now, three only at their merge (1.8) | Each would stop a wave at its checks | Claude Code, on Abdullah's word to touch the held drafts | Before wave 3A; the three at their merges |
+| 3 | Rules locked, band included (22 Dec): in 58.0% to 60.4% waves 2 and 3A go on his word, #91 waits | None open | Abdullah, Muse | Closed |
 | 4 | `email_present = no` share unknown until read; over 10% holds #91 and needs the stronger email ask (brief in 4.5, not built) | #91 leaves wave 3A; a new held draft is needed | Claude Code reads it and builds on Abdullah's word | 28 Dec |
 | 5 | 1B window is split at 20 Dec 13:29, has three other changes on 20 Dec, and no internal-IP rule | No proven-lift claim can be made (rule 1) | Muse and Abdullah, locked 21 Dec | 28 Dec |
 | 6 | Three waves within a week | The next read cannot separate them | Abdullah (spacing) | With each wave's yes |
@@ -676,6 +818,9 @@ sitting happens after the cleanup, run the three blocks again before S8.
 | 20 | Proposed wave dates fall in a holiday week | Fewer visitors, slower reads | Abdullah, Muse | 28 Dec |
 | 21 | #104 now matches the 3C decisions (22 Dec), checked in a browser at desktop and 390px, not on a real phone | A phone-only fault on the shared page | Abdullah, with the device pack | Before wave 3A |
 | 22 | Too little data on 28 Dec | Read extended one week to 4 Jan; waves 2 and 3A move with it | Muse, Abdullah | 28 Dec |
+| 26 | Wave 3A without #91 was not rehearsed | If #91 is held back, 3A's tree differs: fewer conflicts expected, but untested | Claude Code re-runs the 3A part without #91 once the read says so | 28 Dec to 1 Jan |
+| 27 | Post-download card is about 520px tall at 390px once share-first and the dashboard row are both in | More than half a phone screen after a download | Abdullah looks on the Preview; Claude Code trims on his word | Before wave 3B |
+| 28 | Lint is at 10 on the combined tree, cap 11 | The cap can drift back up | Claude Code lowers it in the wave that reaches 10 | Wave 3A |
 | 24 | Below 58.0% the 1B rollback is a new code change, not a revert | Days between the read and the rollback going live | Claude Code builds on Abdullah's word | 28 Dec, the same day if it applies |
 | 25 | `audit_check` marking in GA4 not confirmed | The exclusion in rule 1 may not be possible as stated | Claude Code confirms in the property | 28 Dec |
 | 23 | A shared score link never expires and can be hand-made | Someone shows a score they did not get | Accepted with the "self-reported" label (21 Dec) | Closed |
