@@ -56,6 +56,12 @@ describe("what Continue asks of an entry", () => {
     assert.deepEqual(educationProblems(full("a")), []);
     assert.deepEqual(educationProblems({ ...full("a"), notes: "", location: "", endDate: "" }), []);
   });
+  test("one year is enough, in either box (owner's decision, 21 Dec 2026)", () => {
+    assert.deepEqual(educationProblems({ ...full("a"), startDate: "", endDate: "2019" }), []);
+    assert.deepEqual(educationProblems({ ...full("a"), startDate: "2015", endDate: "" }), []);
+    assert.deepEqual(educationProblems({ ...full("a"), startDate: "", endDate: "" }), ["startDate"]);
+    assert.equal(EDUCATION_FIELD_MESSAGES.startDate, "Start date or end date is required: the year is enough");
+  });
   test("each message starts with the label on the screen", () => {
     for (const f of ["degree", "school", "startDate"] as const) {
       assert.ok(EDUCATION_FIELD_MESSAGES[f].startsWith(EDUCATION_FIELD_LABELS[f]), f);

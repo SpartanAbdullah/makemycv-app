@@ -170,7 +170,7 @@ async function manager(viewport, name) {
   await pressContinue(page);
   await page.waitForTimeout(500);
   const text = await page.locator("form").innerText();
-  check(/step=education/.test(page.url()) && text.includes("Qualification is required") && text.includes("School or university is required") && text.includes("Start date is required: the year is enough"), `${name}: a started entry with gaps stops Continue, and each message names its label`);
+  check(/step=education/.test(page.url()) && text.includes("Qualification is required") && text.includes("School or university is required") && text.includes("Start date or end date is required: the year is enough"), `${name}: a started entry with gaps stops Continue, and each message names its label`);
   await shot(page, `edu-${name}-3-messages`);
   check(!text.includes("Achievement or grade is required") && !text.includes("City is required"), `${name}: the achievement and the city are never asked for`);
 

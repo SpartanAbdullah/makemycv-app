@@ -707,7 +707,8 @@ function evaluateContent(
           ? "Every role has at least one bullet"
           : roleCount === 0
             ? "No experience entries to evaluate"
-            : `${roleCount - rolesWithBullets} role${roleCount - rolesWithBullets === 1 ? "" : "s"} have no bullets`,
+            : // "1 role has", "2 roles have": the verb follows the count.
+              `${roleCount - rolesWithBullets} ${roleCount - rolesWithBullets === 1 ? "role has" : "roles have"} no bullets`,
         description: pass
           ? "Each role says what you did, not just that you were there."
           : "Roles without bullets read as a title-and-dates stub.",

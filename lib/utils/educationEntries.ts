@@ -83,13 +83,14 @@ export const EDUCATION_FIELD_LABELS = {
 export const EDUCATION_FIELD_MESSAGES: Record<EducationRequiredField, string> = {
   degree: `${EDUCATION_FIELD_LABELS.degree} is required`,
   school: `${EDUCATION_FIELD_LABELS.school} is required`,
-  startDate: `${EDUCATION_FIELD_LABELS.startDate} is required: the year is enough`,
+  startDate: "Start date or end date is required: the year is enough",
 };
 
 /** Which required fields an entry is missing. An untouched card is missing none. */
 export function educationProblems(entry: CvEducation): EducationRequiredField[] {
   if (isUntouchedEducation(entry)) return [];
-  return EDUCATION_REQUIRED_FIELDS.filter((f) => !filled(entry[f]));
+  // One year in either box is enough (owner's decision of 21 Dec; the Describe addendum's rule).
+  return EDUCATION_REQUIRED_FIELDS.filter((f) => (f === "startDate" ? !filled(entry.startDate) && !filled(entry.endDate) : !filled(entry[f])));
 }
 
 /**

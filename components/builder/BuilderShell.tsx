@@ -22,6 +22,7 @@ import {
   getMissingItems,
   getSectionMissing,
   getUnfilledBlanks,
+  sectionHasContent,
 } from "../../lib/validation/cvRequirements";
 import { Toaster } from "../ui/Toaster";
 import { CarryIntake } from "./CarryIntake";
@@ -1167,14 +1168,16 @@ export const BuilderShell = ({
         result[step.id] = "active";
       } else if (completionMap[step.id]) {
         result[step.id] = "done";
-      } else if (step.required && visitedSections[step.id]) {
+      } else if (step.required && (visitedSections[step.id] || sectionHasContent(step.id, data))) {
+        // Visited and left incomplete, or filled by an import and never
+        // opened: either way it is not "not started" (Describe addendum).
         result[step.id] = "attention";
       } else {
         result[step.id] = "incomplete";
       }
     });
     return result;
-  }, [completionMap, stepId, visitedSections]);
+  }, [completionMap, stepId, visitedSections, data]);
 
   // Section-leave feedback: when the user navigates away from a required
   // section that's still incomplete, mark it visited (amber bead) and show
