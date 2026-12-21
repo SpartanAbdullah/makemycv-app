@@ -206,6 +206,45 @@ for (const [viewport, where] of [[{ width: 1280, height: 800 }, "desktop"], [{ w
   }
 }
 
+// ── The Review step's "Start a new CV" (2026-12-21) ───────────────────────
+// On a desktop the Review step pins its left column and scrolls it inside
+// itself; the control sits at its foot and the banner lay on top of it, with
+// no way to scroll it clear. On a phone it is in the page's own flow.
+for (const [viewport, where] of [[{ width: 1280, height: 800 }, "desktop"], [{ width: 1536, height: 864 }, "wide desktop"], [{ width: 390, height: 844 }, "phone"]]) {
+  const ctx = await browser.newContext({ viewport, hasTouch: viewport.width < 600, isMobile: viewport.width < 600 });
+  await ctx.route(/googletagmanager\.com|google-analytics\.com|analytics\.google\.com|doubleclick\.net|clarity\.ms|sentry\.io|vercel-insights|\/_vercel\/insights/, (r) => r.abort());
+  const page = await ctx.newPage();
+  await page.goto(`${BASE}/builder?step=review`, { waitUntil: "domcontentloaded" });
+  const startOver = page.getByTestId("start-over");
+  await startOver.waitFor({ timeout: 60000 });
+  await page.locator(BANNER).waitFor({ timeout: 30000 }).catch(() => {});
+  await page.waitForTimeout(1500);
+  const got = await startOver.evaluate(async (el, bannerSelector) => {
+    el.scrollIntoView({ block: "center", inline: "nearest" });
+    await new Promise((r) => setTimeout(r, 500));
+    const r = el.getBoundingClientRect();
+    const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    const banner = document.querySelector(bannerSelector);
+    return { banner: Boolean(banner), pressable: hit === el || el.contains(hit), bottom: Math.round(r.bottom), bannerTop: banner ? Math.round(banner.getBoundingClientRect().top) : null };
+  }, BANNER);
+  check(got.banner, `${where} review: the banner shows on a first visit`);
+  check(got.pressable && (got.bannerTop === null || got.bottom <= got.bannerTop), `${where} review: "Start a new CV" can be brought clear of the banner and pressed`, JSON.stringify(got));
+  // The Review step has no Continue bar: its main control is the download.
+  // It can be brought clear of the banner too, and is not disabled.
+  const dl = page.getByRole("button", { name: /Download CV as PDF|Download my CV/ }).first();
+  const dlOk = await dl.evaluate(async (el) => {
+    el.scrollIntoView({ block: "center", inline: "nearest" });
+    await new Promise((r) => setTimeout(r, 500));
+    const r = el.getBoundingClientRect();
+    const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    return (hit === el || el.contains(hit)) && !el.disabled;
+  }).catch(() => false);
+  check(dlOk, `${where} review: the download button can be pressed with the banner showing`);
+  check(!(await ctx.cookies()).some((c) => c.name === "mmcv_consent"), `${where} review: nothing was chosen for the visitor`);
+  if (SHOTS) { fs.mkdirSync(SHOTS, { recursive: true }); await page.screenshot({ path: path.join(SHOTS, `${where.replace(/ /g, "-")}-review-start-over.png`) }); }
+  await ctx.close();
+}
+
 await browser.close();
 
 if (failures.length > 0) {

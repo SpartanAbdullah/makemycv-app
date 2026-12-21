@@ -31,7 +31,7 @@ import {
 const count = (id: ShareAction) => track("cta_click", { cta_id: id, cta_location: "post_export" });
 
 const BTN =
-  "inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full border border-[var(--ff-accent-ring)] bg-[var(--ff-card)] px-3.5 text-[13px] font-semibold text-[var(--ff-accent-dark)] transition-colors hover:border-[var(--ff-accent)]";
+  "inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full border border-[var(--ff-accent-ring)] bg-[var(--ff-card)] px-3 text-[13px] sm:px-3.5 font-semibold text-[var(--ff-accent-dark)] transition-colors hover:border-[var(--ff-accent)]";
 
 export const ShareRow = ({ showTailor = true }: { showTailor?: boolean }) => {
   const file = useSyncExternalStore(subscribeExport, lastExport, () => null);
@@ -87,8 +87,8 @@ export const ShareRow = ({ showTailor = true }: { showTailor?: boolean }) => {
   };
 
   return (
-    <div data-testid="share-row" className="flex flex-col gap-2">
-      <div className="flex flex-wrap items-center gap-2">
+    <div data-testid="share-row" className="flex flex-col gap-1.5 sm:gap-2">
+      <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
         {file.kind === "pdf" && (
           <button type="button" className={BTN} onClick={open} data-share="open">
             Open CV

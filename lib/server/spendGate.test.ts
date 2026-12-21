@@ -7,7 +7,7 @@ import { makeCredits } from "./credits";
 import { makeSpendGate, skipsFreeAllowance, TRIAL_MARK, type GateInput, type Trial } from "./spendGate";
 import { makeTracking } from "./tracking";
 import { parseTrackingPatch, scoreMove } from "../dashboard/tracking";
-import { FREE_LIST, HERO_PACK, PACKS, SPEND, SPEND_ON_SALE, launchStartFrom } from "../credits/pricing";
+import { BULLET_FIX_SESSION, FREE_LIST, HERO_PACK, PACKS, SPEND, SPEND_ON_SALE, launchStartFrom } from "../credits/pricing";
 import { balanceBand, readCreditsRefusal } from "../credits/client";
 import { REFUND_POLICY, RETENTION, deletionCreditsWarning, refundDue, refundSentence, refundable } from "../credits/policy";
 import { adminEmails, isAdmin, makeAdminRefunds } from "./adminRefunds";
@@ -997,5 +997,203 @@ describe("the card after a download, and the price said where tailoring is descr
     // It sits in the introduction, straight after the sentence about what tailoring sends.
     assert.ok(panel.indexOf("which tells you what it sends before you press it.") < panel.indexOf("<TailorPriceLine />"));
     assert.ok(panel.indexOf("<TailorPriceLine />") - panel.indexOf("which tells you what it sends before you press it.") < 420);
+  });
+});
+
+describe("the bullet-fix session and the remaining gates (21 Dec 2026)", () => {
+  const strip = (src: string) => src.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, "");
+  const importsOf = (src: string) => [...src.matchAll(/from\s+["']([^"']+)["']/g)].map((m) => m[1]);
+  const S = "fix-00000001";
+  const fix = (over: Partial<GateInput> = {}): Partial<GateInput> => ({ route: "fix_rewrite", ...over });
+
+  test("inside the free allowance nothing is asked for and nothing is read: a rewrite with no credits headers is free", async () => {
+    const { gate, ask, balance } = await setup(500);
+    const r = await gate.open(ask(fix()));
+    assert.ok(r.ok && r.ticket.kind === "free");
+    assert.equal(await balance(), 500);
+    const visitor = await gate.open(ask(fix({ userId: null })));
+    assert.ok(visitor.ok && visitor.ticket.kind === "free", "a visitor's free rewrites need no account");
+    const src = read("lib", "server", "gateHttp.ts");
+    assert.ok(src.includes('if (!wantsCredits && route !== "tailor") return run({ paid: false });'), "the HTTP wrapper does not even open the gate for it");
+  });
+
+  test("a session is ONE charge of 100 and covers the stated number of rewrites: the paying one, then the rest by name", async () => {
+    const { gate, ask, balance } = await setup(500);
+    const first = await gate.open(ask(fix({ ref: S, action: "bullet_fix_session" })));
+    assert.ok(first.ok && first.ticket.kind === "paid" && first.ticket.charged === SPEND.bullet_fix_session);
+    assert.equal(await balance(), 400);
+    const kinds: string[] = [];
+    for (let i = 2; i <= BULLET_FIX_SESSION.rewrites; i++) {
+      const r = await gate.open(ask(fix({ pack: S })));
+      assert.ok(r.ok);
+      kinds.push(r.ticket.kind);
+    }
+    assert.deepEqual(kinds, Array(BULLET_FIX_SESSION.rewrites - 1).fill("included"));
+    assert.equal(await balance(), 400, "nothing more was charged");
+    // Every place is used: the next one is not paid for. It is the free allowance again.
+    const over = await gate.open(ask(fix({ pack: S })));
+    assert.ok(over.ok && over.ticket.kind === "free");
+    assert.equal(skipsFreeAllowance(over.ticket), false);
+    assert.equal(await balance(), 400);
+  });
+
+  test("FAILURE REFUNDS: the paying rewrite that fails gives the whole charge back; a later one gives its place back", async () => {
+    const { gate, ask, balance } = await setup(500);
+    const first = await gate.open(ask(fix({ ref: S, action: "bullet_fix_session" })));
+    assert.ok(first.ok);
+    await gate.close(first.ticket, false);
+    assert.equal(await balance(), 500, "nothing was kept for a rewrite the person did not get");
+    // A refunded session covers nothing afterwards.
+    const after = await gate.open(ask(fix({ pack: S })));
+    assert.ok(after.ok && after.ticket.kind === "free");
+
+    const S2 = "fix-00000002";
+    const paid = await gate.open(ask(fix({ ref: S2, action: "bullet_fix_session" })));
+    assert.ok(paid.ok);
+    await gate.close(paid.ticket, true);
+    const second = await gate.open(ask(fix({ pack: S2 })));
+    assert.ok(second.ok && second.ticket.kind === "included");
+    await gate.close(second.ticket, false);
+    // The place came back: the session still has all of its remaining rewrites.
+    let included = 0;
+    for (let i = 0; i < BULLET_FIX_SESSION.rewrites + 3; i++) {
+      const r = await gate.open(ask(fix({ pack: S2 })));
+      if (r.ok && r.ticket.kind === "included") included++;
+    }
+    assert.equal(included, BULLET_FIX_SESSION.rewrites - 1);
+    assert.equal(await balance(), 400);
+  });
+
+  test("INSUFFICIENT: refused plainly with the price and the balance, nothing charged, and no account means sign in", async () => {
+    const { gate, ask, balance } = await setup(60);
+    const r = await gate.open(ask(fix({ ref: S, action: "bullet_fix_session" })));
+    assert.ok(!r.ok);
+    assert.deepEqual(r.refusal, { status: 402, error: "credits_needed", needed: 100, balance: 60, trialUsed: true });
+    assert.equal(await balance(), 60);
+    const visitor = await gate.open(ask(fix({ userId: null, ref: S, action: "bullet_fix_session" })));
+    assert.ok(!visitor.ok);
+    assert.deepEqual(visitor.refusal, { status: 401, error: "sign_in_needed", needed: 100 });
+  });
+
+  test("the route charges only its own action, a used id is refused, and nobody rides on someone else's session", async () => {
+    const { gate, ask, db, balance } = await setup(2000);
+    for (const action of ["tailor", "job_pack", "cover_letter", "linkedin_message", "premium_template"]) {
+      const r = await gate.open(ask(fix({ ref: `x-${action}-0001`.replace(/_/g, "-"), action })));
+      assert.ok(!r.ok && r.refusal.status === 400, action);
+    }
+    const otherRoute = await gate.open(ask({ route: "cover_letter", ref: "fix-00000009", action: "bullet_fix_session" }));
+    assert.ok(!otherRoute.ok && otherRoute.refusal.status === 400, "no other route can sell a session");
+    assert.equal(await balance(), 2000);
+    const first = await gate.open(ask(fix({ ref: S, action: "bullet_fix_session" })));
+    assert.ok(first.ok);
+    const replay = await gate.open(ask(fix({ ref: S, action: "bullet_fix_session" })));
+    assert.ok(!replay.ok && replay.refusal.status === 400);
+    assert.equal(await balance(), 1900);
+    const other = (await db.insert<{ id: string }>("pro_users", { email: "other.person@example.com", disclosure_version: "1" })).id;
+    const theirs = await gate.open(ask(fix({ userId: other, pack: S })));
+    assert.ok(theirs.ok && theirs.ticket.kind === "free");
+    // A job pack is not a session, and a session is not a job pack.
+    const packAsSession = await gate.open(ask({ route: "cover_letter", pack: S }));
+    assert.ok(packAsSession.ok && packAsSession.ticket.kind === "free");
+    const bad = await gate.open(ask(fix({ pack: "no" })));
+    assert.ok(!bad.ok && bad.refusal.status === 400);
+  });
+
+  test("the route: behind BOTH switches, free when no credits are offered, and its own limits when paid", () => {
+    const route = read("app", "api", "fix-rewrite", "route.ts");
+    const off = route.indexOf('if (!AI_FIXES_ON) return NextResponse.json({ error: "Not found" }, { status: 404 });');
+    const gatedAt = route.indexOf('if (KARAK_CREDITS_ON) return gated(request, "fix_rewrite", (opts) => handle(request, opts));');
+    assert.ok(off > 0 && gatedAt > off, "the AI fixes switch is asked first: off, the route is a 404 whatever credits say");
+    assert.ok(route.includes("return handle(request, { paid: false });"), "with Karak off it runs exactly as before");
+    assert.ok(route.includes("checkRateLimit(getClientIp(request), opts.paid ? paidLimits : limits)"));
+    assert.ok(/const limits = \{\s*daily: makeLimiter\(\{ limiter: Ratelimit\.slidingWindow\(20, "24 h"\)/.test(route), "the free allowance is what it was");
+  });
+
+  test("the price is listed only where the session can be bought, and the number of rewrites lives in one place", () => {
+    const pricing = read("lib", "credits", "pricing.ts");
+    assert.ok(pricing.includes('AI_FIXES_ON ? [...ALWAYS_ON_SALE, "bullet_fix_session"] : ALWAYS_ON_SALE'));
+    assert.deepEqual([...SPEND_ON_SALE], ["tailor", "job_pack", "cover_letter", "linkedin_message"], "AI fixes are off here, so it is not listed");
+    assert.equal(SPEND.bullet_fix_session, 100);
+    const offer = read("components", "credits", "FixSessionOffer.tsx");
+    assert.ok(offer.includes("BULLET_FIX_SESSION.rewrites") && offer.includes("SPEND.bullet_fix_session"));
+    assert.ok(!/\b(10|100)\b/.test(strip(offer).replace(/minHeight: \d+|gap: \d+|marginTop: \d+|fontSize: [\d.]+|lineHeight: [\d.]+|fontWeight: \d+/g, "")), "no figure typed into the offer");
+  });
+
+  test("THE BUILDER IMPORTS ONE THING NEAR CREDITS, in two files, and only shows it when the free rewrites are used up", () => {
+    const NEAR = /\/credits\/|lib\/credits|lib\/payments|\/payments\/|spendGate|gateHttp|creditsHttp|useCredits|karakCredits|CreditsPill|TailorCost|UseCredits|FixSessionOffer/;
+    const walk = (dir: string): string[] =>
+      fs.readdirSync(path.join(ROOT, dir), { withFileTypes: true }).flatMap((e) =>
+        e.isDirectory() ? walk(`${dir}/${e.name}`) : /\.(ts|tsx)$/.test(e.name) && !/\.test\.ts$/.test(e.name) ? [`${dir}/${e.name}`] : [],
+      );
+    const ALLOWED = ["components/builder/BulletCoach.tsx", "components/builder/FixRewrites.tsx"];
+    const free = [...walk("components/builder"), ...walk("components/pdf"), ...walk("components/resume-checker"), ...walk("lib/templates"), ...walk("lib/pdf"), ...walk("lib/store"), ...walk("lib/resumeChecker"), ...walk("lib/fixRewrite"), ...walk("app/builder"), ...walk("app/resume-checker"), "hooks/useFixRewrite.ts", "hooks/useDownloadCV.ts", "lib/exportRecord.ts", "lib/utils/fileName.ts", "lib/config/fixCredits.ts"].filter((f) => fs.existsSync(path.join(ROOT, f)));
+    const found: string[] = [];
+    for (const f of free) {
+      for (const imp of importsOf(read(...f.split("/")))) {
+        if (!NEAR.test(imp)) continue;
+        assert.ok(ALLOWED.includes(f) && /components\/credits\/FixSessionOffer$/.test(imp), `${f} imports ${imp}`);
+        found.push(f);
+      }
+    }
+    assert.deepEqual(found.sort(), ALLOWED, "exactly those two files, exactly that one import each");
+    // Drawn only in the "free rewrites used up" state, and only with both switches on.
+    assert.ok(read("components", "builder", "FixRewrites.tsx").includes("{FIX_CREDITS_ON && p.limit && item && <FixSessionOffer"));
+    assert.ok(read("components", "builder", "BulletCoach.tsx").includes('{FIX_CREDITS_ON && stage.at === "said" && stage.limit && <FixSessionOffer'));
+    const cfg = read("lib", "config", "fixCredits.ts");
+    assert.deepEqual(importsOf(cfg).sort(), ["./aiFixes", "./proAccounts"]);
+    assert.ok(cfg.includes('AI_FIXES_ON && PRO_ACCOUNTS_ON && process.env.NEXT_PUBLIC_KARAK_CREDITS === "1"'));
+    // The offer shows no balance, and the session file knows no price.
+    const offer = strip(read("components", "credits", "FixSessionOffer.tsx"));
+    assert.ok(!/CreditsPill|data-balance|\{balance\}|balance\.toLocaleString/.test(offer));
+    const session = read("lib", "fixRewrite", "session.ts");
+    assert.deepEqual(importsOf(session), []);
+    assert.ok(!/SPEND|pricing|ledger/.test(strip(session)));
+  });
+
+  test("NO DOWNLOAD NEEDS A SESSION: the export files do not know one exists", () => {
+    for (const f of [["components", "builder", "steps", "ReviewStep.tsx"], ["components", "builder", "DownloadSupportCard.tsx"], ["components", "builder", "BuilderShell.tsx"], ["hooks", "useDownloadCV.ts"], ["lib", "exportRecord.ts"]]) {
+      if (!fs.existsSync(path.join(ROOT, ...f))) continue;
+      const src = read(...f);
+      assert.ok(!/FixSessionOffer|fixCredits|FIX_CREDITS_ON|fixRewrite\/session|bullet_fix_session/.test(src), f.join("/"));
+    }
+  });
+
+  test("the browser's session file: one charge, then by name, and it ends when the server stops covering it", async () => {
+    const store = new Map<string, string>();
+    (globalThis as unknown as { window: unknown }).window = { sessionStorage: { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v), removeItem: (k: string) => void store.delete(k) } };
+    try {
+      const s = await import("../fixRewrite/session");
+      assert.deepEqual(s.fixSessionHeaders(), {});
+      s.beginFixSession("fix-00000001");
+      assert.deepEqual(s.fixSessionHeaders(), { "x-credits-ref": "fix-00000001", "x-credits-action": "bullet_fix_session" });
+      s.noteFixSessionAnswer("paid");
+      assert.deepEqual(s.fixSessionHeaders(), { "x-credits-pack": "fix-00000001" });
+      s.noteFixSessionAnswer("included");
+      assert.deepEqual(s.fixSessionHeaders(), { "x-credits-pack": "fix-00000001" });
+      s.noteFixSessionAnswer("free"); // every place used: the server answered as it does for anyone
+      assert.deepEqual(s.fixSessionHeaders(), {});
+      s.beginFixSession("fix-00000002");
+      s.noteFixSessionAnswer(null); // refused, or it failed before anything was charged
+      assert.equal(s.hasFixSession(), false);
+      store.set("makemycv:fixSession", '{"ref":"<script>","paid":true}');
+      assert.deepEqual(s.fixSessionHeaders(), {}, "a stored value that is not an id is not sent");
+      assert.ok(s.fixSessionRefusal(402)?.includes("Nothing was charged") && s.fixSessionRefusal(401)?.includes("Sign in"));
+      assert.equal(s.fixSessionRefusal(429), null);
+    } finally {
+      delete (globalThis as unknown as { window?: unknown }).window;
+    }
+  });
+
+  test("the typed-summary letter: the credits option sends the letter the page would write, never one from an empty CV", () => {
+    const panel = read("components", "coverletter", "CoverLetterPanel.tsx");
+    assert.ok(panel.includes("return cvUsable ? buildCoverLetterRequest(cv, job) : buildStandaloneRequest(who, job);"));
+    assert.equal((panel.match(/buildStandaloneRequest\(/g) ?? []).length, 1, "one place builds it");
+    assert.equal((panel.match(/buildCoverLetterRequest\(/g) ?? []).length, 1);
+    assert.ok(panel.includes("if (canGenerate) void generate(currentRequest(), { useCredits: true });"));
+    assert.ok(panel.includes("busy={!canGenerate}"), "the paid button waits for the same boxes as the free one");
+    assert.equal(SPEND.cover_letter, 300);
+    // Refused or failed, it is the same gate as every paid letter: refund on anything but a 200.
+    const route = read("app", "api", "cover-letter", "route.ts");
+    assert.ok(route.includes('if (KARAK_CREDITS_ON) return gated(request, "cover_letter", (opts) => handle(request, opts));'));
   });
 });

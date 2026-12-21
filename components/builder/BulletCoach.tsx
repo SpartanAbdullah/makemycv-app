@@ -5,6 +5,8 @@ import { NUMBER_CHIPS, bulletNudge, cleanNumber, withNumber, type NumberChipId }
 import { hasPlaceholder, resolvePlaceholders } from "@/lib/ai/placeholders";
 import { NumberFills, WithoutNumberNote } from "@/components/ai/NumberFills";
 import { useFixRewrite } from "@/hooks/useFixRewrite";
+import { FIX_CREDITS_ON } from "@/lib/config/fixCredits";
+import { FixSessionOffer } from "@/components/credits/FixSessionOffer";
 import { FIX_CONSENT_KEY, FIX_DISCLOSURE, FIX_LIMITS } from "@/lib/fixRewrite/shared";
 import { AI_FIXES_ON } from "@/lib/config/aiFixes";
 import { trackBulletCoach } from "@/lib/analyticsEvents";
@@ -30,7 +32,7 @@ type Stage =
   | { at: "consent" }
   | { at: "loading" }
   | { at: "proposal"; text: string; fills: string[]; editing: boolean; draft: string; original: string }
-  | { at: "said"; tone: "plain" | "warn"; message: string }
+  | { at: "said"; tone: "plain" | "warn"; message: string; limit?: boolean }
   | { at: "replaced"; before: string; after: string };
 
 const hasConsent = () => {
@@ -111,7 +113,7 @@ export default function BulletCoach({
     if (out.kind === "rewrite") setStage({ at: "proposal", text: out.text, fills: [], editing: false, draft: out.text, original });
     else {
       trackBulletCoach(out.kind === "nothing" ? "nothing" : out.kind === "rate_limited" ? "rate_limited" : "error", nudge.fix);
-      setStage({ at: "said", tone: out.kind === "nothing" ? "plain" : "warn", message: out.message });
+      setStage({ at: "said", tone: out.kind === "nothing" ? "plain" : "warn", message: out.message, limit: out.kind === "rate_limited" });
     }
   };
 
@@ -280,6 +282,8 @@ export default function BulletCoach({
           </button>
         </p>
       )}
+      {/* The free rewrites are used up: a paid session, as an extra (both switches on only). */}
+      {FIX_CREDITS_ON && stage.at === "said" && stage.limit && <FixSessionOffer busy={false} onStarted={start} />}
 
       {stage.at === "proposal" && (
         <div className="ff-bullet-coach-card" data-coach-proposal>

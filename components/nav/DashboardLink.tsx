@@ -52,9 +52,13 @@ function Inner({ variant }: { variant: Variant }) {
     // card's own "next step" line. It is a way on, not an ask, and it never
     // stands between a person and the file: the file is already downloaded.
     return (
-      <div data-dashboard-row className="flex flex-wrap items-center gap-x-4 gap-y-0">
-        <span className="font-medium">Keeping track of where you applied?</span>
-        <Link href="/dashboard" data-testid="dashboard-row-link" className="inline-flex min-h-11 items-center font-semibold underline decoration-1 underline-offset-2 hover:decoration-2">
+      // One line of text on a phone (2026-12-21): the question and the link
+      // run on like a sentence instead of taking a row each. The link keeps
+      // a 44px tap area: 12px of padding above and below, taken back by the
+      // margin so the line stays the height of its text.
+      <div data-dashboard-row className="text-[13px] leading-5 sm:text-sm">
+        <span className="font-medium">Keeping track of where you applied?</span>{" "}
+        <Link href="/dashboard" data-testid="dashboard-row-link" className="-my-3 inline-block py-3 font-semibold underline decoration-1 underline-offset-2 hover:decoration-2">
           Go to my dashboard
         </Link>
       </div>

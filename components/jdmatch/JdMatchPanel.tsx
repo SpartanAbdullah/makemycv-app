@@ -34,6 +34,7 @@ import type { CvData, CvExperience } from "../../lib/types/cv";
 import { buildHeatmap } from "../../lib/jdMatch/heatmap";
 import { UAE_FIELD_LABELS, uaeFieldFor } from "../../lib/jdMatch/uaeFields";
 import { buildTailoredCv } from "../../lib/jdMatch/tailorCv";
+import { ACCEPT_COPY, acceptTarget, afterAccept, afterUndo, baseFor } from "../../lib/jdMatch/jobVersion";
 import { downloadCV } from "../../hooks/useDownloadCV";
 import { takeJdCarry } from "../../lib/jdMatch/carry";
 import { buildChecks } from "../../lib/resumeChecker/checks";
@@ -174,6 +175,25 @@ const PACK_IDLE: PackState = {
 /** Which buttons started the last download: the post-download card goes under them. */
 type DownloadOrigin = "tailor" | "pack" | "application";
 
+/**
+ * Where "Accept all" writes on this page, and every sentence that says so
+ * (lib/jdMatch/jobVersion.ts). With Karak Credits off it is the builder's
+ * CV, as before; with them on it is a version for this job, and the
+ * builder's CV is never written from here.
+ */
+const ACCEPT_TARGET = acceptTarget(KARAK_CREDITS_ON);
+const COPY = ACCEPT_COPY[ACCEPT_TARGET];
+
+/** The two control names inside those sentences, in bold, as the introduction has always drawn them. */
+const emphasise = (text: string) =>
+  text.split(/(Undo|Download for this job)/).map((part, i) =>
+    part === "Undo" || part === "Download for this job" ? (
+      <strong key={i} style={{ color: "var(--ff-ink-2)" }}>{part}</strong>
+    ) : (
+      part
+    ),
+  );
+
 /** What a staged change is, in a few words, for the "Accept all" tooltip. */
 const describePending = (c: PendingChange): string =>
   c.kind === "bullet"
@@ -237,7 +257,18 @@ export const JdMatchPanel = () => {
   const [savedCount, setSavedCount] = useState<number | null>(null);
   // What "Accept all" replaced, for an exact Undo, with the CV score either
   // side of it. Memory only; gone when the notice goes.
-  const [accepted, setAccepted] = useState<{ before: CvData; scoreBefore: number; scoreAfter: number } | null>(null);
+  const [accepted, setAccepted] = useState<{
+    before: CvData;
+    /** This job's version before that Accept (null: there was none), and the application it saved, for an exact Undo. */
+    jobBefore: CvData | null;
+    applicationId: string | null;
+    scoreBefore: number;
+    scoreAfter: number;
+  } | null>(null);
+  // This job's version of the CV (Karak Credits on): what Accept all keeps
+  // instead of writing the builder's CV. Memory only; the kept copy is the
+  // saved application. Always null with the switch off.
+  const [jobCv, setJobCv] = useState<CvData | null>(null);
   const [resultCopied, setResultCopied] = useState(false);
   // Split on desktop; a toggle swaps work / CV below. Starts false so SSR and
   // the first client render agree (no hydration mismatch), then upgrades.
@@ -307,8 +338,8 @@ export const JdMatchPanel = () => {
   // Working CV = base store CV + staged changes (pure replay). The preview and
   // the score both reflect this so fixes are visible before they are saved.
   const workingCv = useMemo(
-    () => applyPendingChanges(cv, pendingChanges),
-    [cv, pendingChanges],
+    () => applyPendingChanges(baseFor(ACCEPT_TARGET, cv, jobCv), pendingChanges),
+    [cv, jobCv, pendingChanges],
   );
 
   // Exact texts to tint in the CV preview — each staged skill/cert term and
@@ -478,46 +509,58 @@ export const JdMatchPanel = () => {
 
   // Called by everything that saves the staged list. Counts what the user
   // kept of the plan and moves the card on to "Your application pack".
-  const notePackAccepted = () => {
-    if (pack.phase !== "plan") return;
-    const kept = keptCount(pack.items, pendingChanges);
-    if (kept === 0) {
-      setPack(PACK_IDLE);
-      return;
-    }
-    track("pack_accepted", { changes: kept });
-    // The CV being saved right now is the one sent for this job: keep a copy
-    // with the ad, on this device, so it can be found again (the photo is
-    // left out; see lib/applications.ts).
+  // Keeps the CV on screen as a saved application: the copy for this job.
+  // Returns its id, or null when neither this browser nor the account took it.
+  const keepApplication = (changes: number, scoreBefore: number | null): { id: string; saved: boolean } => {
     const application = createApplication({
       id: createId(),
       now: new Date(),
       title: result?.jobTitle,
       jobText: analyzedText,
-      changes: kept,
+      changes,
       cv: workingCv,
     });
     const savedHere = applications.save(application);
-    // Signed in: the account is where it is kept. The browser's copy is sent
-    // and then taken out of the browser; a browser that could not store it
-    // (full, or blocked) sends it straight to the account.
     if (signedIn) {
       if (savedHere) void syncDeviceApplications();
       else void sendToAccount(application);
-      // Karak Credits (held, off): two numbers for the dashboard's card.
-      // Never the ad or the CV. It waits for the account to hold the application.
-      if (KARAK_CREDITS_ON) void noteScores(application.id, packScoreBefore.current, result?.score ?? null);
+      // Karak Credits: two numbers for the dashboard's card. Never the ad or
+      // the CV. It waits for the account to hold the application.
+      if (KARAK_CREDITS_ON) void noteScores(application.id, scoreBefore, result?.score ?? null);
     }
     const saved = savedHere || signedIn;
     if (saved) track("application_saved");
+    return { id: application.id, saved };
+  };
+
+  // The one place this page writes the builder's CV. With Karak Credits on
+  // `writesMain` is false for every accept and every undo, so it never runs.
+  const writeMain = (next: { main: CvData; writesMain: boolean }) => {
+    if (!next.writesMain) return;
+    setData(next.main);
+  };
+
+  const notePackAccepted = (): string | null => {
+    if (pack.phase !== "plan") return null;
+    const kept = keptCount(pack.items, pendingChanges);
+    if (kept === 0) {
+      setPack(PACK_IDLE);
+      return null;
+    }
+    track("pack_accepted", { changes: kept });
+    // The CV being saved right now is the one sent for this job: keep a copy
+    // with the ad (the photo is left out; see lib/applications.ts). Signed
+    // in, the account is where it is kept.
+    const { id, saved } = keepApplication(kept, packScoreBefore.current);
     setPack({
       ...PACK_IDLE,
       phase: "done",
       missing: pack.missing,
       accepted: kept,
-      applicationId: saved ? application.id : null,
+      applicationId: saved ? id : null,
       saveFailed: !saved,
     });
+    return saved ? id : null;
   };
 
   const onAnalyze = () => {
@@ -530,6 +573,9 @@ export const JdMatchPanel = () => {
     setKeptSkills(new Set());
     setTailorError(null);
     resetPack();
+    // Another analysis is another job: its version starts from the builder's CV.
+    setJobCv(null);
+    setAccepted(null);
     setAnalyzedText(jobText.trim());
     run(jobText.trim());
 
@@ -741,20 +787,63 @@ export const JdMatchPanel = () => {
     setWeave(null);
   };
 
+  // Accept, for the button and for the leave dialog. Where it is written is
+  // decided by lib/jdMatch/jobVersion.ts:
+  //   switch off  the builder's CV, with the CV score either side (3B);
+  //   switch on   a version for this job: kept on this page and as a saved
+  //               application with the match score either side. The
+  //               builder's CV is not written.
+  const commitAccepted = (n: number) => {
+    const next = afterAccept(ACCEPT_TARGET, { main: cv, job: jobCv }, workingCv);
+    if (next.writesMain) {
+      notePackAccepted();
+      // 3B: the CV as it was, kept in memory so Undo can put it back exactly,
+      // and the CV score before and after, counted, never promised.
+      const signals = useCvStore.getState().parseSignals;
+      setAccepted({
+        before: cv,
+        jobBefore: null,
+        applicationId: null,
+        scoreBefore: buildChecks(cv, { mode: "builder", parseSignals: signals }).total,
+        scoreAfter: buildChecks(workingCv, { mode: "builder", parseSignals: signals }).total,
+      });
+    } else {
+      // The match score for this job before these changes and with them.
+      const base = baseFor(ACCEPT_TARGET, cv, jobCv);
+      const matchBefore = requirements ? matchRequirementsToCv(requirements, base).score : 0;
+      const fromPack = pack.phase === "plan" && keptCount(pack.items, pendingChanges) > 0;
+      const applicationId = fromPack ? notePackAccepted() : keepApplication(n, matchBefore).id;
+      setAccepted({ before: cv, jobBefore: jobCv, applicationId, scoreBefore: matchBefore, scoreAfter: result?.score ?? matchBefore });
+      setJobCv(next.job);
+    }
+    writeMain(next); // commit → autosaves → the builder/PDF reflect it (never with a job version)
+  };
+
+  // Undo the last Accept, exactly. Switch off: the builder's CV as it was.
+  // Switch on: this job's version as it was (none, or the one before), and
+  // the application that Accept saved is removed. The builder's CV was not
+  // written and is not written now.
+  const undoAccepted = () => {
+    if (!accepted) return;
+    const back = afterUndo(ACCEPT_TARGET, { main: accepted.before, job: accepted.jobBefore });
+    if (!back.writesMain) {
+      setJobCv(back.job);
+      if (accepted.applicationId) {
+        applications.remove(accepted.applicationId);
+        if (signedIn) removeFromAccount(accepted.applicationId);
+        if (pack.phase === "done" && pack.applicationId === accepted.applicationId) setPack(PACK_IDLE);
+      }
+    }
+    writeMain(back);
+    setAccepted(null);
+    setSavedCount(null);
+  };
+
   const acceptAll = () => {
     if (!hasPending) return;
     const n = pendingChanges.length;
     trackFixBatch("fix_accepted", "jd_match", pendingChanges.map(fixTypeOf));
-    notePackAccepted();
-    // 3B: the CV as it was, kept in memory so Undo can put it back exactly,
-    // and the CV score before and after, counted, never promised.
-    const signals = useCvStore.getState().parseSignals;
-    setAccepted({
-      before: cv,
-      scoreBefore: buildChecks(cv, { mode: "builder", parseSignals: signals }).total,
-      scoreAfter: buildChecks(workingCv, { mode: "builder", parseSignals: signals }).total,
-    });
-    setData(workingCv); // commit → autosaves → the builder/PDF reflect it
+    commitAccepted(n);
     setPendingChanges([]);
     setLastChange(null);
     setWeave(null);
@@ -946,7 +1035,7 @@ export const JdMatchPanel = () => {
             }}
           >
             <Icon name="check" size={14} />
-            {savedCount} change{savedCount > 1 ? "s" : ""} saved to your CV
+            {savedCount} change{savedCount > 1 ? "s" : ""} {COPY.chip}
           </span>
         ) : (
           <ChangeControls
@@ -1047,10 +1136,9 @@ export const JdMatchPanel = () => {
                   Paste a job description and we&apos;ll find the gaps between it
                   and your CV. Apply one-click fixes and watch them appear on your
                   live CV on the right — they&apos;re <strong style={{ color: "var(--ff-ink-2)" }}>staged for review</strong>,
-                  so nothing is saved until you <strong style={{ color: "var(--ff-ink-2)" }}>Accept all</strong>, which updates the CV in your builder
-                  (and <strong style={{ color: "var(--ff-ink-2)" }}>Undo</strong> then puts it back exactly as it was).
-                  Want to keep your main CV as it is? <strong style={{ color: "var(--ff-ink-2)" }}>Download for this job</strong> gives you
-                  a copy with these changes and leaves your main CV untouched.
+                  so nothing is saved until you <strong style={{ color: "var(--ff-ink-2)" }}>Accept all</strong>,{" "}
+                  <span data-accept-intro>{emphasise(COPY.intro)}</span>{" "}
+                  <span data-accept-download>{emphasise(COPY.download)}</span>
                   If the ad asks for something that is not true for you, press <strong style={{ color: "var(--ff-ink-2)" }}>Not mine</strong>:
                   it will not be offered again.
                   When the AI rewords a bullet to fit the job it won&apos;t invent
@@ -1452,13 +1540,17 @@ export const JdMatchPanel = () => {
                     >
                       <Icon name="check" size={14} color="var(--ff-accent-dark)" />
                       <p data-testid="jd-saved-note" style={{ flex: 1, fontSize: 13, color: "var(--ff-accent-dark)", fontWeight: 600, margin: 0 }}>
-                        Saved to your CV — these changes are now in your builder.
+                        <span data-accept-saved>{COPY.saved}</span>
                         {accepted && (
                           <span style={{ display: "block", fontWeight: 500, color: "var(--ff-ink-2)", marginTop: 2 }}>
-                            {accepted.scoreAfter === accepted.scoreBefore
-                              ? `Your CV score is still ${accepted.scoreAfter}.`
-                              : `Your CV score went from ${accepted.scoreBefore} to ${accepted.scoreAfter}.`}{" "}
-                            Undo puts your CV back exactly as it was.
+                            {ACCEPT_TARGET === "job"
+                              ? accepted.scoreAfter === accepted.scoreBefore
+                                ? `Its match with this job is still ${accepted.scoreAfter}.`
+                                : `Its match with this job went from ${accepted.scoreBefore} to ${accepted.scoreAfter}.`
+                              : accepted.scoreAfter === accepted.scoreBefore
+                                ? `Your CV score is still ${accepted.scoreAfter}.`
+                                : `Your CV score went from ${accepted.scoreBefore} to ${accepted.scoreAfter}.`}{" "}
+                            {COPY.undo}
                           </span>
                         )}
                       </p>
@@ -1467,11 +1559,7 @@ export const JdMatchPanel = () => {
                           type="button"
                           data-testid="jd-undo-accept"
                           className="ff-hit-target-v"
-                          onClick={() => {
-                            setData(accepted.before);
-                            setAccepted(null);
-                            setSavedCount(null);
-                          }}
+                          onClick={undoAccepted}
                           style={miniBtn}
                         >
                           Undo
@@ -1671,8 +1759,7 @@ export const JdMatchPanel = () => {
             router.push(leaveHref);
           }}
           onAccept={() => {
-            notePackAccepted();
-            setData(workingCv);
+            commitAccepted(pendingChanges.length);
             setPendingChanges([]);
             router.push(leaveHref);
           }}
@@ -1776,7 +1863,7 @@ const ChangeControls = ({
         type="button"
         onClick={onAccept}
         disabled={!has}
-        title={has ? `Save to the CV in your builder — ${summary}` : undefined}
+        title={has ? `${COPY.tooltip} — ${summary}` : undefined}
         className="cv-btn-primary"
         style={{ height: "var(--topbar-control-h)", padding: "0 14px" }}
       >
@@ -1957,8 +2044,8 @@ const BackConfirmDialog = ({
           Save your staged changes?
         </h2>
         <p style={{ fontSize: 13.5, color: "var(--ff-muted)", lineHeight: 1.55, margin: "8px 0 20px" }}>
-          You have {count} staged change{count > 1 ? "s" : ""} that aren&apos;t
-          saved to your CV yet. Accept them before leaving, or discard them.
+          You have {count} staged change{count > 1 ? "s" : ""} that aren&apos;t{" "}
+          {COPY.leave}
         </p>
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap", justifyContent: "flex-end" }}>
           <button type="button" onClick={onCancel} className="cv-btn-secondary cv-btn--sm">

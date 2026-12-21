@@ -23,6 +23,11 @@
  *
  *   /cover-letter, /linkedin-message, /jd-match, /resume-checker
  *
+ * A column PINNED to the window and scrolling inside itself ends above the
+ * banner the same way: the Review step's two pinned columns take the
+ * property off their max-height ("Start a new CV" at the foot of the left
+ * one was covered on a desktop first visit, 21 Dec 2026).
+ *
  * A NEW control pinned to the bottom of the window must use
  * `var(--mmcv-consent-clear, 0px)` too. scripts/banner-overlap-smoke.mjs
  * checks the three above in a browser.

@@ -6,6 +6,8 @@ import { announceWrite } from "@/lib/externalWrite";
 import { hasPlaceholder, resolvePlaceholders } from "@/lib/ai/placeholders";
 import { NumberFills, WithoutNumberNote } from "@/components/ai/NumberFills";
 import { useFixRewrite } from "@/hooks/useFixRewrite";
+import { FIX_CREDITS_ON } from "@/lib/config/fixCredits";
+import { FixSessionOffer } from "@/components/credits/FixSessionOffer";
 import {
   FIX_CONSENT_KEY,
   FIX_DISCLOSURE,
@@ -36,7 +38,7 @@ type Item = { key: string; original: string; request: FixRequest; label: string;
 type Proposal =
   | { state: "loading" }
   | { state: "proposal"; text: string; fills: string[]; editing: boolean; draft: string }
-  | { state: "said"; tone: "plain" | "warn"; message: string }
+  | { state: "said"; tone: "plain" | "warn"; message: string; limit?: boolean }
   | { state: "replaced"; before: string; after: string };
 
 const hasConsent = () => {
@@ -108,7 +110,7 @@ export default function FixRewrites({ kind }: { kind: FixKind }) {
       set(item.key, { state: "proposal", text: out.text, fills: [], editing: false, draft: out.text });
     } else {
       trackFixRewrite(out.kind === "nothing" ? "nothing" : out.kind === "rate_limited" ? "rate_limited" : "error", kind);
-      set(item.key, { state: "said", tone: out.kind === "nothing" ? "plain" : "warn", message: out.message });
+      set(item.key, { state: "said", tone: out.kind === "nothing" ? "plain" : "warn", message: out.message, limit: out.kind === "rate_limited" });
     }
   };
 
@@ -208,6 +210,8 @@ export default function FixRewrites({ kind }: { kind: FixKind }) {
                       Try again
                     </button>
                   )}
+                  {/* The free rewrites are used up: a paid session, as an extra (both switches on only). */}
+                  {FIX_CREDITS_ON && p.limit && item && <FixSessionOffer busy={false} onStarted={() => start(item)} />}
                 </div>
               )}
 
