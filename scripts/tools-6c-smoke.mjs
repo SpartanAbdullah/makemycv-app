@@ -63,9 +63,15 @@ async function newContext(viewport) {
     if (r.isNavigationRequest()) urls.push(u);
     // Only OUR routes count. The error-reporting host has "/api/" in its own
     // address and is blocked above: a blocked attempt to it is not a call to us.
-    if (new URL(u).origin === new URL(BASE).origin && new URL(u).pathname.startsWith("/api/")) sent.api.push(u);
+    // One of ours is set apart: with accounts on, the page asks
+    // GET /api/account "who is signed in?". A bare GET, no query, no body: it
+    // carries nothing typed (the check after "nothing is sent while typing"
+    // reads every request for that).
+    const own = new URL(u).origin === new URL(BASE).origin && new URL(u).pathname.startsWith("/api/");
+    const signInQuestion = r.method() === "GET" && new URL(u).pathname === "/api/account" && new URL(u).search === "" && !r.postData();
+    if (own && !signInQuestion) sent.api.push(u);
     // Everything that tried to leave, to any host, with what it carried.
-    if (r.method() !== "GET") outgoing.push({ url: u, body: r.postData() ?? "" });
+    outgoing.push({ url: u, body: r.postData() ?? "" });
   });
   await ctx.route("**/api/cover-letter", async (route) => {
     sent.letter.push(route.request().postDataJSON());
