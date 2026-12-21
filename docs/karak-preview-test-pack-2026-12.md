@@ -20,6 +20,135 @@ tests say will happen, not something seen on Ziina yet.
 
 ---
 
+## RETEST on the redesign (#110), then cleanup: do this one now
+
+Written 22 Dec 2026 after the first test purchase worked (Job Hunter,
+12,000 credits, after one "Check again"). This section replaces "The short
+test" and its cleanup below for today; those are kept as the record of the
+first run.
+
+**Preview for the redesign** (branch `karak-polish`, draft #110):
+`https://makemycv-app-kqie-git-karak-polish-abdullahs-projects-bb81c9b3.vercel.app`
+Call it PREVIEW2. It is a different address from the first Preview, so
+**you have to sign in again there**: a sign-in belongs to one address.
+Checked 22 Dec: it is built, it has the same variables (they are set for all
+Preview branches), and it answers with the credits switch on, Ziina offered.
+
+### What is in the database right now (read 22 Dec, before the retest)
+
+| | Now |
+|---|---|
+| Accounts | 7 (the same 7 as before the first test: you signed in with an account that already existed) |
+| Payments | 1, paid, test |
+| Credit lines | 1: +12,000 |
+| Live (non-test) payments | 0 |
+| Marks, status notes, saved applications | 0 |
+
+### Expected balances, so nothing is a surprise
+
+Sign in on PREVIEW2 with **the same address as the first test**.
+
+| Moment | Balance | Why |
+|---|---|---|
+| Right after signing in, before buying | **12,000** | the first test's credits are still in that account. This is correct, not a leftover bug |
+| After the second Job Hunter purchase | **24,000** | 12,000 + 12,000 |
+| "Just added" on the thank-you screen | **+12,000** | what this payment added, not the total |
+
+If you sign in with a different address instead, read 0 before and 12,000
+after, and the account count below becomes 8.
+
+### Steps (10 minutes), with the pictures for Muse (R1 to R5)
+
+1. Open `PREVIEW2/credits` (Vercel login first). Sign in with email and the
+   6-digit code. Expect the pill "◆ 12,000 credits" at the top and "Your
+   balance: 12,000 credits".
+2. **R1, pricing compare.** On a laptop: three packs side by side, Job
+   Hunter in the middle in navy with "Recommended". Each card shows the
+   credits large, the price (AED 29 / 59 / 99), "That works out at AED 4.92
+   per tailored CV" on Job Hunter, six ticked rows, and "Get 12,000
+   credits". Take it again at phone width if you can (Job Hunter should be
+   the first card).
+3. On Job Hunter press **Get 12,000 credits**. Expect Ziina's page asking
+   for AED 59.00. Pay with the test card as before. No real charge.
+4. **R2, thank-you screen.** Expect a navy screen with no packs under it:
+   "Congratulations, you're all set", "Just added **+12,000** credits",
+   "Your balance **24,000**", and three buttons with "Tailor my CV for a
+   job" in gold. A little confetti falls once (none if your device is set
+   to reduce motion).
+   - If you see "Almost there: your payment is being confirmed" instead,
+     that is the same pending state as last time. Wait ten seconds, press
+     **Check again**. It should turn into the thank-you screen, still with
+     "+12,000" and "24,000". Take a picture of both.
+   - If the balance says 24,000 but there is no "Just added" box: say so.
+     It means the page did not learn which pack it was; the credits are
+     right either way.
+5. Press **Tailor my CV for a job**. **R3, header pill**: on the JD Match
+   page, the pill "◆ 24,000 credits" in the header, top right. (You do not
+   need to run a match.)
+6. Tap the pill. **R4, dashboard**: "Welcome back" (no first name yet: it
+   comes from a saved application, and this account has none), **24,000**
+   credits, "Enough for 24 tailored CVs, or 20 full job packs.", "Nothing
+   expires for 364 days." or 365, "Tailor for a new job" in green, three
+   quick actions, the empty state "Your first application starts with one
+   job ad", and **Recent credits** with two lines "Credits bought +12,000".
+7. **R5, the free zone is unchanged.** Open `PREVIEW2/builder`. Expect no
+   pill and no mention of credits anywhere. (Decided: it stays that way.)
+
+Send Muse R1 to R5 and one line: "12,000 before, 24,000 after, thank-you
+screen immediate / needed Check again". Then say "retest done" to Claude.
+
+Optional, only if you want to see a spend: on JD Match paste a job ad, run
+the match, and tailor once. The pill should drop by 1,000 (or the first one
+is free if this account has not used its free tailoring: then it stays at
+24,000). If you do this, the cleanup below still covers it.
+
+### Cleanup after the retest (paste into Supabase → project makemycv → SQL Editor)
+
+Run the three blocks in order. **Only safe today**, while every row in
+these tables comes from these two tests. Once a real customer has bought
+credits, never run block 2.
+
+**Block 1: check. Do not go on unless `live_payments` is 0.**
+
+```sql
+select
+  (select count(*) from public.pro_credit_ledger)                   as ledger_rows,
+  (select coalesce(sum(delta), 0) from public.pro_credit_ledger)     as credits_total,
+  (select count(*) from public.pro_payments)                         as payment_rows,
+  (select count(*) from public.pro_payments where test is not true)  as live_payments,
+  (select count(*) from public.pro_credit_marks)                     as marks,
+  (select count(*) from public.pro_users)                            as users;
+```
+
+Expected after the retest: `ledger_rows` 2, `credits_total` 24000,
+`payment_rows` 2 (one more for each time you pressed a pay button without
+finishing), **`live_payments` 0**, `marks` 0, `users` 7. If you also
+tailored once: `ledger_rows` 3 and `credits_total` 23000, or `marks` 1 and
+the same totals if it was the free one.
+
+**Block 2: remove the test rows.**
+
+```sql
+-- Every credit line: the ledger was empty before the two tests.
+delete from public.pro_credit_ledger;
+-- Every test payment: the table was empty before the two tests.
+delete from public.pro_payments where test = true;
+-- Marks (the free-tailoring note, a pack's used letter): empty before the tests.
+delete from public.pro_credit_marks;
+```
+
+**Block 3: check again.** Run block 1 once more. Expected: `ledger_rows` 0,
+`credits_total` 0, `payment_rows` 0, `live_payments` 0, `marks` 0,
+`users` 7.
+
+What is deliberately left alone: your account (it existed before the
+tests), any application you saved while tailoring (it is yours; delete it
+from "Your applications" if you do not want it), and Ziina's own list of
+test payments (not money; nothing to undo). After block 2 the Preview will
+show a balance of 0.
+
+---
+
 ## Status on 22 Dec 2026, and the short test
 
 **Done:**

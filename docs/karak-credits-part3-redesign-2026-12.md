@@ -96,9 +96,10 @@ The builder and the checker are the free zone, and there is a standing test
 that no builder, export or checker file imports credits code (it is what
 guarantees that not having credits can never stop a download). The
 builder's top bar also has no room at 390px: its own buttons already hide
-below 400px. Putting the pill there means either relaxing that test for a
-display-only component or mounting it from the page layout into the bar.
-Both are doable; neither should be slipped in. **Owner's call.**
+below 400px. **Decided by the owner, 22 Dec 2026: the pill stays out of the builder and
+the ATS checker, permanently.** No change is needed there, and the test that
+keeps credits code out of those files stays as it is. This is no longer an
+open question or a deviation: it is the design.
 
 ## 4. Dashboard (`/dashboard`)
 
@@ -193,11 +194,18 @@ pack or the amount. The header pill sends nothing.
   pending, failed, cancelled, header pill, dashboard with applications and
   empty; phone and laptop each.
 - **Not done:** the redesigned screens on the real Preview with a real
-  Ziina test payment (the owner's sitting); a real phone; a screen reader.
+  Ziina test payment; a real phone; a screen reader. **State on 22 Dec:**
+  the Preview for this branch is built and answering
+  (`https://makemycv-app-kqie-git-karak-polish-abdullahs-projects-bb81c9b3.vercel.app`);
+  the retest steps, the expected balances (12,000 before, 24,000 after) and
+  the cleanup SQL are at the top of
+  `docs/karak-preview-test-pack-2026-12.md`; the owner has not run them yet,
+  and the first test's rows (one test payment, 12,000 credits) are still in
+  the production tables until he runs the cleanup.
 
 ## 9. Deviations from the brief
 
-1. **Header balance is not in the builder or the checker** (section 3).
+1. ~~Header balance is not in the builder or the checker~~ (section 3): now the owner's decision, not a deviation.
 2. **No rows for bullet fixes or templates** in the comparison: neither can
    be bought (part 2), and the standing rule is that a price or a tick is
    not shown for something that does not exist. They become rows the day
@@ -220,16 +228,19 @@ pack or the amount. The header pill sends nothing.
 
 To part 2's list (section 9 there), which otherwise stands:
 
-- **Step 5/6 (Preview test):** repeat the short test on the `karak-polish`
-  Preview and add four pictures for Muse: the pricing page at phone width,
-  the thank-you screen after paying (it should say "+12,000"), the header
-  pill on JD Match, the dashboard with "Recent credits" showing the
-  purchase.
-- **New step: decide the header pill for the builder and the checker**
-  (section 3) before switch-on, so the balance is either everywhere or
-  deliberately not.
-- **Step 12 (links):** the pill and the dashboard's quick actions are now
-  the way between the credits page, the dashboard and JD Match. The builder
-  still has no link to either: that is the same decision as the pill.
-- **Step 11 (GTM):** two more values of `action` on `dashboard_action`; no
-  new variable.
+- **Decided, 22 Dec: no balance pill in the builder or the ATS checker,
+  ever.** Nothing to build. It also settles step 12 for those two screens:
+  the builder gets no link to the credits page or the dashboard from this
+  work. (If people cannot find the dashboard, that is a separate decision
+  about a plain link, not the pill.)
+- **Step 5/6 (Preview test), state on 22 Dec:**
+  - first test purchase on the #109 Preview: **done by the owner**, 12,000
+    credits after one "Check again";
+  - retest on the #110 Preview (pricing compare, thank-you screen, header
+    pill, dashboard; five pictures for Muse): **steps written, not run yet**;
+  - cleanup of the test rows in the production tables: **SQL written, to be
+    run by the owner after the retest**. Until then: 1 test payment and
+    12,000 test credits sit in `pro_payments` and `pro_credit_ledger`
+    against the owner's own account. No live payment exists.
+- **Step 11 (GTM):** two more values of `action` on `dashboard_action`
+  (`check_cv`, `build_cv`); no new variable.

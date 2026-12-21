@@ -439,7 +439,8 @@ After #96 merges: connect `bullet_fix_session` in `/api/fix-rewrite` (one
 10. PayPal, only if wanted: a sandbox app; read PayPal's UAE fee page in a
     browser and replace the unverified figures.
 11. GTM: the trigger and tag of section 6.
-12. Links to "My applications" and "Credits" where people will find them
+12. (Owner, 22 Dec: the balance pill stays out of the builder and the ATS
+    checker permanently; see part 3.) Links to "My applications" and "Credits" where people will find them
     (today the two pages are reached only from each other and from a
     refusal). The home page card on www and the intro line on `/jd-match`
     say nothing about price: with the switch on tailoring has one, so they

@@ -370,8 +370,9 @@ job and uses no urgency or claim about other buyers ("Recommended", never
 "Most popular"); dashboard encouragement counts real applications and
 statuses or is not drawn. The header pill is on JD Match, the cover letter,
 the recruiter message and the credits page, signed in only. It is NOT in the
-builder or the checker: those files import no credits code (the test that
-keeps downloads free), and adding it there is the owner's call. Deleting an account runs `closeOut()` first
+builder or the checker, and never will be: the owner decided on 22 Dec 2026
+that it stays out permanently, and those files import no credits code (the
+test that keeps downloads free). Do not add it there or propose it again. Deleting an account runs `closeOut()` first
 (`lib/server/closeOut.ts`): paid payment rows are kept 5 years with
 `user_id` null and the refund owed written on them; everything else of the
 account is deleted at once. A column that could name a person never goes on

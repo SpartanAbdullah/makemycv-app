@@ -6,6 +6,14 @@ considered done. This is the shared handoff record between Cowork, Claude Code a
 Format:
 
 ```
+## [2026-12-22 07:00] Karak Credits: the pill stays out of the builder and checker (owner's decision); retest steps for the #110 Preview and the cleanup SQL (branch `karak-polish`, DRAFT #110, switch OFF)
+
+**Goal:** owner's brief of 22 Dec: pill permanently out of the builder and ATS checker; confirm the Preview for #110; exact retest steps with the expected balances given his existing 12,000 test credits; cleanup SQL; checklist and PR updated.
+**Files:**
+- `docs/karak-preview-test-pack-2026-12.md` (the retest and the cleanup), `docs/karak-credits-part3-redesign-2026-12.md`, `docs/karak-credits-part2-2026-12.md`, `CLAUDE.md`. No code change.
+**Notes / risks / follow-up:**
+- The Preview for `karak-polish` exists and answers with the switch on and Ziina offered. Read from the database before the retest: 7 accounts, 1 paid test payment, 1 credit line of +12,000, 0 live payments. So signing in with the same address reads 12,000 before and 24,000 after a second Job Hunter purchase. The retest and the cleanup are the owner's to run; neither was run when this was written. The cleanup deletes whole tables' worth of rows and is only safe while every row is a test row.
+**Suggested commit:** docs(credits): pill decision, the #110 retest steps and the cleanup SQL
 ## [2026-12-22 06:00] Karak Credits, part 3: pricing compare, thank-you screen, header balance, richer dashboard (branch `karak-polish` on `karak-gates`, DRAFT, switch OFF)
 
 **Goal:** owner's brief of 22 Dec after his Ziina test payment succeeded: redesign pricing, post-payment, header balance and dashboard for delight and clarity, without touching checkout, ledger, gates, prices or spend values; honest copy; reduced motion; browser checks at both sizes.
