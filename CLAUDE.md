@@ -448,11 +448,18 @@ old reading plus 5A's warning). "unsure" (three zones, a full-width line
 between the columns) is read as before and sets `layout.interleaved`.
 `readDocxLayout()` (`lib/importers/docxLayout.ts`) reads Word tables and
 text boxes in reading order, only for a file that has one, and its text is
-used only when `coversText()` says it holds every line mammoth read. **Both
-are options that only the builder import passes** (`columns` on
-`parsePdfBytes`, `layout` on `extractDocxText`): the ATS checker's
-extraction is unchanged on purpose, and giving it the same reading is the
-owner's call. A new layout gets a real file and an answer key through
+used only when `coversText()` says it holds every line mammoth read. Both are options (`columns` on `parsePdfBytes` and
+`extractPdfTextInBrowserDetailed`, `layout` on `extractDocxText`). **The ATS
+checker passes them too on branch `checker-columns` (built 2026-12-20, NOT
+released, on top of 5B; `docs/checker-columns-2026-12.md`)**: same reading,
+same fallback, and one note in the "What the ATS sees" panel
+(`columnsVerdict()` in `lib/resumeChecker/columnsVerdict.ts`: "split" or
+"mixed"). The rubric and the model's prompt are not touched; the text is
+what changes, so scores of two-column and table CVs move (0 to +7 on the
+corpus: `npm run score:checker-columns`, which uses the real model when
+`ANTHROPIC_API_KEY` is set). The note describes the text on screen and never
+says what an employer's software does; the verdict is never an analytics
+parameter. A new layout gets a real file and an answer key through
 `scripts/make-accuracy-fixtures.mjs` (a text file has no positions) and a
 row in `npm run accuracy:import`, which also prints the parse time.
 

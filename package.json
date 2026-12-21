@@ -11,6 +11,7 @@
     "test": "node scripts/run-all-tests.mjs",
     "test:unit": "tsc -p tsconfig.test.json && node --test \".test-build/**/*.test.js\"",
     "test:parser": "tsc -p tsconfig.test.json && node scripts/parser-fixtures.test.cjs",
+    "score:checker-columns": "tsc -p tsconfig.test.json && node scripts/checker-columns-score.cjs",
     "accuracy:import": "tsc -p tsconfig.test.json && node scripts/import-accuracy.cjs",
     "test:phantom-roles": "tsc -p tsconfig.test.json && node scripts/phantom-roles.test.cjs",
     "test:arabic-glyphs": "tsc -p tsconfig.test.json && node scripts/arabic-glyphs.test.mjs",

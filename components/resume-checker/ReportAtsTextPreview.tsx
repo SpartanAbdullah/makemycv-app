@@ -31,6 +31,7 @@ export default function ReportAtsTextPreview({ reportId }: { reportId: string })
       kind={entry.kind}
       fileName={entry.fileName}
       pages={entry.pages}
+      columns={entry.columns}
       surface="report"
     />
   );

@@ -27,6 +27,20 @@ Format:
 **Notes / risks / follow-up:**
 - - The check script only; no product file. `smoke:review` passes here (37 checks, 0 failed), where the button still has its old name; on the combined tree it passed with the same change (72). Typecheck clean, lint at the cap, all 6 suites pass.
 **Suggested commit:** test(import): the review check accepts either name of the import button
+## [2026-12-21 02:30] The ATS checker reads two columns the way the import does (NOT released: draft PR on top of 5B, waits for the owner after the 28 Dec read)
+
+**Goal:** owner + Muse brief of 20 Dec after 5B: the same file was read better by the import than by the checker. Give the checker the same PDF gutter reading and Word table / text-box reading, the same fallback and warning, and report how scores move. No rubric change.
+**Files:**
+- new: `lib/resumeChecker/columnsVerdict.ts` + test, `scripts/checker-columns-score.cjs` (`npm run score:checker-columns`), `docs/checker-columns-2026-12.md`.
+- edited: `components/resume-checker/UploadDropzone.tsx` (passes `columns` and `layout`), `components/resume-checker/AtsTextPreview.tsx` and `ReportAtsTextPreview.tsx` (the note), `lib/resumeChecker/extractionPreview.ts` + test (`columns-read`, `columns-mixed`; the carried-over record keeps the verdict), `lib/importers/pdfAdapter.ts` and `docxAdapter.ts` (the browser entry points take the options), `package.json`, `CLAUDE.md`.
+**Notes / risks / follow-up:**
+- Score movement with the real model, three readings per text: two-column PDF 68 to 75, Canva-style 72 to 78, Word layout table 66 to 69, Word text boxes 68 to 69, an older Word table 75 to 76, an older header table 95 to 95. 16 files give the same text and cannot move. No file lost points. Same numbers on a local merge with `checker-3a`.
+- `lib/scoreEngine.ts` and `lib/resumeChecker/parseReply.ts` are not touched. The January prompt (`YYYY-01`) is not touched.
+- The scoring script called the real model 72 times with made-up CVs (the six files, twice over for the two rubrics); `ai_usage` was not written because no Supabase variable was set.
+- 3A and 5A conflict with each other in two one-line places (keep both); this branch adds none.
+- Browser check at 390px on a local build (21 Dec): the panel shows the right note for four files and nothing is wider than the phone. The report page was not opened (no model key locally).
+**Suggested commit:** feat(checker): read two-column PDFs and Word tables the way the import does (held)
+
 ## [2026-12-20 23:30] Import 5B: two columns are read as two columns (NOT released: draft PR on top of 5A, waits for the owner after the 28 Dec read)
 
 **Goal:** owner + Muse brief of 20 Dec after 5A (silent wrong 55 to 0, two-column still 44% right). Read a PDF with a sidebar column by column, read Word tables and text boxes in reading order, keep 5A's marks, and fall back to the old reading plus 5A's warning where the layout cannot be read safely.
