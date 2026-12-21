@@ -125,7 +125,13 @@ export function normalizeAvailability(raw: string): AvailabilityOption | null {
 export function normalizeDrivingLicence(raw: string): DrivingLicenceOption | null {
   const exact = exactOption(DRIVING_LICENCE_OPTIONS, raw);
   if (exact) return exact;
-  const v = clean(raw).toLowerCase();
+  // "No. 4", "No: 123456", "no 4": a category or a licence number, not the
+  // word no. Until 5A (2026-12-20) "UAE heavy vehicle (No. 4)" was imported as
+  // "None": a CV that said the person holds a licence said they hold none.
+  const v = clean(raw)
+    .toLowerCase()
+    .replace(/\bno\s*[.:#]\s*\d+|\bno\s+\d+|\bnumber\s*[.:#]?\s*\d+/g, " ")
+    .trim();
   if (!v) return null;
   if (/\b(none|no|not yet|n\/a|nil)\b/.test(v)) return "None";
   if (/\b(heavy|hgv|truck|bus|lorry)\b/.test(v)) return "Heavy Vehicle";

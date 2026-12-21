@@ -19,6 +19,27 @@ Format:
 - No builder logic, analytics, score, parser or title change. The byline is untouched.
 - Checks: 126 preview pages opened and scanned, `smoke:pdf`, `smoke:arabic` 98 of 98, tsc, lint 11, `npm test`, build.
 **Suggested commit:** fix(samples): made-up employers and universities in every preview, tips cite a page or nothing (held)
+## [2026-12-22 05:20] Import review check: accepts the import button under either name
+
+**Goal:** second merge rehearsal (22 Dec): guided start (#91) names the empty-CV import button "Import my CV", and this branch's browser check waited for "Import existing CV" and stopped at its first step on the combined tree.
+**Files:**
+- - edited: `scripts/import-review-smoke.mjs` (two locators).
+**Notes / risks / follow-up:**
+- - The check script only; no product file. `smoke:review` passes here (37 checks, 0 failed), where the button still has its old name; on the combined tree it passed with the same change (72). Typecheck clean, lint at the cap, all 6 suites pass.
+**Suggested commit:** test(import): the review check accepts either name of the import button
+## [2026-12-20 19:30] Import 5A: the review says where it is not sure (NOT released: draft PR, waits for the owner after the 28 Dec read)
+
+**Goal:** owner + Muse brief of 20 Dec. The import audit scored two-column CVs 2 of 10 with nothing on the screen to say so. 5A is the trust shell: marks with reasons, a way to move what landed in the wrong section, an accurate banner, a two-column warning, unplaced text with a copy button. Not a better parser (that is 5B, proposed only).
+**Files:**
+- new: `lib/importers/reviewFlags.ts` (field and file flags, closed lists of reasons, `uaeDetailsFound()`), `lib/importers/moveEntry.ts`, `lib/importers/reviewFlags.test.ts` (25 tests for both), `__fixtures__/import-accuracy/` (seven made-up CVs with answer keys), `scripts/import-accuracy.cjs` (`npm run accuracy:import`), `scripts/import-review-smoke.mjs` (`npm run smoke:review`), `docs/import-5a-2026-12.md` (the before/after table and the 5B / 5C proposal).
+- edited: `components/import/MappingReview.tsx` (flags under fields and on cards, "Move to…" with Undo in the footer, the banner, file warnings first, the unplaced block with its copy button), `lib/importers/textParser.ts` (`looksInterleaved()`, `uaeRaw`, "Licences and Certifications" is a heading), `lib/importers/adapter.ts` (`uaeRaw`, `layout`), `lib/data/uaeOptions.ts` ("heavy vehicle (No. 4)" is no longer "no licence"), `lib/analyticsEvents.ts` + test (`import_review_action`), `package.json`, `CLAUDE.md`, `docs/analytics-events.md`.
+**Notes / risks / follow-up:**
+- Corpus, 188 fields: right 133 to 136; wrong with nothing said 55 to 0 (22 marked on the field, 30 under a warning about the whole file); 2 false flags, both "your CV says X, we matched it to Y", kept on purpose.
+- `import_review_action` is NOT in GTM. It is added only at release, on the owner's yes.
+- Not changed: the checker's AI prompt still writes "YYYY-01" for a year alone (the brief rules out checker changes). The review marks such a date. Changing the prompt is the owner's decision.
+- Not run when this entry was written: `smoke:review` (the browser check and the 390px pictures). The local server needed an approval at the computer. tsc, lint (11), `npm test` (6 suites), `next build` passed.
+- The headline's old hint ("Seeded from your most recent role") is gone: the same thing is now said as a mark, and only when the file had no headline.
+**Suggested commit:** feat(import): review marks what it is not sure of, move an entry with Undo, two-column warning (5A, held)
 
 ## [2026-12-20 13:45] The cookie banner no longer covers the Continue bar
 

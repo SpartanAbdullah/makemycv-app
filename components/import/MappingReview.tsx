@@ -1,6 +1,20 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
+import {
+  flagsAt,
+  reviewFlags,
+  uaeDetailsFound,
+  type FieldFlag,
+  type ReviewFlags,
+} from "../../lib/importers/reviewFlags";
+import {
+  MOVE_SECTION_LABELS,
+  moveEntry,
+  moveTargets,
+  type MoveSection,
+} from "../../lib/importers/moveEntry";
+import { trackImportReview } from "../../lib/analyticsEvents";
 import type { ParsedDocument } from "../../lib/importers/adapter";
 import type {
   CvCertification,
@@ -52,16 +66,67 @@ export const MappingReview = ({ source, parsed, onConfirm, onCancel }: Props) =>
   // Seed once from the initial mapping. MappingReview re-mounts on each
   // import (parent toggles its `phase === "review"` conditional), so a fresh
   // file always re-seeds — no stale-state risk.
-  const [edited, setEdited] = useState<EditableCv>(() => mapParsedToCv(parsed));
-  // Mapped UAE Essentials, shown in the header so the user sees they were
-  // read (and can tell when the file labelled them in a way we couldn't map).
-  const uaeFound = [
-    edited.personal?.visaStatus && `Visa: ${edited.personal.visaStatus}`,
-    edited.personal?.availability && `Available: ${edited.personal.availability}`,
-    edited.personal?.drivingLicense && `Licence: ${edited.personal.drivingLicense}`,
-    edited.personal?.nationality && `Nationality: ${edited.personal.nationality}`,
-    edited.personal?.dateOfBirth && `Date of birth: ${edited.personal.dateOfBirth}`,
-  ].filter((x): x is string => Boolean(x));
+  const [edited, setEditedRaw] = useState<EditableCv>(() => mapParsedToCv(parsed));
+  // The last move of an entry to another section (5A), kept so it can be
+  // undone. Any other edit ends it: Undo puts back the lists as they were
+  // before the move, and must never throw away something typed since.
+  const [lastMove, setLastMove] = useState<{ before: EditableCv; text: string } | null>(null);
+  const setEdited: typeof setEditedRaw = (update) => {
+    setLastMove(null);
+    setEditedRaw(update);
+  };
+  // Which chip is being moved (skills and languages have no card to hold the
+  // "Move to…" list, so it opens under the chips).
+  const [chipMove, setChipMove] = useState<{ from: MoveSection; index: number } | null>(null);
+  // "Check this" (5A, lib/importers/reviewFlags.ts): where the import is not
+  // sure, with the reason. Worked out from what is on the screen now, so a
+  // flag goes when its field is corrected. It never changes a value.
+  const flags = reviewFlags(parsed, edited);
+  // The UAE details as the banner lists them: exactly the fields that hold a
+  // value, under the names the fields have below.
+  const uaeFound = uaeDetailsFound(edited.personal);
+  const unplacedLines = (parsed.unplaced ?? []).filter((l) => l.trim());
+  const [unplacedCopied, setUnplacedCopied] = useState<"idle" | "copied" | "failed">("idle");
+
+  const moveTo = (from: MoveSection, index: number, to: MoveSection) => {
+    const moved = moveEntry(edited, from, index, to);
+    if (!moved) return;
+    setEditedRaw(moved.cv);
+    setChipMove(null);
+    setLastMove({
+      before: edited,
+      text: `Moved “${moved.what}” to ${MOVE_SECTION_LABELS[to]}.${moved.trimmed ? " Only its name was kept there." : ""}`,
+    });
+    trackImportReview("entry_moved");
+  };
+  const undoMove = () => {
+    if (!lastMove) return;
+    setEditedRaw(lastMove.before);
+    setLastMove(null);
+    trackImportReview("move_undone");
+  };
+  const copyUnplaced = async () => {
+    const text = unplacedLines.join("\n");
+    let ok = false;
+    try {
+      await navigator.clipboard.writeText(text);
+      ok = true;
+    } catch {
+      ok = false;
+    }
+    setUnplacedCopied(ok ? "copied" : "failed");
+    if (ok) trackImportReview("unplaced_copied");
+  };
+
+  // What the review said when it opened, counted once: categories only.
+  const openedRef = useRef(false);
+  useEffect(() => {
+    if (openedRef.current) return;
+    openedRef.current = true;
+    const first = reviewFlags(parsed, mapParsedToCv(parsed));
+    if (first.fields.length > 0) trackImportReview("flags_shown", first.fields.length);
+    for (const f of first.file) trackImportReview(`warning_${f.reason}`);
+  }, [parsed]);
   // The personal details the file held, as they were read. Kept from the
   // first render so a field does not vanish while its text is being cleared,
   // and so "Put it back" has the imported date to return to. Until 2026-12-13
@@ -457,18 +522,28 @@ export const MappingReview = ({ source, parsed, onConfirm, onCancel }: Props) =>
             )}
             {sectionCount > 0 && (
               <p className="mt-2 text-xs text-slate-500">
-                {uaeFound.length > 0 ? (
-                  <>
-                    UAE details found: {uaeFound.join(" · ")}. You can change
-                    or remove them under &ldquo;Personal details&rdquo; below.
-                    Anything we couldn&apos;t map is listed under &ldquo;We
-                    couldn&apos;t place this&rdquo; below.
-                  </>
-                ) : (
-                  <>
-                    No visa status, notice period or licence line was found —
-                    you&apos;ll add those in the UAE Essentials step.
-                  </>
+                {/* Exactly what was mapped, under the fields' own names (5A).
+                    The second sentence is said only when there is such text. */}
+                <span data-testid="import-uae-found">
+                  {uaeFound.length > 0 ? (
+                    <>
+                      UAE details found: {uaeFound.join(" · ")}. You can change
+                      or remove them under &ldquo;Personal details&rdquo; below.
+                    </>
+                  ) : (
+                    <>
+                      No visa status, notice period, driving licence, nationality
+                      or date of birth line was found. You can add them in the
+                      UAE Essentials step.
+                    </>
+                  )}
+                  {unplacedLines.length > 0 &&
+                    ` ${unplacedLines.length} ${unplacedLines.length === 1 ? "line" : "lines"} of the file could not be placed: see “Text we could not place”.`}
+                </span>
+                {flags.fields.length > 0 && (
+                  <span className="mt-1 block font-semibold" style={{ color: "var(--ff-warn)" }} data-testid="import-check-count">
+                    {flags.fields.length} {flags.fields.length === 1 ? "place" : "places"} marked &ldquo;Check this&rdquo; below.
+                  </span>
                 )}
               </p>
             )}
@@ -490,11 +565,32 @@ export const MappingReview = ({ source, parsed, onConfirm, onCancel }: Props) =>
             </div>
           )}
 
+          {/* About the whole file (5A): said first, before any field. */}
+          {flags.file.map((f) => (
+            <div
+              key={f.reason}
+              role="status"
+              data-testid={`import-warning-${f.reason}`}
+              className="rounded-xl p-4 text-sm"
+              style={{ background: "var(--ff-warn-soft)", border: "1px solid #F7E2A3", color: "var(--ff-ink)" }}
+            >
+              <strong className="block" style={{ color: "var(--ff-warn)" }}>{f.title}</strong>
+              <span className="mt-1 block leading-relaxed">{f.message}</span>
+            </div>
+          ))}
+
+          {/* With a file warning the text that could not be placed is what the
+              person needs next, so it comes up here; otherwise it stays last. */}
+          {flags.file.length > 0 && unplacedLines.length > 0 && (
+            <UnplacedBlock lines={unplacedLines} prominent copied={unplacedCopied} onCopy={copyUnplaced} />
+          )}
+
           {/* Contact */}
           {hasPersonal && (
             <Section title="Contact information">
               <Grid>
                 <TextField
+                  flags={flagsAt(flags, "personal.firstName")}
                   label="First name"
                   value={edited.personal?.firstName ?? ""}
                   onChange={(v) => updatePersonal("firstName", v)}
@@ -506,12 +602,13 @@ export const MappingReview = ({ source, parsed, onConfirm, onCancel }: Props) =>
                 />
                 <TextField
                   label="Headline"
-                  hint="Seeded from your most recent role — edit if it grabbed a company name."
+                  flags={flagsAt(flags, "personal.headline")}
                   value={edited.personal?.headline ?? ""}
                   onChange={(v) => updatePersonal("headline", v)}
                   fullSpan
                 />
                 <TextField
+                  flags={flagsAt(flags, "personal.email")}
                   label="Email"
                   type="email"
                   inputMode="email"
@@ -520,6 +617,7 @@ export const MappingReview = ({ source, parsed, onConfirm, onCancel }: Props) =>
                   onChange={(v) => updatePersonal("email", v)}
                 />
                 <TextField
+                  flags={flagsAt(flags, "personal.phone")}
                   label="Phone"
                   type="tel"
                   inputMode="tel"
@@ -570,6 +668,7 @@ export const MappingReview = ({ source, parsed, onConfirm, onCancel }: Props) =>
                 )}
                 {foundDetails.visaStatus && (
                   <SelectField
+                    flags={flagsAt(flags, "personal.visaStatus")}
                     label="Visa status"
                     value={edited.personal?.visaStatus ?? ""}
                     options={VISA_STATUS_OPTIONS}
@@ -578,6 +677,7 @@ export const MappingReview = ({ source, parsed, onConfirm, onCancel }: Props) =>
                 )}
                 {foundDetails.availability && (
                   <SelectField
+                    flags={flagsAt(flags, "personal.availability")}
                     label="Availability / notice period"
                     value={edited.personal?.availability ?? ""}
                     options={AVAILABILITY_OPTIONS}
@@ -586,6 +686,7 @@ export const MappingReview = ({ source, parsed, onConfirm, onCancel }: Props) =>
                 )}
                 {foundDetails.drivingLicense && (
                   <SelectField
+                    flags={flagsAt(flags, "personal.drivingLicense")}
                     label="UAE driving licence"
                     value={edited.personal?.drivingLicense ?? ""}
                     options={DRIVING_LICENCE_OPTIONS}
@@ -647,6 +748,8 @@ export const MappingReview = ({ source, parsed, onConfirm, onCancel }: Props) =>
                 {edited.experience.map((exp, i) => (
                   <ExperienceCard
                     key={exp.id}
+                    flags={flags}
+                    onMove={(to) => moveTo("experience", i, to)}
                     index={i}
                     exp={exp}
                     onPatch={(patch) => updateExperience(i, patch)}
@@ -667,6 +770,9 @@ export const MappingReview = ({ source, parsed, onConfirm, onCancel }: Props) =>
                 {edited.education.map((edu, i) => (
                   <EducationCard
                     key={edu.id}
+                    index={i}
+                    flags={flags}
+                    onMove={(to) => moveTo("education", i, to)}
                     edu={edu}
                     onPatch={(patch) => updateEducation(i, patch)}
                     onSwap={() => swapSchoolDegree(i)}
@@ -682,9 +788,24 @@ export const MappingReview = ({ source, parsed, onConfirm, onCancel }: Props) =>
             <Section title={`Skills (${edited.skills.length})`}>
               <div className="flex flex-wrap gap-1.5">
                 {edited.skills.map((s, i) => (
-                  <Chip key={s.id} label={s.name} onRemove={() => removeSkill(i)} />
+                  <Chip
+                    key={s.id}
+                    label={s.name}
+                    flagged={flagsAt(flags, `skills.${i}`).length > 0}
+                    onMove={() => setChipMove({ from: "skills", index: i })}
+                    onRemove={() => removeSkill(i)}
+                  />
                 ))}
               </div>
+              <ChipNotes section="skills" items={edited.skills} flags={flags} />
+              {chipMove?.from === "skills" && edited.skills[chipMove.index] && (
+                <ChipMoveRow
+                  label={edited.skills[chipMove.index].name}
+                  from="skills"
+                  onMove={(to) => moveTo("skills", chipMove.index, to)}
+                  onCancel={() => setChipMove(null)}
+                />
+              )}
             </Section>
           ) : null}
 
@@ -693,9 +814,24 @@ export const MappingReview = ({ source, parsed, onConfirm, onCancel }: Props) =>
             <Section title={`Languages (${edited.languages.length})`}>
               <div className="flex flex-wrap gap-1.5">
                 {edited.languages.map((l, i) => (
-                  <Chip key={l.id} label={l.name} onRemove={() => removeLanguage(i)} />
+                  <Chip
+                    key={l.id}
+                    label={l.name}
+                    flagged={flagsAt(flags, `languages.${i}`).length > 0}
+                    onMove={() => setChipMove({ from: "languages", index: i })}
+                    onRemove={() => removeLanguage(i)}
+                  />
                 ))}
               </div>
+              <ChipNotes section="languages" items={edited.languages} flags={flags} />
+              {chipMove?.from === "languages" && edited.languages[chipMove.index] && (
+                <ChipMoveRow
+                  label={edited.languages[chipMove.index].name}
+                  from="languages"
+                  onMove={(to) => moveTo("languages", chipMove.index, to)}
+                  onCancel={() => setChipMove(null)}
+                />
+              )}
             </Section>
           ) : null}
 
@@ -706,6 +842,9 @@ export const MappingReview = ({ source, parsed, onConfirm, onCancel }: Props) =>
                 {edited.certifications.map((c, i) => (
                   <CertificationCard
                     key={c.id}
+                    index={i}
+                    flags={flags}
+                    onMove={(to) => moveTo("certifications", i, to)}
                     cert={c}
                     onPatch={(patch) => updateCertification(i, patch)}
                     onRemove={() => removeCertification(i)}
@@ -760,26 +899,30 @@ export const MappingReview = ({ source, parsed, onConfirm, onCancel }: Props) =>
             </Section>
           ) : null}
 
-          {/* Unplaced content — never silently dropped (audit Wave 3) */}
-          {(parsed.unplaced?.length ?? 0) > 0 && (
-            <Section title="We couldn't place this">
-              <p className="mb-2 text-xs text-slate-500">
-                Lines we found in the file but couldn&apos;t map to a field.
-                Nothing here will be imported — copy anything you need into
-                the builder after confirming.
-              </p>
-              <textarea
-                readOnly
-                rows={Math.min(6, (parsed.unplaced?.length ?? 0) + 1)}
-                className="w-full rounded-lg border border-dashed border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-600 focus:outline-none"
-                value={(parsed.unplaced ?? []).join("\n")}
-              />
-            </Section>
+          {/* Unplaced content — never silently dropped (audit Wave 3). With a
+              file warning it is drawn at the top instead (5A). */}
+          {flags.file.length === 0 && unplacedLines.length > 0 && (
+            <UnplacedBlock lines={unplacedLines} copied={unplacedCopied} onCopy={copyUnplaced} />
           )}
         </div>
 
         {/* Footer */}
         <div className="border-t border-slate-100 px-6 py-4">
+          {/* The last move, with its Undo (5A). Here, not in the scrolling
+              part: the entry has just left the place the person was looking at. */}
+          {lastMove && (
+            <div
+              role="status"
+              data-testid="import-move-undo"
+              className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-lg px-3 py-2 text-sm"
+              style={{ background: "var(--ff-accent-soft)", color: "var(--ff-accent-dark)" }}
+            >
+              <span dir="auto">{lastMove.text}</span>
+              <button type="button" onClick={undoMove} className="font-bold underline underline-offset-2">
+                Undo
+              </button>
+            </div>
+          )}
           {/* The choice only exists when there is a CV to keep or lose. On an
               empty builder both options did the same thing and the question
               was noise. Merge is listed first because it is the safe one. */}
@@ -920,6 +1063,130 @@ const Grid = ({ children }: { children: React.ReactNode }) => (
   </div>
 );
 
+/** "Check this" under a field or at the top of an entry: the reason, in amber. */
+const FlagLines = ({ flags }: { flags?: FieldFlag[] }) =>
+  flags && flags.length > 0 ? (
+    <ul className="mt-1 space-y-0.5" data-flagged>
+      {flags.map((f) => (
+        <li key={f.reason} className="text-[12px] leading-snug" style={{ color: "var(--ff-warn)" }} data-flag-reason={f.reason} dir="auto">
+          <strong>Check this.</strong> {f.message}
+        </li>
+      ))}
+    </ul>
+  ) : null;
+
+const FLAGGED_BORDER = "border-amber-400 bg-amber-50/40";
+
+/** The text the file held that no field took: read-only, with one button to copy it all. */
+const UnplacedBlock = ({
+  lines,
+  prominent,
+  copied,
+  onCopy,
+}: {
+  lines: string[];
+  prominent?: boolean;
+  copied: "idle" | "copied" | "failed";
+  onCopy: () => void;
+}) => (
+  <div
+    data-testid="import-unplaced"
+    data-prominent={prominent ? "true" : "false"}
+    className={prominent ? "rounded-xl p-4" : ""}
+    style={prominent ? { background: "var(--ff-warn-soft)", border: "1px solid #F7E2A3" } : undefined}
+  >
+    <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+      <p className="text-xs font-semibold uppercase tracking-widest text-slate-600">
+        Text we could not place ({lines.length} {lines.length === 1 ? "line" : "lines"})
+      </p>
+      <button
+        type="button"
+        onClick={onCopy}
+        className="rounded-full border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+      >
+        {copied === "copied" ? "Copied" : "Copy this text"}
+      </button>
+    </div>
+    <p className="mb-2 text-xs text-slate-600" role="status">
+      {copied === "failed"
+        ? "Your browser blocked copying. Select the text below and copy it by hand."
+        : "Lines we found in the file but could not map to a field. Nothing here will be imported: copy what you need and add it in the builder after confirming."}
+    </p>
+    <textarea
+      readOnly
+      aria-label="Text we could not place"
+      rows={Math.min(prominent ? 8 : 6, lines.length + 1)}
+      className="w-full rounded-lg border border-dashed border-slate-300 bg-white px-3 py-2 text-sm text-slate-700 focus:outline-none"
+      value={lines.join("\n")}
+    />
+  </div>
+);
+
+/** The reasons for the flagged chips of a list, under the chips. */
+const ChipNotes = ({
+  section,
+  items,
+  flags,
+}: {
+  section: "skills" | "languages";
+  items: { name: string }[];
+  flags: ReviewFlags;
+}) => {
+  const noted = items
+    .map((item, i) => ({ item, flag: flagsAt(flags, `${section}.${i}`)[0] }))
+    .filter((x): x is { item: { name: string }; flag: FieldFlag } => Boolean(x.flag));
+  if (noted.length === 0) return null;
+  return (
+    <ul className="mt-2 space-y-0.5" data-flagged>
+      {noted.map(({ item, flag }, i) => (
+        <li key={i} className="text-[12px] leading-snug" style={{ color: "var(--ff-warn)" }} dir="auto">
+          <strong>Check “{item.name.length > 40 ? `${item.name.slice(0, 40)}…` : item.name}”.</strong> {flag.message}
+        </li>
+      ))}
+    </ul>
+  );
+};
+
+/** "Move to…" for one entry: a list of the other sections. */
+const MoveSelect = ({ from, onMove }: { from: MoveSection; onMove: (to: MoveSection) => void }) => (
+  <select
+    aria-label="Move this entry to another section"
+    className="rounded-full border border-slate-200 bg-slate-50 px-2 py-1 text-[11px] font-medium text-slate-600"
+    value=""
+    onChange={(e) => {
+      if (e.target.value) onMove(e.target.value as MoveSection);
+    }}
+  >
+    <option value="">Move to…</option>
+    {moveTargets(from).map((to) => (
+      <option key={to} value={to}>
+        {MOVE_SECTION_LABELS[to]}
+      </option>
+    ))}
+  </select>
+);
+
+/** The same for a chip, opened under the chips by its "Move" button. */
+const ChipMoveRow = ({
+  label,
+  from,
+  onMove,
+  onCancel,
+}: {
+  label: string;
+  from: MoveSection;
+  onMove: (to: MoveSection) => void;
+  onCancel: () => void;
+}) => (
+  <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-slate-700" data-testid="import-chip-move">
+    <span dir="auto">Move “{label}” to</span>
+    <MoveSelect from={from} onMove={onMove} />
+    <button type="button" onClick={onCancel} className="underline underline-offset-2">
+      Cancel
+    </button>
+  </div>
+);
+
 const TextField = ({
   label,
   hint,
@@ -929,7 +1196,9 @@ const TextField = ({
   type,
   inputMode,
   autoComplete,
+  flags,
 }: {
+  flags?: FieldFlag[];
   label: string;
   hint?: string;
   value: string;
@@ -954,7 +1223,7 @@ const TextField = ({
         type={type}
         inputMode={inputMode}
         autoComplete={autoComplete}
-        className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm text-slate-800 focus:border-slate-400 focus:outline-none"
+        className={`mt-1 w-full rounded-lg border px-3 py-1.5 text-sm text-slate-800 focus:border-slate-400 focus:outline-none ${flags?.length ? FLAGGED_BORDER : "border-slate-200 bg-white"}`}
         value={value}
         dir={getDir(value)}
         onChange={(e) => onChange(e.target.value)}
@@ -962,6 +1231,7 @@ const TextField = ({
       {hint ? (
         <p className="mt-1 text-[11px] leading-snug text-slate-500">{hint}</p>
       ) : null}
+      <FlagLines flags={flags} />
     </div>
   );
 };
@@ -973,7 +1243,9 @@ const SelectField = ({
   value,
   options,
   onChange,
+  flags,
 }: {
+  flags?: FieldFlag[];
   label: string;
   value: string;
   options: readonly string[];
@@ -990,7 +1262,7 @@ const SelectField = ({
       </label>
       <select
         id={id}
-        className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm text-slate-800 focus:border-slate-400 focus:outline-none"
+        className={`mt-1 w-full rounded-lg border px-3 py-1.5 text-sm text-slate-800 focus:border-slate-400 focus:outline-none ${flags?.length ? FLAGGED_BORDER : "border-slate-200 bg-white"}`}
         value={value}
         onChange={(e) => onChange(e.target.value)}
       >
@@ -1002,6 +1274,7 @@ const SelectField = ({
           </option>
         ))}
       </select>
+      <FlagLines flags={flags} />
     </div>
   );
 };
@@ -1009,15 +1282,30 @@ const SelectField = ({
 const Chip = ({
   label,
   onRemove,
+  onMove,
+  flagged,
 }: {
   label: string;
   onRemove: () => void;
+  onMove?: () => void;
+  flagged?: boolean;
 }) => (
   <span
-    className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs text-slate-700"
+    className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs text-slate-700 ${flagged ? "border-amber-400 bg-amber-50" : "border-slate-200 bg-slate-50"}`}
     dir={getDir(label)}
   >
     {label}
+    {onMove && (
+      <button
+        type="button"
+        onClick={onMove}
+        aria-label={`Move ${label} to another section`}
+        title="Move to another section"
+        className="flex h-7 w-7 -my-1.5 flex-shrink-0 items-center justify-center rounded-full text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+      >
+        ⇄
+      </button>
+    )}
     <button
       type="button"
       onClick={onRemove}
@@ -1037,19 +1325,28 @@ const EntryShell = ({
   swapLabel,
   onRemove,
   children,
+  from,
+  onMove,
+  flags,
 }: {
+  /** Which section this entry is in, for "Move to…". */
+  from?: MoveSection;
+  onMove?: (to: MoveSection) => void;
+  /** Flags about the entry as a whole, drawn above its fields. */
+  flags?: FieldFlag[];
   index?: number;
   onSwap?: () => void;
   swapLabel?: string;
   onRemove: () => void;
   children: React.ReactNode;
 }) => (
-  <div className="rounded-xl border border-slate-200 bg-white px-4 py-3 shadow-sm">
-    <div className="mb-2 flex items-center justify-between gap-2">
+  <div className={`rounded-xl border bg-white px-4 py-3 shadow-sm ${flags?.length ? "border-amber-300" : "border-slate-200"}`} data-entry={from}>
+    <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
       <span className="text-[10px] font-semibold uppercase tracking-widest text-slate-600">
         Entry {typeof index === "number" ? index + 1 : ""}
       </span>
-      <div className="flex items-center gap-1">
+      <div className="flex flex-wrap items-center gap-1">
+        {from && onMove ? <MoveSelect from={from} onMove={onMove} /> : null}
         {onSwap && swapLabel ? (
           <button
             type="button"
@@ -1070,11 +1367,18 @@ const EntryShell = ({
         </button>
       </div>
     </div>
+    {flags?.length ? (
+      <div className="mb-2">
+        <FlagLines flags={flags} />
+      </div>
+    ) : null}
     {children}
   </div>
 );
 
 const ExperienceCard = ({
+  flags,
+  onMove,
   index,
   exp,
   onPatch,
@@ -1083,6 +1387,8 @@ const ExperienceCard = ({
   onSwap,
   onRemove,
 }: {
+  flags: ReviewFlags;
+  onMove: (to: MoveSection) => void;
   index: number;
   exp: CvExperience;
   onPatch: (patch: Partial<CvExperience>) => void;
@@ -1093,17 +1399,22 @@ const ExperienceCard = ({
 }) => (
   <EntryShell
     index={index}
+    from="experience"
+    onMove={onMove}
+    flags={flagsAt(flags, `experience.${index}`)}
     onSwap={onSwap}
     swapLabel="Role ↔ Company"
     onRemove={onRemove}
   >
     <Grid>
       <TextField
+        flags={flagsAt(flags, `experience.${index}.role`)}
         label="Role"
         value={exp.role}
         onChange={(v) => onPatch({ role: v })}
       />
       <TextField
+        flags={flagsAt(flags, `experience.${index}.company`)}
         label="Company"
         value={exp.company}
         onChange={(v) => onPatch({ company: v })}
@@ -1133,11 +1444,13 @@ const ExperienceCard = ({
         </label>
       </div>
       <TextField
+        flags={flagsAt(flags, `experience.${index}.startDate`)}
         label="Start"
         value={exp.startDate}
         onChange={(v) => onPatch({ startDate: v })}
       />
       <TextField
+        flags={flagsAt(flags, `experience.${index}.endDate`)}
         label="End"
         value={exp.endDate}
         onChange={(v) => onPatch({ endDate: v })}
@@ -1176,24 +1489,40 @@ const ExperienceCard = ({
 );
 
 const EducationCard = ({
+  index,
+  flags,
+  onMove,
   edu,
   onPatch,
   onSwap,
   onRemove,
 }: {
+  index: number;
+  flags: ReviewFlags;
+  onMove: (to: MoveSection) => void;
   edu: CvEducation;
   onPatch: (patch: Partial<CvEducation>) => void;
   onSwap: () => void;
   onRemove: () => void;
 }) => (
-  <EntryShell onSwap={onSwap} swapLabel="School ↔ Degree" onRemove={onRemove}>
+  <EntryShell
+    index={index}
+    from="education"
+    onMove={onMove}
+    flags={flagsAt(flags, `education.${index}`)}
+    onSwap={onSwap}
+    swapLabel="School ↔ Degree"
+    onRemove={onRemove}
+  >
     <Grid>
       <TextField
+        flags={flagsAt(flags, `education.${index}.school`)}
         label="School"
         value={edu.school}
         onChange={(v) => onPatch({ school: v })}
       />
       <TextField
+        flags={flagsAt(flags, `education.${index}.degree`)}
         label="Degree"
         value={edu.degree}
         onChange={(v) => onPatch({ degree: v })}
@@ -1209,11 +1538,13 @@ const EducationCard = ({
         onChange={(v) => onPatch({ notes: v })}
       />
       <TextField
+        flags={flagsAt(flags, `education.${index}.startDate`)}
         label="Start"
         value={edu.startDate}
         onChange={(v) => onPatch({ startDate: v })}
       />
       <TextField
+        flags={flagsAt(flags, `education.${index}.endDate`)}
         label="End"
         value={edu.endDate}
         onChange={(v) => onPatch({ endDate: v })}
@@ -1223,15 +1554,21 @@ const EducationCard = ({
 );
 
 const CertificationCard = ({
+  index,
+  flags,
+  onMove,
   cert,
   onPatch,
   onRemove,
 }: {
+  index: number;
+  flags: ReviewFlags;
+  onMove: (to: MoveSection) => void;
   cert: CvCertification;
   onPatch: (patch: Partial<CvCertification>) => void;
   onRemove: () => void;
 }) => (
-  <EntryShell onRemove={onRemove}>
+  <EntryShell index={index} from="certifications" onMove={onMove} flags={flagsAt(flags, `certifications.${index}`)} onRemove={onRemove}>
     <Grid>
       <TextField
         label="Name"
