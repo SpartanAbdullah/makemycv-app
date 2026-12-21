@@ -6,6 +6,15 @@ considered done. This is the shared handoff record between Cowork, Claude Code a
 Format:
 
 ```
+## [2026-12-22 05:10] Karak tests: source files are read with line endings normalised
+
+**Goal:** second merge rehearsal (22 Dec): a test that reads CreditsPage.tsx and searches for a line break failed on a Windows checkout, where the file has CRLF. CI is Linux and never saw it.
+**Files:**
+- - edited: `lib/server/spendGate.test.ts`, `lib/payments/payments.test.ts`, `lib/credits/credits.test.ts` (the `read()` helper in each).
+**Notes / risks / follow-up:**
+- - Tests only; no product file changed. All 6 suites pass on a CRLF checkout; typecheck clean, lint at the cap.
+- The drafts stacked on this one (#110, #111, #112) pick the change up when this branch merges; their own CI is Linux and is not affected meanwhile.
+**Suggested commit:** test(credits): read source files with line endings normalised
 ## [2026-12-22 03:40] Karak Credits: both migrations applied to the production database; the short Preview test and its cleanup (branch `karak-gates`, DRAFT #109, switch OFF)
 
 **Goal:** owner's decision of 22 Dec: apply the two Karak migrations to production (Preview shares that database), verify production is untouched, and write the exact test purchase, the rows it creates and the cleanup.

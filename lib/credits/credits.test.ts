@@ -8,7 +8,8 @@ import { FEE_MODELS, netOf, usdFor } from "../payments/fees";
 import { makeCredits, isSpendRef } from "../server/credits";
 import { makeTestDb } from "../server/accountTestDb";
 
-const read = (...p: string[]) => fs.readFileSync(path.join(process.cwd(), ...p), "utf8");
+// Line endings are normalised: a Windows checkout has CRLF, and the tests below search for "\n".
+const read = (...p: string[]) => fs.readFileSync(path.join(process.cwd(), ...p), "utf8").replace(/\r\n/g, "\n");
 const T0 = new Date("2027-01-10T08:00:00.000Z");
 const at = (days: number) => new Date(T0.getTime() + days * 86_400_000);
 const line = (l: Partial<LedgerLine> & { delta: number; reason: LedgerLine["reason"]; ref: string }, day = 0, expiresDay?: number): LedgerLine => ({

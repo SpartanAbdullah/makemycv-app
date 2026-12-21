@@ -16,7 +16,8 @@ import { trialKey } from "./trialKey";
 import { LAUNCH_DAYS, launchEndFrom, offerFor } from "../credits/pricing";
 
 const ROOT = path.resolve(__dirname, "..", "..");
-const read = (...p: string[]) => fs.readFileSync(path.join(ROOT, ...p), "utf8");
+// Line endings are normalised: a Windows checkout has CRLF, and the tests below search for "\n".
+const read = (...p: string[]) => fs.readFileSync(path.join(ROOT, ...p), "utf8").replace(/\r\n/g, "\n");
 const T0 = new Date("2026-12-21T08:00:00Z");
 
 /** The trial as the real one behaves: one per key, and it can be handed back. */

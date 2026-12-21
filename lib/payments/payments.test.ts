@@ -11,7 +11,8 @@ import { makeCheckout } from "../server/checkout";
 import { makeCredits } from "../server/credits";
 import { makeTestDb } from "../server/accountTestDb";
 
-const read = (...p: string[]) => fs.readFileSync(path.join(process.cwd(), ...p), "utf8");
+// Line endings are normalised: a Windows checkout has CRLF, and the tests below search for "\n".
+const read = (...p: string[]) => fs.readFileSync(path.join(process.cwd(), ...p), "utf8").replace(/\r\n/g, "\n");
 const reply = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 const REQ: CheckoutRequest = { paymentId: "11111111-1111-4111-8111-111111111111", amountMinor: 1450, currency: "AED", description: "MakeMyCV Starter", returnUrl: "https://app.example/api/credits/return?p=x", cancelUrl: "https://app.example/credits?back=cancelled" };
 
