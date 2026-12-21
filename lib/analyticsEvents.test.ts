@@ -11,6 +11,8 @@ import {
   AI_HELPERS,
   AI_OUTCOMES,
   ENTRY_PATHS,
+  EXPERIENCE_ACTIONS,
+  EXPERIENCE_ERRORS,
   FIELD_GROUPS,
   FIX_EVENTS,
   FIX_SURFACES,
@@ -27,12 +29,14 @@ import {
   STEP1_ERRORS,
   UPLOAD_ERROR_REASONS,
   UPLOAD_FILE_TYPES,
+  experienceBlockReason,
   fieldGroupOf,
   scoreBand,
   step1Error,
   trackAiHelper,
   trackBuilderStart,
   trackCheckerStart,
+  trackExperienceAction,
   trackFix,
   trackFixBatch,
   trackJdMatchCompleted,
@@ -82,7 +86,7 @@ const sent = (i = dataLayer.length - 1): Pushed =>
 /** Every value any parameter of these events may take. */
 const ALLOWED: Record<string, readonly (string | number)[]> = {
   file_type: UPLOAD_FILE_TYPES,
-  error_reason: [...UPLOAD_ERROR_REASONS, ...JD_ERROR_REASONS, ...STEP1_ERRORS],
+  error_reason: [...UPLOAD_ERROR_REASONS, ...JD_ERROR_REASONS, ...STEP1_ERRORS, ...EXPERIENCE_ERRORS],
   score_band: SCORE_BANDS,
   match_band: MATCH_BANDS,
   outcome: [...JD_OUTCOMES, ...AI_OUTCOMES],
@@ -90,7 +94,7 @@ const ALLOWED: Record<string, readonly (string | number)[]> = {
   surface: [...FIX_SURFACES, ...QUEUE_SURFACES],
   helper: AI_HELPERS,
   entry_path: ENTRY_PATHS,
-  action: [...STEP1_ACTIONS, ...QUEUE_ACTIONS],
+  action: [...STEP1_ACTIONS, ...QUEUE_ACTIONS, ...EXPERIENCE_ACTIONS],
   field_group: FIELD_GROUPS,
 };
 
@@ -187,6 +191,28 @@ describe("first screen", () => {
   });
 });
 
+describe("the Experience step (4A)", () => {
+  it("what stopped Continue is one category, never a field's text", () => {
+    assert.equal(experienceBlockReason(["role"]), "title_missing");
+    assert.equal(experienceBlockReason(["company"]), "company_missing");
+    assert.equal(experienceBlockReason(["startDate"]), "start_missing");
+    assert.equal(experienceBlockReason(["bullets"]), "achievements_missing");
+    assert.equal(experienceBlockReason(["role", "role"]), "title_missing");
+    assert.equal(experienceBlockReason(["role", "bullets"]), "several");
+    assert.equal(experienceBlockReason([]), "other");
+    assert.equal(experienceBlockReason(["Senior Accountant"]), "other");
+  });
+
+  it("an action carries its name, and a reason only when Continue was stopped", () => {
+    trackExperienceAction("continue_blocked", "several");
+    assert.deepEqual(sent(), { event: "builder_experience_action", action: "continue_blocked", error_reason: "several" });
+    trackExperienceAction("empty_roles_removed", "several");
+    assert.deepEqual(sent(), { event: "builder_experience_action", action: "empty_roles_removed" });
+    trackExperienceAction("dates_swapped");
+    assert.deepEqual(sent(), { event: "builder_experience_action", action: "dates_swapped" });
+  });
+});
+
 describe("what goes on the dataLayer", () => {
   it("the report id names a storage slot and is never sent", () => {
     trackReportViewed("Zx81-report-id", 55);
@@ -247,6 +273,7 @@ describe("what goes on the dataLayer", () => {
         for (const f of FIELD_GROUPS) for (const er of STEP1_ERRORS) trackStep1Action(a, p, { fieldGroup: f, error: er });
       }
     }
+    for (const a of EXPERIENCE_ACTIONS) for (const er of EXPERIENCE_ERRORS) trackExperienceAction(a, er);
     assert.ok(dataLayer.length > 500);
     for (let i = 0; i < dataLayer.length; i++) {
       const event = sent(i);
@@ -280,6 +307,7 @@ describe("the transport knows every key", () => {
       "jd_match_failed", ...FIX_EVENTS, "ai_helper_used", "builder_start", "builder_step1_action",
       "import_review_action",
       "fix_queue_viewed", "fix_queue_action",
+      "builder_experience_action",
     ];
     const walk = (dir: string): string[] =>
       fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => {

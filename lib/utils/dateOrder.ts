@@ -96,3 +96,42 @@ export const endsBeforeStart = (start?: string | null, end?: string | null): boo
 
 /** The one sentence the Experience and Education steps show under "End". */
 export const END_BEFORE_START_HINT = "This is earlier than the start. Check both.";
+
+/* ── Month and year, for the Experience step's date control (4A, 2026-12-20) ── */
+
+/** The three-letter names the control writes and the CV prints. */
+export const MONTH_SHORT = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"] as const;
+
+/** A date as the control holds it. `month` is 0 to 11, or null for a year alone. */
+export type MonthYear = { month: number | null; year: number };
+
+/**
+ * A stored date as a month and a year, when it is one. "Mar 2021", "03/2021"
+ * and "2021-03" are March 2021; "2021" is the year alone. Anything else
+ * ("Summer 2019", "Present", "soon") is null: the control then shows the text
+ * as it was typed and leaves it alone.
+ */
+export const readMonthYear = (value?: string | null): MonthYear | null => {
+  const read = readMonthSpan(value);
+  if (!read) return null;
+  const year = Math.floor(read.first / 12);
+  return read.first === read.last ? { month: read.first % 12, year } : { month: null, year };
+};
+
+/**
+ * What the control stores: "Mar 2021", or "2021" with no month. An unfinished
+ * year ("20") or one outside 1900 to 2100 is "": half a date is never stored,
+ * so it can never be printed.
+ */
+export const writeMonthYear = (month: number | null, yearText: string): string => {
+  const digits = yearText.trim();
+  if (!/^\d{4}$/.test(digits)) return "";
+  const year = Number(digits);
+  if (year < 1900 || year > 2100) return "";
+  if (month === null || month < 0 || month > 11) return String(year);
+  return `${MONTH_SHORT[month]} ${year}`;
+};
+
+/** "Present", "current", "now", "to date", "till date", "ongoing": an end that means "still there". */
+export const isPresentWord = (value?: string | null): boolean =>
+  /^(present|current|currently|now|ongoing|to date|till date|till now|to present)$/i.test((value ?? "").trim());

@@ -718,6 +718,39 @@ alternation — the exposure test depends on it; leave it alone.
   `var(--mmcv-consent-clear, 0px)` too, and goes into
   `consentClearance.test.ts`. `npm run smoke:banner` is the browser check
   (the server needs `NEXT_PUBLIC_GTM_ID`, or there is no banner).
+- **The Experience step (4A, built 2026-12-20, branch `experience-4a`; NOT
+  released: it waits for the owner's word after the 28 Dec read).** Five
+  rules, each from a fault on that step.
+  *Continue* (`lib/utils/experienceRoles.ts`): the step has its own resolver,
+  not `experienceSchema`. A card nobody typed in (`isUntouchedRole`) is never
+  judged and comes off the list on Continue, with an Undo toast that writes
+  to the store (the step is gone by then); when every card is untouched one
+  stays. A role with something in it needs a job title, a company, a start
+  date and one achievement.
+  *Words*: every label on the role card comes from `ROLE_FIELD_LABELS` and
+  every message starts with its label (`experienceRoles.test.ts` fails on a
+  label typed by hand). A message for a thing must be drawn where the thing
+  is: the achievements rule had no message at all until this.
+  *Dates* (`components/forms/MonthYearField.tsx`): a month list and a year
+  box with `inputMode="numeric"`. Stored and printed as before, one string
+  ("Mar 2021" or "2021"); half a year is never stored; a date in words the
+  list cannot hold is shown as text and never changed for the person. It is
+  not inside `Field` (two controls). After `getValues()`, copy what you need
+  before the first `setValue()`: it returns the form's own object ("Swap the
+  dates" wrote the same date into both boxes).
+  *A range is never printed backwards*: `formatDateRange` prints the earlier
+  date first when `endsBeforeStart` is sure, for every template, the PDF and
+  the Word file (`dateOrder.test.ts` fails on a renderer that joins two dates
+  itself). The step says so and offers "Swap the dates"; nothing is blocked.
+  *Nothing sits on Continue*: the Toaster lifts itself above
+  `[data-sticky-nav]`, `[data-view-toggle]` and the cookie banner
+  (`lib/toastPlacement.ts`), and `BuilderShell` checks the field that has the
+  keyboard again when the window changes height (the on-screen keyboard
+  arrives after the focus). One "Suggest bullets with AI" button, inside the
+  role, with `AiDisclosure` beside it; Accept / Edit / Reject are words.
+  Events: `builder_experience_action` (closed lists; needs a GTM trigger and
+  tag at release). `npm run smoke:experience` is the browser check (phone,
+  laptop and a phone window cut short for the keyboard).
 - **The Continue bar is sticky on every step (Step 1 experiment 1A,
   released 2026-12-11; 1B released 2026-12-18, see the next item; 1C is NOT
   built).** `NavigationButtons` is the bar: `.cv-nav-bar` in `globals.css`,
@@ -1050,6 +1083,7 @@ npm run test:phantom-roles
 npm run smoke:pdf
 npm run smoke:builder  # drives the real builder against `next start` (see scripts/builder-smoke.mjs)
 npm run smoke:queue    # report + fix queue, phone and laptop (see "The checker report and the fix queue")
+npm run smoke:experience  # the Experience step: phone, laptop, keyboard up (4A)
 npm run lint      # --max-warnings=11
 npm run build
 ```

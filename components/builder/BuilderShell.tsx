@@ -922,8 +922,8 @@ export const BuilderShell = ({
   useEffect(() => {
     const main = mainRef.current;
     if (!main) return;
-    const clearOfCover = (e: FocusEvent) => {
-      const el = e.target;
+    const clearOfCover = (target: EventTarget | null) => {
+      const el = target;
       if (!(el instanceof HTMLElement) || !el.matches(":focus-visible")) return;
       requestAnimationFrame(() => {
         if (!el.isConnected) return;
@@ -935,9 +935,11 @@ export const BuilderShell = ({
           const over = cover.getBoundingClientRect();
           if (over.height === 0) continue;
           const gap = 12;
+          // Under the cover, or past it: with the keyboard up the window
+          // ends where the bar ends, and the field can be wholly below both
+          // (until 4A a field there was left where it was).
           const under =
             field.bottom > over.top - gap &&
-            field.top < over.bottom &&
             field.right > over.left &&
             field.left < over.right;
           if (!under) continue;
@@ -950,8 +952,25 @@ export const BuilderShell = ({
         }
       });
     };
-    main.addEventListener("focusin", clearOfCover);
-    return () => main.removeEventListener("focusin", clearOfCover);
+    const onFocus = (e: FocusEvent) => clearOfCover(e.target);
+    // The on-screen keyboard (4A, 2026-12-20). On a phone the field takes
+    // the keyboard FIRST and the window gets shorter a moment later: the bar
+    // moves up with the bottom of the window and lands on the field that was
+    // clear of it when it was focused. So when the window changes height,
+    // the field that has the keyboard is checked again. Only a field inside
+    // the form, and only while it has the keyboard: nothing moves otherwise.
+    const onResize = () => {
+      const active = document.activeElement;
+      if (active instanceof HTMLElement && main.contains(active)) clearOfCover(active);
+    };
+    main.addEventListener("focusin", onFocus);
+    window.addEventListener("resize", onResize);
+    window.visualViewport?.addEventListener("resize", onResize);
+    return () => {
+      main.removeEventListener("focusin", onFocus);
+      window.removeEventListener("resize", onResize);
+      window.visualViewport?.removeEventListener("resize", onResize);
+    };
   }, []);
 
   // ---- The button just pressed stays where it is (detail sweep F13) ----
