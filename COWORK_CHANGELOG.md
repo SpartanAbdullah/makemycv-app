@@ -6,6 +6,14 @@ considered done. This is the shared handoff record between Cowork, Claude Code a
 Format:
 
 ```
+## [2026-12-22 05:20] Import review check: accepts the import button under either name
+
+**Goal:** second merge rehearsal (22 Dec): guided start (#91) names the empty-CV import button "Import my CV", and this branch's browser check waited for "Import existing CV" and stopped at its first step on the combined tree.
+**Files:**
+- - edited: `scripts/import-review-smoke.mjs` (two locators).
+**Notes / risks / follow-up:**
+- - The check script only; no product file. `smoke:review` passes here (37 checks, 0 failed), where the button still has its old name; on the combined tree it passed with the same change (72). Typecheck clean, lint at the cap, all 6 suites pass.
+**Suggested commit:** test(import): the review check accepts either name of the import button
 ## [2026-12-20 19:30] Import 5A: the review says where it is not sure (NOT released: draft PR, waits for the owner after the 28 Dec read)
 
 **Goal:** owner + Muse brief of 20 Dec. The import audit scored two-column CVs 2 of 10 with nothing on the screen to say so. 5A is the trust shell: marks with reasons, a way to move what landed in the wrong section, an accurate banner, a two-column warning, unplaced text with a copy button. Not a better parser (that is 5B, proposed only).

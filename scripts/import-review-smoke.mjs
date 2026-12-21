@@ -61,12 +61,12 @@ async function open(name) {
   const page = await ctx.newPage();
   page.on("pageerror", (e) => console.log(`      pageerror: ${e.message.slice(0, 160)}`));
   await page.goto(`${BASE}/builder?step=personal`, { waitUntil: "domcontentloaded" });
-  await page.getByRole("button", { name: /Import existing CV/ }).waitFor({ timeout: 30000 });
+  await page.getByRole("button", { name: /Import existing CV|Import my CV/ }).first().waitFor({ timeout: 30000 });
   await page.evaluate(() => { window.dataLayer = []; });
   let fc = null;
   for (let i = 0; i < 6 && !fc; i++) {
     const chooser = page.waitForEvent("filechooser", { timeout: 4000 }).catch(() => null);
-    await page.getByRole("button", { name: /Import existing CV/ }).click();
+    await page.getByRole("button", { name: /Import existing CV|Import my CV/ }).first().click();
     fc = await chooser;
   }
   await fc.setFiles(await docxOf(name));
