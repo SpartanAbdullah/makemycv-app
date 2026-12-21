@@ -257,6 +257,14 @@ export const STEP1_ACTIONS = [
   //                    that was closed is shown minus the other two.
   "skip_clicked", "missing_shown",
   "email_prompt_shown", "email_prompt_accepted", "email_prompt_skipped",
+  // Guided start (2026-12-21, held). The first screen offers three ways to
+  // start as cards:
+  //   start_shown    — the cards were drawn (an empty CV), once per tab;
+  //   hand_clicked   — "Fill by hand" (import_clicked and describe_clicked
+  //                    above are the other two cards);
+  //   headline_chip  — an example headline was tapped (never which one);
+  //   headline_later — "Not sure yet" under the headline.
+  "start_shown", "hand_clicked", "headline_chip", "headline_later",
 ] as const;
 export type Step1Action = (typeof STEP1_ACTIONS)[number];
 
@@ -341,6 +349,33 @@ export function trackExperienceAction(action: ExperienceAction, error?: Experien
     ...(action === "continue_blocked" && error ? { error_reason: error } : {}),
   });
 }
+/* ── Seniority layer (2026-12, held) ─────────────────────────────────────────
+ *
+ * One event, `builder_layer_action`, with one word from a closed list. It
+ * says THAT something was used, never what was typed or chosen: not the
+ * career stage, not a board seat's organisation, not a date of birth. The
+ * stage itself stays in the browser (lib/seniority.ts). Not in GTM until the
+ * release.
+ */
+export const LAYER_ACTIONS = [
+  // Career stage: the control was used (never which stage).
+  "stage_chosen",
+  // Board & Advisory on the Experience step.
+  "board_opened", "board_added", "board_removed",
+  // A "print on my CV" switch was flipped.
+  "print_dob_on", "print_dob_off", "print_nationality_on", "print_nationality_off",
+  // An AI suggestion was accepted with every "How many?" box filled, or
+  // with at least one left empty (the number phrase was taken out).
+  "ai_accept_numbers_filled", "ai_accept_number_dropped",
+] as const;
+export type LayerAction = (typeof LAYER_ACTIONS)[number];
+
+export function trackLayerAction(action: LayerAction): void {
+  track("builder_layer_action", { action });
+}
+
+export const trackBoardAction = (what: "opened" | "added" | "removed") =>
+  trackLayerAction(`board_${what}` as LayerAction);
 
 export const trackBuilderStart = (entryPath: EntryPath) =>
   trackOncePerSession("mmcv_evt_builder_start", "builder_start", { entry_path: entryPath });
@@ -442,4 +477,20 @@ export type EducationAction = (typeof EDUCATION_ACTIONS)[number];
 
 export function trackEducationAction(action: EducationAction): void {
   track("builder_education_action", { action });
+}
+
+/* ── Checker 3C: sharing a report without the CV (2026-12-21, held) ──────────
+ * `report_share_action { action }`: one closed-list word. Never the score as
+ * a number, the shared string, a report id or an address. A word that is
+ * not on the list is not sent.
+ */
+export const REPORT_SHARE_ACTIONS = [
+  "summary_shared", "summary_copied", "pdf_downloaded", "pdf_failed",
+  "shared_page_viewed", "shared_page_invalid", "shared_page_check_cta",
+] as const;
+export type ReportShareAction = (typeof REPORT_SHARE_ACTIONS)[number];
+
+export function trackReportShare(action: ReportShareAction): void {
+  if (!(REPORT_SHARE_ACTIONS as readonly string[]).includes(action)) return;
+  track("report_share_action", { action });
 }

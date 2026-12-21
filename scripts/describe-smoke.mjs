@@ -133,7 +133,9 @@ async function open(browser, width) {
   return { ctx, page, state };
 }
 
-const ENTRY = "No CV yet? Describe yourself in your own words";
+// The quiet row ("No CV yet? Describe yourself in your own words") or, on an
+// empty CV since the guided start, the card ("Describe yourself").
+const ENTRY = "Describe yourself";
 
 async function openDialog(page) {
   const button = page.getByRole("button", { name: ENTRY });
@@ -163,7 +165,7 @@ async function flagOn(browser, width) {
     check(!/free|Pro\b|AED/i.test(entryText), `${tag} no price, "free" or "Pro" on the way in`, entryText);
     const order = await page.evaluate(() => {
       const all = [...document.querySelectorAll("button")].map((b) => b.textContent ?? "");
-      return [all.findIndex((t) => /Import existing CV|Choose your CV file/.test(t)), all.findIndex((t) => /Describe yourself/.test(t))];
+      return [all.findIndex((t) => /Import existing CV|Import my CV|Choose your CV file/.test(t)), all.findIndex((t) => /Describe yourself/.test(t))];
     });
     check(order[0] >= 0 && order[1] > order[0], `${tag} it sits under the file import`, JSON.stringify(order));
 
@@ -325,7 +327,7 @@ async function flagOn(browser, width) {
 async function flagOff(browser) {
   const { ctx, page } = await open(browser, 1280);
   try {
-    await page.getByRole("button", { name: /Import existing CV/ }).waitFor({ state: "visible", timeout: 30_000 });
+    await page.getByRole("button", { name: /Import (existing|my) CV/ }).waitFor({ state: "visible", timeout: 30_000 });
     check((await page.getByTestId("describe-entry").count()) === 0, "flag off: no describe button on the Personal step");
     check(!/Describe yourself/.test(await page.locator("body").innerText()), "flag off: the words are not on the page");
     const status = await page.evaluate(async () => {

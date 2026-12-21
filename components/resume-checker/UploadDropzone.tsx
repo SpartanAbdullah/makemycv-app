@@ -13,6 +13,7 @@ import {
   toImportParseError,
 } from "@/lib/importers/importErrors";
 import AtsTextPreview from "./AtsTextPreview";
+import { forgetForChecker, peekForChecker } from "@/lib/lastExport";
 import {
   trackCheckerStart,
   trackUploadFailed,
@@ -75,6 +76,11 @@ export default function UploadDropzone() {
   const [extracted, setExtracted] = useState<Extracted | null>(null);
 
   const isBusy = phase !== "idle" && phase !== "error";
+  // A CV handed over from the builder's Review step ("Check this CV",
+  // share-first 2026-12). It is NOT read until the person says so here: the
+  // checker sends a file's text to our AI service, and that is said on this
+  // page, not on the one they came from.
+  const [handed, setHanded] = useState<File | null>(() => peekForChecker());
 
   // The checker funnel's first step (analytics audit 2026-12: this screen
   // fired nothing, so nobody could say how many people saw it and never
@@ -286,6 +292,44 @@ export default function UploadDropzone() {
             input so the error-state "Try again" button (also a descendant)
             doesn't ring the whole dropzone. Keyboard-only, matching the
             documented globals.css focus convention. */}
+        {handed && phase === "idle" && (
+          <div
+            data-testid="checker-handed-cv"
+            className="mb-4 rounded-xl border border-line bg-paper-2 p-4 text-left"
+          >
+            <p className="font-display text-sm font-semibold text-slate-900">
+              Check the CV from your builder?
+            </p>
+            <p className="mt-1 text-xs leading-relaxed text-slate-600">
+              <span className="break-all">{handed.name}</span> was made in this browser just now. Checking it
+              reads its text here and sends that text to our AI service, the same as a file you upload.
+            </p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <button
+                type="button"
+                className="inline-flex min-h-11 items-center rounded-full bg-ff-accent px-4 text-sm font-semibold text-white"
+                onClick={() => {
+                  const file = handed;
+                  forgetForChecker();
+                  setHanded(null);
+                  submit(file);
+                }}
+              >
+                Check this CV
+              </button>
+              <button
+                type="button"
+                className="inline-flex min-h-11 items-center rounded-full border border-line bg-paper px-4 text-sm font-medium text-slate-700"
+                onClick={() => {
+                  forgetForChecker();
+                  setHanded(null);
+                }}
+              >
+                Use another file
+              </button>
+            </div>
+          </div>
+        )}
         <label
           htmlFor="resume-checker-file"
           onDrop={onDrop}

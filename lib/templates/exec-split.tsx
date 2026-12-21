@@ -3,6 +3,7 @@ import { formatLanguageLevel } from "../language";
 import { getFullName, bulletLiProps } from "./utils";
 import { formatDateRange, normalizeHref } from "../utils/format";
 import { meaningfulProjects } from "../utils/projects";
+import { titledBlocks } from "../utils/board";
 import { meaningfulExperience } from "../utils/experience";
 import {
   attestedLabel,
@@ -127,7 +128,6 @@ export const ExecSplitTemplate = ({
   const hasLanguages = data.languages.length > 0;
   const hasCertifications = data.certifications.length > 0;
   const projects = meaningfulProjects(data.projects);
-  const hasProjects = projects.length > 0;
 
   const showPhoto = Boolean(
     data.personal.photo && data.personal.showPhoto && theme.photoVisible,
@@ -464,9 +464,9 @@ export const ExecSplitTemplate = ({
           )}
 
           {/* Projects */}
-          {hasProjects && (
-            <section>
-              <SectionHeading accent={theme.accentText} spaceScale={theme.spaceScale} fontScale={theme.fontScale}>Projects</SectionHeading>
+          {titledBlocks(data.board, projects).map(([blockTitle, projects]) => (
+            <section key={blockTitle}>
+              <SectionHeading accent={theme.accentText} spaceScale={theme.spaceScale} fontScale={theme.fontScale}>{blockTitle}</SectionHeading>
               <div
                 style={{
                   display: "flex",
@@ -544,7 +544,7 @@ export const ExecSplitTemplate = ({
                 })}
               </div>
             </section>
-          )}
+          ))}
         </div>
 
         {/* Right Column — Summary, Skills, Languages, Certifications */}

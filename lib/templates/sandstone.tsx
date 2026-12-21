@@ -3,6 +3,7 @@ import type { CvData, PlanTier } from "../types/cv";
 import { formatLanguageLevel } from "../language";
 import { formatDateRange, normalizeHref } from "../utils/format";
 import { meaningfulProjects } from "../utils/projects";
+import { titledBlocks } from "../utils/board";
 import { meaningfulExperience } from "../utils/experience";
 import {
   attestedLabel,
@@ -132,7 +133,6 @@ export const SandstoneTemplate = ({
   const hasCertifications = data.certifications.length > 0;
   const hasExperience = experience.length > 0;
   const hasEducation = education.length > 0;
-  const hasProjects = projects.length > 0;
   const showPhoto = Boolean(
     data.personal.photo && data.personal.showPhoto && theme.photoVisible,
   );
@@ -421,15 +421,15 @@ export const SandstoneTemplate = ({
           </section>
         )}
 
-        {hasProjects && (
-          <section>
+        {titledBlocks(data.board, projects).map(([blockTitle, projects]) => (
+          <section key={blockTitle}>
             <MainHeading
               accent={accentText}
               isFirst={!hasSummary && !hasExperience && !hasEducation && !hasSkills && !hasCertifications}
               fontScale={fs}
               spaceScale={sp}
             >
-              Projects
+              {blockTitle}
             </MainHeading>
             <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
               {projects.map((project) => {
@@ -458,7 +458,7 @@ export const SandstoneTemplate = ({
               })}
             </div>
           </section>
-        )}
+        ))}
       </div>
     </div>
   );

@@ -278,6 +278,32 @@ async function main() {
     await ReactPDF.renderToFile(doc as any, file);
     console.log(`rendered ${file}`);
   }
+  // Board & Advisory (seniority layer, 2026-12): every template renders once
+  // with two made-up seats (<id>-board.pdf); pdf-ops-check then looks for the
+  // heading, a seat's title and a bullet in the text layer of each.
+  for (const templateId of TEMPLATE_IDS) {
+    const data: CvData = {
+      ...fixture,
+      board: [
+        {
+          id: "b1",
+          organisation: "Safa Tree Hotels",
+          role: "Independent Board Member",
+          startDate: "2021",
+          endDate: "",
+          isCurrent: true,
+          bullets: ["Chaired the audit committee", "Advised on the regional expansion plan"],
+        },
+        { id: "b2", organisation: "Thames Bridge Business School", role: "Advisory Council Member", startDate: "2018", endDate: "2020", isCurrent: false, bullets: [] },
+      ],
+      settings: { ...fixture.settings, templateId },
+    };
+    const doc = createElement(CVDocument, { data, plan: "pro", templateId });
+    const file = join(outDir, `${templateId}-board.pdf`);
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    await ReactPDF.renderToFile(doc as any, file);
+    console.log(`rendered ${file}`);
+  }
 }
 
 main().catch((err) => {

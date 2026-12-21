@@ -16,7 +16,10 @@ import { getStepCompletion } from "../../../lib/utils/stepValidation";
 import { getMissingItems } from "../../../lib/validation/cvRequirements";
 import { useCvStore } from "../../../lib/store/cvStore";
 import { exportToDocx } from "../../../lib/utils/docxExport";
-import { downloadCV } from "../../../hooks/useDownloadCV";
+import { downloadCV, renderCvPdf } from "../../../hooks/useDownloadCV";
+import { useRouter } from "next/navigation";
+import { handToChecker } from "../../../lib/lastExport";
+import { buildCvFilename } from "../../../lib/utils/download";
 import { downloadCvBackup } from "../../../lib/utils/download";
 import { containsArabic, unjoinedArabicLetters } from "../../../lib/pdf/arabicText";
 import { readCvBackup } from "../../../lib/utils/localStorage";
@@ -29,12 +32,16 @@ import {
   GRADE_LABELS,
 } from "../../../lib/scoreEngine";
 import { Icon } from "../Icon";
+import { LENGTH_GUIDANCE, SENIORITY_LABELS, SUGGESTED_TEMPLATES } from "../../../lib/seniority";
+import { useSeniority } from "../../../hooks/useSeniority";
 import { CustomizePanel } from "../CustomizePanel";
 import { StartOverDialog } from "../StartOverDialog";
 import { useUiStore } from "../../../lib/store/uiStore";
 import { TemplatePreviewModal } from "../../preview/TemplatePreviewModal";
 import { ShareScoreCard } from "../../ShareScoreCard";
-import { useSharedScoreReport, useGuardedDownload } from "../BuilderShell";
+import { ScoreBasics } from "../ScoreBasics";
+import { formatBasics, scoreReadiness } from "../../../lib/scoreReadiness";
+import { useSharedScoreReport, useSharedScoreReadiness, useGuardedDownload } from "../BuilderShell";
 import type { ExportKind } from "../BuilderShell";
 import type { CvData } from "../../../lib/types/cv";
 import { PRO_ACCOUNTS_ON } from "../../../lib/config/proAccounts";
@@ -115,6 +122,11 @@ export const ReviewStep = ({
   const unjoinedLetters = useMemo(() => unjoinedArabicLetters(JSON.stringify(data)), [data]);
   const parseSignals = useCvStore((state) => state.parseSignals);
   const updateSection = useCvStore((state) => state.updateSection);
+  // Career stage (lib/seniority.ts): which templates to point at, and how long.
+  const stage = useSeniority();
+  const suggestedTemplateNames = SUGGESTED_TEMPLATES[stage.seniority]
+    .map((id) => templates.find((t) => t.id === id)?.name)
+    .filter((n): n is string => Boolean(n));
 
   const [shareCopied, setShareCopied] = useState(false);
   const [startOverOpen, setStartOverOpen] = useState(false);
@@ -124,6 +136,25 @@ export const ReviewStep = ({
   // Reuse BuilderShell's report instead of running the engine a second
   // time per commit (audit PERF-3). The local fallback only exists for
   // any future mount outside the shell.
+  // "Check this CV": make the PDF (or reuse the one just downloaded, if the
+  // CV has not changed since) and take it to the checker page.
+  const router = useRouter();
+  const [checking, setChecking] = useState(false);
+  const checkThisCv = async () => {
+    if (checking) return;
+    setChecking(true);
+    track("cta_click", { cta_id: "post_export_check_cv", cta_location: "review" });
+    try {
+      const cv = useCvStore.getState().data;
+      const filename = buildCvFilename(cv, "pdf");
+      // Always made fresh: a remembered download may be older than the CV.
+      const blob = await renderCvPdf(cv, "pro", cv.settings.templateId ?? "classic");
+      handToChecker(new File([blob], filename, { type: "application/pdf" }));
+      router.push("/resume-checker");
+    } catch {
+      setChecking(false);
+    }
+  };
   const sharedReport = useSharedScoreReport();
   const fallbackReport = useMemo(
     () =>
@@ -284,6 +315,11 @@ export const ReviewStep = ({
         could sit beside "Strong CV" (audit §4 symptom b). ── */
   const stats = useMemo(() => computeDerivedStats(data), [data]);
   const scoreCategoryLabel = GRADE_LABELS[score.grade];
+  // The number is drawn only once the basics are in (guided start); the top
+  // bar reads the same value, so the two never show different things.
+  const sharedReadiness = useSharedScoreReadiness();
+  const readiness = useMemo(() => sharedReadiness ?? scoreReadiness(data), [sharedReadiness, data]);
+  const scoreReady = readiness.ready;
 
   return (
     <div
@@ -321,7 +357,11 @@ export const ReviewStep = ({
               <span className="accent">{firstName}.</span>
             </h1>
             <p className="cv-step-subtitle" style={{ maxWidth: 380 }}>
-              Your CV scores {score.total}/100 on our UAE hiring rubric.{" "}
+              {scoreReady ? (
+                <>Your CV scores {score.total}/100 on our UAE hiring rubric.</>
+              ) : (
+                <>Your CV score appears when the basics are in ({formatBasics(readiness)} so far).</>
+              )}{" "}
               {missingItems.length > 0
                 ? `${missingItems.length === 1 ? "One required detail is" : `${missingItems.length} required details are`} still missing. Fill ${missingItems.length === 1 ? "it" : "them"} in before you download.`
                 : "Take a final look, pick a template, and download."}
@@ -463,6 +503,7 @@ export const ReviewStep = ({
               borderRadius: 16,
             }}
           >
+            {scoreReady ? (
             <div style={{ display: "flex", alignItems: "center", gap: 18 }}>
               <ScoreDonut total={score.total} />
               <div>
@@ -513,6 +554,9 @@ export const ReviewStep = ({
                 </div>
               </div>
             </div>
+            ) : (
+              <ScoreBasics readiness={readiness} />
+            )}
             <div
               style={{
                 height: 1,
@@ -579,7 +623,7 @@ export const ReviewStep = ({
               ) : (
                 <>
                   <Icon name="download" size={15} />
-                  Download CV as PDF
+                  Download my CV — no watermark
                 </>
               )}
             </button>
@@ -648,8 +692,23 @@ export const ReviewStep = ({
               style={{ width: "100%", textDecoration: "none" }}
             >
               <Icon name="lightbulb" size={14} />
-              Tailor to a job
+              Tailor my CV to a job ad
             </Link>
+            {/* "Check this CV" (share-first, 2026-12): the PDF is made here
+                and walked to the checker, so there is nothing to upload
+                again. Nothing is read or sent until the person presses
+                "Check this CV" on the checker page, which says what it sends. */}
+            <button
+              type="button"
+              className="cv-btn-secondary"
+              style={{ width: "100%" }}
+              disabled={checking}
+              data-testid="review-check-cv"
+              onClick={checkThisCv}
+            >
+              <Icon name="search" size={14} />
+              {checking ? "Preparing…" : "Check this CV in the ATS checker"}
+            </button>
             {/* Cover letter v1 (WP-9) — the second product, introduced
                 in-flow as a peer offer. The page discloses what leaves the
                 browser before anything is sent. */}
@@ -659,7 +718,7 @@ export const ReviewStep = ({
               style={{ width: "100%", textDecoration: "none" }}
             >
               <Icon name="edit" size={14} />
-              Write a cover letter
+              Write my cover letter
             </Link>
             {/* LinkedIn recruiter message (product #3, 2026-10-31) — same
                 peer offer, same disclosure-before-send pattern on its page. */}
@@ -672,12 +731,12 @@ export const ReviewStep = ({
               Message the recruiter on LinkedIn
             </Link>
             <div style={{ textAlign: "center" }}>
-              <ShareScoreCard total={score.total} />
+              {scoreReady && <ShareScoreCard total={score.total} />}
             </div>
 
             {/* Backup / restore — deliberately separated from the export
                 actions above. A .json backup is not something you send to an
-                employer, and grouping it with "Download CV as PDF" would
+                employer, and grouping it with "Download my CV — no watermark" would
                 invite exactly that mistake. */}
             <div
               style={{
@@ -825,6 +884,15 @@ export const ReviewStep = ({
             >
               All {templates.length} export as real text, not images. Classic
               and ATS Clean are the safest picks for online applications.
+            </div>
+            {/* By career stage (lib/seniority.ts). A suggestion: nothing is
+                chosen for the person and every template stays available. */}
+            <div
+              data-testid="stage-template-guidance"
+              style={{ fontFamily: "var(--font-body)", fontSize: 12.5, color: "var(--ff-ink-2)", marginTop: 6, lineHeight: 1.5 }}
+            >
+              {SENIORITY_LABELS[stage.seniority]} CVs often suit{" "}
+              {suggestedTemplateNames.join(" or ")}. {LENGTH_GUIDANCE[stage.seniority]}
             </div>
           </div>
 

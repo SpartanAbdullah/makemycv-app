@@ -13,8 +13,11 @@ import { fieldValidators, isBlankExperience } from "../../../lib/validation/cvRe
 import { NavigationButtons } from "../NavigationButtons";
 import { StepHeader } from "../StepHeader";
 import { Icon } from "../Icon";
-import { countUnfilled, hasPlaceholder } from "../../../lib/ai/placeholders";
-import { PlaceholderText, PLACEHOLDER_HINT } from "../../ai/PlaceholderText";
+import { countUnfilled, hasPlaceholder, resolvePlaceholders } from "../../../lib/ai/placeholders";
+import { NumberFills, WithoutNumberNote, emptyFills } from "../../ai/NumberFills";
+import { BoardRolesEditor } from "../BoardRolesEditor";
+import { trackLayerAction } from "../../../lib/analyticsEvents";
+import { useSeniority } from "../../../hooks/useSeniority";
 import { BulletRow } from "../BulletRow";
 import BulletCoach, { StarterBullets } from "../BulletCoach";
 import { starterExamples } from "../../../lib/bulletCoach";
@@ -113,6 +116,7 @@ export const ExperienceStep = ({
     defaultValues: { experience },
   });
 
+  const { seniority } = useSeniority();
   const { fields, append, remove, update, move, insert } = useFieldArray({
     control,
     name: "experience",
@@ -1039,6 +1043,10 @@ export const ExperienceStep = ({
         </p>
       )}
 
+      {/* Board & Advisory (seniority layer): its own quiet row, open from the
+          start for a senior CV or one that already has seats. */}
+      <BoardRolesEditor openByDefault={seniority === "senior"} />
+
       {/* Fresh-grad escape (audit UX-2): this used to be the only content
           step with no skip — a graduate with no formal experience hit a
           hard validation wall with zero guidance. The sentence that says so
@@ -1245,12 +1253,15 @@ const SuggestionBullet = ({
   onAccept: (finalText: string) => void;
   onReject: () => void;
 }) => {
-  // A suggestion with a {{number}} placeholder opens in edit mode and cannot
-  // be accepted until the user has replaced every placeholder with a real
-  // figure (audit F31: the previous prompt invented the figures instead).
+  // A suggestion can always be accepted (seniority layer, 2026-12). Where a
+  // figure belongs there is a "How many?" box: filled, the person's own
+  // number goes in; left empty, the number phrase comes out and a clean
+  // sentence is inserted. No placeholder is ever printed and the AI never
+  // supplies the figure (audit F31 stands).
   const [draft, setDraft] = useState(text);
-  const [editing, setEditing] = useState(() => hasPlaceholder(text));
-  const blocked = hasPlaceholder(draft) || !draft.trim();
+  const [editing, setEditing] = useState(false);
+  const [fills, setFills] = useState<string[]>([]);
+  const blocked = !draft.trim();
 
   return (
     <div
@@ -1313,21 +1324,10 @@ const SuggestionBullet = ({
               lineHeight: 1.5,
             }}
           >
-            <PlaceholderText text={draft} />
+            <NumberFills text={draft} fills={fills} onChange={setFills} />
           </div>
         )}
-        {hasPlaceholder(draft) && (
-          <p
-            style={{
-              marginTop: 6,
-              fontSize: 12,
-              lineHeight: 1.5,
-              color: "var(--ff-warn)",
-            }}
-          >
-            {PLACEHOLDER_HINT}
-          </p>
-        )}
+        {hasPlaceholder(draft) && !editing && <WithoutNumberNote text={draft} fills={fills} />}
       </div>
       {/* Words, not signs (4A): these were three 28px circles with a tick,
           a pencil and a cross. In a row of their own under the text, so the
@@ -1335,10 +1335,15 @@ const SuggestionBullet = ({
       <div style={{ flexBasis: "100%", display: "flex", flexWrap: "wrap", gap: 8, paddingLeft: 28 }}>
         <button
           type="button"
-          onClick={() => onAccept(draft)}
+          onClick={() => {
+            // Counted as a word: every box filled, or a number phrase dropped.
+            if (hasPlaceholder(draft)) {
+              trackLayerAction(emptyFills(draft, editing ? [] : fills) > 0 ? "ai_accept_number_dropped" : "ai_accept_numbers_filled");
+            }
+            onAccept(resolvePlaceholders(draft, editing ? [] : fills));
+          }}
           disabled={blocked}
-          aria-label={blocked ? "Accept: fill in the number first" : "Accept suggestion"}
-          title={blocked ? "Fill in the number first" : undefined}
+          aria-label="Accept suggestion"
           className="cv-btn-suggestion cv-btn-suggestion--accept"
         >
           Accept

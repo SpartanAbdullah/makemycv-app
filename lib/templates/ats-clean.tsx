@@ -4,6 +4,7 @@ import { formatLanguageLevel } from "../language";
 import { getFullName, bulletLiProps } from "./utils";
 import { formatDateRange, normalizeHref } from "../utils/format";
 import { meaningfulProjects } from "../utils/projects";
+import { titledBlocks } from "../utils/board";
 import { meaningfulExperience } from "../utils/experience";
 import {
   attestedLabel,
@@ -153,7 +154,7 @@ export const ATSCleanTemplate = ({
   const hasLanguages = data.languages.length > 0;
   const hasCertifications = data.certifications.length > 0;
   const projects = meaningfulProjects(data.projects);
-  const hasProjects = projects.length > 0;
+  const hasProjects = titledBlocks(data.board, projects).length > 0;
   const showPhoto = Boolean(
     data.personal.photo && data.personal.showPhoto && theme.photoVisible,
   );
@@ -663,15 +664,15 @@ export const ATSCleanTemplate = ({
       )}
 
       {/* ── Projects ── */}
-      {hasProjects && (
-        <section>
+      {titledBlocks(data.board, projects).map(([blockTitle, projects]) => (
+        <section key={blockTitle}>
           <SectionHeading
             isFirst={firstSection === "projects"}
             spaceScale={theme.spaceScale}
             fontScale={theme.fontScale}
             color={headingColor}
           >
-            Projects
+            {blockTitle}
           </SectionHeading>
           <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
             {projects.map((project) => {
@@ -740,7 +741,7 @@ export const ATSCleanTemplate = ({
             })}
           </div>
         </section>
-      )}
+      ))}
     </div>
   );
 };

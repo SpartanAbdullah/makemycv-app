@@ -3,6 +3,11 @@
 import { useEffect, useRef, useState } from "react";
 import type { ScoreGrade, ScoreReport } from "../../lib/resumeChecker/types";
 import { GRADE_CHIP_LABELS } from "../../lib/scoreEngine";
+import { formatBasics, type ScoreReadiness } from "../../lib/scoreReadiness";
+import { ScoreBasics } from "./ScoreBasics";
+
+/** "2/4" inside the dial, where "2 of 4" does not fit. */
+const formatBasicsShort = (r: Pick<ScoreReadiness, "done" | "total">) => `${r.done}/${r.total}`;
 
 type Tier = "danger" | "warn" | "ok" | "great";
 
@@ -16,10 +21,11 @@ const TIER_BY_GRADE: Record<ScoreGrade, Tier> = {
   excellent: "great",
 };
 
-// Before the user has typed anything meaningful (total === 0) the chip is a
-// coach, not a judge: neutral greys, a dash in the dial, "Builds as you
-// type" — a red "0 · Needs work" verdict on an empty page punishes people
-// for arriving (Part 2 polish, 2026-08-03).
+// Until the four basics are in (lib/scoreReadiness.ts) the chip is a coach,
+// not a judge: neutral greys and "2 of 4" where the number would be. A red
+// "12 · Needs work" beside a page someone has just opened is a verdict on a
+// CV that does not exist yet (guided start, 2026-12-21; before that the
+// neutral state ended at the first letter typed).
 const PRISTINE_STYLE = {
   fg: "var(--ff-muted)",
   bg: "var(--ff-card)",
@@ -68,16 +74,22 @@ const RING_CIRC = 2 * Math.PI * 13;
 
 export const ScoreChip = ({
   report,
-  delta,
+  delta: deltaProp,
+  readiness,
 }: {
   report: ScoreReport;
   delta?: number;
+  readiness: ScoreReadiness;
 }) => {
   // The number drawn is report.total itself, the same value the label read
   // out, the ring and the popover use. Until 2026-12-13 the visible number
   // counted up from the last value, so for a moment (or for as long as the
   // browser held back animation frames) it differed from the others.
-  const pristine = report.total === 0;
+  // One number when shown: report.total, and only once the basics are in.
+  const ready = readiness.ready;
+  const pristine = !ready;
+  const delta = ready ? deltaProp : undefined;
+  const basicsLine = `${formatBasics(readiness)} added`;
   const tier = TIER_BY_GRADE[report.grade];
   const style = pristine ? PRISTINE_STYLE : TIER_STYLE[tier];
   const [open, setOpen] = useState(false);
@@ -140,7 +152,7 @@ export const ScoreChip = ({
         onClick={() => (open ? setOpen(false) : openPopover())}
         aria-label={
           pristine
-            ? "CV Score: builds as you type. Click for details."
+            ? `CV basics: ${basicsLine}. The score appears when all ${readiness.total} are in. Click for the list.`
             : `CV Score: ${report.total} out of 100${
                 delta !== undefined && delta !== 0
                   ? `, ${delta > 0 ? "up" : "down"} ${Math.abs(delta)} since import`
@@ -175,7 +187,10 @@ export const ScoreChip = ({
               strokeWidth="3"
               strokeLinecap="round"
               strokeDasharray={RING_CIRC}
-              strokeDashoffset={RING_CIRC * (1 - Math.min(100, Math.max(0, report.total)) / 100)}
+              strokeDashoffset={
+                RING_CIRC *
+                (1 - (ready ? Math.min(100, Math.max(0, report.total)) / 100 : readiness.done / readiness.total))
+              }
               style={{ transition: "stroke-dashoffset 700ms cubic-bezier(0.2,0.8,0.2,1)" }}
             />
           </svg>
@@ -192,7 +207,7 @@ export const ScoreChip = ({
               fontVariantNumeric: "tabular-nums",
             }}
           >
-            {pristine ? "—" : report.total}
+            {ready ? report.total : formatBasicsShort(readiness)}
           </span>
         </span>
         {/* Label + grade — hidden on the tightest screens (the dial stands alone) */}
@@ -206,10 +221,10 @@ export const ScoreChip = ({
               color: style.labelFg,
             }}
           >
-            CV SCORE
+            {ready ? "CV SCORE" : "CV BASICS"}
           </span>
           <span style={{ fontSize: 11.5, fontWeight: 700, color: style.fg }}>
-            {pristine ? "Builds as you type" : GRADE_CHIP_LABELS[report.grade]}
+            {ready ? GRADE_CHIP_LABELS[report.grade] : basicsLine}
           </span>
         </span>
         {delta !== undefined && delta !== 0 && (
@@ -237,7 +252,7 @@ export const ScoreChip = ({
       {open && (
         <div
           role="dialog"
-          aria-label="Score breakdown"
+          aria-label={ready ? "Score breakdown" : "CV basics"}
           style={{
             position: "absolute",
             top: "calc(100% + 8px)",
@@ -268,7 +283,7 @@ export const ScoreChip = ({
                 color: "var(--ff-muted)",
               }}
             >
-              CV SCORE · {pristine ? "—" : report.total}/100
+              {ready ? <>CV SCORE · {report.total}/100</> : <>CV BASICS · {formatBasics(readiness)}</>}
             </span>
             <span
               style={{
@@ -277,23 +292,12 @@ export const ScoreChip = ({
                 fontWeight: 600,
               }}
             >
-              {pristine ? "Builds as you type" : GRADE_CHIP_LABELS[report.grade]}
+              {ready ? GRADE_CHIP_LABELS[report.grade] : "Score comes next"}
             </span>
           </div>
 
           {pristine ? (
-            <p
-              style={{
-                fontSize: 13,
-                color: "var(--ff-ink-2)",
-                lineHeight: 1.5,
-                margin: 0,
-              }}
-            >
-              Your score grows with every section you complete — name and
-              contact details first, then UAE essentials, experience and
-              skills. 65+ counts as a Strong CV here.
-            </p>
+            <ScoreBasics readiness={readiness} />
           ) : issues.length === 0 ? (
             <p
               style={{

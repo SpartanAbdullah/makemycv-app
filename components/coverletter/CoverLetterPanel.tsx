@@ -294,7 +294,7 @@ export const CoverLetterPanel = () => {
                   router.push("/builder");
                 }}
               >
-                {about.trim() || whoName.trim() || whoTitle.trim() ? "Build my CV with this" : "Build my CV"}
+                {about.trim() || whoName.trim() || whoTitle.trim() ? "Build my CV with this" : "Build my UAE CV — free"}
               </button>
               <button type="button" className="cv-btn-secondary" style={{ flex: "1 1 200px" }} onClick={() => router.push("/builder?import=1")}>
                 Import my CV

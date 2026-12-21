@@ -235,7 +235,7 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "mmcv-smoke-"));
 try {
   const [download] = await Promise.all([
     page.waitForEvent("download", { timeout: 45000 }),
-    page.getByRole("button", { name: "Download CV as PDF" }).click(),
+    page.getByRole("button", { name: "Download my CV — no watermark" }).click(),
   ]);
   const file = path.join(tmp, download.suggestedFilename());
   await download.saveAs(file);
@@ -378,11 +378,15 @@ try {
   // A date of birth first, so the notice below has something to report.
   await page.goto(`${BASE}/builder?step=uaeEssentials`, { waitUntil: "domcontentloaded" });
   await page.waitForTimeout(600);
-  const dob = page.getByLabel("Date of birth");
+  // The box, not the "Print date of birth on my CV" switch beside it.
+  const dob = page.getByRole("textbox", { name: "Date of birth" });
   if (!(await dob.isVisible().catch(() => false))) {
     await page.getByRole("button", { name: /Extras/ }).first().click();
   }
   await dob.fill("12/03/1994");
+  // A date of birth prints only once its switch is on (seniority layer,
+  // 2026-12); the notice below is about a date that would have printed.
+  await page.getByRole("switch", { name: "Print date of birth on my CV" }).click();
   await page.getByLabel("Visa status").focus();
   await page.waitForTimeout(1200); // debounced form → store → localStorage
 
@@ -488,7 +492,7 @@ try {
   await page.waitForTimeout(1200);
   const focused = await page.evaluate(() => (document.activeElement?.textContent ?? "").replace(/\s+/g, " ").trim());
   const clean = !new URL(page.url()).searchParams.has("import");
-  if (/Choose your CV file to import/.test(focused) && clean) ok("?import=1 puts the keyboard on the import button and drops the parameter");
+  if (/Choose your CV file to import|Import my CV/.test(focused) && clean) ok("?import=1 puts the keyboard on the import button and drops the parameter");
   else fail("?import=1 invites the import", `focused="${focused.slice(0, 60)}", url=${page.url()}`);
 } catch (e) {
   fail("?import=1 invites the import", String(e).slice(0, 200));

@@ -152,6 +152,20 @@ describe("what the model adds is dropped, never repaired", () => {
     assert.equal(kept.dropped.names, 1);
   });
 
+  test("a month the person did not type is never added to a date (2026-12-20)", () => {
+    // The checker's old prompt turned a bare year into a January. Here the
+    // model sorts and the code keeps only dates made of the person's own
+    // words, so an added month empties the date instead of printing it.
+    for (const invented of ["January 2021", "Jan 2021", "2021-01", "01/2021"]) {
+      const { parsed } = job({ startDate: invented, endDate: "Present", isCurrent: true });
+      assert.equal(parsed.experience?.[0].startDate, "", invented);
+    }
+    const years = draft(readDescribeReply(message(HONEST), SOURCE)).parsed;
+    assert.equal(years.experience?.[1].startDate, "2018");
+    assert.equal(years.experience?.[1].endDate, "2020");
+    assert.equal(years.education?.[0].endDate, "2017");
+  });
+
   test("a date that was worked out is left empty", () => {
     const { parsed } = job({ startDate: "March 2021", endDate: "December 2024", isCurrent: false });
     assert.equal(parsed.experience?.[0].startDate, "March 2021");

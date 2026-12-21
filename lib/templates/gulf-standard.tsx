@@ -4,6 +4,7 @@ import { formatLanguageLevel } from "../language";
 import { getFullName, bulletLiProps } from "./utils";
 import { formatDateRange, normalizeHref } from "../utils/format";
 import { meaningfulProjects } from "../utils/projects";
+import { titledBlocks } from "../utils/board";
 import { meaningfulExperience } from "../utils/experience";
 import { educationTitle, meaningfulEducation, schoolLine } from "../utils/education";
 import { skillNames, splitSkills } from "../utils/skills";
@@ -200,7 +201,7 @@ export const GulfStandardTemplate = ({
   const hasExperience = experience.length > 0;
   const hasEducation = education.length > 0;
   const hasCertifications = certifications.length > 0;
-  const hasProjects = projects.length > 0;
+  const hasProjects = titledBlocks(data.board, projects).length > 0;
 
   // The first rendered section carries marginTop 0; every later one gets the
   // scaled section gap (16pt = 21.33px at level 3). spaceScale touches ONLY
@@ -616,9 +617,9 @@ export const GulfStandardTemplate = ({
         ) : null}
 
         {/* ── Projects ── */}
-        {hasProjects ? (
-          <section style={sectionStyle("projects")}>
-            {heading("PROJECTS")}
+        {titledBlocks(data.board, projects).map(([blockTitle, projects]) => (
+          <section key={blockTitle} style={sectionStyle("projects")}>
+            {heading(blockTitle.toUpperCase())}
             <div style={stackStyle}>
               {projects.map((project) => {
                 const link = project.link?.trim() || "";
@@ -648,7 +649,7 @@ export const GulfStandardTemplate = ({
               })}
             </div>
           </section>
-        ) : null}
+        ))}
       </div>
     </div>
   );

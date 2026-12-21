@@ -6,6 +6,20 @@ considered done. This is the shared handoff record between Cowork, Claude Code a
 Format:
 
 ```
+## [2026-12-21 15:05] Wave 3A released: guided start, seniority layer, share first, checker 3C (off), CTA wording, year-only dates
+
+**Goal:** owner's approval of 21 Dec to release the held work in waves (execution pack, draft #113). Wave 3A merges #91, #94, #95, #104, #101 and #100 in that order.
+**Files:**
+- - merged: `guided-start`, `seniority-layer`, `share-first`, `checker-3c`, `cta-pass`, `checker-year-only`.
+- by hand, per the pack: the Accept button keeps 4A's markup with one `aria-label`; 4B's coaching CSS is kept once; `cvStore.ts` keeps both sets of `reset()` lines; the closing brace restored in `lib/analyticsEvents.ts` at 3C's seam; for the CTA pass against 6C, 6C's side of the three panels with the words "Build my UAE CV — free" re-applied to its three empty-state buttons (`JdEmptyGuide` stays deleted).
+- checks follow: `scripts/tools-6c-smoke.mjs` (new button names; only our own routes count as "sent", a bare `GET /api/account` is set apart, and a new check reads every request for what was typed), `scripts/carry-smoke.mjs` (button name).
+**Notes / risks / follow-up:**
+- - Switches: `NEXT_PUBLIC_CHECKER_SHARE` stays OFF (the privacy page says nothing about a shared score, so it was not switched on in this release); `NEXT_PUBLIC_EMAIL_MY_CV` stays off (no backend); `NEXT_PUBLIC_AI_FIXES` and `NEXT_PUBLIC_OCR_IMPORT` off.
+- Lint cap is now 10 (guided start removed a warning).
+- Before the merge: typecheck, lint, all 6 suites, `next build` twice (no switches; production's switches), `smoke:pdf`, and 853 browser checks on the plain build plus guided start 78, describe 82, pack 252, tools 86 and the banner check 73 with production's switches, none failed.
+- Known and NOT changed here, true of production before today: on a desktop first visit the cookie banner covers "Start a new CV" at the foot of the Review step until the banner is answered.
+- `builder_layer_action` and `report_share_action` are new event names; they reach GA4 only once the owner publishes the GTM version.
+**Suggested commit:** merge: wave 3A (guided start, seniority, share first, checker 3C off, CTA wording, year-only dates)
 ## [2026-12-22 14:20] Cookie banner no longer covers the last button of the tool pages
 
 **Goal:** production check after wave 2 (21 Dec): on a first visit the consent banner sat on "Write my cover letter" and it could not be scrolled clear. The same was true of "Write my message", JD Match's sign-in line and, on a phone, the checker's "Upload your CV". Layout only; consent is not changed.
@@ -138,6 +152,34 @@ Format:
 - Not done: the Projects step's bullets get no tip. The existing tip box ("Start each line with an action verb…") and the "Need ideas?" panel are unchanged.
 - Expected conflicts: `ExperienceStep.tsx` and `app/globals.css` with the seniority layer (#94); `lib/analyticsEvents.ts`, `package.json`, `CLAUDE.md`, this file with several held drafts.
 **Suggested commit:** feat(experience): tips under a bullet, improve-this-bullet, examples and number chips; JD Match states no uplift (4B, held)
+## [2026-12-22 05:50] Checker 3C check: the sign-in question is set apart, and nothing sent carries the score
+
+**Goal:** second merge rehearsal (22 Dec): with Karak Credits on, the report's dashboard link asks GET /api/account who is signed in, and this branch's check "sharing sends nothing to any API" failed on it.
+**Files:**
+- - edited: `scripts/report-share-smoke.mjs`.
+**Notes / risks / follow-up:**
+- - The check script only; no product file. A bare GET to `/api/account` (no query, no body) is not counted as sharing; anything else to that route still is. A new check reads every request to our routes and fails if one carries the shared string, the report id, the score or a personal detail.
+- `smoke:report-share` passes here with the switch on (52 checks, 0 failed; was 50). On this branch no sign-in question is asked (no Karak), so the exclusion itself was exercised only on the combined tree of the rehearsal.
+**Suggested commit:** test(checker): 3C share check sets the sign-in question apart and proves nothing leaks
+## [2026-12-22 00:30] Checker 3C: self-reported label, one way to share, no email-a-report
+
+**Goal:** owner's decisions of 21 Dec on held draft #104: the shared score is called self-reported, the old Share report button gives way when the score-only share is on, and the email-a-report box and its switch are removed. Still held, switch off.
+**Files:**
+- - edited: `components/resume-checker/SharedSummaryView.tsx`, `ShareWithoutCv.tsx`, `app/resume-checker/shared/page.tsx`, `app/resume-checker/report/[reportId]/page.tsx`, `lib/config/checkerShare.ts`, `lib/analyticsEvents.ts`, `lib/resumeChecker/sharedSummary.test.ts`, `scripts/report-share-smoke.mjs`, `.env.example`, `docs/checker-3c-2026-12.md`.
+**Notes / risks / follow-up:**
+- - The old Share report button is removed only where the switch is on. With the switch off it stays, so production is unchanged until the owner switches 3C on.
+- `NEXT_PUBLIC_REPORT_EMAIL`, `ReportEmailLater` and the `email_interest` word are gone; a test fails if any comes back.
+- `report_share_action` carries one parameter, `action`, from a closed list of seven words, and now refuses a word that is not on it. No score, id or address.
+- Browser, desktop and 390px: 50 checks with the switch on, 8 with it off (old button present, shared page 404, no email field); `smoke:queue` passes. Not checked on a real phone.
+**Suggested commit:** feat(checker): 3C shared score is self-reported, one share path, no email box
+## [2026-12-21 03:00] Checker 3C: share a score without the CV, report PDF, email box as a screen only (branch `checker-3c` on `checker-3b`, DRAFT, both switches off)
+
+**Goal:** owner's unattended queue, item 5: a redacted shareable report (no name, contact detail or CV text in the link), a report PDF download, and an optional email-after-value screen with no sending behind it.
+**Files:**
+- new: `lib/resumeChecker/sharedSummary.ts` (+ test), `lib/config/checkerShare.ts`, `components/resume-checker/ShareWithoutCv.tsx`, `SharedSummaryView.tsx`, `ReportPdf.tsx`, `app/resume-checker/shared/page.tsx`, `scripts/report-share-smoke.mjs`, `docs/checker-3c-2026-12.md`; edited: the report page, `lib/analyticsEvents.ts`, `.env.example`, `package.json`.
+**Notes / risks / follow-up:**
+- NOT released; `NEXT_PUBLIC_CHECKER_SHARE` and `NEXT_PUBLIC_REPORT_EMAIL` are off everywhere. Nothing is stored or sent by either: the summary travels in the link's fragment and the PDF is made in the browser. The email box never sends and says so; switching it on without a backend would be showing a feature that does not exist. A shared link never expires and can be hand-made with any score: the page calls it a shared score, not a verified one. `report_share_action` is in no GTM trigger.
+**Suggested commit:** feat(checker): share a score without the CV, and a report PDF (3C, held, off)
 ## [2026-12-20 23:30] Checker 3B: AI-guided fixing, the report's job panel, "Not mine" and an exact Undo (branch `checker-3b` on `checker-3a`, DRAFT, not merged)
 
 **Goal:** owner + Muse brief of 20 Dec. On top of 3A's fix queue: an AI rewrite of the person's own bullet per finding (Accept, Edit, Skip, Undo, "How many?" boxes, Accept never blocked, no invented figures, employers or dates), a summary rewrite from the person's facts only, a target role and optional job ad on the report with a keyword heatmap, never offering again what the person said is not true, tailoring with an exact Undo of the main CV, the anonymous cost log on every call, and consent before the first call.
@@ -238,7 +280,90 @@ Format:
 - Likely text conflict with 5A (#87) in `MappingReview.tsx`.
 - Checks: tsc, lint 11, `npm test`, build, `smoke:describe-leftovers` 19 of 19 at 390px, `smoke:builder`.
 **Suggested commit:** fix(describe): show the date of birth, list unplaced sentences, honest section state, "1 role has" (held)
+## [2026-12-22 06:05] Guided start check: two waits so it reads a settled page
 
+**Goal:** second merge rehearsal (22 Dec): `smoke:start` failed 3 checks in one run of three on the combined tree and passed the other two. It measured a card while the form was still scrolling, and wrote a test CV while the builder's own delayed save was still pending.
+**Files:**
+- - edited: `scripts/start-smoke.mjs` (two waits, each with its reason).
+**Notes / risks / follow-up:**
+- - The check script only; no product file and no change to what is checked. Three runs in a row here: 78 checks, 0 failed, each time. Typecheck clean, all 6 suites pass.
+- Lint is at 10 warnings on this branch (the cap is 11): the cap is to be lowered to 10 in the wave that merges it, as the repo rule asks.
+**Suggested commit:** test(start): two waits so the guided-start check reads a settled page
+## [2026-12-21 06:30] Guided start: three start cards, four parts, a score that waits (NOT released: draft PR, waits for the owner after the 28 Dec read)
+
+**Goal:** owner + Muse brief of 20 Dec: starters keep 75 to 89%, and the non-import 49% includes people who do nothing. Make the first screen offer the ways in, describe the journey as four parts, stop judging an empty CV with a number, and bring the "required" labels in line with 1B.
+**Files:**
+- new: `components/builder/StartCards.tsx`, `components/builder/ScoreBasics.tsx`, `lib/startPaths.ts`, `lib/builderPhases.ts`, `lib/scoreReadiness.ts`, `lib/startPaths.test.ts`, `lib/builderPhases.test.ts`, `scripts/start-smoke.mjs` (`npm run smoke:start`), `docs/guided-start-2026-12.md`.
+- edited: `components/builder/steps/PersonalStep.tsx` (cards for an empty CV, "needed on your CV", chip taps counted), `components/builder/StepBeads.tsx` and `StepHeader.tsx` (parts), `components/builder/ScoreChip.tsx`, `BuilderShell.tsx` and `steps/ReviewStep.tsx` (the list until the basics are in), `components/forms/Field.tsx` (`needed`), `app/globals.css`, `lib/analyticsEvents.ts` (four words on `builder_step1_action`), `lib/scoreEngine.test.ts` (the pinned strings), `scripts/builder-smoke.mjs`, `import-smoke.mjs`, `describe-smoke.mjs`, `perf-measure.mjs` (the import control's name), `package.json` (lint cap 11 to 10), `CLAUDE.md`, `docs/analytics-events.md`.
+**Notes / risks / follow-up:**
+- `lib/scoreEngine.ts`, `personalSchema` and every validation rule are untouched. The checker and JD Match are untouched.
+- The times on the cards are estimates, not measurements.
+- On a phone the name field now starts about a screen down, under the cards.
+- It changes the screen 1B measures: not before the 28 Dec read.
+- `smoke:start` 78 of 78 (desktop and 390px, keyboard, accessibility tree, axe); `smoke:builder` and `smoke:import` pass. `smoke:describe` not run. No real screen reader.
+- Conflicts with held drafts: one line of `CLAUDE.md` with 3A and with 4A; 5A's review smoke needs one word.
+**Suggested commit:** feat(builder): guided start cards, four-part progress, score after the basics, "needed" wording (held)
+## [2026-12-22 05:00] Seniority layer: its summary table is exported as STAGE_SUMMARY_GUIDANCE
+
+**Goal:** second merge rehearsal (22 Dec): checker 3A exports a sentence called SUMMARY_GUIDANCE and this branch exported a per-stage table under the same name, so the Summary step did not compile once both were merged. A rename only.
+**Files:**
+- - edited: `lib/seniority.ts`, `components/builder/steps/SummaryStep.tsx`, `lib/seniorityLayer.test.ts`.
+**Notes / risks / follow-up:**
+- - No behaviour change: the same table, the same line on the Summary step. Typecheck clean, lint at the cap, all 6 suites pass. Not re-run in a browser: an identifier rename the compiler checks.
+**Suggested commit:** refactor(seniority): export the per-stage summary table as STAGE_SUMMARY_GUIDANCE
+## [2026-12-20 23:45] Seniority layer: accept without a number, career stage, Board & Advisory, longer notice, print switches (NOT released: draft PR, waits for the owner after the 28 Dec read)
+
+**Goal:** owner + Muse brief of 20 Dec. An AI bullet could not be accepted until its `{{number}}` was filled; the builder assumed a mid-level professional; there was no Board section; notice stopped at 90 days; date of birth, nationality and photo printed without being asked.
+**Files:**
+- new: `lib/seniority.ts`, `lib/utils/board.ts`, `lib/utils/printChoice.ts`, `hooks/useSeniority.ts`, `components/ai/NumberFills.tsx`, `components/builder/BoardRolesEditor.tsx`, `lib/seniorityLayer.test.ts`, `lib/ai/resolvePlaceholders.test.ts`, `scripts/seniority-smoke.mjs` (`npm run smoke:seniority`), `docs/seniority-layer-2026-12.md`.
+- edited: `lib/ai/placeholders.ts` (`resolvePlaceholders()`, `dropPlaceholders()`; the shared pattern no longer remembers its position), `components/builder/steps/ExperienceStep.tsx` and `components/AIResultsModal.tsx` ("How many?" boxes, Accept always available), `components/builder/steps/PersonalStep.tsx` (career stage row, chips by stage), `SummaryStep.tsx`, `ReviewStep.tsx` (advice by stage), `UAEEssentialsStep.tsx` (print switches, the note), `components/builder/PhotoUpload.tsx` (an upload no longer switches the photo on), all 13 files in `lib/templates/`, `components/pdf/CVDocument.tsx` and `lib/utils/docxExport.ts` (Board & Advisory through the Projects block), `lib/types/cv.ts`, `lib/schemas/cvSchemas.ts`, `lib/data/roleFamily.ts` (Executive & General Management), `lib/data/uaeOptions.ts` (4 and 6 months notice), `lib/store/cvStore.ts`, `lib/utils/cvContent.ts`, `lib/validation/cvRequirements.ts`, `lib/analyticsEvents.ts` (`builder_layer_action`), `scripts/pdf-smoke.tsx`, `scripts/pdf-ops-check.mjs`, `scripts/builder-smoke.mjs`, `app/globals.css`, `package.json`, `CLAUDE.md`, `docs/analytics-events.md`.
+**Notes / risks / follow-up:**
+- `lib/scoreEngine.ts` is not touched. The stage changes advice and examples only.
+- "Off by default" is for what is newly typed or uploaded. A saved CV and an imported file keep printing what they printed.
+- Board & Advisory prints just before Projects, with a seat's dates in its title line.
+- `builder_layer_action` is NOT in GTM. Add it only at release.
+- Conflicts: 4A (#85) in `ExperienceStep.tsx`, `analyticsEvents.ts`, `package.json`; 6B (#86) in `package.json`. 5A's "Move to…" needs `board` added at merge.
+- Checks: tsc, lint 11, `npm test`, build, `smoke:pdf` (14 of 14 with board seats), `smoke:seniority` 84 of 84 at desktop and 390px, `smoke:builder`. The AI route was mocked.
+**Suggested commit:** feat(builder): accept AI text without a number, career stage, Board & Advisory, longer notice, print switches (held)
+## [2026-12-21 01:30] Share first: the card after a download leads with the file (NOT released: draft PR, waits for the owner after the 28 Dec read)
+
+**Goal:** owner + Muse brief of 20 Dec. After a download the card led with an offer and had no Open, WhatsApp or Email; 34 shares in 30 days. Put the file's actions first, the offer below; add "Check this CV" without a re-upload and "Tailor for a job"; an opt-in "Email me this CV" only as far as it can be honest.
+**Files:**
+- new: `lib/shareCv.ts` + test, `lib/lastExport.ts`, `components/builder/ShareRow.tsx`, `scripts/share-smoke.mjs` (`npm run smoke:share`), `docs/share-first-2026-12.md`.
+- edited: `components/builder/DownloadSupportCard.tsx` (confirmation and share row first, support line after), `hooks/useDownloadCV.ts` (`renderCvPdf()`; the export is remembered in memory), `lib/utils/docxExport.ts` (the same), `lib/store/cvStore.ts` (`reset()` forgets the remembered file), `components/builder/steps/ReviewStep.tsx` ("Check this CV in the ATS checker"), `components/resume-checker/UploadDropzone.tsx` (the handed-over CV, read only after a press), `components/jdmatch/JdMatchPanel.tsx` (no "Tailor" in its own card), `package.json`, `CLAUDE.md`.
+**Notes / risks / follow-up:**
+- "Email me this CV" has NO backend and none was built: the UI sits behind `NEXT_PUBLIC_EMAIL_MY_CV` (off) and says nothing was sent. A real one is a privacy decision with a policy change.
+- WhatsApp and Email open with one line naming the file; the person attaches it. "Share file" (phones) sends the file itself.
+- Taps are `cta_click` with nine closed `cta_id` values: no GTM work.
+- The card is taller, about half a phone screen.
+- Checks: tsc, lint 11, `npm test`, build, `smoke:share` 52 of 52 (laptop and 390px, fallbacks), `smoke:builder`.
+**Suggested commit:** feat(export): the card after a download leads with open, share and copy; check this CV without a re-upload (held)
+
+## [2026-12-20 23:59] CTA pass: outcome-led wording on five app buttons (branch `cta-pass`, DRAFT, not merged)
+
+**Goal:** owner's brief (unattended queue, item 2), app side.
+**Files:**
+- edited (words only): `components/builder/steps/ReviewStep.tsx` ("Download my CV — no watermark", "Tailor my CV to a job ad", "Write my cover letter"), `app/resume-checker/page.tsx` (the closing button: "See what ATS sees in my CV"), the "no CV yet" button on `/cover-letter`, `/linkedin-message` and `/jd-match` ("Build my UAE CV — free"), `scripts/builder-smoke.mjs` and `scripts/perf-measure.mjs` (the PDF button's new name).
+- new: `scripts/cta-inventory.mjs` (lists every call to action of a rendered page, for this repo and the site), `docs/cta-inventory-2026-12.md`.
+**Notes / risks / follow-up:**
+- NOT merged. No event, id or destination changed: the app's click ids live in handlers, and none was touched.
+- Deliberately not changed: "Continue →" and "Skip for now" (CLAUDE.md pins them and every browser check clicks them), the top bar's "Download" (one word in a crowded bar), "Download as Word" (one name in three places by rule), and "Import existing CV (PDF / DOCX)" on the first step: eleven browser checks and the held guided start (#91) depend on that name. Proposed wording for it is in the PR.
+- Conflicts to expect: 6B / 6C (#86, #99) replace the "no CV yet" cards on the three tool pages; share-first (#95) and 4A stack edit `ReviewStep.tsx` near these lines.
+**Suggested commit:** feat(cta): outcome-led wording on the Review step and the tools' empty states
+## [2026-12-20 23:59] Checker: a year stays a year (no invented January) (branch `checker-year-only`, DRAFT, not merged)
+
+**Goal:** owner's approved fix, brief of 20 Dec. The checker's parse prompt said "If only a year is given, use YYYY-01", so a CV that read "2019 - 2021" came back as "2019-01" to "2021-01": a January nobody wrote, shown on the report and carried into the builder.
+**Files:**
+- edited: `lib/resumeChecker/parseReply.ts` (the rule now reads: a year alone is written as YYYY, and no month, day or year is ever added; the example's education dates are years), `lib/resumeChecker/parse.ts` (runs the guard on every reply), `lib/describe/reply.test.ts` (one test).
+- new: `lib/resumeChecker/datePrecision.ts` (a `YYYY-01` date is kept only when the CV's own text states January for that year), `datePrecision.test.ts` (11 tests), `scripts/checker-year-only-check.mjs` (manual, two real calls on made-up CVs).
+**Notes / risks / follow-up:**
+- NOT merged: on the owner's yes after the 28 Dec read. No rubric change. The made-up years-only CV scores 69 with the invented months and 69 with years.
+- Real model, made-up CVs: the years-only CV came back as seven bare years; the CV that states "Jan 2020" kept `2020-01`. The guard changed nothing in either, which is what it should do when the prompt is obeyed.
+- The guard judges January only, and only when the text writes the year in full. A CV that writes "Jan '19" keeps what the model returned.
+- Describe and the browser's own import were checked for the same fault and do not have it: Describe's prompt says dates are copied as written and its reply reader drops a date that is not the person's own words (new test: an added "January" empties the date); the import reads dates out of the text and cannot add one (new test).
+- Reports already stored keep their invented January until they expire (24 hours).
+- Not checked: the other AI routes do not return dates.
+**Suggested commit:** fix(checker): a year-only date stays a year
 ## [2026-12-20 13:45] The cookie banner no longer covers the Continue bar
 
 **Goal:** owner's brief of 20 Dec (Muse's first-load check of 18 Dec): on a first visit the consent banner sat on top of the builder's sticky Continue bar and only "Con…" could be read until the banner was answered. Layout only; consent is not changed.
