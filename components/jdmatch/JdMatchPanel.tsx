@@ -46,6 +46,9 @@ import {
   restoreTerm,
   subscribeDeclined,
 } from "../../lib/jdMatch/declined";
+import { JdLanding } from "./JdLanding";
+import BuildCheckPair from "../ui/BuildCheckPair";
+import { resultAsText } from "../../lib/jdMatch/resultText";
 import { exportToDocx } from "../../lib/utils/docxExport";
 import { recordCvExport, recordCvExportStarted } from "../../lib/exportRecord";
 import type { ExportAsk, ExportSentence } from "../../lib/exportAsks";
@@ -230,6 +233,7 @@ export const JdMatchPanel = () => {
   // What "Accept all" replaced, for an exact Undo, with the CV score either
   // side of it. Memory only; gone when the notice goes.
   const [accepted, setAccepted] = useState<{ before: CvData; scoreBefore: number; scoreAfter: number } | null>(null);
+  const [resultCopied, setResultCopied] = useState(false);
   // Split on desktop; a toggle swaps work / CV below. Starts false so SSR and
   // the first client render agree (no hydration mismatch), then upgrades.
   const [isDesktop, setIsDesktop] = useState(false);
@@ -948,7 +952,7 @@ export const JdMatchPanel = () => {
         // With accounts on, a person on a new device has no CV here yet but
         // may have applications in their account: the list and the way in
         // sit under the guide.
-        <JdEmptyGuide onBuild={() => router.push("/builder")} below={PRO_ACCOUNTS_ON ? applicationsSection : null} />
+        <JdLanding jobText={jobText} onJobText={setJobText} below={PRO_ACCOUNTS_ON ? applicationsSection : null} />
       ) : (
       <>
       {!isDesktop && (
@@ -1580,6 +1584,30 @@ export const JdMatchPanel = () => {
                       built yet", which stopped being true the day the pack
                       started saving applications (2026-12-06). */}
                   {!APPLICATION_PACK_ON && <PassInterestPrompt />}
+
+                  {/* 6C: every tool ends with a copy of its result and the
+                      same two next steps. */}
+                  <div data-testid="jd-result-end" style={{ display: "flex", flexDirection: "column", gap: 10, paddingTop: 4 }}>
+                    <button
+                      type="button"
+                      className="cv-btn-secondary"
+                      style={{ alignSelf: "flex-start", width: "auto" }}
+                      data-testid="jd-copy-result"
+                      onClick={async () => {
+                        try {
+                          await navigator.clipboard.writeText(resultAsText(result));
+                          setResultCopied(true);
+                          track("cta_click", { cta_id: "jd_match_copy_result", cta_location: "tool_end" });
+                          window.setTimeout(() => setResultCopied(false), 2000);
+                        } catch {
+                          /* the clipboard is not available: nothing to say that the button does not */
+                        }
+                      }}
+                    >
+                      {resultCopied ? "Copied ✓" : "Copy result"}
+                    </button>
+                    <BuildCheckPair tool="jd_match" hasCv note="Done here? Open your CV in the builder, or run the full ATS check on it." />
+                  </div>
                 </div>
               )}
 
@@ -1666,89 +1694,6 @@ export const JdMatchPanel = () => {
     </div>
   );
 };
-
-/* ─── Empty-CV guide — landed on JD Match before building or importing ───── */
-const JdEmptyGuide = ({ onBuild, below }: { onBuild: () => void; below?: React.ReactNode }) => (
-  <div
-    style={{
-      flex: 1,
-      minHeight: 0,
-      display: "flex",
-      padding: 24,
-      overflowY: "auto",
-    }}
-  >
-    {/* `margin: auto` centres the column while it fits and lets it scroll
-        from the top when it does not (centring with justify-content would
-        cut the top off). */}
-    <div style={{ margin: "auto", width: "100%", maxWidth: 460, display: "flex", flexDirection: "column", gap: 16 }}>
-    <div
-      style={{
-        textAlign: "center",
-        background: "var(--ff-card)",
-        borderRadius: "var(--radius-card)",
-        padding: "32px 28px",
-        boxShadow: "var(--shadow-float)",
-      }}
-    >
-      <span
-        style={{
-          display: "grid",
-          placeItems: "center",
-          width: 44,
-          height: 44,
-          borderRadius: "50%",
-          background: "var(--ff-accent-soft)",
-          margin: "0 auto 14px",
-        }}
-      >
-        <Icon name="lightbulb" size={20} color="var(--ff-accent-dark)" />
-      </span>
-      <h2
-        style={{
-          fontFamily: "var(--font-display)",
-          fontSize: 19,
-          fontWeight: 700,
-          color: "var(--ff-ink)",
-          margin: "0 0 8px",
-        }}
-      >
-        First, you&apos;ll need a CV to match
-      </h2>
-      <p style={{ fontSize: 14, color: "var(--ff-muted)", lineHeight: 1.6, margin: "0 0 20px" }}>
-        JD Match compares your CV against a job description — and there&apos;s
-        nothing to compare yet. Build your CV in a few minutes, or import an
-        existing one, then come back and paste the job.
-      </p>
-      <div style={{ display: "flex", flexDirection: "column", gap: 10, alignItems: "center" }}>
-        <button
-          type="button"
-          onClick={onBuild}
-          className="cv-btn-primary"
-          style={{ width: "100%", maxWidth: 280 }}
-        >
-          <Icon name="plus" size={14} />
-          Build my CV
-        </button>
-        <button
-          type="button"
-          onClick={onBuild}
-          className="cv-btn-secondary"
-          style={{ width: "100%", maxWidth: 280 }}
-        >
-          <Icon name="upload" size={14} />
-          Import an existing CV (PDF / DOCX)
-        </button>
-      </div>
-      <p style={{ fontSize: 11.5, color: "var(--ff-muted)", lineHeight: 1.5, margin: "16px 0 0" }}>
-        Your CV stays in your browser. Importing reads your file locally — it&apos;s
-        never uploaded.
-      </p>
-    </div>
-    {below}
-    </div>
-  </div>
-);
 
 /* ─── Header change controls: eye-toggle + Accept all + Discard all ────────
    Every control in the top-bar row shares --topbar-control-h and the 10px

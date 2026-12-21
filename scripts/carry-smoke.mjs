@@ -340,8 +340,8 @@ const browser = await launch();
   check((await cta.getAttribute("href")) === `${APP}/jd-match`, 'JD Match: "Build & match" points at the app\'s JD Match screen', await cta.getAttribute("href"));
   await cta.click();
   await page.waitForURL(/app\.makemycv\.ae\/jd-match/, { timeout: 15000 });
-  const needsCv = page.getByText("First, you'll need a CV to match");
-  check(await needsCv.waitFor({ timeout: 20000 }).then(() => true).catch(() => false), "JD Match, no CV yet: it says to build or import one first");
+  const needsCv = page.getByTestId("jd-landing");
+  check(await needsCv.waitFor({ timeout: 20000 }).then(() => true).catch(() => false), "JD Match, no CV yet: the landing with the ad box and three ways to bring a CV (6C)");
   await shot(page, "8-jd-match-no-cv");
 
   // With a CV in the browser the same link opens on the box for the job.
@@ -363,8 +363,8 @@ const browser = await launch();
   const { ctx } = await newContext(browser);
   const page = await ctx.newPage();
   await page.goto(`${APP}/cover-letter`, { waitUntil: "domcontentloaded" });
-  const card = page.getByTestId("cover-letter-needs-cv");
-  check(await card.waitFor({ timeout: 30000 }).then(() => true).catch(() => false), "cover letter, no CV: the build-first card is shown");
+  const card = page.getByTestId("cover-letter-standalone");
+  check(await card.waitFor({ timeout: 30000 }).then(() => true).catch(() => false), "cover letter, no CV: the summary card with Build and Import is shown (6C)");
   const sizes = await card.locator("button").evaluateAll((bs) => bs.map((b) => ({ t: b.textContent.trim(), w: Math.round(b.getBoundingClientRect().width), h: Math.round(b.getBoundingClientRect().height), bg: getComputedStyle(b).backgroundColor })));
   check(sizes.length === 2 && sizes[0].t === "Build my CV" && sizes[1].t === "Import my CV", "cover letter, no CV: Build and Import are both offered", sizes);
   check(sizes.length === 2 && sizes[0].h === sizes[1].h && sizes[0].bg === sizes[1].bg && Math.abs(sizes[0].w - sizes[1].w) <= 2, "cover letter, no CV: the two buttons have the same weight", sizes);

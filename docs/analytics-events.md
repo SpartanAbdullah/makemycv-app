@@ -358,3 +358,15 @@ output tokens, outcome, duration band, estimated cost. No text, no IP
 address, no user, session or request id. Kept 12 months. Views:
 `ai_usage_daily` and `ai_usage_per_report`; the migration ends with the
 cost-per-export query.
+
+## Free tools 6C (held, 2026-12-20)
+
+No new event name. `cta_click` gains these ids (`cta_location` in brackets):
+`cover_letter_end_build_cv`, `cover_letter_end_check_cv`,
+`linkedin_message_end_build_cv`, `linkedin_message_end_check_cv`,
+`jd_match_end_build_cv`, `jd_match_end_check_cv`, `jd_match_copy_result`
+(`tool_end`); `jd_match_landing_upload_cv`, `jd_match_landing_paste_cv`,
+`jd_match_landing_build_cv`, `jd_match_sample_open`,
+`jd_match_sample_use_ad` (`jd_match_landing`);
+`cover_letter_standalone_build_cv` (`cover_letter`). `cv_import` and
+`cv_import_failed` gain `file_type=pasted_text`. Nothing typed is sent.

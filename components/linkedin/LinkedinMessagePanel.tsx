@@ -1,5 +1,6 @@
 "use client";
 
+import BuildCheckPair from "../ui/BuildCheckPair";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { bindCvStorage, useCvStore } from "../../lib/store/cvStore";
@@ -218,9 +219,15 @@ const LinkedinMessageForm = () => {
           <span style={{ fontSize: 13, color: "var(--ff-muted)", lineHeight: 1.5 }}>
             The message is written from your CV — add at least a role, a headline or a few skills first.
           </span>
-          <button type="button" className="cv-btn-primary" style={{ alignSelf: "flex-start" }} onClick={() => router.push("/builder")}>
-            Build my CV
-          </button>
+          {/* 6C: build and import at the same weight; neither is a dead end. */}
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 10 }}>
+            <button type="button" className="cv-btn-primary" style={{ flex: "1 1 200px" }} onClick={() => router.push("/builder")}>
+              Build my CV
+            </button>
+            <button type="button" className="cv-btn-primary" style={{ flex: "1 1 200px" }} onClick={() => router.push("/builder?import=1")}>
+              Import my CV
+            </button>
+          </div>
         </div>
       )}
 
@@ -353,6 +360,8 @@ const LinkedinMessageForm = () => {
           <p style={{ fontSize: 12, color: "var(--ff-faint)", lineHeight: 1.5 }}>
             Read it once before sending — it is written from your CV, but you know the role better than any tool does.
           </p>
+          {/* 6C: every tool ends with the same two next steps. */}
+          <BuildCheckPair tool="linkedin_message" hasCv={cvUsable} note="Message done. Open your CV, or check it before the recruiter does." />
         </section>
       )}
     </div>
