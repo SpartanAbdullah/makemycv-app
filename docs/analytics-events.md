@@ -104,8 +104,40 @@ test and here, never typed at a call site):
 step's missing list), `export_gate` (the dialog before a download),
 `jd_match`.
 
-The checker's findings are text to read, not buttons, so the checker sends
-no fix events: its hand-off is `report_carried_to_builder`.
+The checker's findings were text to read until checker 3A; the four fix
+events above are still not sent from the checker. The fix queue has its own
+two events, below.
+
+### The fix queue (checker 3A, built 18 Dec 2026; NOT live)
+
+Built on branch `checker-3a` (draft PR). Nothing here reaches GA4 until the
+branch is merged AND the two event names are added to a GTM trigger and tag
+(no new parameter key, so no new Data Layer Variable and no new GA4
+dimension: `action`, `fix_type`, `surface` and `changes` exist).
+
+| Event | When | Parameters |
+|---|---|---|
+| `fix_queue_viewed` | the queue came on screen: on a report when the list is scrolled to, in the builder when the panel is drawn. Once per tab and surface | `surface`, `changes` (how many fixes the queue holds: a count, capped at 40) |
+| `fix_queue_action` | a press on a queue card | `action`, `fix_type`, `surface` |
+
+`surface`: `checker_report`, `builder`.
+
+`action`: `opened` ("Fix this in the builder", a top fix on the report, "Take
+me to it" in the builder), `done` ("Done" and the check now passes or scores
+higher), `not_yet` ("Done" and the check reads the same), `skipped`.
+
+`fix_type` here is the issue's category, from `ISSUE_CATEGORIES`
+(`lib/resumeChecker/issueCategories.ts`): `gulf_field`, `contact`, `summary`,
+`action_verbs`, `metrics`, `bullets`, `wording`, `experience`, `education`,
+`skills`, `dates`, `layout`, `length`, `links`. These are different words
+from the fix events' `fix_type` list above, in the same parameter: filter by
+event name.
+
+Never sent: the check's wording, the evidence, anything from the CV, the
+score as a number, the projected score, the report's id. A press on the
+report also sends `report_carried_to_builder` (score band), as before.
+Readings: queue viewed → opened → done, by category; `not_yet` / `done` per
+category says which fixes people cannot complete.
 
 ### Builder, first screen
 

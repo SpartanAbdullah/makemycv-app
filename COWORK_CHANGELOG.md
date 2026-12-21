@@ -107,6 +107,23 @@ Format:
 - Not changed: the toast and JD Match's own bars were not looked at for the same overlap.
 - The property is set after the page hydrates. The Continue bar is drawn after that, so it does not jump.
 **Suggested commit:** fix(layout): keep the Continue bar and other bottom bars clear of the cookie banner
+## [2026-12-18 19:30] Checker 3A: one list of checks with evidence, Gulf blockers, and a fix queue (branch `checker-3a`, DRAFT, not merged)
+
+**Goal:** owner + Muse brief of 18 Dec. Truth and the queue's skeleton, no AI changes: name each weakness once, show every check with what was found, one word count / summary length / label / sample score, a nationality check, Gulf blockers on top, and an ordered fix queue that opens the builder at the field and reads the score again after each fix. Held until the owner approves after the 28 Dec read of experiment 1B. Not built: 3B, 3C, JD Match, rubric changes, 1C, title/meta.
+**Files:**
+- new: `lib/resumeChecker/checks.ts` (23 checks over the engine's 44 signals, evidence, fix targets, `buildFixQueue`), `checks.test.ts`, `corpus.ts` (five made-up CVs), `issueCategories.ts`, `sample.ts`; `lib/summaryGuidance.ts`; `lib/fixQueueState.ts` + test; `hooks/useFixFocusRequest.ts`.
+- new: `components/resume-checker/CheckRow.tsx`, `ChecksCard.tsx`, `FixQueue.tsx`; `components/builder/FixQueuePanel.tsx`; `scripts/mock-report-store.mjs`, `scripts/checker-queue-smoke.mjs` (`npm run smoke:queue`).
+- removed: `components/resume-checker/CategoryCard.tsx`, `IssueCard.tsx`.
+- edited: `lib/scoreEngine.ts` (exports `evaluateSignals`, `totalFromPoints`, `cvWordCount`; summary sentences read `SUMMARY_WORDS`; "About N words"), `lib/sanitize.ts`, `components/builder/steps/SummaryStep.tsx` (one summary length), `lib/analyticsEvents.ts` + test (two events), `lib/store/cvStore.ts` + `startOver.test.ts` (two session keys).
+- edited: `app/resume-checker/report/[reportId]/page.tsx`, `ScoreSidebar.tsx` (counts of rows, clickable top fixes), `ScoreRing.tsx` (the one label table), `FixInBuilderButton.tsx`, `ExampleReportPreview.tsx`, `AtsTextPreview.tsx`, `UploadDropzone.tsx` (anchor); `app/builder/BuilderClient.tsx`, `BuilderShell.tsx` (`--builder-h`), `ImportFromReportBanner.tsx` (starts the queue), the UAE Essentials, Experience, Education and Skills steps (open the card a fix points at); `CLAUDE.md`, `docs/analytics-events.md`, `docs/score-parity-smoke-test.md`, `package.json`.
+**Notes / risks / follow-up:**
+- No score changes: the five corpus CVs score 98 / 94 / 94 / 67 / 49 before and after, and the rubric version stays 4. Rows to fix went 1→1, 3→2, 4→5 (nationality added), 14→9, 20→6.
+- Nationality carries no points. The word count is still the engine's estimate, now stated once as "about N words"; a true count moved scores in testing and belongs to the rubric work.
+- "Weak bullets" still scores 67 "Strong". The label table was not touched.
+- Done / Skip / re-score live in the builder; the report's cards are the way in. The queue exists only after a report's CV was imported in that tab.
+- The builder's root height is now `var(--builder-h, 100dvh)`. `smoke:builder` passes; a page that draws `BuilderShell` elsewhere keeps 100dvh.
+- Before release: add `fix_queue_viewed` and `fix_queue_action` to a GTM trigger and tag (no new variable). Until then they reach no report. Release the site PR (buttons to the upload box, sample score 82 "Strong") in the same step.
+**Suggested commit:** feat(checker): one list of checks with evidence, Gulf blockers and a fix queue into the builder
 
 ## [2026-12-18 15:30] Step 1 experiment 1B: Continue always advances; the email is asked once before a download
 

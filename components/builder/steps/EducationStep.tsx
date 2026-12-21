@@ -1,5 +1,6 @@
 "use client";
 
+import { useFixFocusRequest } from "@/hooks/useFixFocusRequest";
 import { useEffect, useRef, useState } from "react";
 import { useFieldArray, useForm, type FieldErrors } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -64,6 +65,11 @@ export const EducationStep = ({
   // user lands on a typeable form, not a collapsed "Education 1" mystery
   // card (audit UX-12). This is a REQUIRED step.
   const [openIndex, setOpenIndex] = useState<number | null>(0);
+  // The fix queue names an entry as "education.<n>." (checker 3A): open it.
+  useFixFocusRequest((field) => {
+    const m = /^education\.(\d+)\./.exec(field);
+    if (m) setOpenIndex(Number(m[1]));
+  });
   // Blur-time validity feedback for required entry fields (guided feedback).
   const { fieldState, blurField, changeField } = useBlurFeedback();
 

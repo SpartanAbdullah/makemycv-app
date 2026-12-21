@@ -37,7 +37,7 @@ export const builderSteps: BuilderStep[] = [
   {
     id: "summary",
     title: "Professional Summary",
-    // One length on this screen: the counter under the box (30–120 words).
+    // One length on this screen: the counter under the box (40–120 words, lib/summaryGuidance.ts).
     // The subtitle and the tip each asked for "2–3 lines" as well, spelled
     // two ways (detail sweep F20).
     subtitle: "Write a short paragraph about who you are and what you do best.",

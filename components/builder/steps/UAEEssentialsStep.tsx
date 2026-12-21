@@ -1,5 +1,6 @@
 "use client";
 
+import { useFixFocusRequest } from "@/hooks/useFixFocusRequest";
 import { useEffect, useRef, useState } from "react";
 import {
   AVAILABILITY_OPTIONS,
@@ -119,6 +120,10 @@ export const UAEEssentialsStep = ({
 
   // Extras are optional → folded by default. Open on mount only if the user
   // already has content in there (e.g. an imported CV) so nothing hides silently.
+  // The fix queue can ask for a field inside the folded extras (checker 3A).
+  useFixFocusRequest((field) => {
+    if (["linkedin", "website", "country", "dateOfBirth"].includes(field)) setExtrasOpen(true);
+  });
   const [extrasOpen, setExtrasOpen] = useState(() =>
     Boolean(
       (personal.linkedin ?? "").trim() ||

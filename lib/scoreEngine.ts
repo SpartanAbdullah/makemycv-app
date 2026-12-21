@@ -15,6 +15,7 @@
 
 import type { CvData } from "./types/cv";
 import { findWeakPhrases } from "./data/genericPhrases";
+import { SUMMARY_WORDS } from "./summaryGuidance";
 import type {
   ParseSignals,
   ScoreCategory,
@@ -314,11 +315,34 @@ const ACTION_VERBS = new Set([
   "prepared","presented","conducted","evaluated","planned","reviewed",
 ]);
 
-function wordCount(s: string): number {
+export function wordCount(s: string): number {
   return s.trim().split(/\s+/).filter(Boolean).length;
 }
 
-function startsWithActionVerb(bullet: string): boolean {
+/**
+ * THE word count of a CV (checker 3A, 2026-12-18): the one figure every
+ * screen states and the one the length checks (D1 to D3) score.
+ *
+ * It is the estimate those checks have always used: the words of the summary
+ * and the bullets, plus 25 for each education entry and 2 for each skill. It
+ * is exported so that no screen counts words its own way. Replacing it with
+ * a true count of the page moves scores (two golden totals in
+ * scoreEngine.test.ts), so that is a rubric change and was left out of 3A.
+ * Say "about N words" wherever it is shown.
+ */
+export function cvWordCount(input: CvData): number {
+  const cv = withScoringDefaults(input);
+  const summaryWords = wordCount(cv.personal.summary);
+  const bulletWords = cv.experience
+    .flatMap((e) => e.bullets)
+    .reduce((sum, b) => sum + wordCount(b), 0);
+  const eduApprox =
+    cv.education.filter((e) => e.school.trim() || e.degree.trim()).length * 25;
+  const skillsApprox = cv.skills.length * 2;
+  return summaryWords + bulletWords + eduApprox + skillsApprox;
+}
+
+export function startsWithActionVerb(bullet: string): boolean {
   const first = bullet.trim().replace(/^[-•*›\s]+/, "").split(/\s+/)[0];
   if (!first) return false;
   return ACTION_VERBS.has(first.toLowerCase().replace(/[^a-z]/g, ""));
@@ -483,24 +507,24 @@ function evaluateContent(
           : "Recruiters read the summary first. Without one, the CV opens cold — and some ATS parsers rely on the 'Summary' heading to identify the professional profile at all.",
         actionable: pass
           ? ""
-          : "Add a section titled 'Summary' or 'Professional Profile' above your experience, with 40–60 words covering years of experience, industry, and one quantified result.",
+          : `Add a section titled 'Summary' or 'Professional Profile' above your experience, with ${SUMMARY_WORDS.min}–${SUMMARY_WORDS.max} words covering years of experience, industry, and one quantified result.`,
       }),
     );
   }
 
   // C2 Summary length ≥ 40 words (3)
   {
-    const pass = summaryWords >= 40;
+    const pass = summaryWords >= SUMMARY_WORDS.min;
     out.push(
       sig("C2", "content", 3, pass, pass ? "good" : summary ? "review" : "error", {
         title: pass
           ? "Summary is a healthy length"
           : summary
-            ? `Summary is ${summaryWords} word${summaryWords === 1 ? "" : "s"} — expand to 40+`
+            ? `Summary is ${summaryWords} word${summaryWords === 1 ? "" : "s"} — expand to ${SUMMARY_WORDS.min}+`
             : "Summary too short to score",
         description: pass
           ? `${summaryWords} words — enough room for experience, specialism, and a proof point.`
-          : "A short summary reads like a placeholder. 40–60 words gives enough room for experience, specialism, and a proof point.",
+          : `A short summary reads like a placeholder. ${SUMMARY_WORDS.min}–${SUMMARY_WORDS.max} words gives enough room for experience, specialism, and a proof point.`,
         actionable: pass
           ? ""
           : "Expand to include years of experience, industry focus, and one quantified outcome.",
@@ -529,7 +553,7 @@ function evaluateContent(
   // C4 Summary ≤ 200 words (1) — N/A with no summary (an empty summary must
   // not earn a vacuous "concise" pass).
   {
-    const pass = summaryWords <= 200;
+    const pass = summaryWords <= SUMMARY_WORDS.hardMax;
     out.push(
       sig(
         "C4",
@@ -540,9 +564,9 @@ function evaluateContent(
         {
           title: pass ? "Summary is concise" : "Summary is too long",
           description: pass
-            ? "Under 200 words keeps the summary scannable."
+            ? `Under ${SUMMARY_WORDS.hardMax} words keeps the summary scannable.`
             : `${summaryWords} words. Recruiters skim the first 10 seconds — long summaries get skipped.`,
-          actionable: pass ? "" : "Trim to 2–4 sentences. Keep the metric, drop the adjectives.",
+          actionable: pass ? "" : `Trim to ${SUMMARY_WORDS.min}–${SUMMARY_WORDS.max} words. Keep the metric, drop the adjectives.`,
         },
         false,
         summary.length > 0,
@@ -1313,14 +1337,8 @@ function evaluateAts(
 }
 
 function evaluateDesign(cv: CvData): SubSignal[] {
-  const summaryWords = wordCount(cv.personal.summary);
-  const bulletWords = cv.experience
-    .flatMap((e) => e.bullets)
-    .reduce((sum, b) => sum + wordCount(b), 0);
-  const eduApprox =
-    cv.education.filter((e) => e.school.trim() || e.degree.trim()).length * 25;
-  const skillsApprox = cv.skills.length * 2;
-  const approxTotal = summaryWords + bulletWords + eduApprox + skillsApprox;
+  // One word count everywhere: the same function every screen states.
+  const approxTotal = cvWordCount(cv);
   const skillsCount = cv.skills.length;
 
   const out: SubSignal[] = [];
@@ -1332,8 +1350,8 @@ function evaluateDesign(cv: CvData): SubSignal[] {
       sig("D1", "design", 2, pass, pass ? "good" : "error", {
         title: pass ? "CV has enough content" : "CV content looks thin",
         description: pass
-          ? `${approxTotal} estimated words of content — comfortable minimum.`
-          : `Only ~${approxTotal} words of content. Recruiters expect depth in experience and accomplishments.`,
+          ? `About ${approxTotal} words of content — comfortable minimum.`
+          : `Only about ${approxTotal} words of content. Recruiters expect depth in experience and accomplishments.`,
         actionable: pass ? "" : "Expand bullets with context and results. Target 1 full page at minimum.",
       }),
     );
@@ -1524,6 +1542,48 @@ function clamp(n: number): number {
   return Math.max(0, Math.min(100, Math.round(n)));
 }
 
+/** One scored rule as the engine judged it: what lib/resumeChecker/checks.ts
+ *  groups into the checks a person reads. */
+export type EvaluatedSignal = {
+  id: string;
+  category: ScoreCategoryId;
+  points: number;
+  pass: boolean;
+  /** False when the rule is left out of the score for this CV (nothing to
+   *  judge, or it needs the file's layout signals and there are none). */
+  counted: boolean;
+};
+
+/** Every rule of the rubric for this CV, in engine order. computeScore()'s
+ *  total is exactly the counted rules' earned points over their points. */
+export function evaluateSignals(
+  input: CvData,
+  options: ScoreOptions = {},
+): EvaluatedSignal[] {
+  const cv = withScoringDefaults(input);
+  const mode = options.mode ?? "builder";
+  const signals = options.parseSignals;
+  return [
+    ...evaluateContent(cv, signals, mode),
+    ...evaluateSections(cv),
+    ...evaluateAts(cv, signals, mode),
+    ...evaluateDesign(cv),
+  ].map((s) => ({
+    id: s.id,
+    category: s.category,
+    points: s.points,
+    pass: s.pass,
+    counted: (!s.conditional || Boolean(signals)) && s.applicable,
+  }));
+}
+
+/** 0 to 100 from earned and possible points: the one rounding rule. */
+export function totalFromPoints(earned: number, max: number): number {
+  return max > 0 ? clamp((earned / max) * 100) : 0;
+}
+
+export { gradeFromTotal };
+
 /**
  * Primary scoring entry point.
  *
@@ -1558,7 +1618,7 @@ export function computeScore(
     0,
   );
   const totalMax = applicable.reduce((sum, s) => sum + s.points, 0);
-  const total = totalMax > 0 ? clamp((totalEarned / totalMax) * 100) : 0;
+  const total = totalFromPoints(totalEarned, totalMax);
 
   const categoryIds: ScoreCategoryId[] = [
     "content",

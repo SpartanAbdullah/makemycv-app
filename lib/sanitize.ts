@@ -1,3 +1,4 @@
+import { SUMMARY_WORDS } from "./summaryGuidance";
 // ─── SANITIZERS ───
 // Each field has two variants:
 //   sanitizeXxxLive(value)  — runs on every keystroke; strips invalid characters
@@ -195,11 +196,11 @@ export function validateGrade(value: string): string | null {
 
 export function validateSummaryLength(value: string): string | null {
   const words = value.split(/\s+/).filter(Boolean);
-  if (words.length > 0 && words.length < 30) {
-    return "Your summary is quite short. Aim for at least 30 words.";
+  if (words.length > 0 && words.length < SUMMARY_WORDS.min) {
+    return `Your summary is quite short. Aim for at least ${SUMMARY_WORDS.min} words.`;
   }
-  if (words.length > 120) {
-    return "Your summary is too long. UAE recruiters prefer under 120 words.";
+  if (words.length > SUMMARY_WORDS.max) {
+    return `Your summary is too long. UAE recruiters prefer under ${SUMMARY_WORDS.max} words.`;
   }
   return null;
 }

@@ -274,8 +274,12 @@ export default function UploadDropzone() {
     if (inputRef.current) inputRef.current.value = "";
   }, []);
 
+  // The site's "Check my CV" buttons link straight here
+  // (…/resume-checker#resume-checker-dropzone, checker 3A): a visitor who has
+  // read the landing page on www lands on the upload box, not on a second
+  // landing page. scroll-mt keeps the box clear of the top edge.
   return (
-    <div id="resume-checker-dropzone" className="w-full">
+    <div id="resume-checker-dropzone" className="w-full scroll-mt-4">
       <div className="rounded-2xl bg-paper p-6 shadow-float sm:p-8">
         {/* Keyboard focus: the file input is sr-only, so the visible ring is
             surfaced on the label via :has(input:focus-visible) — scoped to the

@@ -1582,7 +1582,11 @@ export const BuilderShell = ({
         className="cv-shell"
         style={{
           display: "flex",
-          height: "100dvh",
+          // The full screen, less whatever app/builder/BuilderClient.tsx
+          // draws above the builder (the report banner, the fix queue): it
+          // sets --builder-h to the room that is left. Until checker 3A this
+          // was 100dvh under the banner, so the page scrolled as a whole.
+          height: "var(--builder-h, 100dvh)",
           width: "100%",
           overflow: "hidden",
           fontFamily: "var(--font-body)",
