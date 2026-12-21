@@ -1,3 +1,7 @@
+// NEEDS A BUILD WITH NEXT_PUBLIC_AI_FIXES=1. On a build without that switch
+// run it as SMOKE_FIXES=off, or the four "Improve this bullet" checks fail
+// (they did in the merge rehearsal of 22 Dec, run the wrong way).
+//
 // Experience 4B smoke (2026-12-20): coaching on a bullet, and Part A (no
 // promised percentage on JD Match).
 //

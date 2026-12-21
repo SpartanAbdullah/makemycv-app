@@ -6,6 +6,14 @@ considered done. This is the shared handoff record between Cowork, Claude Code a
 Format:
 
 ```
+## [2026-12-22 06:15] Bullet coach check: the build it needs is the first line of its header
+
+**Goal:** second merge rehearsal (22 Dec): the check was run on a build without AI fixes and four checks failed. The header already named the build further down; it now says so first, with the switch-off way to run it.
+**Files:**
+- - edited: `scripts/bullet-coach-smoke.mjs` (a comment).
+**Notes / risks / follow-up:**
+- - A comment only. Typecheck clean, lint at the cap, all 6 suites pass. Not re-run in a browser on this branch: on the combined tree it passed with the right build (116 checks).
+**Suggested commit:** docs(coach): say first which build the bullet-coach check needs
 ## [2026-12-20 23:55] Experience 4B: tips under a bullet, improve-this-bullet, examples, number chips; JD Match states no uplift (branch `experience-4b` on `base-3b-4a`, DRAFT, not merged)
 
 **Goal:** owner + Muse brief of 20 Dec. Part A: remove every percentage that reads as a promise from the JD Match coach and gaps. Part B: on the Experience step, an inline tip on a weak bullet (dismissible, never blocks), an AI rewrite of the actual bullet with 3B's guards (Accept replaces, Edit, exact Undo, "How many?" boxes), example bullets on the first job with no made-up figures, and chips that insert the person's own number only.
