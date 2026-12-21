@@ -138,6 +138,34 @@ Format:
 - Not done: the Projects step's bullets get no tip. The existing tip box ("Start each line with an action verb…") and the "Need ideas?" panel are unchanged.
 - Expected conflicts: `ExperienceStep.tsx` and `app/globals.css` with the seniority layer (#94); `lib/analyticsEvents.ts`, `package.json`, `CLAUDE.md`, this file with several held drafts.
 **Suggested commit:** feat(experience): tips under a bullet, improve-this-bullet, examples and number chips; JD Match states no uplift (4B, held)
+## [2026-12-22 05:50] Checker 3C check: the sign-in question is set apart, and nothing sent carries the score
+
+**Goal:** second merge rehearsal (22 Dec): with Karak Credits on, the report's dashboard link asks GET /api/account who is signed in, and this branch's check "sharing sends nothing to any API" failed on it.
+**Files:**
+- - edited: `scripts/report-share-smoke.mjs`.
+**Notes / risks / follow-up:**
+- - The check script only; no product file. A bare GET to `/api/account` (no query, no body) is not counted as sharing; anything else to that route still is. A new check reads every request to our routes and fails if one carries the shared string, the report id, the score or a personal detail.
+- `smoke:report-share` passes here with the switch on (52 checks, 0 failed; was 50). On this branch no sign-in question is asked (no Karak), so the exclusion itself was exercised only on the combined tree of the rehearsal.
+**Suggested commit:** test(checker): 3C share check sets the sign-in question apart and proves nothing leaks
+## [2026-12-22 00:30] Checker 3C: self-reported label, one way to share, no email-a-report
+
+**Goal:** owner's decisions of 21 Dec on held draft #104: the shared score is called self-reported, the old Share report button gives way when the score-only share is on, and the email-a-report box and its switch are removed. Still held, switch off.
+**Files:**
+- - edited: `components/resume-checker/SharedSummaryView.tsx`, `ShareWithoutCv.tsx`, `app/resume-checker/shared/page.tsx`, `app/resume-checker/report/[reportId]/page.tsx`, `lib/config/checkerShare.ts`, `lib/analyticsEvents.ts`, `lib/resumeChecker/sharedSummary.test.ts`, `scripts/report-share-smoke.mjs`, `.env.example`, `docs/checker-3c-2026-12.md`.
+**Notes / risks / follow-up:**
+- - The old Share report button is removed only where the switch is on. With the switch off it stays, so production is unchanged until the owner switches 3C on.
+- `NEXT_PUBLIC_REPORT_EMAIL`, `ReportEmailLater` and the `email_interest` word are gone; a test fails if any comes back.
+- `report_share_action` carries one parameter, `action`, from a closed list of seven words, and now refuses a word that is not on it. No score, id or address.
+- Browser, desktop and 390px: 50 checks with the switch on, 8 with it off (old button present, shared page 404, no email field); `smoke:queue` passes. Not checked on a real phone.
+**Suggested commit:** feat(checker): 3C shared score is self-reported, one share path, no email box
+## [2026-12-21 03:00] Checker 3C: share a score without the CV, report PDF, email box as a screen only (branch `checker-3c` on `checker-3b`, DRAFT, both switches off)
+
+**Goal:** owner's unattended queue, item 5: a redacted shareable report (no name, contact detail or CV text in the link), a report PDF download, and an optional email-after-value screen with no sending behind it.
+**Files:**
+- new: `lib/resumeChecker/sharedSummary.ts` (+ test), `lib/config/checkerShare.ts`, `components/resume-checker/ShareWithoutCv.tsx`, `SharedSummaryView.tsx`, `ReportPdf.tsx`, `app/resume-checker/shared/page.tsx`, `scripts/report-share-smoke.mjs`, `docs/checker-3c-2026-12.md`; edited: the report page, `lib/analyticsEvents.ts`, `.env.example`, `package.json`.
+**Notes / risks / follow-up:**
+- NOT released; `NEXT_PUBLIC_CHECKER_SHARE` and `NEXT_PUBLIC_REPORT_EMAIL` are off everywhere. Nothing is stored or sent by either: the summary travels in the link's fragment and the PDF is made in the browser. The email box never sends and says so; switching it on without a backend would be showing a feature that does not exist. A shared link never expires and can be hand-made with any score: the page calls it a shared score, not a verified one. `report_share_action` is in no GTM trigger.
+**Suggested commit:** feat(checker): share a score without the CV, and a report PDF (3C, held, off)
 ## [2026-12-20 23:30] Checker 3B: AI-guided fixing, the report's job panel, "Not mine" and an exact Undo (branch `checker-3b` on `checker-3a`, DRAFT, not merged)
 
 **Goal:** owner + Muse brief of 20 Dec. On top of 3A's fix queue: an AI rewrite of the person's own bullet per finding (Accept, Edit, Skip, Undo, "How many?" boxes, Accept never blocked, no invented figures, employers or dates), a summary rewrite from the person's facts only, a target role and optional job ad on the report with a keyword heatmap, never offering again what the person said is not true, tailoring with an exact Undo of the main CV, the anonymous cost log on every call, and consent before the first call.
