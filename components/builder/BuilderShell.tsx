@@ -24,6 +24,7 @@ import {
   getUnfilledBlanks,
 } from "../../lib/validation/cvRequirements";
 import { Toaster } from "../ui/Toaster";
+import { CarryIntake } from "./CarryIntake";
 import { ProcessSteps } from "../ui/ProcessSteps";
 import { ExportGateDialog } from "./ExportGateDialog";
 import { bindCvStorage, useCvStore } from "../../lib/store/cvStore";
@@ -2087,6 +2088,8 @@ export const BuilderShell = ({
 
         {/* Guided-feedback toasts (section leave/done) — aria-live polite. */}
         <Toaster />
+        {/* What a page of www handed over (6B): lib/carry.ts. */}
+        <CarryIntake />
 
         {/* Export gate (guided feedback) — the only blocking dialog. */}
         <ExportGateDialog

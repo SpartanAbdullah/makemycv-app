@@ -163,6 +163,24 @@ Format:
 - **Checks.** `tsc`, lint (11, the cap), `npm test` (6 suites). On a production build: `smoke:experience` 105, `smoke:builder` 68, `smoke:import` 79, `smoke:pdf`. The keyboard is not a real one: the check cuts a 390 px window from 844 px to 460 px tall after the field is tapped. Not tried on a real phone.
 - Pictures: `_cowork/experience-4a-2026-12-20/` in the parent folder.
 **Suggested commit:** feat(builder): Experience step 4A: empty roles removed with Undo, labelled messages, month and year dates, one AI button
+## [2026-12-20 23:00] Context carry 6B: what a page of www may hand to the builder (branch `carry-6b`, DRAFT, not merged)
+
+**Goal:** owner + Muse brief of 20 Dec, Part B. Someone who worked out a notice period, read a CV example or typed their name into the resignation letter arrived at an empty builder. **Held: not to be merged or deployed before Abdullah approves after the 28 Dec read of Step 1 experiment 1B.** The site half is the draft PR on `makemycv-site` (`carry-6b`); the two go out together.
+**Files:**
+- new: `lib/carry.ts` (+ test, 19): the closed list of words, the message check, what is filled and what is never replaced. `components/builder/CarryIntake.tsx`: reads the word, asks the opening tab, writes to the store, says what it did. `scripts/carry-smoke.mjs` (`npm run smoke:carry`, 63 checks).
+- edited: `components/builder/BuilderShell.tsx` (mounts the intake), `components/coverletter/CoverLetterPanel.tsx` (no CV: "Build your CV first" with Build and Import at the same weight; this is item 2 of 6A, which is an app change), `package.json`, `CLAUDE.md`.
+**Mechanism (for the PR and for anyone changing it):**
+- **Nothing personal** (a notice period of 14, 30, 60 or 90 days; one of ten example job titles; the city Dubai): one word in the address, `?carry=<word>`, from a closed list. Any other word is ignored. The word is removed from the address as it is read; it is not in `KEPT_QUERY_KEYS`, so analytics never sees it.
+- **Personal** (the name, job title and company typed into the resignation letter): never in an address, a cookie, storage or a request. The letter page opens the builder itself with `?carry=letter`; the builder asks the tab that opened it; that tab answers with `postMessage` addressed to this app's origin. The builder accepts an answer only from `https://www.makemycv.ae` or `https://makemycv.ae` and only from the tab that opened it. Each field is cut to 80 characters and passed through the builder's own filter for that field.
+- **What is done with it:** a value goes only into an EMPTY field; nothing on a CV is replaced. A toast says what was added, with Undo. No analytics event is fired by the intake.
+**Notes / risks / follow-up:**
+- `smoke:carry` runs both projects' production builds at their real addresses (requests to www and app are answered by the local builds), on a 390 px phone: seven paths, plus a page on another origin that offers details and is ignored, plus the privacy checks (nothing typed in any address requested, any cookie or any analytics event).
+- **JD Match (item 4):** the site's "Build & match" now opens the app's JD Match screen. With a CV in the browser that is the box where the job is pasted; with none it still says "First, you'll need a CV to match". Letting someone paste the job before they have a CV is a larger change and is not built.
+- The letter page opens the builder WITHOUT `noopener`, on purpose: the builder has to be able to ask it.
+- A role added to the examples on www needs a line in `CARRY_ROLES`, or its button opens the builder with nothing carried.
+- The job title from the letter goes on the first role card, not into the headline: it is the job being left.
+- Checks: `tsc`, lint (11), `npm test` (6 suites); on production builds `smoke:carry` 63 and `smoke:builder` 68. Pictures: `_cowork/carry-6b-2026-12-20/`.
+**Suggested commit:** feat(carry): take a notice period, an example's job title, a city or the letter's details into the builder
 
 ## [2026-12-20 13:45] The cookie banner no longer covers the Continue bar
 

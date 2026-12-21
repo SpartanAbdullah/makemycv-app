@@ -35,6 +35,7 @@
     "smoke:banner": "node scripts/banner-overlap-smoke.mjs",
     "smoke:education": "node scripts/education-smoke.mjs",
     "smoke:experience": "node scripts/experience-smoke.mjs",
+    "smoke:carry": "node scripts/carry-smoke.mjs",
     "fixtures:import": "node scripts/make-import-fixtures.mjs"
   },
   "dependencies": {
