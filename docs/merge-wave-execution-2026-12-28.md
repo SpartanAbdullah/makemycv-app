@@ -1,4 +1,4 @@
-# Merge-wave execution pack for the 28 Dec read (written 21 Dec 2026)
+# Merge-wave execution pack for the 28 Dec read (written 21 Dec 2026, rules locked 21 Dec)
 
 A plan to be carried out only on Abdullah's word. Writing it merged nothing,
 switched nothing on and published nothing. Every pull request named here is
@@ -13,15 +13,18 @@ stood on 21 Dec (app `main` 8ef2fa7).
 - The rehearsal covered 18 app branches and 5 site branches. It did NOT cover
   the Karak stack (#108 to #112), checker 3C (#104) or site #74. Their
   conflicts below come from a file-level comparison against single branches,
-  not from a build of the combined tree.
+  not from a build of the combined tree. A second rehearsal that includes all
+  of them is now a gate for waves 3A and 3B (section 1.7). It has not been
+  run.
 - `next build`, the PDF checks and every browser check have never been run on
   a combined tree. They run on merge day, per wave.
 - Whether `20261220_ai_usage_fix_rewrite.sql` is on the production database
   was NOT confirmed while writing this: the dashboard session in the browser
   pane had expired. The check is one read-only query (section 1.0). The two
   Karak migrations ARE on production (applied and verified 22 Dec).
-- The 28 Dec decision rules are not written down in either repository. Section
-  4 lists the numbers and proposes rules, marked as proposals.
+- The 28 Dec decision rules were locked by Muse and Abdullah on 21 Dec and are
+  in section 4.3 as given. The 61.4% figure there is theirs; it is re-read
+  from GA4 on the day, not copied.
 
 ---
 
@@ -34,13 +37,17 @@ means something; a wave starts only after Abdullah's yes for that wave.
 |---|---|---|---|
 | 1 | Mon 28 Dec, after the read | Fictional samples, import 5A / 5B, checker columns, OCR checks | `NEXT_PUBLIC_OCR_IMPORT` |
 | 2 | Wed 30 Dec | Checker 3A + 3B, Experience 4A + 4B, Education, carry 6B, tools 6C, Describe addendum | `NEXT_PUBLIC_AI_FIXES` |
-| 3A | Sat 2 Jan | Guided start, seniority layer, share first, CTA wording, year-only dates, policy | `NEXT_PUBLIC_EMAIL_MY_CV` (no backend: must stay off) |
+| 3A | Sat 2 Jan | Guided start (only if rule 2 allows), seniority layer, share first, checker 3C, CTA wording, year-only dates, policy | `NEXT_PUBLIC_EMAIL_MY_CV` (no backend: must stay off); `NEXT_PUBLIC_CHECKER_SHARE` until Abdullah's yes for it |
 | 3B | Mon 4 Jan, or with 3A | Karak code #108 to #112, **switch off**: nothing visible | `NEXT_PUBLIC_KARAK_CREDITS` in Production |
 
 Docs-only drafts (#102, #103, #105, #106, #107 and this one) change no code
 and can merge at any point; each conflicts only in `COWORK_CHANGELOG.md`.
-Checker 3C (#104, on `checker-3b`, two switches off) was not rehearsed and is
-left out of the waves unless Abdullah adds it; it would follow #96 in wave 2.
+Checker 3C (#104) is in wave 3A by the decision of 21 Dec, after the second
+rehearsal (1.7) and after three changes to its branch (1.4).
+
+If the read has too little data (rule 3), wave 1 may still go with
+Abdullah's approval: it touches neither Step 1 nor the builder's steps. Waves
+2 and 3A then wait for the extended read.
 
 ### 1.0 Before every wave
 
@@ -49,15 +56,16 @@ left out of the waves unless Abdullah adds it; it would follow #96 in wave 2.
    time). That is the rollback target.
 3. Write down the live GTM version (Version 15 on 21 Dec).
 4. `main` is green in CI in both repositories.
-5. Wave 2 only, read-only, in Supabase → project makemycv → SQL Editor:
+5. Read-only, in Supabase → project makemycv → SQL Editor:
 
 ```sql
 select pg_get_constraintdef(oid) from pg_constraint where conname = 'ai_usage_route_check';
 ```
 
-   If `'fix_rewrite'` is not in the list, the migration is not applied. It
-   matters only when `NEXT_PUBLIC_AI_FIXES` goes on (the feature works without
-   it; its cost is not logged), so it does not block wave 2 itself.
+   If `'fix_rewrite'` is not in the list, the migration is not applied.
+   Locked on 21 Dec: this check stays a read-only one-liner and gates ONE
+   thing, switching `NEXT_PUBLIC_AI_FIXES` on. It blocks no wave and no
+   merge. Nobody applies the migration as part of a wave.
 
 ### 1.1 How each merge is done
 
@@ -185,6 +193,7 @@ written down in 1.0.
 | 1 | app #91 guided start | none | `CLAUDE.md`, changelog: keep both; `package.json`: keep both script lines |
 | 2 | app #94 seniority layer | after #83 and #85 | changelog; `globals.css` line 429: keep both blocks, `.ff-number-fill` once; `ExperienceStep.tsx` line 1346: 4A's markup with the seniority behaviour (Accept never blocked by an empty number box, one `aria-label="Accept suggestion"`, no `title`); `docs/analytics-events.md`: keep both; `lib/analyticsEvents.ts` line 313: keep both blocks, check the `}`; `package.json`: keep both |
 | 3 | app #95 share first | none | changelog; `lib/store/cvStore.ts` lines 30 and 614: keep both imports and both lines in `reset()` |
+| 3a | app #104 checker 3C | #96 in `main` (wave 2); the three changes below; the second rehearsal (1.7) | Not known until 1.7. Expected from a file comparison: changelog, `lib/analyticsEvents.ts` (end-of-file block: check the `}`), `package.json` (keep both script lines), the report page (#96 and #104 both edit it) |
 | 4 | app #101 CTA | after #99 | changelog; `CoverLetterPanel.tsx` line 240: take 6C's card, apply the CTA words to its build button; `JdMatchPanel.tsx` line 1699: take 6C's side, `JdEmptyGuide` stays deleted; `LinkedinMessagePanel.tsx` line 222: take 6C's two buttons, apply the words |
 | 5 | site #73 CTA | with #101, after site #69 | changelog only |
 | 6 | app #100 year-only dates | none | `CLAUDE.md` line 1227, changelog: keep both |
@@ -204,6 +213,25 @@ written down in 1.0.
 
 By eye on the site after step 5: the buttons read "Build my UAE CV — free" /
 "See what ATS sees" and 6B's carry attributes are still on them.
+
+**Checker 3C (#104): what must be true of its branch before it merges**
+(decisions of 21 Dec; none of this is done yet, and it is code on
+`checker-3c`, not part of this document's branch):
+
+- The shared page and the share control call the score **self-reported**. A
+  link carries the summary in its own text and can be hand-made with any
+  score, so it is never called verified or checked.
+- The report's **old Share button is removed**: one way to share, the one
+  that sends no CV.
+- **No email-a-report.** The "Email me this report" box and its switch
+  `NEXT_PUBLIC_REPORT_EMAIL` come out of the branch. There is no backend and
+  none is to be built.
+- `report_share_action` joins the GTM list (section 2.1) when 3C is in the
+  wave.
+
+**Guided start (#91) waits when rule 2 says so:** if more than 10% of exports
+have no email, #91 leaves this wave until the stronger email ask before a
+download is built and merged. The rest of 3A does not depend on it.
 
 **Site #72:** commit 1 (cost log, Clarity sentence) is true today. Commit 2
 is true once 6C is live, commit 3 once the AI fixes switch is on. Merge only
@@ -225,22 +253,27 @@ updated".
   the email is still asked once before a download (1B must survive 1C).
 - Experience: Accept works with an empty number box.
 - Download: the card leads with open, share and copy; no "Email my CV".
+- Checker report: with `NEXT_PUBLIC_CHECKER_SHARE` off, `/resume-checker/shared`
+  answers 404 and the report shows no share control at all (the old button is
+  gone). If Abdullah switches it on: one control, the page says
+  "self-reported", the link holds no name, contact detail or CV text, and no
+  email box exists anywhere.
 - www and app buttons carry the new words; all 86 click ids unchanged
   (compare the `cta_id` list before and after).
 - Checker: a CV with "2019" alone as a date shows 2019, not January 2019.
 - www privacy page shows the day's date and only the true paragraphs.
 
 **Rollback:** Vercel "Promote" in both projects, then reverts newest first:
-#100; #101 with site #73; #95; #94 with its rename; #91. Site #72 reverts on
+#100; #101 with site #73; #104; #95; #94 with its rename; #91. Site #72 reverts on
 its own. Guided start changes what a first-time visitor sees, so if the kept
 rate falls below the 1B figure after it (section 4), #91 is the first revert
 to consider, alone.
 
 ### 1.5 Wave 3B: Karak code, switch off
 
-Not rehearsed on a combined tree. Before the day: merge `main` into
-`karak-credits` on a throwaway branch and run typecheck, lint, tests and a
-build, so the surprises are met before merge day, not on it.
+Not rehearsed on a combined tree. The second rehearsal (1.7) is the gate:
+no merge of this wave before it has been run and its findings written into
+this document.
 
 **Order:** #108 → #109 → #110 → #111 → #112, each retargeted to `main` as its
 base lands. Site #74 is NOT part of this wave (section 3).
@@ -283,6 +316,27 @@ the switch is off).
 - Record: time, pages, pass or fail, and one screenshot per changed screen,
   in `_cowork/merge-waves-2026-12/wave-N/`.
 
+### 1.7 The second rehearsal (gate for waves 3A and 3B; not run yet)
+
+Locked on 21 Dec: before #104 joins wave 3A, one throwaway combined merge
+and build that includes **everything**: the 18 app branches of the first
+rehearsal, #104, Karak #108 to #112, and on the site the 5 branches plus
+site #74.
+
+- Where: throwaway worktrees with a real `node_modules` copy (a junction is
+  enough for typecheck, lint and tests, not for `next build`). Nothing is
+  pushed; the worktrees are deleted afterwards.
+- Order: the waves' order, #104 after #95, then #108 to #112.
+- Run on the result: typecheck, lint at the cap, all unit suites,
+  **`next build`**, `smoke:pdf`, `smoke:builder`, `smoke:gates` with the
+  Karak switch on and off, `smoke:pack`, and 3C's `report-share-smoke`.
+- Output: every conflict with file, line and rule, and every break git does
+  not report, added to sections 1.4 and 1.5 of this document. The site
+  build with #74 is checked by eye for the home card.
+- When: after #104's three changes are on its branch, and before wave 3A's
+  day. Proposed 31 Dec or 1 Jan. Claude Code runs it on Abdullah's word; it
+  merges nothing.
+
 ---
 
 ## 2. GTM: triggers, tags and Abdullah's publish steps
@@ -291,7 +345,7 @@ Nothing here is published by this document. Version 15 is live (rollback
 Version 14). All Data Layer Variables below already exist; no new parameter
 key is needed.
 
-### 2.1 Held-stack events (seven tags' worth, eight event names)
+### 2.1 Held-stack events (nine event names, one tag)
 
 | Event name | From | Parameters | Wave |
 |---|---|---|---|
@@ -303,9 +357,10 @@ key is needed.
 | `bullet_coach_action` | #97 | `action`, `fix_type` | 2 |
 | `builder_education_action` | #98 | `action` | 2 |
 | `builder_layer_action` | #94 | `action` | 3A |
+| `report_share_action` | #104 | `action` (confirm the keys on the branch after its three changes) | 3A, sent only with the share switch on |
 
 Simplest build: ONE trigger, custom event, regex
-`^(import_review_action|fix_queue_(viewed|action)|fix_rewrite_action|builder_(experience|education|layer)_action|bullet_coach_action)$`,
+`^(import_review_action|fix_queue_(viewed|action)|fix_rewrite_action|builder_(experience|education|layer)_action|bullet_coach_action|report_share_action)$`,
 and ONE GA4 event tag on it with event name `{{Event}}` sending `action`,
 `changes`, `surface`, `fix_type`, `error_reason` from their existing
 variables. An event not yet in production simply never fires, so the whole
@@ -374,11 +429,16 @@ does not start until the one before is done and recorded.
 | S10 | Daily re-check of recent Ziina payments for disputes | Claude Code builds before S11 | Runs and reports |
 | S11 | **Real money** | Abdullah's separate yes | See below |
 
-**S9 in test mode is not selling.** With `PAYMENTS_MODE=test` a visitor's
-payment is a Ziina test payment: credits are granted and no money moves.
-That is only acceptable for a short, announced window or behind
-`ADMIN_EMAILS`-only access. Recommended: keep S9 to Abdullah's own test and
-go to S11 the same day or leave the switch off again. This is his decision.
+**S9 in test mode is Abdullah's test only (locked 21 Dec).** With
+`PAYMENTS_MODE=test` a visitor's payment is a Ziina test payment: credits
+are granted and no money moves. So the rule is: the switch goes on in
+Production in test mode for Abdullah's own test purchase and nothing else,
+and the same day ends one of two ways. Either the real-money pull request
+(S11) is reviewed, merged and live, or the switch is taken off again and
+site #74 and the policy text are reverted with it. **Test credits are never
+left on sale to the public**, not overnight and not "for a few hours". If
+anyone but Abdullah bought during the test, those rows show in block 1 of
+the cleanup (section 5) and are removed before S11.
 
 **S11, the real-money gate.** The code has no live mode on purpose:
 `PAYMENTS_MODE` must be `test` and `payments.test.ts` fails otherwise. So
@@ -416,8 +476,9 @@ comes from a report, with its date range and filters written beside it.
 
 | # | Number | Source | Who |
 |---|---|---|---|
-| 1 | Kept rate Step 1 → Step 2: users with `builder_step` `personal` vs `uaeEssentials`, whole days, in TWO parts: 18 Dec 14:18 to 20 Dec 13:29, and 20 Dec 13:29 to 27 Dec end of day | GA4 Events, slot 10 | Claude Code |
-| 2 | The same for 11 to 17 Dec (1A: 60.5%) and the pre-1A baseline (55.9%), re-read, not copied | GA4 | Claude Code |
+| 1 | Kept rate Step 1 → Step 2: users with `builder_step` `personal` vs `uaeEssentials`, in TWO parts: 18 Dec 14:18 to 20 Dec 13:29, and 20 Dec 13:29 to 27 Dec end of day. Step 1 users in each part (rule 3 needs about 300) | GA4 Events, slot 10 | Claude Code |
+| 2 | The comparison: the clean days 12 to 17 Dec (61.4%, Muse and Abdullah's figure), re-read with the same filters. Also the 18 Dec read's 60.5% and the pre-1A 55.9%, for the record | GA4 | Claude Code |
+| 2a | Filters on every number here: hostname is `app.makemycv.ae` (no `localhost`), and `audit_check` traffic is excluded (named in the locked rule; how it is marked in GA4 is confirmed on the day and written down). Each number is written with its filters beside it | GA4 | Claude Code |
 | 3 | `builder_step1_action` by value: `next_clicked`, `skip_clicked`, `missing_shown` (with `error_reason`), `email_prompt_shown` / `_accepted` / `_skipped` | GA4, slots 23 and 12 | Claude Code |
 | 4 | **Guardrail:** `cv_export` by `email_present` (`yes` / `no`), from 18 Dec 14:30 on; share of `no` | GA4, dimension "Email present" | Claude Code |
 | 5 | `cv_export` per day and exporting users per day, 4 to 27 Dec | GA4 | Claude Code |
@@ -435,25 +496,41 @@ comes from a report, with its date range and filters written beside it.
 20 Dec 12:53 www redirects to the app; 13:29 cookie banner no longer covers
 Continue; 13:54 home title and description changed; 15:20 free tools 6A.
 
-### 4.3 Decision rules
+### 4.3 Decision rules (locked by Muse and Abdullah, 21 Dec 2026)
 
-No written rules for this read exist in either repository. The 18 Dec read
-kept 1A on a rise from 55.9% to 60.5%. **Proposed, for Abdullah and Muse to
-confirm or replace before the numbers are opened:**
+These replace the proposals of the first version of this document.
 
-- **Keep 1B** if the kept rate in the second part is at or above 1A's figure
-  re-read (about 60.5%) and the guardrail holds.
-- **Guardrail (`email_present`):** 1B removed the block that forced an email.
-  If the share of exports with `email_present = no` is above a threshold he
-  names (proposed: 10%), 1B is kept only with a stronger ask before the
-  download, and 1C (guided start, #91) does not merge until that is built.
-  A CV with no email is a CV a recruiter cannot answer: this number outranks
-  the kept rate.
-- **Too little data:** if either part has under about 300 Step 1 users, say
-  so and extend the read rather than decide.
-- **Waves follow the read:** wave 1 touches neither Step 1 nor exports and
-  may go the same day. Wave 3A contains #91, which changes Step 1 again: it
-  goes only if 1B is kept.
+1. **Keep 1B** if the Step 1 → Step 2 kept rate AFTER the banner fix of
+   20 Dec 13:29 is at or above about 60.5%, and the guardrail (rule 2)
+   holds.
+   - Compare with the clean days 12 to 17 Dec: 61.4%.
+   - The window is split at 18 Dec 14:18 (1B live) and at 20 Dec 13:29
+     (banner fix). The part between the two is reported, not decided on.
+   - `localhost` and `audit_check` traffic is excluded.
+   - There is no internal-IP rule in the stream, so Abdullah's and Muse's own
+     sessions cannot be removed. **The read therefore claims no proven
+     lift**: it says whether 1B held the rate, in those words.
+2. **Guardrail.** If more than 10% of `cv_export` events from 18 Dec 14:30
+   have `email_present = no`, 1B stays only with a stronger email ask before
+   the download, and guided start (#91) waits for that fix. The stronger ask
+   is not designed or built; it would be a new held draft on Abdullah's
+   brief.
+3. **Too little data.** Under about 300 Step 1 users in either part of the
+   window: extend the read by one week instead of deciding. Merges of the
+   non-builder work (samples, import: wave 1) may still proceed with
+   Abdullah's approval.
+
+What follows for the waves:
+
+| Read result | Wave 1 | Wave 2 | Wave 3A | #91 |
+|---|---|---|---|---|
+| 1B kept, guardrail holds | goes | goes | goes | in 3A |
+| 1B kept, guardrail broken (over 10% no email) | goes | goes | goes without #91 | waits for the stronger ask |
+| Kept rate under about 60.5% | goes on his word | his decision with Muse; no rule was locked for this case | his decision | waits |
+| Too little data | may go with his approval | waits one week | waits one week | waits |
+
+The third row is a gap in the locked rules, not a rule of mine: nobody has
+said what happens to 1B itself if the rate is below the line.
 
 ### 4.4 After the waves
 
@@ -511,25 +588,28 @@ sitting happens after the cleanup, run the three blocks again before S8.
 | # | Risk or deviation | Effect | Owner | Decide or do by |
 |---|---|---|---|---|
 | 1 | Combined tree never built or browser-checked | A wave can fail on merge day | Claude Code | Each wave day, before "done" |
-| 2 | Karak stack, #104 and site #74 not in the rehearsal | Unknown conflicts in 3B | Claude Code (throwaway merge and build) | Before wave 3B, proposed 2 Jan |
-| 3 | No written decision rules for the read | The read can be argued either way | Abdullah, Muse | Before the numbers are opened, 28 Dec |
-| 4 | `email_present = no` share unknown until read | May hold back #91 (1C) | Abdullah | 28 Dec |
-| 5 | 1B window is split at 20 Dec 13:29 and has three other changes on 20 Dec | Weak attribution | Abdullah accepted on 20 Dec; Muse reads in two parts | 28 Dec |
+| 2 | Karak stack, #104 and site #74 not in any rehearsal yet | Unknown conflicts in 3A and 3B | Claude Code runs the second rehearsal (1.7) on Abdullah's word | 31 Dec or 1 Jan; gate for 3A and 3B |
+| 3 | Rules are locked, but none covers a kept rate under about 60.5% | That result would be argued on the day | Abdullah, Muse | Before the numbers are opened, 28 Dec |
+| 4 | `email_present = no` share unknown until read; over 10% holds #91 and needs a stronger email ask that is not designed | #91 leaves wave 3A; a new build is needed | Claude Code reads it; Abdullah briefs the fix | 28 Dec |
+| 5 | 1B window is split at 20 Dec 13:29, has three other changes on 20 Dec, and no internal-IP rule | No proven-lift claim can be made (rule 1) | Muse and Abdullah, locked 21 Dec | 28 Dec |
 | 6 | Three waves within a week | The next read cannot separate them | Abdullah (spacing) | With each wave's yes |
 | 7 | Education rule changed by hand, tests silent | Wrong rule ships unnoticed | Claude Code (adds a test) | Wave 2 |
-| 8 | `fix_rewrite` migration state unverified | AI fixes' cost not logged if absent | Claude Code checks (1.0), Abdullah applies if missing | Before AI fixes go on |
+| 8 | `fix_rewrite` migration state unverified | AI fixes' cost not logged if absent | Claude Code runs the read-only one-liner (1.0); Abdullah decides on applying | Only before the AI fixes switch; gates nothing else (locked 21 Dec) |
 | 9 | `NEXT_PUBLIC_EMAIL_MY_CV` has no backend | A dead form if switched on | Abdullah (keep off) | Standing |
 | 10 | Master CV still updated by "Accept all" | Dashboard promise untrue for the builder | Claude Code builds S1 | After wave 3A |
 | 11 | 5-year record period unconfirmed | Privacy wording cannot be published | Abdullah (accountant) | Before S5; no date given yet |
 | 12 | Ziina written approval declined | Account could be paused by the provider | Abdullah (accepted, 21 Dec) | Closed; revisit if Ziina writes |
 | 13 | PayPal UAE fees unread; PayPal never sandbox-tested | Net-per-pack table is unverified for PayPal | Abdullah runs the sandbox test or drops PayPal | Before S9 |
-| 14 | S9 in test mode gives free credits to anyone | Credits with no money behind them | Abdullah | With the switch-on yes |
+| 14 | S9 in test mode gives free credits to anyone | Credits with no money behind them | Abdullah: his test only, then S11 the same day or the switch off again (locked 21 Dec) | The switch-on day, before it ends |
 | 15 | Site sentences typed by hand ("from AED 29") | A price change must be made in two repositories | Claude Code | At any price change |
 | 16 | Test rows in the production database | A cleanup after a real sale would delete real credits | Abdullah | Before S8 |
 | 17 | Vercel Hobby limits; Pro at first sale | A build or function limit on a busy day | Abdullah | At S11 |
-| 18 | Clarity cookie outside the EU, CTA wording, OCR preview switch, 3C questions, NOC field | Open owner decisions carried from earlier briefs | Abdullah | Before the wave that contains each |
+| 18 | Clarity cookie outside the EU, CTA wording, OCR preview switch, NOC field (the 3C questions were answered 21 Dec) | Open owner decisions carried from earlier briefs | Abdullah | Before the wave that contains each |
 | 19 | Real phone and screen reader never used on any held draft | Faults only a device shows | Abdullah, with the device pack (#103) | Before wave 3A |
 | 20 | Proposed wave dates fall in a holiday week | Fewer visitors, slower reads | Abdullah, Muse | 28 Dec |
+| 21 | #104 does not yet match the 3C decisions (self-reported label, old Share button, email box) | 3C cannot join the rehearsal or wave 3A as it stands | Claude Code changes `checker-3c` on Abdullah's word | Before the second rehearsal, proposed 30 Dec |
+| 22 | Too little data on 28 Dec | Read extended one week to 4 Jan; waves 2 and 3A move with it | Muse, Abdullah | 28 Dec |
+| 23 | A shared score link never expires and can be hand-made | Someone shows a score they did not get | Accepted with the "self-reported" label (21 Dec) | Closed |
 
 ## 7. Record to fill in
 

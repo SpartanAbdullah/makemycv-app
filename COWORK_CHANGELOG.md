@@ -6,6 +6,17 @@ considered done. This is the shared handoff record between Cowork, Claude Code a
 Format:
 
 ```
+## [2026-12-21 23:55] Docs: execution pack, locked read rules and checker 3C in wave 3A
+
+**Goal:** owner + Muse decisions of 21 Dec on draft #113: the three rules for the 28 Dec read, checker 3C (#104) into wave 3A after a second rehearsal, the cost-log check as a gate for the AI fixes switch only, and the test-mode switch-on as the owner's test only. Docs only.
+**Files:**
+- - edited: `docs/merge-wave-execution-2026-12-28.md`.
+**Notes / risks / follow-up:**
+- - Section 4.3 now holds the locked rules in place of my proposals, with a table of what each read result means for each wave. One gap is named: no rule says what happens to 1B if the kept rate is under about 60.5%.
+- New section 1.7: the second rehearsal (everything, including #104, Karak #108 to #112 and site #74, with `next build`). It is a gate for waves 3A and 3B and has NOT been run.
+- #104 does not yet match the 3C decisions (self-reported label, old Share button removed, no email box): that is code on `checker-3c`, not done here.
+- The 61.4% for 12 to 17 Dec is the owner's and Muse's figure, to be re-read on the day.
+**Suggested commit:** docs: lock the read rules and add checker 3C to wave 3A in the execution pack
 ## [2026-12-21 23:30] Docs: merge-wave execution pack for the 28 Dec read
 
 **Goal:** owner's brief of 21 Dec: one document to carry out the held merges in three waves, with GTM, the Karak switch-on sequence, the read's inputs, the cleanup timing and a risks table. Docs only: nothing merged, switched on or published.
