@@ -245,6 +245,15 @@ Continue on the first screen no longer stops on an empty name or email, so
   - `email_prompt_skipped`: "Download anyway" was pressed on the question.
     A question that was closed (Escape, "Go back and fix") is `shown` minus
     the other two.
+- **Guided start (built 2026-12-21, NOT released).** Four more `action`
+  values on the same event, so no new tag or variable is needed:
+  - `start_shown`: the three start cards were drawn (an empty CV), once per
+    tab.
+  - `hand_clicked`: the "Fill by hand" card. The other two cards send the
+    existing `import_clicked` and `describe_clicked`.
+  - `headline_chip`: an example headline was tapped. Never which one, never
+    its text.
+  - `headline_later`: "Not sure yet" under the headline.
 - `next_clicked` now means every press of Continue, not only the ones that
   passed validation. **The kept rate (Step 1 to Step 2) is still read from
   `builder_step`**, which did not change; `next_clicked` counts before and

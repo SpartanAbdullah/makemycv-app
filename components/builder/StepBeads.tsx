@@ -1,6 +1,6 @@
 "use client";
 
-import { formatStepCounter } from "../../lib/utils/steps";
+import { BUILDER_PHASES, formatPhaseCounter, phaseIndexOf } from "../../lib/builderPhases";
 import type { BuilderStep } from "../../lib/utils/steps";
 import type { StepStatus } from "./Stepper";
 
@@ -64,8 +64,11 @@ const segColor = (status: StepStatus | undefined, isActive: boolean) =>
 
 /**
  * "Segmented focus" stepper (founder design Concept 03). A context line names
- * the moment — "Step 06 / 10 · Skills · next: Languages" — over a ten-segment
- * progress bar; tiny labels ride beneath on desktop. Far lighter than the old
+ * the moment — "Part 3 of 4 · Skills and extras · Skills · next: Languages" —
+ * over a ten-segment progress bar drawn as four groups, one per part
+ * (guided start, 2026-12-21: "STEP 01 / 10" told a first-time visitor that
+ * nine more screens stood in the way; lib/builderPhases.ts). Tiny labels
+ * ride beneath on desktop. Far lighter than the old
  * chunky capsule row, and the segment bar flexes to any width so it never
  * scrolls sideways (the labels hide on mobile; the context line still says
  * where you are).
@@ -76,11 +79,13 @@ const segColor = (status: StepStatus | undefined, isActive: boolean) =>
  * incomplete section) is preserved.
  */
 export const StepBeads = ({ steps, statuses, currentId, onStepClick, rightSlot }: Props) => {
-  const total = steps.length;
   const currentIndex = Math.max(0, steps.findIndex((s) => s.id === currentId));
   const activeLabel = STEP_LABELS[currentId] ?? steps[currentIndex]?.title ?? "";
   const next = steps[currentIndex + 1];
   const nextLabel = next ? STEP_LABELS[next.id] ?? next.title : null;
+  const phaseIndex = phaseIndexOf(currentId);
+  const phase = BUILDER_PHASES[phaseIndex];
+  const byId = new Map(steps.map((s) => [s.id as string, s]));
 
   return (
     <div style={{ width: "100%", minWidth: 0 }} role="navigation" aria-label="CV builder progress">
@@ -98,7 +103,10 @@ export const StepBeads = ({ steps, statuses, currentId, onStepClick, rightSlot }
             color: "var(--ff-muted)",
           }}
         >
-          {formatStepCounter(currentIndex, total)}
+          {formatPhaseCounter(phaseIndex)}
+        </span>
+        <span style={{ fontSize: 12, fontWeight: 600, color: "var(--ff-muted)" }} data-testid="phase-name">
+          {phase.label}:
         </span>
         <span
           style={{
@@ -111,15 +119,24 @@ export const StepBeads = ({ steps, statuses, currentId, onStepClick, rightSlot }
         >
           {activeLabel}
         </span>
-        <span style={{ fontSize: 12, fontWeight: 600, color: "var(--ff-muted)" }}>
+        <span className="cv-step-next" style={{ fontSize: 12, fontWeight: 600, color: "var(--ff-muted)" }}>
           {nextLabel ? `· next: ${nextLabel}` : "· final step"}
         </span>
         {rightSlot && <span style={{ marginLeft: "auto" }}>{rightSlot}</span>}
       </div>
 
       {/* Segmented bar — one segment per step, each a navigable button */}
-      <div style={{ display: "flex", gap: 5, marginTop: 7 }}>
-        {steps.map((step) => {
+      <div style={{ display: "flex", gap: 14, marginTop: 7 }} data-step-bar>
+        {BUILDER_PHASES.map((group, groupIndex) => (
+        <div
+          key={group.id}
+          role="group"
+          aria-label={`${formatPhaseCounter(groupIndex)}: ${group.label}`}
+          data-phase={group.id}
+          data-current={groupIndex === phaseIndex ? "true" : "false"}
+          style={{ flex: group.steps.length, minWidth: 0, display: "flex", gap: 5 }}
+        >
+        {group.steps.map((id) => byId.get(id)).filter((s): s is BuilderStep => Boolean(s)).map((step) => {
           const status = statuses[step.id];
           const isActive = step.id === currentId;
           const label = STEP_LABELS[step.id] ?? step.title;
@@ -137,8 +154,9 @@ export const StepBeads = ({ steps, statuses, currentId, onStepClick, rightSlot }
               onKeyDown={(e) => {
                 const keys = ["ArrowLeft", "ArrowRight", "Home", "End"];
                 if (!keys.includes(e.key)) return;
+                // Across the four groups: the bar is still one row of ten.
                 const beads = Array.from(
-                  e.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>(
+                  e.currentTarget.closest("[data-step-bar]")?.querySelectorAll<HTMLButtonElement>(
                     "button.cv-step-seg",
                   ) ?? [],
                 );
@@ -213,6 +231,8 @@ export const StepBeads = ({ steps, statuses, currentId, onStepClick, rightSlot }
             </button>
           );
         })}
+        </div>
+        ))}
       </div>
 
       <style>{`
@@ -237,6 +257,9 @@ export const StepBeads = ({ steps, statuses, currentId, onStepClick, rightSlot }
           outline-offset: 3px;
           border-radius: 6px;
         }
+        /* On a phone the line is the part and the step; "next" would wrap it
+           onto a second line now that the part's name is on it. */
+        @media (max-width: 479.98px) { .cv-step-next { display: none; } }
         @media (max-width: 639.98px) {
           .cv-step-seg-label { display: none !important; }
           /* With labels hidden each segment collapses to ~9px tall — an

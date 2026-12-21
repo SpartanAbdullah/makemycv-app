@@ -81,6 +81,7 @@ import { hasUserEnteredData } from "../../lib/utils/cvContent";
 import { computeScore } from "../../lib/scoreEngine";
 import type { ScoreReport } from "../../lib/resumeChecker/types";
 import { ScoreChip } from "./ScoreChip";
+import { scoreReadiness, type ScoreReadiness } from "../../lib/scoreReadiness";
 import { Logo } from "../Logo";
 import { DownloadSupportCard } from "./DownloadSupportCard";
 import { canAskAfterExport } from "../feedback/RatingStrip";
@@ -121,6 +122,10 @@ export const useImport = () => {
 const ScoreReportContext = createContext<ScoreReport | null>(null);
 
 export const useSharedScoreReport = () => useContext(ScoreReportContext);
+// Whether the score's number is drawn yet (guided start, lib/scoreReadiness.ts):
+// the top bar and the Review step must agree, so they read one value.
+const ScoreReadinessContext = createContext<ScoreReadiness | null>(null);
+export const useSharedScoreReadiness = () => useContext(ScoreReadinessContext);
 
 // Guarded download (founder feedback round, B6): every export — TopBar,
 // ReviewStep actions, TemplatePreviewModal, PDF or DOCX — must flow through
@@ -273,6 +278,7 @@ const PreviewOverlay = ({ onClose }: { onClose: () => void }) => {
 const TopBar = ({
   saveError,
   scoreReport,
+  scoreReadiness: readiness,
   scoreDelta,
   onTemplates,
   onDownload,
@@ -280,6 +286,8 @@ const TopBar = ({
 }: {
   saveError: boolean;
   scoreReport: ScoreReport;
+  /** Whether the number is drawn yet (lib/scoreReadiness.ts). */
+  scoreReadiness: ScoreReadiness;
   /** Points gained/lost since import. undefined = no baseline, pill hidden. */
   scoreDelta?: number;
   onTemplates: () => void;
@@ -332,7 +340,7 @@ const TopBar = ({
 
       {/* Right — score chip + JD match + templates + download */}
       <div style={{ display: "flex", alignItems: "center", gap: 12, flexShrink: 0 }}>
-        <ScoreChip report={scoreReport} delta={scoreDelta} />
+        <ScoreChip report={scoreReport} delta={scoreDelta} readiness={readiness} />
         {/* Free CV-vs-job diagnosis. Icon-only on phones from 400px
             (2026-11-21): it used to be hidden below lg, so a phone user met
             it only on the last step. Below 400px there is no room beside the
@@ -1266,6 +1274,13 @@ export const BuilderShell = ({
     scoreBaseline && scoreReport.total > 0
       ? scoreReport.total - scoreBaseline.total
       : undefined;
+  // The number is drawn once four basics are in, or at once for someone who
+  // arrived with a score (an import, a checker report). Same deferred data
+  // as the report, so the two never disagree for a frame.
+  const readiness = useMemo(
+    () => scoreReadiness(deferredData, { hasBaseline: Boolean(scoreBaseline) }),
+    [deferredData, scoreBaseline],
+  );
 
   // ---- Template cycling (drawer chevrons) ----
   const handleCycleTemplate = (direction: 1 | -1) => {
@@ -1602,6 +1617,7 @@ export const BuilderShell = ({
   return (
     <ImportContext.Provider value={{ handleImport, handleDescribe }}>
       <ScoreReportContext.Provider value={scoreReport}>
+      <ScoreReadinessContext.Provider value={readiness}>
       <DownloadContext.Provider
         value={{ requestDownload: handleDownload, isDownloading }}
       >
@@ -1637,6 +1653,7 @@ export const BuilderShell = ({
         <TopBar
           saveError={saveError}
           scoreReport={scoreReport}
+          scoreReadiness={readiness}
           scoreDelta={scoreDelta}
           onTemplates={() => onStepChange("review")}
           onDownload={() => handleDownload("pdf")}
@@ -2254,6 +2271,7 @@ export const BuilderShell = ({
         `}</style>
       </div>
       </DownloadContext.Provider>
+      </ScoreReadinessContext.Provider>
       </ScoreReportContext.Provider>
     </ImportContext.Provider>
   );

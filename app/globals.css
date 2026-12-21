@@ -385,6 +385,38 @@ body {
 /* Step 1 experiment 1B (2026-12-18): the gentle list above the buttons on
    the Personal step. Always drawn, so the buttons never move; ink and the
    accent only, never the warning or error colours. */
+/* Guided start (2026-12-21): the three ways to start, as cards. Same size,
+   one stronger than the others; a card is at least 44px tall everywhere. */
+.ff-start-title { margin: 0; font-family: var(--font-display); font-size: 16px; font-weight: 700; letter-spacing: -0.01em; color: var(--ff-ink); }
+.ff-start-sub { margin: 4px 0 0; font-family: var(--font-body); font-size: 12.5px; line-height: 1.5; color: var(--ff-muted); }
+.ff-start-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 12px; }
+.ff-start-grid[data-count="2"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.ff-start-card {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 6px;
+  min-height: 44px; padding: 14px; text-align: left; cursor: pointer;
+  font-family: var(--font-body); color: var(--ff-ink);
+  background: var(--ff-card); border: 1px solid var(--ff-line-strong); border-radius: 14px;
+  transition: border-color 120ms, box-shadow 120ms;
+}
+.ff-start-card:hover { border-color: var(--ff-accent); }
+.ff-start-card:focus-visible { outline: 2px solid var(--focus-ring, var(--ff-accent)); outline-offset: 2px; }
+.ff-start-card--primary { background: var(--ff-accent-soft); border-color: var(--ff-accent); box-shadow: 0 1px 0 rgba(14, 124, 74, 0.12); }
+.ff-start-card-head { display: inline-flex; align-items: center; gap: 8px; }
+.ff-start-card-icon { display: grid; place-items: center; width: 28px; height: 28px; flex-shrink: 0; border-radius: 8px; background: var(--ff-paper); border: 1px solid var(--ff-line); color: var(--ff-ink-2); }
+.ff-start-card--primary .ff-start-card-icon { background: var(--ff-card); border-color: var(--ff-accent); color: var(--ff-accent-dark); }
+.ff-start-card-title { font-family: var(--font-display); font-size: 15px; font-weight: 700; letter-spacing: -0.01em; }
+.ff-start-card-outcome { font-size: 12.5px; line-height: 1.45; color: var(--ff-ink-2); }
+.ff-start-card-time { margin-top: auto; padding-top: 4px; font-size: 12px; font-weight: 600; color: var(--ff-ink); }
+.ff-start-card-note { font-size: 11.5px; line-height: 1.4; color: var(--ff-muted); }
+@media (max-width: 760px) {
+  .ff-start-grid, .ff-start-grid[data-count="2"] { grid-template-columns: 1fr; gap: 10px; }
+  /* On a phone the time sits beside the title, so three cards cost three
+     lines less before the form. */
+  .ff-start-card { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 10px; row-gap: 4px; padding: 12px 14px; }
+  .ff-start-card-head { grid-column: 1; grid-row: 1; }
+  .ff-start-card-time { grid-column: 2; grid-row: 1; margin: 0; padding: 0; white-space: nowrap; }
+  .ff-start-card-outcome, .ff-start-card-note { grid-column: 1 / -1; }
+}
 .ff-still-to-add { margin-top: 18px; font-family: var(--font-body); font-size: 12.5px; line-height: 1.5; color: var(--ff-muted); }
 .ff-still-to-add-lead { margin: 0; }
 .ff-still-to-add-list { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 6px 0 0; padding: 0; list-style: none; }

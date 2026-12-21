@@ -238,6 +238,29 @@ Format:
 - Likely text conflict with 5A (#87) in `MappingReview.tsx`.
 - Checks: tsc, lint 11, `npm test`, build, `smoke:describe-leftovers` 19 of 19 at 390px, `smoke:builder`.
 **Suggested commit:** fix(describe): show the date of birth, list unplaced sentences, honest section state, "1 role has" (held)
+## [2026-12-22 06:05] Guided start check: two waits so it reads a settled page
+
+**Goal:** second merge rehearsal (22 Dec): `smoke:start` failed 3 checks in one run of three on the combined tree and passed the other two. It measured a card while the form was still scrolling, and wrote a test CV while the builder's own delayed save was still pending.
+**Files:**
+- - edited: `scripts/start-smoke.mjs` (two waits, each with its reason).
+**Notes / risks / follow-up:**
+- - The check script only; no product file and no change to what is checked. Three runs in a row here: 78 checks, 0 failed, each time. Typecheck clean, all 6 suites pass.
+- Lint is at 10 warnings on this branch (the cap is 11): the cap is to be lowered to 10 in the wave that merges it, as the repo rule asks.
+**Suggested commit:** test(start): two waits so the guided-start check reads a settled page
+## [2026-12-21 06:30] Guided start: three start cards, four parts, a score that waits (NOT released: draft PR, waits for the owner after the 28 Dec read)
+
+**Goal:** owner + Muse brief of 20 Dec: starters keep 75 to 89%, and the non-import 49% includes people who do nothing. Make the first screen offer the ways in, describe the journey as four parts, stop judging an empty CV with a number, and bring the "required" labels in line with 1B.
+**Files:**
+- new: `components/builder/StartCards.tsx`, `components/builder/ScoreBasics.tsx`, `lib/startPaths.ts`, `lib/builderPhases.ts`, `lib/scoreReadiness.ts`, `lib/startPaths.test.ts`, `lib/builderPhases.test.ts`, `scripts/start-smoke.mjs` (`npm run smoke:start`), `docs/guided-start-2026-12.md`.
+- edited: `components/builder/steps/PersonalStep.tsx` (cards for an empty CV, "needed on your CV", chip taps counted), `components/builder/StepBeads.tsx` and `StepHeader.tsx` (parts), `components/builder/ScoreChip.tsx`, `BuilderShell.tsx` and `steps/ReviewStep.tsx` (the list until the basics are in), `components/forms/Field.tsx` (`needed`), `app/globals.css`, `lib/analyticsEvents.ts` (four words on `builder_step1_action`), `lib/scoreEngine.test.ts` (the pinned strings), `scripts/builder-smoke.mjs`, `import-smoke.mjs`, `describe-smoke.mjs`, `perf-measure.mjs` (the import control's name), `package.json` (lint cap 11 to 10), `CLAUDE.md`, `docs/analytics-events.md`.
+**Notes / risks / follow-up:**
+- `lib/scoreEngine.ts`, `personalSchema` and every validation rule are untouched. The checker and JD Match are untouched.
+- The times on the cards are estimates, not measurements.
+- On a phone the name field now starts about a screen down, under the cards.
+- It changes the screen 1B measures: not before the 28 Dec read.
+- `smoke:start` 78 of 78 (desktop and 390px, keyboard, accessibility tree, axe); `smoke:builder` and `smoke:import` pass. `smoke:describe` not run. No real screen reader.
+- Conflicts with held drafts: one line of `CLAUDE.md` with 3A and with 4A; 5A's review smoke needs one word.
+**Suggested commit:** feat(builder): guided start cards, four-part progress, score after the basics, "needed" wording (held)
 
 ## [2026-12-20 13:45] The cookie banner no longer covers the Continue bar
 

@@ -820,6 +820,47 @@ alternation — the exposure test depends on it; leave it alone.
   never blur; the day's tip comes after the bar. 1A changed no validation
   rule, event or parameter (1B did, below). The chips are examples to edit:
   a new one is a job title, never a claim about the person.
+- **The first screen offers three ways to start, the bar counts four
+  parts, and the score waits for four basics (guided start, built
+  2026-12-21, branch `guided-start`; NOT released: it waits for the owner's
+  word after the 28 Dec read; `docs/guided-start-2026-12.md`).** Three
+  rules, each with a test.
+  *Cards.* Someone whose CV is still empty gets "Import my CV", "Describe
+  yourself" (only where that switch is on) and "Fill by hand" as cards
+  (`StartCards`, words in `lib/startPaths.ts`); everyone else keeps the two
+  quiet rows. Import is first and drawn stronger and that is the whole
+  nudge: the cards are one size, none can be disabled, and the form is
+  under them the whole time, so nobody has to pick one to type. Whether the
+  cards show is decided ONCE, when the saved CV has been read
+  (`startDecision`), never from the values: cards that vanished at the
+  first letter would pull every field up under the person's hands. The
+  times on the cards are our own estimates and say "About"; replace them
+  when there is a measured figure. A new card goes into `START_PATHS` and
+  `startPaths.test.ts` (which bans words that talk a choice down or hurry
+  it).
+  *Parts.* `lib/builderPhases.ts` groups the ten steps into four parts. The
+  bar prints "Part 1 of 4" and the part's name and draws four groups; the
+  ten steps are still ten buttons with one tab stop and arrow keys across
+  the groups. Nothing prints a count of ten any more (`formatStepCounter`
+  is unused). A new step goes into a part in the same change
+  (`builderPhases.test.ts` fails otherwise).
+  *Score.* `scoreReadiness()` (`lib/scoreReadiness.ts`) says whether the
+  score's NUMBER is drawn: first and last name, an email or a phone, one
+  job or one qualification, three skills; or at once for someone who
+  arrived with a score (an import or a checker report: `scoreBaseline`).
+  Until then the chip reads "CV basics: 2 of 4" and its panel and the
+  Review step show the list (`ScoreBasics`). The rubric is not touched and
+  the score is still computed; when the number is shown it is the report's
+  `total`, as before. A new place that prints the score reads
+  `useSharedScoreReadiness()` first.
+  *Wording.* Since 1B nothing on the first screen stops Continue, so the
+  name and email labels say "needed on your CV" (`Field`'s `needed`), not
+  "required", and carry no `aria-required`. `personalSchema` and every
+  rule are unchanged. Analytics: four new words on `builder_step1_action`
+  (`start_shown`, `hand_clicked`, `headline_chip`, `headline_later`), never
+  which chip or what it says. `npm run smoke:start` is the browser check
+  (desktop and 390px, keyboard, the accessibility tree, axe; build with
+  `NEXT_PUBLIC_DESCRIBE_CV=1`).
 - **Nothing on the first screen stops Continue (Step 1 experiment 1B,
   2026-12-18, owner + Muse brief after the 18 Dec read: 13.2% of Continue
   presses hit an error and the email was in 45 of 50).** The Personal step's
@@ -844,7 +885,8 @@ alternation — the exposure test depends on it; leave it alone.
   `recordCvExport()` for both download paths. Events ride on
   `builder_step1_action` (`skip_clicked`, `missing_shown`,
   `email_prompt_shown` / `_accepted` / `_skipped`); `error_shown` is no
-  longer sent. The labels still say "required" and `personalSchema` still
+  longer sent. The labels said "required" until the guided start (below;
+  held) and `personalSchema` still
   requires the three fields for anything else that reads it: rewording the
   screen is 1C, not built.
 - **The Design panel says so when a control changes little**
@@ -1175,6 +1217,7 @@ npm run smoke:builder  # drives the real builder against `next start` (see scrip
 npm run smoke:queue    # report + fix queue, phone and laptop (see "The checker report and the fix queue")
 npm run smoke:experience  # the Experience step: phone, laptop, keyboard up (4A)
 npm run lint      # --max-warnings=11
+npm run lint      # --max-warnings=10
 npm run build
 ```
 
@@ -1353,7 +1396,7 @@ npm run build
 - `npm test` **does not fail fast** (changed 2026-08-02, audit A-W5-016) — it
   runs every suite and reports at the end, so one broken suite cannot hide the
   rest.
-- `npm run lint` is capped at **exactly 11** warnings. Do not add warnings; if
+- `npm run lint` is capped at **exactly 10** warnings (11 until the guided start, 2026-12-21). Do not add warnings; if
   you remove some, lower the cap so it cannot drift back up.
 - **PDF output is not visually verifiable from here** and `@react-pdf/renderer`
   is not fully deterministic. `smoke:pdf` proves it renders, not that it looks

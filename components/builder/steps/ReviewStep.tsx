@@ -34,7 +34,9 @@ import { StartOverDialog } from "../StartOverDialog";
 import { useUiStore } from "../../../lib/store/uiStore";
 import { TemplatePreviewModal } from "../../preview/TemplatePreviewModal";
 import { ShareScoreCard } from "../../ShareScoreCard";
-import { useSharedScoreReport, useGuardedDownload } from "../BuilderShell";
+import { ScoreBasics } from "../ScoreBasics";
+import { formatBasics, scoreReadiness } from "../../../lib/scoreReadiness";
+import { useSharedScoreReport, useSharedScoreReadiness, useGuardedDownload } from "../BuilderShell";
 import type { ExportKind } from "../BuilderShell";
 import type { CvData } from "../../../lib/types/cv";
 import { PRO_ACCOUNTS_ON } from "../../../lib/config/proAccounts";
@@ -284,6 +286,11 @@ export const ReviewStep = ({
         could sit beside "Strong CV" (audit §4 symptom b). ── */
   const stats = useMemo(() => computeDerivedStats(data), [data]);
   const scoreCategoryLabel = GRADE_LABELS[score.grade];
+  // The number is drawn only once the basics are in (guided start); the top
+  // bar reads the same value, so the two never show different things.
+  const sharedReadiness = useSharedScoreReadiness();
+  const readiness = useMemo(() => sharedReadiness ?? scoreReadiness(data), [sharedReadiness, data]);
+  const scoreReady = readiness.ready;
 
   return (
     <div
@@ -321,7 +328,11 @@ export const ReviewStep = ({
               <span className="accent">{firstName}.</span>
             </h1>
             <p className="cv-step-subtitle" style={{ maxWidth: 380 }}>
-              Your CV scores {score.total}/100 on our UAE hiring rubric.{" "}
+              {scoreReady ? (
+                <>Your CV scores {score.total}/100 on our UAE hiring rubric.</>
+              ) : (
+                <>Your CV score appears when the basics are in ({formatBasics(readiness)} so far).</>
+              )}{" "}
               {missingItems.length > 0
                 ? `${missingItems.length === 1 ? "One required detail is" : `${missingItems.length} required details are`} still missing. Fill ${missingItems.length === 1 ? "it" : "them"} in before you download.`
                 : "Take a final look, pick a template, and download."}
@@ -463,6 +474,7 @@ export const ReviewStep = ({
               borderRadius: 16,
             }}
           >
+            {scoreReady ? (
             <div style={{ display: "flex", alignItems: "center", gap: 18 }}>
               <ScoreDonut total={score.total} />
               <div>
@@ -513,6 +525,9 @@ export const ReviewStep = ({
                 </div>
               </div>
             </div>
+            ) : (
+              <ScoreBasics readiness={readiness} />
+            )}
             <div
               style={{
                 height: 1,
@@ -672,7 +687,7 @@ export const ReviewStep = ({
               Message the recruiter on LinkedIn
             </Link>
             <div style={{ textAlign: "center" }}>
-              <ShareScoreCard total={score.total} />
+              {scoreReady && <ShareScoreCard total={score.total} />}
             </div>
 
             {/* Backup / restore — deliberately separated from the export
