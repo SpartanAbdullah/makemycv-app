@@ -6,6 +6,14 @@ considered done. This is the shared handoff record between Cowork, Claude Code a
 Format:
 
 ```
+## [2026-12-22 17:30] Docs: release record, the checks follow production (#120)
+
+**Goal:** the record gains #120: ship time, rollback point, and the monitor passing.
+**Files:**
+- - edited: `docs/release-record-2026-12-21.md`.
+**Notes / risks / follow-up:**
+- - #120 live 17:21:38 Dubai time, main `530d036`. Checks only. The production monitor passed and closed issue #46.
+**Suggested commit:** docs: release record, checks follow production
 ## [2026-12-22 16:58] Docs: release record, Karak part 6 merged (switches off)
 
 **Goal:** owner's approval of 21 Dec to merge #119 with the switches off; the record gains its ship time, rollback point and production checks.

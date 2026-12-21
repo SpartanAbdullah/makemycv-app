@@ -19,6 +19,7 @@ deployment.
 | 7 | Wave 3A app: guided start (1C); seniority layer; share first; checker 3C (share OFF); CTA wording; year-only dates | 14:43:42 | app #117, `5854ca9` | #91, #94, #95, #104, #101, #100 |
 | 8 | Wave 3B app: Karak Credits code merged, switch OFF (no visible change) | 15:13:23 | app #118, `2b68ec0` | #108, #109, #110, #111, #112 |
 | 9 | Karak part 6 (switches OFF): Review-step banner fix; post-download card tighter on phones; main-CV rule, bullet-fix session and typed-summary letter credits merged but not visible | 16:54:00 | app #119, `8dae3a3` | (new) |
+| 10 | Checks only, no visible change: the production monitor and two checks follow production | 17:21:38 | app #120, `530d036` | (new) |
 
 Each wave was built as one checked branch and merged once, so production
 received one tested deployment per wave. GitHub shows every original pull
@@ -35,6 +36,7 @@ revert the merge on `main`.
 
 | Before | App | Site |
 |---|---|---|
+| Checks (#120) | `8dae3a3` | (unchanged) |
 | Karak part 6 (#119) | `2b68ec0` | (unchanged) |
 | Wave 3B | `5854ca9` | (unchanged) |
 | Wave 3A | `3e65609` | `94e1b1b` |
@@ -138,6 +140,24 @@ application pack 380 of 384. CI on `main` green.
   22 Nov on one builder check that expects the old "next step" links where
   production shows the pack button. It failed the same way before today.
   Its two import checks, which failed on 20 Dec, pass since the release.
+
+### After #120 (17:21): the checks follow production
+
+No product file changed. The production monitor's builder check is told
+that production has the application pack on (`SMOKE_PACK=on`) and expects
+the one button to it; the pack check no longer counts the sign-in line as a
+list of applications; a new check limits the post-download card on a phone
+to 412px without its support line.
+
+- The monitor, started by hand after the merge, passed: health, pages,
+  builder, import and checker. It closed issue #46 itself, open since
+  22 Nov.
+- Against production with analytics blocked: builder 68 of 68, pack 384 of
+  384, share 54 of 54, the release check 74 of 74. CI on `main` green.
+- Measured, replacing the guess above: the card is 441px tall at 390px on
+  production, of which 39px is the paid-review sentence on two lines. The
+  karak sentence is one line, which is the 18px between production and a
+  local build.
 
 ## 5. Deviations from the pack
 
