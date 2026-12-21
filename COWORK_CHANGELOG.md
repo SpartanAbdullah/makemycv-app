@@ -68,6 +68,19 @@ Format:
 - The decision rules for the read are proposals: none is written in either repository.
 - No code, price, title, meta or rubric change.
 **Suggested commit:** docs: merge-wave execution pack for the 28 Dec read
+## [2026-12-22 17:40] Karak part 6 (HELD): the main CV is never overwritten, bullet-fix session, typed-summary letter, two layout fixes
+
+**Goal:** owner's brief of 21 Dec, after the release: build master-CV immutability and the remaining spend gates as a held draft, fix the Review step's banner overlap and trim the post-download card on a phone. Karak, AI fixes, OCR and the 3C share stay off in production; no charge; site #74 not merged.
+**Files:**
+- - new: `lib/jdMatch/jobVersion.ts` (+ test), `lib/config/fixCredits.ts`, `lib/fixRewrite/session.ts`, `components/credits/FixSessionOffer.tsx`, `docs/karak-credits-part6-master-cv-2026-12.md`.
+- edited: `components/jdmatch/JdMatchPanel.tsx` and `ApplicationPack.tsx` (where Accept all writes, and every sentence about it); `lib/server/spendGate.ts`, `lib/credits/pricing.ts`, `app/api/fix-rewrite/route.ts` (the session); `hooks/useFixRewrite.ts`, `components/builder/FixRewrites.tsx`, `BulletCoach.tsx` (the offer when the free rewrites are used up); `components/coverletter/CoverLetterPanel.tsx` (the paid letter is the letter the page would write); `components/builder/steps/ReviewStep.tsx`, `lib/consentClearance.ts` (pinned columns end above the banner); `components/builder/DownloadSupportCard.tsx`, `ShareRow.tsx`, `components/nav/DashboardLink.tsx` (phone spacing); tests and four browser checks; `CLAUDE.md`.
+**Notes / risks / follow-up:**
+- - With Karak Credits off, Accept all on JD Match still writes the builder's CV and every sentence is word for word what it was: 1,149 browser checks on production's switches, none failed.
+- With them on: the builder's CV is byte-identical after Accept all, after Undo and after reopening the builder (`smoke:gates` 445). Switch-on checks 815, none failed.
+- TWO THINGS NEED THE OWNER'S YES: a session buys 10 rewrites (my default; the price of 100 is his), and two builder components now import one credits file, the offer. Both are in the doc.
+- The post-download card on a 390px phone: 518px to 467px signed in, 447px to 423px signed out. "Start a new CV" can be pressed with the cookie banner showing at 1280, 1536 and 390px (`smoke:banner` 85).
+- Not checked: a real phone, a screen reader, a real model or provider call.
+**Suggested commit:** feat(karak): the main CV is never overwritten, bullet-fix session, typed-summary letter credits; banner and card fixes (held)
 ## [2026-12-21 16:05] Wave 3B released: Karak Credits code, switched OFF in production
 
 **Goal:** owner's approval of 21 Dec to release the held work in waves (execution pack, draft #113). Wave 3B merges #108, #109, #110, #111 and #112 in that order. Nothing a visitor can see changes: `NEXT_PUBLIC_KARAK_CREDITS` is set for Preview only.

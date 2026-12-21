@@ -128,7 +128,7 @@ const FeaturedNextStep = ({ link, label }: { link: NextStepLink; label: string }
   <div
     data-next-step-row
     data-next-step-featured
-    className="flex flex-col gap-2.5 rounded-xl border border-[var(--ff-accent-ring)] bg-white px-3.5 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4"
+    className="flex flex-col gap-2 rounded-xl border border-[var(--ff-accent-ring)] bg-white px-3 py-2.5 sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:px-3.5 sm:py-3"
   >
     <p className="min-w-0">
       <span className="font-semibold">{label}</span>
@@ -253,10 +253,13 @@ export const DownloadSupportCard = ({
     <div
       role="status"
       data-download-support-card
-      className="flex shrink-0 flex-col gap-2 border-b border-[var(--ff-accent-ring)] bg-[var(--ff-accent-soft)] px-4 py-2.5 text-sm leading-snug text-[var(--ff-accent-dark)] sm:px-6"
+      // Tighter on a phone (2026-12-21): with the share actions and the
+      // dashboard row the card took more than half of a 390px screen. Only
+      // the space between things is less; every control keeps its 44px.
+      className="flex shrink-0 flex-col gap-1.5 border-b border-[var(--ff-accent-ring)] bg-[var(--ff-accent-soft)] px-4 py-2 text-sm leading-snug text-[var(--ff-accent-dark)] sm:gap-2 sm:px-6 sm:py-2.5"
     >
       <div className="flex items-start justify-between gap-3" data-share-first>
-        <div className="flex min-w-0 flex-1 flex-col gap-2">
+        <div className="flex min-w-0 flex-1 flex-col gap-1 sm:gap-2">
           {confirmation ? (
             <p data-download-confirmation className="font-semibold">
               {confirmation}

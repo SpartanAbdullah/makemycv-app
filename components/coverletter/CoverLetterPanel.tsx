@@ -137,10 +137,18 @@ export const CoverLetterPanel = () => {
   const blocked = hasPlaceholder(letter);
   const placeholderCount = useMemo(() => (letter.match(/\{\{\s*[a-z][a-z _-]*\s*\}\}/gi) ?? []).length, [letter]);
 
+  // The request this page would send right now: from the CV when there is
+  // one, from the three typed boxes when there is not (6C). ONE builder, used
+  // by the free button and by the credits option, so a paid letter is never
+  // written from an empty CV.
+  const currentRequest = () => {
+    const job = { company, jobTitle, hiringManager, jobText };
+    return cvUsable ? buildCoverLetterRequest(cv, job) : buildStandaloneRequest(who, job);
+  };
+
   const handleGenerate = async () => {
     if (!canGenerate) return;
-    const job = { company, jobTitle, hiringManager, jobText };
-    const req = cvUsable ? buildCoverLetterRequest(cv, job) : buildStandaloneRequest(who, job);
+    const req = currentRequest();
     const out = await generate(req);
     track("cover_letter_generate", {
       outcome: out ? "ok" : "error",
@@ -407,8 +415,11 @@ export const CoverLetterPanel = () => {
           {KARAK_CREDITS_ON && error && (error.code === "RATE_LIMITED" || error.code === "CREDITS") && (
             <UseCredits
               action="cover_letter"
-              busy={isLoading}
-              onUse={() => void generate(buildCoverLetterRequest(cv, { company, jobTitle, hiringManager, jobText }), { useCredits: true })}
+              busy={!canGenerate}
+              onUse={() => {
+                // Same rule as the free button: nothing is asked for, or charged, until the boxes are filled.
+                if (canGenerate) void generate(currentRequest(), { useCredits: true });
+              }}
             />
           )}
 
