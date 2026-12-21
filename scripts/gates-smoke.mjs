@@ -309,7 +309,9 @@ async function pricing(viewport, name) {
   check(!/get hired|guarantee|hurry|limited time|only \d+ left|last chance|most popular/i.test(pageText), `${name} pricing: no promise of a job, no urgency, no claim about other buyers`);
   check(JSON.stringify(packs.map((p) => p.price)) === JSON.stringify(["AED 59", "AED 29", "AED 99"]) && packs.every((p) => p.struck === 0), `${name} pricing: full prices, and nothing crossed out while no offer is dated`, packs.map((p) => p.price));
   const spend = (await page.getByTestId("credits-spend-list").innerText()).replace(/\s+/g, " ");
-  check(/1,000/.test(spend) && /1,200/.test(spend) && /300/.test(spend) && /200/.test(spend) && !/bullet|template/i.test(spend), `${name} pricing: prices are listed only for what can be bought today`, spend);
+  // The bullet-fix session is on sale only in a build where the AI fixes are switched on too (SMOKE_FIXES=on).
+  const FIXES = process.env.SMOKE_FIXES === "on";
+  check(/1,000/.test(spend) && /1,200/.test(spend) && /300/.test(spend) && /200/.test(spend) && !/template/i.test(spend) && /AI bullet-fix session 100/.test(spend) === FIXES, `${name} pricing: prices are listed only for what can be bought today${FIXES ? " (the bullet-fix session among them)" : ""}`, spend);
   const refund = await page.getByTestId("credits-refund").innerText();
   check(/for 60 days after you buy a pack/.test(refund) && /in full in the first 30 days/.test(refund) && /After 60 days there is no refund/.test(refund) && /never stops you building or downloading your CV/.test(refund), `${name} pricing: the refund rule and the free promise are on the page`, refund);
   check((await page.getByRole("link", { name: "My applications" }).getAttribute("href")) === "/dashboard", `${name} pricing: a link to the dashboard`);

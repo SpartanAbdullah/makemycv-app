@@ -71,6 +71,8 @@ async function newContext(viewport) {
   );
   const sent = { fix: [], next: null, headers: [] };
   // With Karak Credits on as well (SMOKE_CREDITS=on): a signed-in person with credits.
+  await ctx.route("**/api/account", (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(process.env.SMOKE_CREDITS === "on" ? { signedIn: true, email: "sample.person@example.com", credits: 0 } : { signedIn: false }) }));
+  await ctx.route("**/api/account/applications", (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ applications: [] }) }));
   await ctx.route("**/api/credits", (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ signedIn: true, justPaid: false, justPaidCredits: 0, balance: 500, refundableCredits: 500, nextExpiry: null, providers: ["ziina"], tailorTrial: false }) }));
   await ctx.route("**/api/fix-rewrite", async (route) => {
     const body = route.request().postDataJSON();

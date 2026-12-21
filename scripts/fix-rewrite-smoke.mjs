@@ -330,7 +330,9 @@ async function manager(viewport, name) {
   await page.getByRole("button", { name: "Find my gaps" }).click();
   await page.locator("[data-decline]").first().waitFor({ timeout: 15000 });
   const body = await page.locator("body").textContent();
-  check(/Not mine/.test(body) && /Undo/.test(body) && /main CV untouched/.test(body), `${name}: the page says how the main CV is kept and how to say "not mine"`);
+  // SMOKE_CREDITS=on: the build also has Karak Credits, where Accept all keeps a CV for this job and never writes the builder's (lib/jdMatch/jobVersion.ts).
+  const JOB = process.env.SMOKE_CREDITS === "on";
+  check(/Not mine/.test(body) && /Undo/.test(body) && (JOB ? /Your main CV in the builder is not changed/.test(body) : /main CV untouched/.test(body)), `${name}: the page says how the main CV is kept and how to say "not mine"`);
 
   // "Not mine": the coach's current gap is declined and never comes back.
   const term = (await page.evaluate(() => document.querySelector("[data-decline]")?.getAttribute("title") ?? "")).match(/“(.+?)”/)?.[1] ?? "";
@@ -360,10 +362,11 @@ async function manager(viewport, name) {
     await page.getByRole("button", { name: /Accept all/ }).first().click();
     const note = page.getByTestId("jd-saved-note");
     await note.waitFor({ timeout: 8000 });
-    check(/Your CV score (is still \d+|went from \d+ to \d+)\./.test(await note.textContent()), `${name}: after Accept all the CV score is stated either side`, await note.textContent());
+    check((JOB ? /Its match with this job (is still \d+|went from \d+ to \d+)\./ : /Your CV score (is still \d+|went from \d+ to \d+)\./).test(await note.textContent()), `${name}: after Accept all the ${JOB ? "match" : "CV"} score is stated either side`, await note.textContent());
     await page.waitForTimeout(900);
     const changed = await savedCv();
-    check(changed !== cvBefore, `${name}: Accept all changed the main CV`);
+    if (JOB) check(changed === cvBefore, `${name}: Accept all did NOT change the main CV (a CV for this job was kept instead)`);
+    else check(changed !== cvBefore, `${name}: Accept all changed the main CV`);
     await shot(page, `3b-${name}-3-accepted`);
     await page.getByTestId("jd-undo-accept").click();
     await page.waitForTimeout(1200);

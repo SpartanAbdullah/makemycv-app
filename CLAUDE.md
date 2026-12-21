@@ -451,10 +451,36 @@ the saved application. A price is shown only for what can be bought
 `NEXT_PUBLIC_KARAK_LAUNCH_START` and runs four weeks. `ZIINA_API_TOKEN` is
 read in `lib/payments/ziina.ts` only and goes into the Authorization header
 only; the owner sets it in the hosting environment and it is never asked
-for, pasted, committed or logged. Not built: the bullet-fix gate (its route
-is on held draft #96), premium templates, and the owner's decision that
-accepting a tailoring plan must stop updating the CV in the builder (after
-the merge wave that touches the JD Match panel; **no switch-on before it**).
+for, pasted, committed or logged. Not built: premium templates.
+
+**Karak Credits, part 6 (built 2026-12-21, held on branch `karak-master-cv`,
+same switches; `docs/karak-credits-part6-master-cv-2026-12.md`).** *The main
+CV is never overwritten from JD Match* (owner's decision 7). With Karak
+Credits on, "Accept all" keeps a CV FOR THIS JOB (in memory on the page and
+as a saved application, with the match score either side) and does not
+write the builder's CV; Undo removes that version and its application. With
+the switch off it writes the builder's CV as it always did.
+`lib/jdMatch/jobVersion.ts` decides which, and holds every sentence that
+says so (`ACCEPT_COPY`); `JdMatchPanel.tsx` has ONE `setData(` call, inside
+`writeMain()`, and `jobVersion.test.ts` fails on a second, or on a screen
+that states either promise in its own words. Anything new on that page that
+saves a change goes through `commitAccepted()`. *The bullet-fix session*:
+`/api/fix-rewrite` is free inside its daily allowance as before; past it,
+100 credits buy `BULLET_FIX_SESSION.rewrites` rewrites (the number is a
+default waiting for the owner's yes): the paying request, then the ones that
+name the session (`x-credits-pack`), each taking one place
+(`lib/server/spendGate.ts`); a failed paying request refunds the charge, a
+failed later one returns its place. It needs BOTH `NEXT_PUBLIC_AI_FIXES` and
+the Karak switch (`lib/config/fixCredits.ts`). **The one exception to "no
+builder file imports credits code":** `FixRewrites.tsx` and `BulletCoach.tsx`
+import `components/credits/FixSessionOffer` and draw it only when the free
+rewrites are used up; the tests name those two files and that one import.
+The rewrite hook reads `lib/fixRewrite/session.ts`, which holds an id and
+imports nothing from credits. No export file may know a session exists, and
+the balance pill is still nowhere in the builder or the checker. *The
+typed-summary letter's* credits option sends the request the free button
+would (`currentRequest()` in `CoverLetterPanel.tsx`), never a letter from an
+empty CV.
 
 `canTailorByDomain()` in `lib/utils/entitlements.ts` is the single checkpoint
 for the free-vs-Pro line on domain personalisation. Every tailoring branch calls

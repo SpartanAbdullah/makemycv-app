@@ -229,9 +229,17 @@ for (const [viewport, where] of [[{ width: 1280, height: 800 }, "desktop"], [{ w
   }, BANNER);
   check(got.banner, `${where} review: the banner shows on a first visit`);
   check(got.pressable && (got.bannerTop === null || got.bottom <= got.bannerTop), `${where} review: "Start a new CV" can be brought clear of the banner and pressed`, JSON.stringify(got));
-  // The Continue bar of this step is still wholly above the banner, as on every step.
-  const bar = await readBar(page);
-  check(bar.buttons.length > 0 && bar.buttons.every((b) => b.tappable && b.inWindow), `${where} review: the bar's buttons are still all pressable`, JSON.stringify(bar.buttons.filter((b) => !b.tappable || !b.inWindow).map((b) => b.name)));
+  // The Review step has no Continue bar: its main control is the download.
+  // It can be brought clear of the banner too, and is not disabled.
+  const dl = page.getByRole("button", { name: /Download CV as PDF|Download my CV/ }).first();
+  const dlOk = await dl.evaluate(async (el) => {
+    el.scrollIntoView({ block: "center", inline: "nearest" });
+    await new Promise((r) => setTimeout(r, 500));
+    const r = el.getBoundingClientRect();
+    const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    return (hit === el || el.contains(hit)) && !el.disabled;
+  }).catch(() => false);
+  check(dlOk, `${where} review: the download button can be pressed with the banner showing`);
   check(!(await ctx.cookies()).some((c) => c.name === "mmcv_consent"), `${where} review: nothing was chosen for the visitor`);
   if (SHOTS) { fs.mkdirSync(SHOTS, { recursive: true }); await page.screenshot({ path: path.join(SHOTS, `${where.replace(/ /g, "-")}-review-start-over.png`) }); }
   await ctx.close();
