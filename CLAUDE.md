@@ -435,6 +435,27 @@ import never adds a month to a year; the checker's AI prompt does
 (`YYYY-01`), and the review marks such a date: changing that prompt is the
 owner's call.
 
+**Two columns are read as two columns (5B, built 2026-12-20, branch
+`import-5b` on top of `import-5a`; NOT released; `docs/import-5b-2026-12.md`).**
+`readColumns()` (`lib/importers/pdfColumns.ts`) splits a PDF page at a
+gutter only when all of these hold: one empty band, four lines on each side,
+no line across it except at the very top or bottom, and a section heading or
+a contact detail on EACH side (`isColumnAnchorLine`). That last rule is what
+keeps right-aligned dates and label | value grids in one column: do not
+relax it without `dates-right` and the grid test still passing. A wrong
+split of a one-column CV is the costly error; a missed split is cheap (the
+old reading plus 5A's warning). "unsure" (three zones, a full-width line
+between the columns) is read as before and sets `layout.interleaved`.
+`readDocxLayout()` (`lib/importers/docxLayout.ts`) reads Word tables and
+text boxes in reading order, only for a file that has one, and its text is
+used only when `coversText()` says it holds every line mammoth read. **Both
+are options that only the builder import passes** (`columns` on
+`parsePdfBytes`, `layout` on `extractDocxText`): the ATS checker's
+extraction is unchanged on purpose, and giving it the same reading is the
+owner's call. A new layout gets a real file and an answer key through
+`scripts/make-accuracy-fixtures.mjs` (a text file has no positions) and a
+row in `npm run accuracy:import`, which also prints the parse time.
+
 **A sentence cannot become a role (2026-12-13, `parseExperienceBlock`).**
 mammoth drops Word's list markers and a PDF can lose its glyphs, so bullets
 arrive as plain lines. A line opens a role only on positive evidence: two

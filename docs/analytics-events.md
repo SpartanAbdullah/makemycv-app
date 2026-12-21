@@ -216,6 +216,8 @@ No new event name and no new trigger: the new values ride on
 `changes` is how many, capped at 99), `warning_two_columns`, `warning_scan`,
 `warning_much_unplaced`, `warning_sections_not_found` (a warning about the
 whole file was shown), `entry_moved`, `move_undone`, `unplaced_copied`.
+5B adds one action word: `columns_read` (the file's two columns were read
+one after the other; once, when the review opens).
 No field, no reason per field, no text. Both keys already have their Data
 Layer Variables. At release the event name goes on the
 `CE - builder funnel events` trigger; not before the owner's yes.

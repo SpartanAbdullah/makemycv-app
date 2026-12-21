@@ -32,7 +32,7 @@ const SHOTS = process.env.SMOKE_SHOTS;
 const [VW, VH] = (process.env.SMOKE_VIEWPORT ?? "390x844").split("x").map(Number);
 const ACTIONS = new Set([
   "flags_shown", "warning_two_columns", "warning_scan", "warning_much_unplaced",
-  "warning_sections_not_found", "entry_moved", "move_undone", "unplaced_copied",
+  "warning_sections_not_found", "entry_moved", "move_undone", "unplaced_copied", "columns_read",
 ]);
 
 let failed = 0;
@@ -69,7 +69,10 @@ async function open(name) {
     await page.getByRole("button", { name: /Import existing CV|Import my CV/ }).first().click();
     fc = await chooser;
   }
-  await fc.setFiles(await docxOf(name));
+  // A real file of the corpus (5B: a PDF or Word file with positions), or the
+  // text file as a Word file.
+  const real = [".pdf", ".docx"].map((ext) => path.join(root, "__fixtures__", "import-accuracy", `${name}${ext}`)).find((f) => fs.existsSync(f));
+  await fc.setFiles(real ?? (await docxOf(name)));
   const review = page.getByRole("dialog", { name: /Import from/ });
   await review.waitFor({ timeout: 30000 });
   return { ctx, page, review };
@@ -142,30 +145,34 @@ const count = (review, section) => review.locator(`[data-entry="${section}"]`).c
   check(/two columns/i.test((await warning.textContent()) ?? ""), "two-column: it says what it saw");
   check((await review.locator('[data-entry="experience"] [data-flag-reason="from_two_columns"]').count()) >= 1, "two-column: each role is marked");
   check((await review.getByTestId("import-check-count").count()) === 1, "two-column: the banner counts the marked places");
-  const unplaced = review.getByTestId("import-unplaced");
-  if ((await unplaced.count()) === 1) {
-    check((await unplaced.getAttribute("data-prominent")) === "true", "two-column: unplaced text is up beside the warning");
-    const above = await review.evaluate((el) => {
-      const u = el.querySelector('[data-testid="import-unplaced"]');
-      const firstInput = el.querySelector("input");
-      return Boolean(u && firstInput && (u.compareDocumentPosition(firstInput) & Node.DOCUMENT_POSITION_FOLLOWING));
-    });
-    check(above, "two-column: it is above the first field");
-    const text = await unplaced.locator("textarea").inputValue();
-    await unplaced.getByRole("button", { name: "Copy this text" }).click();
-    await unplaced.getByRole("button", { name: "Copied" }).waitFor({ timeout: 3000 }).catch(() => {});
-    const clip = await page.evaluate(() => navigator.clipboard.readText()).catch(() => null);
-    check(clip === text && text.length > 0, "two-column: the button copies all of the unplaced text");
-    check((await pushes(page)).some((e) => e.action === "unplaced_copied"), "analytics: the copy is counted");
-  } else {
-    check(false, "two-column: there is unplaced text to copy", "none in this build's reading of the file");
-  }
+  // Since 5B "Contact" is a section, so this file leaves nothing unplaced:
+  // the copy button is checked on the three-zone page below, which does.
+  if ((await review.getByTestId("import-unplaced").count()) === 1) await unplacedCopy(page, review, "two-column");
   check(await noSideScroll(page), "two-column: nothing wider than the phone");
   await shot(page, "03-two-column-warning");
   await review.locator('[data-entry="experience"]').first().scrollIntoViewIfNeeded();
   await shot(page, "04-two-column-entry-flags");
   check((await pushes(page)).some((e) => e.action === "warning_two_columns"), "analytics: the warning is counted");
   await ctx.close();
+}
+
+/** Unplaced text under a whole-file warning: up top, and the button copies all of it. */
+async function unplacedCopy(page, review, label) {
+  const unplaced = review.getByTestId("import-unplaced");
+  check((await unplaced.getAttribute("data-prominent")) === "true", `${label}: unplaced text is up beside the warning`);
+  const above = await review.evaluate((el) => {
+    const u = el.querySelector('[data-testid="import-unplaced"]');
+    const firstInput = el.querySelector("input");
+    return Boolean(u && firstInput && (u.compareDocumentPosition(firstInput) & Node.DOCUMENT_POSITION_FOLLOWING));
+  });
+  check(above, `${label}: it is above the first field`);
+  const text = await unplaced.locator("textarea").inputValue();
+  await unplaced.getByRole("button", { name: "Copy this text" }).click();
+  await unplaced.getByRole("button", { name: "Copied" }).waitFor({ timeout: 3000 }).catch(() => {});
+  const clip = await page.evaluate(() => navigator.clipboard.readText()).catch(() => null);
+  // Windows hands the clipboard back with CRLF line ends.
+  check(typeof clip === "string" && clip.replace(/\r\n/g, "\n") === text && text.length > 0, `${label}: the button copies all of the unplaced text`);
+  check((await pushes(page)).some((e) => e.action === "unplaced_copied"), "analytics: the copy is counted");
 }
 
 // ── messy ────────────────────────────────────────────────────────────────
@@ -193,6 +200,44 @@ const count = (review, section) => review.locator(`[data-entry="${section}"]`).c
   const all = await page.evaluate(() => JSON.stringify((window.dataLayer ?? []).filter((e) => e && e.event === "import_review_action")));
   check(sent.every((e) => ACTIONS.has(e.action)), "analytics: every action is on the closed list");
   check(!/Grace|Otieno|CURRICULUM|Bright Call|@|\+971/i.test(all), "analytics: no text of the CV in any push");
+  await ctx.close();
+}
+
+// ── 5B: columns read as columns ──────────────────────────────────────────
+for (const [name, role, company, email] of [
+  ["two-column-pdf", "Site Engineer", "Al Noor Contracting LLC", "imran.sheikh@example.test"],
+  ["canva-style", "Marketing Executive", null, "hana.yusuf@example.test"],
+  ["table-docx", "Accountant", "Harbour Foods Trading LLC", "omar.farouk@example.test"],
+  ["textbox-docx", "Staff Nurse", "Al Salam Hospital", "liza.cruz@example.test"],
+]) {
+  const { ctx, page, review } = await open(name);
+  check((await review.getByTestId("import-columns-read").count()) === 1, `${name}: the banner says the columns were read one after the other`);
+  check((await review.getByTestId("import-warning-two_columns").count()) === 0, `${name}: no two-column warning`);
+  const first = review.locator('[data-entry="experience"]').first();
+  check((await first.getByLabel("Role").inputValue()) === role, `${name}: the first role is the job title`, await first.getByLabel("Role").inputValue());
+  if (company) check((await first.getByLabel("Company").inputValue()) === company, `${name}: with its employer`, await first.getByLabel("Company").inputValue());
+  check((await review.getByLabel("Email").inputValue()) === email, `${name}: the sidebar's email is in the Email field`);
+  check((await review.locator('[data-flag-reason="from_two_columns"]').count()) === 0, `${name}: no entry is marked as woven`);
+  check(await noSideScroll(page), `${name}: nothing wider than the phone`);
+  check((await pushes(page)).some((e) => e.action === "columns_read"), `${name}: analytics counts the column reading`);
+  await shot(page, `07-${name}-top`);
+  await first.scrollIntoViewIfNeeded();
+  await shot(page, `08-${name}-first-role`);
+  await ctx.close();
+}
+{
+  const { ctx, page, review } = await open("three-zone");
+  check((await review.getByTestId("import-warning-two_columns").count()) === 1, "three-zone: not read by columns, and the warning says so");
+  check((await review.getByTestId("import-columns-read").count()) === 0, "three-zone: no claim that the columns were read");
+  if ((await review.getByTestId("import-unplaced").count()) === 1) await unplacedCopy(page, review, "three-zone");
+  else check(false, "three-zone: there is unplaced text to copy", "none in this build's reading of the file");
+  await shot(page, "09-three-zone-warning");
+  await ctx.close();
+}
+{
+  const { ctx, review } = await open("dates-right");
+  check((await review.locator('[data-testid^="import-warning-"]').count()) === 0 && (await review.getByTestId("import-columns-read").count()) === 0, "dates at the right margin: one column, nothing said");
+  check((await review.locator('[data-entry="experience"]').first().getByLabel("Start").inputValue()) === "Apr 2021", "dates at the right margin: the date stayed with its role");
   await ctx.close();
 }
 

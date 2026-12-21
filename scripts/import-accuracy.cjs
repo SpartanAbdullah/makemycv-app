@@ -1,7 +1,9 @@
 // Field accuracy of the import on a made-up corpus (5A, 2026-12-20).
 //
 // Seven CVs as EXTRACTED TEXT in __fixtures__/import-accuracy/ (clean,
-// two-column, messy, scanned, docx, year-only, arabic-name), each with a
+// two-column, messy, scanned, docx, year-only, arabic-name) and, since 5B,
+// six real PDF and Word files made by scripts/make-accuracy-fixtures.mjs
+// (positions matter for columns, and a text file has none), each with a
 // truth file listing what a careful person would expect in each field. This
 // script runs the real parser and mapper on each and prints, per CV:
 //
@@ -38,7 +40,39 @@ try {
 }
 
 const DIR = path.join(__dirname, "..", "__fixtures__", "import-accuracy");
-const CASES = ["clean", "two-column", "messy", "scanned", "docx", "year-only", "arabic-name"];
+// The seven text CVs of 5A, then the real files of 5B (positions matter there).
+const CASES = [
+  "clean", "two-column", "messy", "scanned", "docx", "year-only", "arabic-name",
+  "two-column-pdf", "canva-style", "three-zone", "dates-right", "table-docx", "textbox-docx",
+];
+const { pathToFileURL } = require("node:url");
+const root = path.join(__dirname, "..");
+const { parsePdfBytes } = require(path.join(build, "pdfAdapter.js"));
+const { parseDocxBytes } = require(path.join(build, "docxAdapter.js"));
+const mammothNode = require("mammoth");
+const mammoth = { extractRawText: ({ arrayBuffer }) => mammothNode.extractRawText({ buffer: Buffer.from(arrayBuffer) }) };
+const bytesOf = (file) => {
+  const b = fs.readFileSync(file);
+  return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength);
+};
+let pdfjs = null;
+let workerSrc = null;
+
+/** One CV through the real import: the text parser, or pdf.js / mammoth and the adapter. */
+async function parseCase(name) {
+  const pdf = path.join(DIR, `${name}.pdf`);
+  const docx = path.join(DIR, `${name}.docx`);
+  if (fs.existsSync(pdf)) {
+    if (!pdfjs) {
+      pdfjs = await import(pathToFileURL(path.join(root, "node_modules/pdfjs-dist/legacy/build/pdf.mjs")).href);
+      workerSrc = pathToFileURL(path.join(root, "node_modules/pdfjs-dist/legacy/build/pdf.worker.mjs")).href;
+    }
+    // `columns` is what the builder import passes; a build from before 5B ignores it.
+    return parsePdfBytes(bytesOf(pdf), { pdfjs, workerSrc, columns: true });
+  }
+  if (fs.existsSync(docx)) return parseDocxBytes(bytesOf(docx), mammoth);
+  return parseTextToDocument(fs.readFileSync(path.join(DIR, `${name}.txt`), "utf8"));
+}
 
 const norm = (v) =>
   String(v ?? "")
@@ -97,10 +131,19 @@ function pointsAt(flagPath, key) {
 const rows = [];
 let broken = 0;
 
+(async () => {
 for (const name of CASES) {
-  const text = fs.readFileSync(path.join(DIR, `${name}.txt`), "utf8");
   const truth = JSON.parse(fs.readFileSync(path.join(DIR, `${name}.truth.json`), "utf8"));
-  const parsed = parseTextToDocument(text);
+  let parsed = await parseCase(name); // also warms pdf.js and mammoth
+  // Parse time: the median of seven runs of the whole import of this file.
+  const times = [];
+  for (let k = 0; k < 7; k++) {
+    const t0 = process.hrtime.bigint();
+    parsed = await parseCase(name);
+    times.push(Number(process.hrtime.bigint() - t0) / 1e6);
+  }
+  times.sort((a, b) => a - b);
+  const ms = times[3];
   if (truth.viaOcr) parsed.viaOcr = true;
   const cv = mapParsedToCv(parsed);
   const flags = reviewFlags ? reviewFlags(parsed, cv) : { fields: [], file: [] };
@@ -125,6 +168,8 @@ for (const name of CASES) {
 
   rows.push({
     name,
+    ms,
+    columns: parsed.layout?.columns ?? "",
     fields: keys.length,
     right: rightKeys.length,
     wrong: wrongKeys.length,
@@ -145,13 +190,13 @@ if (process.env.JSON) {
 } else {
   const pct = (a, b) => (b === 0 ? "—" : `${Math.round((100 * a) / b)}%`);
   console.log(`\nImport field accuracy${reviewFlags ? " (with review flags)" : " (no review flags in this build)"}\n`);
-  console.log("| CV | Fields | Right | Wrong | Pointed at | Under a file warning | Silent | False flags | File warnings |");
-  console.log("|---|---:|---:|---:|---:|---:|---:|---:|---|");
+  console.log("| CV | Fields | Right | Wrong | Pointed at | Under a file warning | Silent | False flags | File warnings | Columns | Parse ms |");
+  console.log("|---|---:|---:|---:|---:|---:|---:|---:|---|---|---:|");
   for (const r of rows) {
-    console.log(`| ${r.name} | ${r.fields} | ${r.right} (${pct(r.right, r.fields)}) | ${r.wrong} | ${r.pointed} | ${r.warned} | ${r.silent} | ${r.falseFlags} | ${r.fileWarnings.join(", ") || "—"} |`);
+    console.log(`| ${r.name} | ${r.fields} | ${r.right} (${pct(r.right, r.fields)}) | ${r.wrong} | ${r.pointed} | ${r.warned} | ${r.silent} | ${r.falseFlags} | ${r.fileWarnings.join(", ") || "—"} | ${r.columns || "—"} | ${r.ms.toFixed(1)} |`);
   }
   const sum = (k) => rows.reduce((a, r) => a + r[k], 0);
-  console.log(`| **all** | ${sum("fields")} | ${sum("right")} (${pct(sum("right"), sum("fields"))}) | ${sum("wrong")} | ${sum("pointed")} | ${sum("warned")} | ${sum("silent")} | ${sum("falseFlags")} | |`);
+  console.log(`| **all** | ${sum("fields")} | ${sum("right")} (${pct(sum("right"), sum("fields"))}) | ${sum("wrong")} | ${sum("pointed")} | ${sum("warned")} | ${sum("silent")} | ${sum("falseFlags")} | | | ${sum("ms").toFixed(1)} |`);
   if (process.env.DETAIL) {
     for (const r of rows) {
       console.log(`\n${r.name}: unplaced lines ${r.unplaced}`);
@@ -165,3 +210,7 @@ if (broken > 0) {
   console.error(`\nimport-accuracy: a year-only CV gained a month (${broken} file(s)).`);
   process.exit(1);
 }
+})().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});

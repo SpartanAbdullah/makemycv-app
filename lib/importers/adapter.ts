@@ -108,7 +108,11 @@ export type ParsedDocument = {
    *  CVs): section headings with nothing under them, headings back to back,
    *  two headings on one line. A flag only, never content. The review then
    *  warns the person before anything else (5A). */
-  layout?: { interleaved: boolean };
+  layout?: {
+    interleaved: boolean;
+    /** 5B: how the file's columns were read. "split" = column by column (a PDF gutter, a Word layout table or text boxes); "unsure" = columns seen but not read safely. */
+    columns?: "split" | "unsure";
+  };
   /** Header-block lines the parser detected but could not map to any field
    *  (taglines, headlines, decorative text). Surfaced in MappingReview as a
    *  copyable "we couldn't place this" bucket - never silently dropped. */

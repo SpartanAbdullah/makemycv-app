@@ -49,6 +49,7 @@ export const FIELD_FLAG_REASONS = [
   "reads_like_a_sentence",
   "from_two_columns",
   "employer_has_place",
+  "name_missing",
 ] as const;
 export type FieldFlagReason = (typeof FIELD_FLAG_REASONS)[number];
 
@@ -139,7 +140,9 @@ export function reviewFlags(parsed: ParsedDocument, cv: Mapped): ReviewFlags {
   const p = cv.personal;
   if (p) {
     const name = [p.firstName, p.lastName].filter(Boolean).join(" ").trim();
-    if (name && PAGE_TITLE_RE.test(name)) {
+    if (!name) {
+      add("personal.firstName", "name_missing", "No name was read from this file. Type your name here; if another box below holds it, clear that box.");
+    } else if (PAGE_TITLE_RE.test(name)) {
       add("personal.firstName", "name_is_page_title", `“${name}” reads like the page's title, not a name. Type your name here.`);
     } else if (name && (/[\d@]/.test(name) || words(name).length > 5)) {
       add("personal.firstName", "name_unusual", "This does not read like a name (it has a digit, an @ or more than five words). Check it.");
@@ -239,7 +242,9 @@ export function reviewFlags(parsed: ParsedDocument, cv: Mapped): ReviewFlags {
     const school = (e.school ?? "").trim();
     if (interleaved) add(at, "from_two_columns", "From a two-column file: check that the qualification, the school and the years belong together.");
     if (Boolean(degree) !== Boolean(school)) {
-      add(degree ? `${at}.school` : `${at}.degree`, "one_of_two_missing", degree ? "No school was read for this qualification. Add it." : "No qualification was read for this school. Add it.");
+      // On the entry, not on the empty box: the one line that was read may
+      // itself be in the wrong box.
+      add(at, "one_of_two_missing", degree ? "Only a qualification was read here, no school. Add the school, and check that the qualification is not the school's name." : "Only a school was read here, no qualification. Check that this is the school and not the qualification, and add the other.");
     } else if (degree && school && SCHOOL_WORD_RE.test(degree) && !SCHOOL_WORD_RE.test(school) && !DEGREE_WORD_RE.test(degree)) {
       add(at, "school_and_degree_swapped", "The qualification reads like a school's name. If the two are the wrong way round, use “School ↔ Degree”.");
     }

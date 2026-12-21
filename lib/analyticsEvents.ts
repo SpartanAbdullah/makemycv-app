@@ -313,6 +313,8 @@ export const IMPORT_REVIEW_ACTIONS = [
   "flags_shown",
   "warning_two_columns", "warning_scan", "warning_much_unplaced", "warning_sections_not_found",
   "entry_moved", "move_undone", "unplaced_copied",
+  // 5B: the file's two columns were read one after the other.
+  "columns_read",
 ] as const;
 export type ImportReviewAction = (typeof IMPORT_REVIEW_ACTIONS)[number];
 
