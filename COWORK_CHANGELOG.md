@@ -6,6 +6,20 @@ considered done. This is the shared handoff record between Cowork, Claude Code a
 Format:
 
 ```
+## [2026-12-21 10:30] Sample CVs name no real organisation; tips cite a page or nothing (NOT released: draft PR, waits for the owner after the 28 Dec read)
+
+**Goal:** owner + Muse brief of 21 Dec: the template previews put made-up people at real employers and universities with invented figures, and the tips cited sources nobody could check. Replace the organisations with made-up ones from a checked map (Arabic included); keep a citation only where there is a page to open.
+**Files:**
+- new: `lib/data/sampleNames.ts` + test (the map, the list of real names, `realOrganisationsIn()`), `lib/data/tips.test.ts`, `docs/fictional-samples-2026-12.md` (inventory, map, citations).
+- edited: `lib/data/preview-profiles.ts` (28 real organisations out, in Latin, Arabic and Urdu), `lib/data/tips.ts` (citation is a label and an address; 5 kept as links, 20 cut, wording softened), `components/builder/TodaysTipCard.tsx` and `app/globals.css` (the link), `scripts/capture-previews.js` (system Chrome fallback), `artifacts/template-previews/*.png` (recaptured).
+**Notes / risks / follow-up:**
+- "NoorRide", the sample name live on the home page, is a real Dubai cab app's name. Both branches use NasimRide. Site PR: same branch name in `makemycv-site`.
+- Certificates keep their real names and issuers; three placeholders ("e.g. Emaar Properties") are left; both listed in the doc.
+- Names were searched on the web, not checked against a trade-licence register.
+- No builder logic, analytics, score, parser or title change. The byline is untouched.
+- Checks: 126 preview pages opened and scanned, `smoke:pdf`, `smoke:arabic` 98 of 98, tsc, lint 11, `npm test`, build.
+**Suggested commit:** fix(samples): made-up employers and universities in every preview, tips cite a page or nothing (held)
+
 ## [2026-12-20 13:45] The cookie banner no longer covers the Continue bar
 
 **Goal:** owner's brief of 20 Dec (Muse's first-load check of 18 Dec): on a first visit the consent banner sat on top of the builder's sticky Continue bar and only "Con…" could be read until the banner was answered. Layout only; consent is not changed.

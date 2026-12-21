@@ -8,8 +8,16 @@ import type { CvData, CvSettings } from "../types/cv";
  * Conventions (deliberate):
  *  - Phone numbers are masked ("+971 50 4XX XXXX") so no real number is shown.
  *  - Emails use the non-routable @email.ae placeholder domain.
- *  - Names/companies are fictional personas; "Omar Al-Hashimi / Emirates NBD"
- *    is the persona already used on the marketing site — keep consistent.
+ *  - Every person, employer, client, school and figure is made up
+ *    (2026-12-21). Until then the personas worked at real UAE employers
+ *    with invented budgets and results, which reads as a claim about those
+ *    companies. The names come from one map, checked against real
+ *    organisations (docs/fictional-samples-2026-12.md); a new persona takes
+ *    its employers from that map or adds a checked name to it.
+ *    `sampleNames.test.ts` fails on a real name. Certifications keep their
+ *    real names and issuers (CFA, AWS, CIPS): a credential is a product,
+ *    and nobody's figures are attached to it. The Arabic and Urdu personas
+ *    use the same map in their own script.
  */
 
 const baseSettings = (templateId: string, accentColor = "#1e5b54"): CvSettings => ({
@@ -57,7 +65,7 @@ const omarClassic: CvData = {
   experience: [
     {
       id: "omar-exp-1",
-      company: "Emirates NBD",
+      company: "Tareef Bank",
       role: "Senior Finance Manager",
       location: "Dubai, UAE",
       startDate: "2019-03",
@@ -72,7 +80,7 @@ const omarClassic: CvData = {
     },
     {
       id: "omar-exp-2",
-      company: "Al-Futtaim Group",
+      company: "Rimal Motors Group",
       role: "Finance Manager — FP&A",
       location: "Dubai, UAE",
       startDate: "2014-06",
@@ -86,7 +94,7 @@ const omarClassic: CvData = {
     },
     {
       id: "omar-exp-3",
-      company: "KPMG Lower Gulf",
+      company: "Qaws Audit & Advisory",
       role: "Financial Analyst",
       location: "Dubai, UAE",
       startDate: "2012-09",
@@ -101,7 +109,7 @@ const omarClassic: CvData = {
   education: [
     {
       id: "omar-edu-1",
-      school: "American University of Sharjah",
+      school: "Sidra Valley University",
       degree: "BSc Finance",
       field: "Finance",
       startDate: "2008",
@@ -157,7 +165,7 @@ const saraModern: CvData = {
   experience: [
     {
       id: "sara-exp-1",
-      company: "Careem",
+      company: "NasimRide",
       role: "Digital Marketing Lead",
       location: "Dubai, UAE",
       startDate: "2021-04",
@@ -172,7 +180,7 @@ const saraModern: CvData = {
     },
     {
       id: "sara-exp-2",
-      company: "Mashreq Bank",
+      company: "Mishkat Bank",
       role: "Digital Marketing Specialist",
       location: "Dubai, UAE",
       startDate: "2017-09",
@@ -188,7 +196,7 @@ const saraModern: CvData = {
   education: [
     {
       id: "sara-edu-1",
-      school: "University of Sharjah",
+      school: "Ghaf Valley University",
       degree: "BBA Marketing",
       field: "Marketing",
       startDate: "2012",
@@ -250,7 +258,7 @@ const laylaExecutive: CvData = {
   experience: [
     {
       id: "layla-exp-1",
-      company: "Aldar Properties",
+      company: "Zahra Bay Properties",
       role: "Chief Operating Officer",
       location: "Abu Dhabi, UAE",
       startDate: "2018-01",
@@ -265,7 +273,7 @@ const laylaExecutive: CvData = {
     },
     {
       id: "layla-exp-2",
-      company: "Emaar Properties",
+      company: "Ramla Developments",
       role: "VP Operations",
       location: "Dubai, UAE",
       startDate: "2011-05",
@@ -280,7 +288,7 @@ const laylaExecutive: CvData = {
     },
     {
       id: "layla-exp-3",
-      company: "Majid Al Futtaim",
+      company: "Qantara Malls",
       role: "Regional Operations Director",
       location: "Dubai, UAE",
       startDate: "2006-02",
@@ -296,7 +304,7 @@ const laylaExecutive: CvData = {
   education: [
     {
       id: "layla-edu-1",
-      school: "London Business School",
+      school: "Thames Bridge Business School",
       degree: "MBA",
       field: "General Management",
       startDate: "2004",
@@ -304,7 +312,7 @@ const laylaExecutive: CvData = {
     },
     {
       id: "layla-edu-2",
-      school: "American University of Beirut",
+      school: "Cedar Coast University",
       degree: "BEng Civil Engineering",
       field: "Civil Engineering",
       startDate: "1998",
@@ -328,7 +336,7 @@ const laylaExecutive: CvData = {
     {
       id: "layla-cert-1",
       name: "Executive Leadership Programme",
-      issuer: "INSEAD",
+      issuer: "Thames Bridge Business School",
       date: "2015",
     },
   ],
@@ -353,8 +361,8 @@ const aishaGraduate: CvData = {
     linkedin: "linkedin.com/in/aisha-almansouri",
     summary:
       "Recent BSc Business Administration graduate (Finance concentration, GPA " +
-      "3.7) from the American University of Sharjah, with a data-focused " +
-      "internship at Majid Al Futtaim. Seeking an entry-level analyst role in " +
+      "3.7) from Sidra Valley University, with a data-focused " +
+      "internship at Qantara Malls. Seeking an entry-level analyst role in " +
       "Dubai or Sharjah where strong Excel, Power BI and research skills can " +
       "contribute from day one.",
     nationality: "Emirati",
@@ -364,7 +372,7 @@ const aishaGraduate: CvData = {
   experience: [
     {
       id: "aisha-exp-1",
-      company: "Majid Al Futtaim",
+      company: "Qantara Malls",
       role: "Business Analyst Intern",
       location: "Dubai, UAE",
       startDate: "2025-06",
@@ -378,7 +386,7 @@ const aishaGraduate: CvData = {
     },
     {
       id: "aisha-exp-2",
-      company: "American University of Sharjah",
+      company: "Sidra Valley University",
       role: "Research Assistant — School of Business",
       location: "Sharjah, UAE",
       startDate: "2024-09",
@@ -393,7 +401,7 @@ const aishaGraduate: CvData = {
   education: [
     {
       id: "aisha-edu-1",
-      school: "American University of Sharjah",
+      school: "Sidra Valley University",
       degree: "BSc Business Administration",
       field: "Finance",
       startDate: "2021",
@@ -467,7 +475,7 @@ const nadiaHospitality: CvData = {
   experience: [
     {
       id: "nadia-exp-1",
-      company: "Address Downtown",
+      company: "Hotel Lazord Downtown",
       role: "Guest Relations Executive",
       location: "Dubai, UAE",
       startDate: "2022-03",
@@ -482,7 +490,7 @@ const nadiaHospitality: CvData = {
     },
     {
       id: "nadia-exp-2",
-      company: "Atlantis The Palm",
+      company: "Mahara Bay Resort",
       role: "Front Office Agent",
       location: "Dubai, UAE",
       startDate: "2019-06",
@@ -496,7 +504,7 @@ const nadiaHospitality: CvData = {
     },
     {
       id: "nadia-exp-3",
-      company: "Rotana Hotels",
+      company: "Safa Tree Hotels",
       role: "Guest Service Trainee",
       location: "Abu Dhabi, UAE",
       startDate: "2018-07",
@@ -511,7 +519,7 @@ const nadiaHospitality: CvData = {
   education: [
     {
       id: "nadia-edu-1",
-      school: "Lebanese American University",
+      school: "Levant Coast University",
       degree: "BA Hospitality & Tourism Management",
       // Same text as the degree: Banner drops a field the degree already names.
       field: "Hospitality & Tourism Management",
@@ -544,7 +552,7 @@ const nadiaHospitality: CvData = {
     {
       id: "nadia-cert-2",
       name: "First Aid & CPR Certificate",
-      issuer: "Dubai Corporation for Ambulance Services",
+      issuer: "Accredited first-aid training centre, Dubai",
       date: "2024",
     },
   ],
@@ -637,7 +645,7 @@ const rashidGulf: CvData = {
   experience: [
     {
       id: "rashid-exp-1",
-      company: "ALEC Engineering & Contracting",
+      company: "Sanad Ridge Contracting",
       role: "Senior Procurement Officer",
       location: "Dubai, UAE",
       startDate: "2019-05",
@@ -652,7 +660,7 @@ const rashidGulf: CvData = {
     },
     {
       id: "rashid-exp-2",
-      company: "Khansaheb Civil Engineering",
+      company: "Hajar Peak Civil Engineering",
       role: "Procurement Officer",
       location: "Dubai, UAE",
       startDate: "2014-09",
@@ -666,7 +674,7 @@ const rashidGulf: CvData = {
     },
     {
       id: "rashid-exp-3",
-      company: "Descon Engineering",
+      company: "Indus Ridge Engineering",
       role: "Assistant Buyer",
       location: "Lahore, Pakistan",
       startDate: "2010-08",
@@ -681,7 +689,7 @@ const rashidGulf: CvData = {
   education: [
     {
       id: "rashid-edu-1",
-      school: "University of the Punjab",
+      school: "Ravi Plains University",
       degree: "Bachelor of Business Administration",
       field: "Supply Chain Management",
       startDate: "2006",
@@ -755,7 +763,7 @@ const priyaChronicle: CvData = {
   experience: [
     {
       id: "priya-exp-1",
-      company: "Network International",
+      company: "QafilaPay",
       role: "Engineering Manager",
       location: "Dubai, UAE",
       startDate: "2022-04",
@@ -764,27 +772,27 @@ const priyaChronicle: CvData = {
       bullets: [
         "Lead two squads (14 engineers) owning the card-authorisation and settlement services behind 9M daily transactions across the GCC",
         "Cut Sev-1 incidents from 11 to 3 a year by introducing error budgets, on-call rotations and blameless post-mortems",
-        "Delivered the Apple Pay and Samsung Pay tokenisation programme for 6 UAE issuing banks on schedule",
+        "Delivered the mobile-wallet tokenisation programme for 6 UAE issuing banks on schedule",
         "Hired 9 engineers and promoted 4 to senior in two years; attrition held under 8%",
       ],
     },
     {
       id: "priya-exp-2",
-      company: "Careem",
+      company: "NasimRide",
       role: "Senior Software Engineer",
       location: "Dubai, UAE",
       startDate: "2019-09",
       endDate: "2022-03",
       isCurrent: false,
       bullets: [
-        "Built the wallet ledger service (Kotlin, Kafka, PostgreSQL) that moved Careem Pay to double-entry accounting",
+        "Built the wallet ledger service (Kotlin, Kafka, PostgreSQL) that moved NasimRide Pay to double-entry accounting",
         "Reduced p99 payment-authorisation latency from 1.8s to 420ms by re-platforming onto AWS EKS",
         "Mentored 5 engineers and ran the backend interview loop for the Dubai office",
       ],
     },
     {
       id: "priya-exp-3",
-      company: "Infosys",
+      company: "Nilgiri Softworks",
       role: "Software Engineer",
       location: "Bengaluru, India",
       startDate: "2015-07",
@@ -798,7 +806,7 @@ const priyaChronicle: CvData = {
     },
     {
       id: "priya-exp-4",
-      company: "Tata Consultancy Services",
+      company: "Shevaroy Systems",
       role: "Graduate Engineer Trainee",
       location: "Chennai, India",
       startDate: "2013-07",
@@ -806,14 +814,14 @@ const priyaChronicle: CvData = {
       isCurrent: false,
       bullets: [
         "Maintained batch settlement jobs for a US card issuer, clearing a 3-month defect backlog",
-        "Completed TCS's 12-week engineering foundation programme in the top 5% of the cohort",
+        "Completed the company's 12-week engineering foundation programme in the top 5% of the cohort",
       ],
     },
   ],
   education: [
     {
       id: "priya-edu-1",
-      school: "Anna University",
+      school: "Coromandel Coast Institute of Technology",
       degree: "Bachelor of Technology",
       // Not contained in the degree text: Chronicle prints "Bachelor of
       // Technology · Computer Science and Engineering".
@@ -861,7 +869,7 @@ const priyaChronicle: CvData = {
 
 /**
  * harvard — fresh UAE graduate persona for the one-page serif format
- * (template audit 2026-10, shortlist item 4): a 2026 United Arab Emirates
+ * (template audit 2026-10, shortlist item 4): a 2026 Hafeet Technical
  * University computer-engineering graduate with a summer internship, a
  * teaching-assistant term, a capstone project and a GPA line. Degree
  * ("Bachelor of Science") and field ("Computer Engineering") are distinct so
@@ -879,8 +887,8 @@ const mariamHarvard: CvData = {
     website: "",
     linkedin: "linkedin.com/in/mariam-alsuwaidi",
     summary:
-      "Computer engineering graduate (GPA 3.6) from United Arab Emirates " +
-      "University with a software internship at e& and a capstone IoT project " +
+      "Computer engineering graduate (GPA 3.6) from Hafeet Technical " +
+      "University with a software internship at Wameed Telecom and a capstone IoT project " +
       "deployed on campus. Seeking a graduate software developer role in Abu " +
       "Dhabi or Dubai where strong Python, Java and embedded-systems skills can " +
       "contribute from the first month.",
@@ -891,7 +899,7 @@ const mariamHarvard: CvData = {
   experience: [
     {
       id: "mariam-exp-1",
-      company: "e& (Etisalat)",
+      company: "Wameed Telecom",
       role: "Software Engineering Intern",
       location: "Abu Dhabi, UAE",
       startDate: "2025-06",
@@ -905,7 +913,7 @@ const mariamHarvard: CvData = {
     },
     {
       id: "mariam-exp-2",
-      company: "United Arab Emirates University",
+      company: "Hafeet Technical University",
       role: "Teaching Assistant — Introduction to Programming",
       location: "Al Ain, UAE",
       startDate: "2025-09",
@@ -920,7 +928,7 @@ const mariamHarvard: CvData = {
   education: [
     {
       id: "mariam-edu-1",
-      school: "United Arab Emirates University",
+      school: "Hafeet Technical University",
       degree: "Bachelor of Science",
       field: "Computer Engineering",
       startDate: "2022",
@@ -1099,7 +1107,7 @@ const AR_BULLETS = [
 
 const AR_EXPERIENCE = [
   {
-    company: "مجموعة الخليج القابضة",
+    company: "مجموعة رمال للسيارات",
     role: "مدير مالي أول",
     location: "دبي",
     startDate: "2021-03",
@@ -1107,7 +1115,7 @@ const AR_EXPERIENCE = [
     isCurrent: true,
   },
   {
-    company: "شركة الإمارات للتطوير العقاري",
+    company: "زهرة باي العقارية",
     role: "رئيس قسم المحاسبة",
     location: "أبوظبي",
     startDate: "2017-06",
@@ -1115,7 +1123,7 @@ const AR_EXPERIENCE = [
     isCurrent: false,
   },
   {
-    company: "ديلويت الشرق الأوسط",
+    company: "قوس للتدقيق والاستشارات",
     role: "محاسب أول — التدقيق",
     location: "الشارقة",
     startDate: "2014-01",
@@ -1123,7 +1131,7 @@ const AR_EXPERIENCE = [
     isCurrent: false,
   },
   {
-    company: "بنك المشرق",
+    company: "بنك مشكاة",
     role: "محلل مالي",
     location: "دبي",
     startDate: "2012-07",
@@ -1131,7 +1139,7 @@ const AR_EXPERIENCE = [
     isCurrent: false,
   },
   {
-    company: "شركة أبوظبي الوطنية للطاقة",
+    company: "سند ريدج للمقاولات",
     role: "محاسب تكاليف",
     location: "أبوظبي",
     startDate: "2010-09",
@@ -1139,7 +1147,7 @@ const AR_EXPERIENCE = [
     isCurrent: false,
   },
   {
-    company: "مجموعة الفطيم",
+    company: "قنطرة مولز",
     role: "مساعد محاسب",
     location: "دبي",
     startDate: "2008-08",
@@ -1182,7 +1190,7 @@ function arabicOnlyProfile(base: CvData, dense: boolean): CvData {
     education: [
       {
         id: "ar-edu-1",
-        school: "جامعة الإمارات العربية المتحدة",
+        school: "جامعة حفيت التقنية",
         degree: "بكالوريوس في المحاسبة",
         field: "المحاسبة والتمويل",
         startDate: "2008",
@@ -1247,7 +1255,7 @@ function arabicDense2Profile(base: CvData): CvData {
     education: [
       {
         id: "ar2-edu-1",
-        school: "جامعة الشارقة",
+        school: "جامعة وادي الغاف",
         degree: "ماجستير في إدارة سلاسل الإمداد",
         field: "اللوجستيات",
         startDate: "2014",
@@ -1256,7 +1264,7 @@ function arabicDense2Profile(base: CvData): CvData {
       },
       {
         id: "ar2-edu-2",
-        school: "جامعة الإمارات العربية المتحدة",
+        school: "جامعة حفيت التقنية",
         degree: "بكالوريوس في الهندسة الصناعية",
         field: "",
         startDate: "2009",
@@ -1309,7 +1317,7 @@ function urduNameProfile(base: CvData): CvData {
     experience: ar.experience.slice(0, 2).map((e, i) => ({
       ...e,
       role: ["سپلائی چین تجزیہ کار", "گودام نگران"][i] ?? e.role,
-      company: ["گلف لاجسٹکس سروسز", "ٹرک اینڈ ڈیلیوری کمپنی"][i] ?? e.company,
+      company: ["ڈھاؤ لائن لاجسٹکس", "سینڈ لائن ڈیلیوریز"][i] ?? e.company,
       bullets: [
         "ہر مہینے کے لیے مانگ کی پیشگوئی تیار کی اور درستگی 94% تک پہنچائی",
         "ٹرک، ڈرائیور اور گودام کے اخراجات میں کمی کی؛ نئے راستے بناۓ اور منافع بڑھایا",

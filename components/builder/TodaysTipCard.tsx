@@ -90,8 +90,13 @@ export const TodaysTipCard = ({ stepId, compact = false }: Props) => {
           &ldquo;{tip.quote}&rdquo;
         </p>
         {tip.citation ? (
+          // A source is a page the reader can open, or it is not printed
+          // (lib/data/tips.ts).
           <p className="tip-citation" style={{ margin: 0 }}>
-            {tip.citation}
+            Source:{" "}
+            <a href={tip.citation.url} target="_blank" rel="noopener noreferrer">
+              {tip.citation.label}
+            </a>
           </p>
         ) : null}
       </div>
