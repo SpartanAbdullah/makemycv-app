@@ -1,0 +1,46 @@
+{
+  "note": "Every date is a year alone. No month may appear in what is imported.",
+  "yearOnly": true,
+  "fields": {
+    "personal.name": "Tariq Mahmood",
+    "personal.headline": "Heavy Vehicle Driver",
+    "personal.email": "tariq.mahmood@example.test",
+    "personal.phone": "055 333 4455",
+    "personal.location": "Ras Al Khaimah, UAE",
+    "personal.visaStatus": "Employment visa",
+    "personal.drivingLicense": [
+      "UAE heavy vehicle (No. 4)",
+      "Heavy Vehicle"
+    ],
+    "experience.count": 3,
+    "experience.0.role": "Heavy Vehicle Driver",
+    "experience.0.company": "Eastern Sands Transport",
+    "experience.0.startDate": "2019",
+    "experience.0.isCurrent": true,
+    "experience.0.bullets": 2,
+    "experience.1.role": "Light Vehicle Driver",
+    "experience.1.company": "Oasis Delivery Services",
+    "experience.1.startDate": "2015",
+    "experience.1.endDate": "2019",
+    "experience.1.bullets": 1,
+    "experience.2.role": "Driver",
+    "experience.2.company": "Karim Traders",
+    "experience.2.startDate": "2011",
+    "experience.2.endDate": "2014",
+    "experience.2.bullets": 1,
+    "education.count": 1,
+    "education.0.degree": "Matriculation",
+    "education.0.school": "Government High School Lahore",
+    "skills.count": 3,
+    "skills.has": [
+      "Route planning"
+    ],
+    "languages.has": [
+      "Urdu",
+      "Punjabi",
+      "English",
+      "Arabic"
+    ],
+    "education.0.year": "2009"
+  }
+}

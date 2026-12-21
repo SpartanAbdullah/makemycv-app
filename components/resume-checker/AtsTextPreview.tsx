@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { track } from "@/lib/analytics";
 import {
   analyseExtraction,
+  type ColumnsRead,
   type ExtractionKind,
 } from "@/lib/resumeChecker/extractionPreview";
 
@@ -23,6 +24,8 @@ type Props = {
   kind: ExtractionKind;
   fileName?: string;
   pages?: number;
+  /** How a two-column file was read (see extractionPreview.ts). */
+  columns?: ColumnsRead;
   /** Where the panel sits — the analytics param stays an enum. */
   surface: "upload" | "report";
   defaultOpen?: boolean;
@@ -35,11 +38,12 @@ export default function AtsTextPreview({
   kind,
   fileName,
   pages,
+  columns,
   surface,
   defaultOpen = false,
 }: Props) {
   const [open, setOpen] = useState(defaultOpen);
-  const stats = useMemo(() => analyseExtraction({ text, kind, pages }), [text, kind, pages]);
+  const stats = useMemo(() => analyseExtraction({ text, kind, pages, columns }), [text, kind, pages, columns]);
   const trackedRef = useRef(false);
 
   // One `checker_preview_viewed` per mount, fired when the text is actually
@@ -111,6 +115,7 @@ export default function AtsTextPreview({
           {stats.notes.map((n) => (
             <li
               key={n.id}
+              data-testid={`ats-note-${n.id}`}
               className={`flex gap-2 text-xs leading-relaxed ${
                 n.severity === "error" ? "text-severity-error-text" : "text-severity-review-text"
               }`}
@@ -124,9 +129,9 @@ export default function AtsTextPreview({
 
       <div id="ats-text-preview-body" hidden={!open} className="border-t border-line">
         <p className="px-4 pt-3 text-xs text-slate-600">
-          Plain text in the order a parser reads it. Columns, tables and
-          images are already gone at this stage — this is all the software
-          has to work with.
+          {columns === "split"
+            ? "Plain text, one column after the other. Tables and images are already gone at this stage — this is all the software has to work with."
+            : "Plain text in the order a parser reads it. Columns, tables and images are already gone at this stage — this is all the software has to work with."}
           {errors.length === 0 && stats.words > 0
             ? " Nothing here suggests lost content."
             : ""}

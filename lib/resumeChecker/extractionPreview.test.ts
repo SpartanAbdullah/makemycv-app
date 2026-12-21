@@ -84,4 +84,18 @@ describe("analyseExtraction", () => {
       assert.doesNotMatch(n.text, /\byou\b/i);
     }
   });
+
+  test("two columns: one note, about the text, and none for a one-column file", () => {
+    assert.ok(!ids(GOOD_CV).some((id) => id.startsWith("columns-")));
+    assert.deepEqual(ids(GOOD_CV, { columns: "split" }), ["columns-read"]);
+    assert.deepEqual(ids(GOOD_CV, { columns: "mixed" }), ["columns-mixed"]);
+    for (const columns of ["split", "mixed"] as const) {
+      const note = analyseExtraction({ text: GOOD_CV, kind: "pdf", pages: 1, columns }).notes[0];
+      // Never an error (the file was read), never about the person, and no
+      // claim about what an employer's software does with this file.
+      assert.equal(note.severity, "review");
+      assert.doesNotMatch(note.text, /\byou(r)?\b/i);
+      assert.doesNotMatch(note.text, /\bATS (will|does|rejects)\b/i);
+    }
+  });
 });

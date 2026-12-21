@@ -300,3 +300,28 @@ export function trackStep1ActionOnce(
     ...(detail.error ? { error_reason: detail.error } : {}),
   });
 }
+
+// ── Import review (5A, 2026-12-20; NOT in GTM until it is released) ─────
+
+/**
+ * `action` on import_review_action: what the import review said or what was
+ * done in it. A category only: never a field's text, a file name or which
+ * entry. `flags_shown` carries `changes`, the number of places marked
+ * "Check this" when the review opened (a count).
+ */
+export const IMPORT_REVIEW_ACTIONS = [
+  "flags_shown",
+  "warning_two_columns", "warning_scan", "warning_much_unplaced", "warning_sections_not_found",
+  "entry_moved", "move_undone", "unplaced_copied",
+  // 5B: the file's two columns were read one after the other.
+  "columns_read",
+] as const;
+export type ImportReviewAction = (typeof IMPORT_REVIEW_ACTIONS)[number];
+
+export function trackImportReview(action: ImportReviewAction | string, changes?: number): void {
+  if (!(IMPORT_REVIEW_ACTIONS as readonly string[]).includes(action)) return;
+  track("import_review_action", {
+    action,
+    ...(typeof changes === "number" && changes > 0 ? { changes: Math.min(Math.round(changes), 99) } : {}),
+  });
+}

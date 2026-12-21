@@ -1,0 +1,36 @@
+{
+  "note": "One column, short lines, dates at the right margin: an empty band runs down the page. It is not a second column.",
+  "expectOneColumn": true,
+  "fields": {
+    "personal.name": "Aisha Rahman",
+    "personal.headline": "Receptionist",
+    "personal.email": "aisha.rahman@example.test",
+    "personal.phone": "+971 55 111 2233",
+    "personal.location": "Ajman, UAE",
+    "experience.count": 2,
+    "experience.0.role": "Receptionist",
+    "experience.0.company": "Blue Wave Clinic",
+    "experience.0.startDate": "Apr 2021",
+    "experience.0.isCurrent": true,
+    "experience.0.bullets": 2,
+    "experience.1.role": "Front Desk Agent",
+    "experience.1.company": "Corniche Hotel",
+    "experience.1.startDate": "Jan 2018",
+    "experience.1.endDate": "Mar 2021",
+    "experience.1.bullets": 2,
+    "education.count": 1,
+    "education.0.degree": "Higher Secondary Certificate",
+    "education.0.school": "Dhaka City College",
+    "education.0.year": "2017",
+    "skills.count": 3,
+    "skills.has": [
+      "Opera PMS",
+      "Typing"
+    ],
+    "languages.has": [
+      "English",
+      "Bengali",
+      "Hindi"
+    ]
+  }
+}

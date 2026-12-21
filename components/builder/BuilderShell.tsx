@@ -1963,7 +1963,8 @@ export const BuilderShell = ({
                   <p style={{ margin: 0 }}>
                     This PDF is a scan, so the text is being read from the page
                     images. That takes longer: up to a minute, and a little
-                    more the first time.
+                    more the first time. It is read on this device: the file
+                    is not uploaded.
                   </p>
                   <p
                     style={{

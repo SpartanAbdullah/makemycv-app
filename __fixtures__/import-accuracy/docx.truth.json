@@ -1,0 +1,31 @@
+{
+  "note": "A Word file as mammoth gives it: every list marker is gone, so bullets are plain lines; role, employer and dates are on separate lines.",
+  "fields": {
+    "personal.name": "Maria Santos",
+    "personal.headline": "Staff Nurse",
+    "personal.email": "maria.santos@example.test",
+    "personal.phone": "+971 54 777 8899",
+    "personal.location": "Ajman, UAE",
+    "experience.count": 2,
+    "experience.0.role": "Staff Nurse",
+    "experience.0.company": "Crescent Care Hospital",
+    "experience.0.startDate": "April 2021",
+    "experience.0.isCurrent": true,
+    "experience.0.bullets": 3,
+    "experience.1.role": "Staff Nurse",
+    "experience.1.company": "St. Luke Provincial Hospital",
+    "experience.1.startDate": "June 2018",
+    "experience.1.endDate": "February 2021",
+    "experience.1.bullets": 2,
+    "education.count": 1,
+    "education.0.degree": "Bachelor of Science in Nursing",
+    "education.0.school": "Cebu Normal University",
+    "education.0.startDate": "2014",
+    "education.0.endDate": "2018",
+    "skills.count": 4,
+    "skills.has": ["Patient care", "Wound care"],
+    "languages.has": ["English", "Filipino"],
+    "certifications.count": 2,
+    "certifications.0.name": "MOHAP Registered Nurse Licence"
+  }
+}

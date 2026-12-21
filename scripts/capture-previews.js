@@ -60,7 +60,9 @@ async function main() {
   fs.mkdirSync(OUT_DIR, { recursive: true });
   console.log(`Capturing ${TEMPLATE_IDS.length} template previews from ${BASE_URL}`);
 
-  const browser = await chromium.launch();
+  // The system Chrome when Playwright's own browser is not installed (as in
+  // the smoke scripts).
+  const browser = await chromium.launch().catch(() => chromium.launch({ channel: "chrome" }));
   try {
     const context = await browser.newContext({
       viewport: VIEWPORT,

@@ -21,7 +21,17 @@ export type ExtractionInput = {
   kind: ExtractionKind;
   /** PDF page count from pdf.js. Unknown for DOCX (mammoth has no pages). */
   pages?: number;
+  /**
+   * How a file with two columns was read (2026-12-20, the import's column
+   * reading given to the checker). "split": column by column. "mixed": the
+   * columns could not be told apart safely, or the text looks woven, so it
+   * was read straight across as before. Decided by the dropzone, which
+   * already loads the reader; this file stays free of it.
+   */
+  columns?: ColumnsRead;
 };
+
+export type ColumnsRead = "split" | "mixed";
 
 export type ExtractionNote = {
   id:
@@ -31,7 +41,9 @@ export type ExtractionNote = {
     | "spaced-letters"
     | "no-email"
     | "no-phone"
-    | "docx-headers";
+    | "docx-headers"
+    | "columns-read"
+    | "columns-mixed";
   severity: "error" | "review";
   text: string;
 };
@@ -107,6 +119,22 @@ export function analyseExtraction(input: ExtractionInput): ExtractionStats {
     }
   }
 
+  // Two columns. Both notes describe the text on screen; neither says what
+  // an employer's software does with the file, which we cannot know.
+  if (input.columns === "mixed") {
+    notes.push({
+      id: "columns-mixed",
+      severity: "review",
+      text: "The text looks like two columns read straight across the page, so lines from different sections may sit next to each other. Findings about sections, dates and job titles can be off for that reason: read the text below before acting on them.",
+    });
+  } else if (input.columns === "split") {
+    notes.push({
+      id: "columns-read",
+      severity: "review",
+      text: "This file has two columns. Here they were read one after the other, not line by line. Software that reads straight across the page would mix the two.",
+    });
+  }
+
   const unmapped = (text.match(UNMAPPED_RE) ?? []).length;
   if (unmapped > 0) {
     notes.push({
@@ -157,6 +185,7 @@ export type StoredExtractionPreview = {
   fileName: string;
   kind: ExtractionKind;
   pages?: number;
+  columns?: ColumnsRead;
   text: string;
 };
 
@@ -202,6 +231,7 @@ export function loadExtractionPreview(
       fileName: typeof parsed.fileName === "string" ? parsed.fileName : "",
       kind: parsed.kind,
       pages: typeof parsed.pages === "number" ? parsed.pages : undefined,
+      columns: parsed.columns === "split" || parsed.columns === "mixed" ? parsed.columns : undefined,
       text: parsed.text,
     };
   } catch {

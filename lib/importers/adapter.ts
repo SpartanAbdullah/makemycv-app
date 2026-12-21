@@ -97,6 +97,22 @@ export type ParsedDocument = {
    *  wave-3 parser work. */
   projects?: ParsedProject[];
   uae?: ParsedUaeFields;
+  /** The words the file used for a UAE detail, when the import changed them
+   *  to one of the builder's list options ("Husband's visa" → "Family
+   *  sponsorship"). Only the fields that were reworded are here. The review
+   *  shows both, so a rewording is never passed off as what the file said
+   *  (5A, lib/importers/reviewFlags.ts). */
+  uaeRaw?: Partial<Record<keyof ParsedUaeFields, string>>;
+  /** Set by the text parser when the lines read like two columns woven
+   *  together (a sidebar beside the main column, as pdf.js reads many designed
+   *  CVs): section headings with nothing under them, headings back to back,
+   *  two headings on one line. A flag only, never content. The review then
+   *  warns the person before anything else (5A). */
+  layout?: {
+    interleaved: boolean;
+    /** 5B: how the file's columns were read. "split" = column by column (a PDF gutter, a Word layout table or text boxes); "unsure" = columns seen but not read safely. */
+    columns?: "split" | "unsure";
+  };
   /** Header-block lines the parser detected but could not map to any field
    *  (taglines, headlines, decorative text). Surfaced in MappingReview as a
    *  copyable "we couldn't place this" bucket - never silently dropped. */

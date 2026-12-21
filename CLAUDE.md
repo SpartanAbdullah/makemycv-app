@@ -413,6 +413,56 @@ the date of birth has a Remove button. Until then the date of birth was
 imported unseen and ten templates printed it. A new field the mapper fills
 gets a field in the review in the same change.
 
+**The import review says where it is not sure (5A, built 2026-12-20, branch
+`import-5a`; NOT released: it waits for the owner's word after the 28 Dec
+read; `docs/import-5a-2026-12.md`).** `reviewFlags(parsed, edited)`
+(`lib/importers/reviewFlags.ts`) returns marks for a field or an entry
+("Check this" and a reason) and warnings about the whole file (two columns,
+a scan, much unplaced text, a main section not found). Rules: a flag never
+changes a value; it describes the document and asks for a look, never says
+the value is wrong; it needs a sign that is rare in a correct import
+(`npm run accuracy:import` counts false flags on the corpus in
+`__fixtures__/import-accuracy/`: a new flag is run against it); its reason
+is a word on a closed list. "Move to…" is `moveEntry()` (pure); the review
+keeps the lists from before the move for Undo, and ANY other edit ends the
+Undo, because it would discard the edit. `looksInterleaved()` in
+`textParser.ts` decides the two-column warning: a false alarm on a tidy CV
+is the costly error there, so a single-line section is never a sign.
+Analytics: `import_review_action` with an action from
+`IMPORT_REVIEW_ACTIONS` and a count, never text; it is not in GTM until the
+release. `npm run smoke:review` is the browser check (390px). The builder
+import never adds a month to a year; the checker's AI prompt does
+(`YYYY-01`), and the review marks such a date: changing that prompt is the
+owner's call.
+
+**Two columns are read as two columns (5B, built 2026-12-20, branch
+`import-5b` on top of `import-5a`; NOT released; `docs/import-5b-2026-12.md`).**
+`readColumns()` (`lib/importers/pdfColumns.ts`) splits a PDF page at a
+gutter only when all of these hold: one empty band, four lines on each side,
+no line across it except at the very top or bottom, and a section heading or
+a contact detail on EACH side (`isColumnAnchorLine`). That last rule is what
+keeps right-aligned dates and label | value grids in one column: do not
+relax it without `dates-right` and the grid test still passing. A wrong
+split of a one-column CV is the costly error; a missed split is cheap (the
+old reading plus 5A's warning). "unsure" (three zones, a full-width line
+between the columns) is read as before and sets `layout.interleaved`.
+`readDocxLayout()` (`lib/importers/docxLayout.ts`) reads Word tables and
+text boxes in reading order, only for a file that has one, and its text is
+used only when `coversText()` says it holds every line mammoth read. Both are options (`columns` on `parsePdfBytes` and
+`extractPdfTextInBrowserDetailed`, `layout` on `extractDocxText`). **The ATS
+checker passes them too on branch `checker-columns` (built 2026-12-20, NOT
+released, on top of 5B; `docs/checker-columns-2026-12.md`)**: same reading,
+same fallback, and one note in the "What the ATS sees" panel
+(`columnsVerdict()` in `lib/resumeChecker/columnsVerdict.ts`: "split" or
+"mixed"). The rubric and the model's prompt are not touched; the text is
+what changes, so scores of two-column and table CVs move (0 to +7 on the
+corpus: `npm run score:checker-columns`, which uses the real model when
+`ANTHROPIC_API_KEY` is set). The note describes the text on screen and never
+says what an employer's software does; the verdict is never an analytics
+parameter. A new layout gets a real file and an answer key through
+`scripts/make-accuracy-fixtures.mjs` (a text file has no positions) and a
+row in `npm run accuracy:import`, which also prints the parse time.
+
 **A sentence cannot become a role (2026-12-13, `parseExperienceBlock`).**
 mammoth drops Word's list markers and a PDF can lose its glyphs, so bullets
 arrive as plain lines. A line opens a role only on positive evidence: two
@@ -826,6 +876,21 @@ These are product invariants, repeatedly re-derived; do not relax them casually.
   step's chips and paste, AI skill suggestions, and JD Match through
   `lib/jdMatch/credentialGuard.ts`). Until 2026-11 only the Skills step asked;
   a new add path without the check repeats that bug.
+- **Sample CVs name no real organisation, and a tip cites a page or
+  nothing (built 2026-12-21, branch `fictional-samples`, NOT released;
+  `docs/fictional-samples-2026-12.md`).** A real company beside invented
+  figures is a claim about that company. Every employer, client and school
+  in `lib/data/preview-profiles.ts` comes from the map in
+  `lib/data/sampleNames.ts`, each searched for before use, in Arabic and
+  Urdu script too; `sampleNames.test.ts` fails on a real name. A new sample
+  name is searched first ("NoorRide", used on www until then, turned out to
+  be a real Dubai cab app). Certificates keep their real names and issuers.
+  In `lib/data/tips.ts` a citation is a label and an https address from
+  `TIP_SOURCES`, printed as a link; a tip without one is advice in our own
+  voice and states no measured fact about recruiters or software
+  (`tips.test.ts`). Never "from our review of listings": nothing published
+  stands behind it. Before adding a source, open the page and check it says
+  what the tip says.
 - **Ready-made text leaves a blank, never a figure**: `__` and `[your …]` in
   `lib/data/ideaSuggestions.ts` and `summaryStarters.ts`. `countUnfilled()` in
   `lib/ai/placeholders.ts` has to recognise whatever blank a new line uses
@@ -1009,6 +1074,17 @@ npm run build
   (`scripts/copy-ocr-assets.mjs`, git-ignored) and the English data is
   committed. Never point tesseract.js at a CDN. To check it in a browser:
   build with the flag, `next start`, then `SMOKE_OCR=1 npm run smoke:import`.
+  **5C checks (2026-12-20, branch `ocr-5c`, NOT released; the switch stays
+  off; `docs/import-5c-ocr-checks-2026-12.md`):** `npm run check:ocr` reads
+  the five scans in `__fixtures__/import-accuracy/` (`scan-*.pdf`, made by
+  `scripts/make-scan-fixtures.mjs`) with the compiled OCR code in a real
+  Chrome, with no server, and reports download size, time and memory; it
+  fails on any request to another origin and rewrites `scan-*.ocr.txt`, which
+  `npm run accuracy:import` scores. Chrome's CPU throttle does not reach a
+  worker, so the slow run pins the tab to one shared core (Windows only).
+  Run it after any change to `ocr.ts` / `ocrBrowser.ts` or a tesseract.js
+  bump. Two-column scans are read straight across (30% right, all marked):
+  feeding the OCR's word positions to `readColumns()` is the known next step.
 - CI (`.github/workflows/ci.yml`, pushes to `main`/`stagingmmc` and PRs) runs
   typecheck → lint → test on Node 22. It does **not** run `next build`; Vercel
   does that on deploy.

@@ -6,6 +6,93 @@ considered done. This is the shared handoff record between Cowork, Claude Code a
 Format:
 
 ```
+## [2026-12-21 13:35] Wave 1 released: fictional samples, import 5A and 5B, checker columns, OCR checks
+
+**Goal:** owner's approval of 21 Dec to release the held work now, in waves, per docs/merge-wave-execution-2026-12-28.md (draft #113). Wave 1 merges #92, #87, #88, #89 and #90 in that order.
+**Files:**
+- - merged: `fictional-samples`, `import-5a`, `import-5b`, `checker-columns`, `ocr-5c`. Conflicts: this changelog (keep both) and `package.json` script lines (keep both). No other file.
+**Notes / risks / follow-up:**
+- - `NEXT_PUBLIC_OCR_IMPORT` stays off: the OCR code is checks only.
+- On the combined branch before the merge: typecheck clean, lint at the cap, all 6 suites, `next build`, `smoke:pdf`, and in a browser `smoke:builder` 68, `smoke:import` 79, `smoke:review` 72, `smoke:checker` 8, none failed.
+- `import_review_action` is sent from now on and reaches GA4 only once the owner publishes the GTM version.
+**Suggested commit:** merge: wave 1 (samples, import 5A/5B, checker columns, OCR checks)
+## [2026-12-21 10:30] Sample CVs name no real organisation; tips cite a page or nothing (NOT released: draft PR, waits for the owner after the 28 Dec read)
+
+**Goal:** owner + Muse brief of 21 Dec: the template previews put made-up people at real employers and universities with invented figures, and the tips cited sources nobody could check. Replace the organisations with made-up ones from a checked map (Arabic included); keep a citation only where there is a page to open.
+**Files:**
+- new: `lib/data/sampleNames.ts` + test (the map, the list of real names, `realOrganisationsIn()`), `lib/data/tips.test.ts`, `docs/fictional-samples-2026-12.md` (inventory, map, citations).
+- edited: `lib/data/preview-profiles.ts` (28 real organisations out, in Latin, Arabic and Urdu), `lib/data/tips.ts` (citation is a label and an address; 5 kept as links, 20 cut, wording softened), `components/builder/TodaysTipCard.tsx` and `app/globals.css` (the link), `scripts/capture-previews.js` (system Chrome fallback), `artifacts/template-previews/*.png` (recaptured).
+**Notes / risks / follow-up:**
+- "NoorRide", the sample name live on the home page, is a real Dubai cab app's name. Both branches use NasimRide. Site PR: same branch name in `makemycv-site`.
+- Certificates keep their real names and issuers; three placeholders ("e.g. Emaar Properties") are left; both listed in the doc.
+- Names were searched on the web, not checked against a trade-licence register.
+- No builder logic, analytics, score, parser or title change. The byline is untouched.
+- Checks: 126 preview pages opened and scanned, `smoke:pdf`, `smoke:arabic` 98 of 98, tsc, lint 11, `npm test`, build.
+**Suggested commit:** fix(samples): made-up employers and universities in every preview, tips cite a page or nothing (held)
+## [2026-12-22 05:20] Import review check: accepts the import button under either name
+
+**Goal:** second merge rehearsal (22 Dec): guided start (#91) names the empty-CV import button "Import my CV", and this branch's browser check waited for "Import existing CV" and stopped at its first step on the combined tree.
+**Files:**
+- - edited: `scripts/import-review-smoke.mjs` (two locators).
+**Notes / risks / follow-up:**
+- - The check script only; no product file. `smoke:review` passes here (37 checks, 0 failed), where the button still has its old name; on the combined tree it passed with the same change (72). Typecheck clean, lint at the cap, all 6 suites pass.
+**Suggested commit:** test(import): the review check accepts either name of the import button
+## [2026-12-21 02:30] The ATS checker reads two columns the way the import does (NOT released: draft PR on top of 5B, waits for the owner after the 28 Dec read)
+
+**Goal:** owner + Muse brief of 20 Dec after 5B: the same file was read better by the import than by the checker. Give the checker the same PDF gutter reading and Word table / text-box reading, the same fallback and warning, and report how scores move. No rubric change.
+**Files:**
+- new: `lib/resumeChecker/columnsVerdict.ts` + test, `scripts/checker-columns-score.cjs` (`npm run score:checker-columns`), `docs/checker-columns-2026-12.md`.
+- edited: `components/resume-checker/UploadDropzone.tsx` (passes `columns` and `layout`), `components/resume-checker/AtsTextPreview.tsx` and `ReportAtsTextPreview.tsx` (the note), `lib/resumeChecker/extractionPreview.ts` + test (`columns-read`, `columns-mixed`; the carried-over record keeps the verdict), `lib/importers/pdfAdapter.ts` and `docxAdapter.ts` (the browser entry points take the options), `package.json`, `CLAUDE.md`.
+**Notes / risks / follow-up:**
+- Score movement with the real model, three readings per text: two-column PDF 68 to 75, Canva-style 72 to 78, Word layout table 66 to 69, Word text boxes 68 to 69, an older Word table 75 to 76, an older header table 95 to 95. 16 files give the same text and cannot move. No file lost points. Same numbers on a local merge with `checker-3a`.
+- `lib/scoreEngine.ts` and `lib/resumeChecker/parseReply.ts` are not touched. The January prompt (`YYYY-01`) is not touched.
+- The scoring script called the real model 72 times with made-up CVs (the six files, twice over for the two rubrics); `ai_usage` was not written because no Supabase variable was set.
+- 3A and 5A conflict with each other in two one-line places (keep both); this branch adds none.
+- Browser check at 390px on a local build (21 Dec): the panel shows the right note for four files and nothing is wider than the phone. The report page was not opened (no model key locally).
+**Suggested commit:** feat(checker): read two-column PDFs and Word tables the way the import does (held)
+## [2026-12-21 03:30] 5C: OCR checks for scanned CVs (NOT released: draft PR on top of 5B; the switch stays off)
+
+**Goal:** owner + Muse brief of 20 Dec: before any switch-on of `NEXT_PUBLIC_OCR_IMPORT`, measure the OCR import on synthetic scans (accuracy against the 13% row), its download, time and memory, confirm the privacy claims, and say go or no-go.
+**Files:**
+- new: `scripts/make-scan-fixtures.mjs`, `scripts/ocr-check.mjs` (`npm run check:ocr`), `__fixtures__/import-accuracy/scan-{clean,photo,two-column,low-contrast,arabic-name}.{pdf,truth.json,ocr.txt}`, `docs/import-5c-ocr-checks-2026-12.md`.
+- edited: `scripts/import-accuracy.cjs` (five scan rows), `lib/importers/reviewFlags.ts` + test (on a scan, a name with no capital letter is marked), `components/builder/BuilderShell.tsx` (one sentence in the scan notice: read on this device, not uploaded), `package.json`, `CLAUDE.md`.
+**Notes / risks / follow-up:**
+- Accuracy: clean scan, photo of a printout and low contrast 30 of 30 fields each; Arabic name line 26 of 27 (the name, now marked); two-column scan 8 of 27 (all marked or under a warning). Silent wrong 0. The 13% row is a typed stand-in, not an OCR read, and is unchanged.
+- Download 2.98 MB for a first scan, none after. One page: 1.2 to 1.5 s on this computer, 4.5 to 5.5 s with the tab held to a quarter of a core (measured 7 to 9 times slower). Tab memory peaks near 390 MB. No request to another origin in ten runs.
+- NOT measured: a real phone, Safari, in-app browsers. One real-device check is the condition for a switch-on.
+- There is no paste-text fallback in the product; the doc says so and prices one.
+- The scans are clean typed pages. Creases, stamps, steep angles and second pages were not tested.
+- Run on 21 Dec on a local build with the switch on: `SMOKE_OCR=1 npm run smoke:import` passed, and three scans imported at 390px with their warnings and no sideways scroll. `npm run smoke:review` (5A and 5B screens, 390px): 72 of 72 after one stale expectation was fixed on `import-5b`.
+**Suggested commit:** test(import): OCR checks on five synthetic scans, with size, time and memory (5C checks, held)
+
+## [2026-12-20 23:30] Import 5B: two columns are read as two columns (NOT released: draft PR on top of 5A, waits for the owner after the 28 Dec read)
+
+**Goal:** owner + Muse brief of 20 Dec after 5A (silent wrong 55 to 0, two-column still 44% right). Read a PDF with a sidebar column by column, read Word tables and text boxes in reading order, keep 5A's marks, and fall back to the old reading plus 5A's warning where the layout cannot be read safely.
+**Files:**
+- new: `lib/importers/pdfColumns.ts` (`readColumns()`: gutter detection, "none" / "split" / "unsure"), `lib/importers/docxLayout.ts` (`readDocxLayout()`, `coversText()`), `lib/importers/columns.test.ts` (21 tests), `scripts/make-accuracy-fixtures.mjs` and six files with answer keys in `__fixtures__/import-accuracy/` (two-column PDF, Canva-style PDF, three-zone PDF, dates at the right margin, Word layout table, Word text boxes), `docs/import-5b-2026-12.md`.
+- edited: `lib/importers/pdfAdapter.ts` (`columns` option, passed only by the builder import; `ExtractedPdf.columns`), `lib/importers/docxAdapter.ts` (`layout` option, passed only by the builder import), `lib/importers/docxParts.ts` (`readDocxDocumentXml()`), `lib/importers/adapter.ts` (`layout.columns`), `lib/importers/textParser.ts` ("Contact" is a section and its lines are contact details wherever it stands; place names match whole words; `isColumnAnchorLine()`), `lib/importers/reviewFlags.ts` (`name_missing`; "only a school or only a qualification" sits on the entry), `components/import/MappingReview.tsx` (one line in the banner when columns were read), `lib/analyticsEvents.ts` (`columns_read`), `scripts/import-accuracy.cjs` (reads real PDF and Word files, prints parse time), `scripts/import-review-smoke.mjs` (six 5B cases), `CLAUDE.md`, `docs/analytics-events.md`.
+**Notes / risks / follow-up:**
+- Corpus, 13 files and 334 fields, 5A branch against this one: right 214 (64%) to 256 (77%); two-column PDF 48% to 96%, Canva-style 28% to 88%, Word table 73% to 92%, Word text boxes 57% to 96%; silent wrong 0 and 0; false flags 6 to 3; clean 100%; the seven text rows unchanged. Parse time unchanged within a millisecond.
+- The ATS checker is NOT changed: both new readings are options only the builder import passes. The same file is now read better by the import than by the checker. Owner's decision.
+- The 11 readable PDFs in `__fixtures__/import/` give byte-identical text with column reading on. `DUMP=1 npm run test:parser` before and after: three values changed, all three were wrong before ("CONTACT" unplaced, "Nationality: Indian" and "Jordanian" as locations).
+- The new files are made by us, not real Canva exports. Not run: `smoke:review` (the local server needs an approval at the computer).
+- Stacked on `import-5a`: merge 5A first, or both together.
+**Suggested commit:** feat(import): read a sidebar PDF column by column and Word tables and text boxes in reading order (5B, held)
+
+## [2026-12-20 19:30] Import 5A: the review says where it is not sure (NOT released: draft PR, waits for the owner after the 28 Dec read)
+
+**Goal:** owner + Muse brief of 20 Dec. The import audit scored two-column CVs 2 of 10 with nothing on the screen to say so. 5A is the trust shell: marks with reasons, a way to move what landed in the wrong section, an accurate banner, a two-column warning, unplaced text with a copy button. Not a better parser (that is 5B, proposed only).
+**Files:**
+- new: `lib/importers/reviewFlags.ts` (field and file flags, closed lists of reasons, `uaeDetailsFound()`), `lib/importers/moveEntry.ts`, `lib/importers/reviewFlags.test.ts` (24 tests for both), `__fixtures__/import-accuracy/` (seven made-up CVs with answer keys), `scripts/import-accuracy.cjs` (`npm run accuracy:import`), `scripts/import-review-smoke.mjs` (`npm run smoke:review`), `docs/import-5a-2026-12.md` (the before/after table and the 5B / 5C proposal).
+- edited: `components/import/MappingReview.tsx` (flags under fields and on cards, "Move to…" with Undo in the footer, the banner, file warnings first, the unplaced block with its copy button), `lib/importers/textParser.ts` (`looksInterleaved()`, `uaeRaw`, "Licences and Certifications" is a heading), `lib/importers/adapter.ts` (`uaeRaw`, `layout`), `lib/data/uaeOptions.ts` ("heavy vehicle (No. 4)" is no longer "no licence"), `lib/analyticsEvents.ts` + test (`import_review_action`), `package.json`, `CLAUDE.md`, `docs/analytics-events.md`.
+**Notes / risks / follow-up:**
+- Corpus, 188 fields: right 133 to 136; wrong with nothing said 55 to 0 (22 marked on the field, 30 under a warning about the whole file); 2 false flags, both "your CV says X, we matched it to Y", kept on purpose.
+- `import_review_action` is NOT in GTM. It is added only at release, on the owner's yes.
+- Not changed: the checker's AI prompt still writes "YYYY-01" for a year alone (the brief rules out checker changes). The review marks such a date. Changing the prompt is the owner's decision.
+- Not run when this entry was written: `smoke:review` (the browser check and the 390px pictures). The local server needed an approval at the computer. tsc, lint (11), `npm test` (6 suites), `next build` passed.
+- The headline's old hint ("Seeded from your most recent role") is gone: the same thing is now said as a mark, and only when the file had no headline.
+**Suggested commit:** feat(import): review marks what it is not sure of, move an entry with Undo, two-column warning (5A, held)
+
 ## [2026-12-20 13:45] The cookie banner no longer covers the Continue bar
 
 **Goal:** owner's brief of 20 Dec (Muse's first-load check of 18 Dec): on a first visit the consent banner sat on top of the builder's sticky Continue bar and only "Con…" could be read until the banner was answered. Layout only; consent is not changed.
