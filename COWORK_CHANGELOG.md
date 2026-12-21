@@ -6,6 +6,20 @@ considered done. This is the shared handoff record between Cowork, Claude Code a
 Format:
 
 ```
+## [2026-12-21 15:05] Wave 3A released: guided start, seniority layer, share first, checker 3C (off), CTA wording, year-only dates
+
+**Goal:** owner's approval of 21 Dec to release the held work in waves (execution pack, draft #113). Wave 3A merges #91, #94, #95, #104, #101 and #100 in that order.
+**Files:**
+- - merged: `guided-start`, `seniority-layer`, `share-first`, `checker-3c`, `cta-pass`, `checker-year-only`.
+- by hand, per the pack: the Accept button keeps 4A's markup with one `aria-label`; 4B's coaching CSS is kept once; `cvStore.ts` keeps both sets of `reset()` lines; the closing brace restored in `lib/analyticsEvents.ts` at 3C's seam; for the CTA pass against 6C, 6C's side of the three panels with the words "Build my UAE CV — free" re-applied to its three empty-state buttons (`JdEmptyGuide` stays deleted).
+- checks follow: `scripts/tools-6c-smoke.mjs` (new button names; only our own routes count as "sent", a bare `GET /api/account` is set apart, and a new check reads every request for what was typed), `scripts/carry-smoke.mjs` (button name).
+**Notes / risks / follow-up:**
+- - Switches: `NEXT_PUBLIC_CHECKER_SHARE` stays OFF (the privacy page says nothing about a shared score, so it was not switched on in this release); `NEXT_PUBLIC_EMAIL_MY_CV` stays off (no backend); `NEXT_PUBLIC_AI_FIXES` and `NEXT_PUBLIC_OCR_IMPORT` off.
+- Lint cap is now 10 (guided start removed a warning).
+- Before the merge: typecheck, lint, all 6 suites, `next build` twice (no switches; production's switches), `smoke:pdf`, and 853 browser checks on the plain build plus guided start 78, describe 82, pack 252, tools 86 and the banner check 73 with production's switches, none failed.
+- Known and NOT changed here, true of production before today: on a desktop first visit the cookie banner covers "Start a new CV" at the foot of the Review step until the banner is answered.
+- `builder_layer_action` and `report_share_action` are new event names; they reach GA4 only once the owner publishes the GTM version.
+**Suggested commit:** merge: wave 3A (guided start, seniority, share first, checker 3C off, CTA wording, year-only dates)
 ## [2026-12-22 14:20] Cookie banner no longer covers the last button of the tool pages
 
 **Goal:** production check after wave 2 (21 Dec): on a first visit the consent banner sat on "Write my cover letter" and it could not be scrolled clear. The same was true of "Write my message", JD Match's sign-in line and, on a phone, the checker's "Upload your CV". Layout only; consent is not changed.
