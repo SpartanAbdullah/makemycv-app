@@ -1074,6 +1074,17 @@ npm run build
   (`scripts/copy-ocr-assets.mjs`, git-ignored) and the English data is
   committed. Never point tesseract.js at a CDN. To check it in a browser:
   build with the flag, `next start`, then `SMOKE_OCR=1 npm run smoke:import`.
+  **5C checks (2026-12-20, branch `ocr-5c`, NOT released; the switch stays
+  off; `docs/import-5c-ocr-checks-2026-12.md`):** `npm run check:ocr` reads
+  the five scans in `__fixtures__/import-accuracy/` (`scan-*.pdf`, made by
+  `scripts/make-scan-fixtures.mjs`) with the compiled OCR code in a real
+  Chrome, with no server, and reports download size, time and memory; it
+  fails on any request to another origin and rewrites `scan-*.ocr.txt`, which
+  `npm run accuracy:import` scores. Chrome's CPU throttle does not reach a
+  worker, so the slow run pins the tab to one shared core (Windows only).
+  Run it after any change to `ocr.ts` / `ocrBrowser.ts` or a tesseract.js
+  bump. Two-column scans are read straight across (30% right, all marked):
+  feeding the OCR's word positions to `readColumns()` is the known next step.
 - CI (`.github/workflows/ci.yml`, pushes to `main`/`stagingmmc` and PRs) runs
   typecheck → lint → test on Node 22. It does **not** run `next build`; Vercel
   does that on deploy.

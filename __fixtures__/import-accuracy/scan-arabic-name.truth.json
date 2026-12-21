@@ -1,0 +1,46 @@
+{
+  "note": "A flatbed scan of the CV with an Arabic name line above the Latin one. The English model cannot read the Arabic line.",
+  "viaOcr": true,
+  "twin": "arabic-name",
+  "fields": {
+    "personal.name": [
+      "Noor Al Hashimi",
+      "نور الهاشمي"
+    ],
+    "personal.headline": "HR Officer",
+    "personal.email": "noor.alhashimi@example.test",
+    "personal.phone": "+971 56 888 9900",
+    "personal.location": "Sharjah, UAE",
+    "personal.nationality": "Jordanian",
+    "personal.visaStatus": "Employment visa",
+    "personal.availability": [
+      "1 month",
+      "30 days notice"
+    ],
+    "experience.count": 2,
+    "experience.0.role": "HR Officer",
+    "experience.0.company": "Blue Dune Facilities Management",
+    "experience.0.startDate": "Sep 2020",
+    "experience.0.isCurrent": true,
+    "experience.0.bullets": 2,
+    "experience.1.role": "HR Assistant",
+    "experience.1.company": "Al Reef Trading",
+    "experience.1.startDate": "Jan 2018",
+    "experience.1.endDate": "Aug 2020",
+    "experience.1.bullets": 1,
+    "education.count": 1,
+    "education.0.degree": "Bachelor of Business Administration",
+    "education.0.school": "University of Sharjah",
+    "education.0.startDate": "2013",
+    "education.0.endDate": "2017",
+    "skills.count": 4,
+    "skills.has": [
+      "Onboarding",
+      "WPS payroll"
+    ],
+    "languages.has": [
+      "Arabic",
+      "English"
+    ]
+  }
+}

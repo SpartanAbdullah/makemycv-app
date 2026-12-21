@@ -164,3 +164,30 @@ describe("move an entry", () => {
     for (const s of MOVE_SECTIONS) assert.equal(moveTargets(s).length, 4);
   });
 });
+
+describe("5C checks: scans read by OCR", () => {
+  const scan = (name: string) => {
+    const parsed = parseTextToDocument(read(corpus, `${name}.ocr.txt`), { softWrapped: true });
+    parsed.viaOcr = true;
+    return { parsed, cv: mapParsedToCv(parsed) };
+  };
+
+  it("a name line the English model could not read is marked, a name it read is not", () => {
+    const arabic = scan("scan-arabic-name");
+    const marks = reviewFlags(arabic.parsed, arabic.cv).fields.filter((f) => f.path === "personal.firstName");
+    assert.deepEqual(marks.map((f) => f.reason), ["read_from_scan"]);
+    for (const name of ["scan-clean", "scan-photo", "scan-low-contrast", "scan-two-column"]) {
+      const s = scan(name);
+      assert.equal(reviewFlags(s.parsed, s.cv).fields.some((f) => f.path === "personal.firstName"), false, name);
+    }
+  });
+
+  it("every scan carries the scan warning, and the two-column scan the two-column warning", () => {
+    for (const name of ["scan-clean", "scan-photo", "scan-low-contrast", "scan-two-column", "scan-arabic-name"]) {
+      const s = scan(name);
+      const file = reviewFlags(s.parsed, s.cv).file.map((f) => f.reason);
+      assert.ok(file.includes("scan"), name);
+      assert.equal(file.includes("two_columns"), name === "scan-two-column", name);
+    }
+  });
+});

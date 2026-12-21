@@ -146,6 +146,11 @@ export function reviewFlags(parsed: ParsedDocument, cv: Mapped): ReviewFlags {
       add("personal.firstName", "name_is_page_title", `“${name}” reads like the page's title, not a name. Type your name here.`);
     } else if (name && (/[\d@]/.test(name) || words(name).length > 5)) {
       add("personal.firstName", "name_unusual", "This does not read like a name (it has a digit, an @ or more than five words). Check it.");
+    } else if (parsed.viaOcr && !/(^|\s)\p{Lu}/u.test(name)) {
+      // 5C checks: the English model turns a name line in Arabic (or any
+      // script it does not know) into a few lower-case letters, and that
+      // line became the name. A name read correctly starts with a capital.
+      add("personal.firstName", "read_from_scan", "Read from a scan, and this does not look like a name. A name written in Arabic or another script cannot be read from a scan: type yours here.");
     }
     const email = (p.email ?? "").trim();
     if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
