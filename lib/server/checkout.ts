@@ -185,21 +185,26 @@ export function makeCheckout({ db, credits, providers, now = () => new Date(), m
    * granted credits just now.
    */
   async function settleRecent(userId: string): Promise<boolean> {
-    if (mode() !== "test") return false;
+    return (await settleRecentCredits(userId)) > 0;
+  }
+
+  /** The same re-check, answering how many credits it granted just now (0 for none), so the page can say "+12,000". */
+  async function settleRecentCredits(userId: string): Promise<number> {
+    if (mode() !== "test") return 0;
     const since = new Date(now().getTime() - 86_400_000).toISOString();
     const open = await db.select<PaymentRow>(
       "pro_payments",
       `user_id=eq.${userId}&status=eq.created&created_at=gt.${encodeURIComponent(since)}&order=created_at.desc&limit=3&select=${COLUMNS}`,
     );
-    let granted = false;
+    let granted = 0;
     for (const payment of open) {
       if (!payment.provider_ref) continue;
-      if ((await act(payment)) === "paid") granted = true;
+      if ((await act(payment)) === "paid") granted += payment.credits;
     }
     return granted;
   }
 
-  return { start, settle, settleRecent, webhook, available };
+  return { start, settle, settleRecent, settleRecentCredits, webhook, available };
 }
 
 export type Checkout = ReturnType<typeof makeCheckout>;

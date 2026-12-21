@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { KARAK_CREDITS_ON } from "@/lib/config/karakCredits";
 import { currentUser, notFound } from "@/lib/server/accountHttp";
 import { checkout, logCreditsError } from "@/lib/server/creditsHttp";
+import { isPackId } from "@/lib/credits/pricing";
 
 /**
  * Where the provider sends the person back. `p` is our own payment id. It
@@ -31,8 +32,12 @@ export async function GET(request: Request) {
   try {
     const user = await currentUser(request);
     if (!user) return to("signed_out");
-    const { outcome } = await checkout.settle(url.searchParams.get("p") ?? "", user.id);
-    return to(WORD[outcome] ?? "unknown");
+    const { outcome, packId } = await checkout.settle(url.searchParams.get("p") ?? "", user.id);
+    const word = WORD[outcome] ?? "unknown";
+    // On a payment that went through, the pack's name too (one of three
+    // closed-list words), so the thank-you screen can say what was added.
+    // Still no id, amount or anything about the person in the address.
+    return to(word === "paid" && isPackId(packId) ? `paid&pack=${packId}` : word);
   } catch {
     logCreditsError("api/credits/return", "server_error");
     return to("pending");

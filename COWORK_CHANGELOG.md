@@ -373,6 +373,22 @@ Format:
 - - Tests only; no product file changed. All 6 suites pass on a CRLF checkout; typecheck clean, lint at the cap.
 - The drafts stacked on this one (#110, #111, #112) pick the change up when this branch merges; their own CI is Linux and is not affected meanwhile.
 **Suggested commit:** test(credits): read source files with line endings normalised
+## [2026-12-22 07:00] Karak Credits: the pill stays out of the builder and checker (owner's decision); retest steps for the #110 Preview and the cleanup SQL (branch `karak-polish`, DRAFT #110, switch OFF)
+
+**Goal:** owner's brief of 22 Dec: pill permanently out of the builder and ATS checker; confirm the Preview for #110; exact retest steps with the expected balances given his existing 12,000 test credits; cleanup SQL; checklist and PR updated.
+**Files:**
+- `docs/karak-preview-test-pack-2026-12.md` (the retest and the cleanup), `docs/karak-credits-part3-redesign-2026-12.md`, `docs/karak-credits-part2-2026-12.md`, `CLAUDE.md`. No code change.
+**Notes / risks / follow-up:**
+- The Preview for `karak-polish` exists and answers with the switch on and Ziina offered. Read from the database before the retest: 7 accounts, 1 paid test payment, 1 credit line of +12,000, 0 live payments. So signing in with the same address reads 12,000 before and 24,000 after a second Job Hunter purchase. The retest and the cleanup are the owner's to run; neither was run when this was written. The cleanup deletes whole tables' worth of rows and is only safe while every row is a test row.
+**Suggested commit:** docs(credits): pill decision, the #110 retest steps and the cleanup SQL
+## [2026-12-22 06:00] Karak Credits, part 3: pricing compare, thank-you screen, header balance, richer dashboard (branch `karak-polish` on `karak-gates`, DRAFT, switch OFF)
+
+**Goal:** owner's brief of 22 Dec after his Ziina test payment succeeded: redesign pricing, post-payment, header balance and dashboard for delight and clarity, without touching checkout, ledger, gates, prices or spend values; honest copy; reduced motion; browser checks at both sizes.
+**Files:**
+- rewritten: `components/credits/CreditsPage.tsx`, `components/dashboard/Dashboard.tsx`. New: `components/credits/CreditsPill.tsx`, `app/api/credits/activity/route.ts`, `docs/karak-credits-part3-redesign-2026-12.md`. Edited: `lib/server/credits.ts` (`activity()`), `lib/server/checkout.ts` (`settleRecentCredits()`), `app/api/credits/route.ts` (`justPaidCredits`), `app/api/credits/return/route.ts` (the pack word), `lib/dashboard/client.ts`, `lib/analyticsEvents.ts` (two dashboard actions), one header line each in `JdMatchPanel.tsx`, `CoverLetterPanel.tsx`, `LinkedinMessagePanel.tsx`, the tests, both smoke scripts, `CLAUDE.md`.
+**Notes / risks / follow-up:**
+- NOT released. No price, credit amount, spend value, ledger rule, gate or payment adapter changed. Deviations: the header balance is not in the builder or the checker (those files import no credits code, and the builder bar has no room at 390px: owner's call); no comparison rows for bullet fixes or templates (not on sale); no crosses in the comparison (every pack has every feature); 'Recommended' replaces 'Most popular' (no data behind it). The redesigned screens have not been seen on the real Preview with a real Ziina test payment.
+**Suggested commit:** feat(credits): pricing compare, thank-you screen, header balance and a richer dashboard (held, off)
 ## [2026-12-22 03:40] Karak Credits: both migrations applied to the production database; the short Preview test and its cleanup (branch `karak-gates`, DRAFT #109, switch OFF)
 
 **Goal:** owner's decision of 22 Dec: apply the two Karak migrations to production (Preview shares that database), verify production is untouched, and write the exact test purchase, the rows it creates and the cleanup.

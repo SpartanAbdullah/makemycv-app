@@ -33,7 +33,8 @@ export const { CV, JOB_TEXT, REQUIREMENTS, PLAN_REPLY } = await import(
 export const PRICE = { tailor: 1000, job_pack: 1200, cover_letter: 300, linkedin_message: 200 };
 export const EMAIL = "sample.person@example.com";
 export const APPS = [
-  { id: "app-00000001", createdAt: "2026-12-18T09:00:00.000Z", title: "Senior Accountant", jobText: JOB_TEXT, changes: 3, cv: CV },
+  // Three days ago, so "this week" on the dashboard has something real to count on any day the check runs.
+  { id: "app-00000001", createdAt: new Date(Date.now() - 3 * 86_400_000).toISOString(), title: "Senior Accountant", jobText: JOB_TEXT, changes: 3, cv: CV },
   { id: "app-00000002", createdAt: "2026-12-12T09:00:00.000Z", title: "Finance Officer, a deliberately long title to see how a card wraps", jobText: JOB_TEXT, changes: 1, cv: CV },
 ];
 const axePath = path.join(process.cwd(), "node_modules", "axe-core", "axe.min.js");
@@ -59,9 +60,17 @@ export async function open(viewport, init) {
     // The owner's refunds list: null answers as the server does to anyone not on the list (404).
     refunds: null,
     refundPosts: [],
+    // What the re-check granted, as /api/credits reports it once.
+    justPaidCredits: 0,
+    activity: [
+      { kind: "spend", credits: -1200, action: "job_pack", at: new Date(Date.now() - 86_400_000).toISOString() },
+      { kind: "refund", credits: 1000, action: null, at: new Date(Date.now() - 2 * 86_400_000).toISOString() },
+      { kind: "spend", credits: -1000, action: "tailor", at: new Date(Date.now() - 2 * 86_400_000).toISOString() },
+      { kind: "purchase", credits: 3000, action: null, at: new Date(Date.now() - 4 * 86_400_000).toISOString() },
+    ],
     ...init,
   };
-  const ctx = await browser.newContext({ viewport, hasTouch: viewport.width < 600, isMobile: viewport.width < 600, acceptDownloads: true });
+  const ctx = await browser.newContext({ viewport, hasTouch: viewport.width < 600, isMobile: viewport.width < 600, acceptDownloads: true, ...(init?.reducedMotion ? { reducedMotion: "reduce" } : {}) });
   await ctx.route(/googletagmanager\.com|google-analytics\.com|analytics\.google\.com|doubleclick\.net|clarity\.ms|vercel-insights\.com|sentry\.io|\/_vercel\/insights/, (r) => r.abort());
   const json = (route, body, status = 200, headers = {}) => route.fulfill({ status, contentType: "application/json", headers, body: JSON.stringify(body) });
   await ctx.route("**/api/account", (r) => json(r, state.signedIn ? { signedIn: true, email: EMAIL, credits: 0 } : { signedIn: false }));
@@ -86,7 +95,7 @@ export async function open(viewport, init) {
     json(
       r,
       state.signedIn
-        ? { signedIn: true, balance: state.balance, refundableCredits: state.refundable ?? state.balance, nextExpiry: state.nextExpiry, providers: ["ziina", "paypal"], tailorTrial: state.trial }
+        ? { signedIn: true, justPaid: state.justPaidCredits > 0, justPaidCredits: state.justPaidCredits, balance: state.balance, refundableCredits: state.refundable ?? state.balance, nextExpiry: state.nextExpiry, providers: ["ziina", "paypal"], tailorTrial: state.trial }
         : { signedIn: false, providers: ["ziina", "paypal"], tailorTrial: state.trial },
     ),
   );
@@ -106,6 +115,7 @@ export async function open(viewport, init) {
       return json(r, state.refunds);
     });
   }
+  await ctx.route("**/api/credits/activity", (r) => (state.signedIn ? json(r, { activity: state.activity }) : json(r, { error: "signed_out" }, 401)));
   await ctx.route("**/api/jd-match", (r) => json(r, { requirements: REQUIREMENTS }));
   await ctx.route("**/api/tailor", (r) => {
     const h = r.request().headers();

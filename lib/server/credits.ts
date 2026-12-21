@@ -16,7 +16,7 @@
  * spend leaves no line behind.
  */
 import type { Db } from "./account";
-import { CREDIT_VALIDITY_DAYS, SPEND, type SpendAction } from "../credits/pricing";
+import { CREDIT_VALIDITY_DAYS, SPEND, isSpendAction, type SpendAction } from "../credits/pricing";
 import { PAY_PREFIX, REFUND_PREFIX, REVERSAL_PREFIX, SPEND_PREFIX, balanceAt, type Balance, type LedgerLine } from "../credits/ledger";
 
 const TABLE = "pro_credit_ledger";
@@ -25,6 +25,16 @@ const enc = encodeURIComponent;
 
 /** A generation id from the browser: letters, digits, dash, underscore. Nothing else reaches a filter string. */
 export const isSpendRef = (v: unknown): v is string => typeof v === "string" && /^[A-Za-z0-9_-]{8,64}$/.test(v);
+
+const ACTIVITY_KINDS = ["purchase", "grant", "spend", "refund", "reversal"] as const;
+export type CreditActivity = {
+  kind: (typeof ACTIVITY_KINDS)[number];
+  /** Signed: +12000 for a purchase, -1000 for a spend. */
+  credits: number;
+  /** What a spend paid for, when it was a spend. */
+  action: SpendAction | null;
+  at: string;
+};
 
 export type SpendResult =
   | { ok: true; balance: number; charged: number; already: boolean }
@@ -114,7 +124,24 @@ export function makeCredits(db: Db, now: () => Date = () => new Date()) {
     return made.length > 0;
   }
 
-  return { balance, grantPurchase, spend, refundSpend, reversePurchase, lines };
+  /**
+   * The last few things that happened to this person's credits, newest
+   * first, for the dashboard. What kind, how many, what for and when: never
+   * a ref (a payment or generation id stays on the server).
+   */
+  async function activity(userId: string, limit = 12): Promise<CreditActivity[]> {
+    const rows = await db.select<{ delta: number; reason: string; action: string | null; created_at: string }>(
+      TABLE,
+      `user_id=eq.${userId}&select=delta,reason,action,created_at&order=created_at.desc&limit=${Math.max(1, Math.min(limit, 50))}`,
+    );
+    return rows
+      .filter((r) => ACTIVITY_KINDS.includes(r.reason as CreditActivity["kind"]))
+      .sort((a, b) => (a.created_at > b.created_at ? -1 : 1))
+      .slice(0, limit)
+      .map((r) => ({ kind: r.reason as CreditActivity["kind"], credits: r.delta, action: isSpendAction(r.action) ? r.action : null, at: r.created_at }));
+  }
+
+  return { balance, grantPurchase, spend, refundSpend, reversePurchase, lines, activity };
 }
 
 export type Credits = ReturnType<typeof makeCredits>;

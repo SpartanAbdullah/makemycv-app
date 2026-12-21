@@ -397,7 +397,25 @@ and test included, or it is not built. The privacy wording about payments
 is NOT published until an accountant confirms the 5 years. Both Karak migrations
 were applied to the production Supabase project on 22 Dec 2026 (Preview
 shares it); production still has the switch off. A new environment needs
-both, in date order. Deleting an account runs `closeOut()` first
+both, in date order.
+
+**Karak Credits, part 3 (built 2026-12-22, held, same switch;
+`docs/karak-credits-part3-redesign-2026-12.md`).** The pricing page, the
+states after a payment, the header balance (`CreditsPill`) and the dashboard
+were redesigned; nothing about money changed. Rules that hold: every number
+on these screens is worked out from `pricing.ts` or `policy.ts`, never
+typed; the packs differ only in credits, so the comparison shows numbers
+where they differ and the same ticks on all three, never a cross; "paid" is
+a whole screen and shows "+N credits" only when N is known (the pack word on
+the way back, or `justPaidCredits`); every animation sits inside
+`prefers-reduced-motion: no-preference` and runs once; the copy promises no
+job and uses no urgency or claim about other buyers ("Recommended", never
+"Most popular"); dashboard encouragement counts real applications and
+statuses or is not drawn. The header pill is on JD Match, the cover letter,
+the recruiter message and the credits page, signed in only. It is NOT in the
+builder or the checker, and never will be: the owner decided on 22 Dec 2026
+that it stays out permanently, and those files import no credits code (the
+test that keeps downloads free). Do not add it there or propose it again. Deleting an account runs `closeOut()` first
 (`lib/server/closeOut.ts`): paid payment rows are kept 5 years with
 `user_id` null and the refund owed written on them; everything else of the
 account is deleted at once. A column that could name a person never goes on

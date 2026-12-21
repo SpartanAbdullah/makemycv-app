@@ -11,6 +11,7 @@ import { FREE_LIST, HERO_PACK, PACKS, SPEND, SPEND_ON_SALE, launchStartFrom } fr
 import { balanceBand, readCreditsRefusal } from "../credits/client";
 import { REFUND_POLICY, RETENTION, deletionCreditsWarning, refundDue, refundSentence, refundable } from "../credits/policy";
 import { adminEmails, isAdmin, makeAdminRefunds } from "./adminRefunds";
+import { activityLine } from "../dashboard/client";
 import { makeCloseOut } from "./closeOut";
 import { trialKey } from "./trialKey";
 import { LAUNCH_DAYS, launchEndFrom, offerFor } from "../credits/pricing";
@@ -342,7 +343,7 @@ describe("the pricing page's config", () => {
     assert.equal(launchStartFrom("2027-01-05"), "2027-01-05");
   });
   test("NO FAKE WAS-PRICE on any credits screen: no typed price, no typed percentage, no 'was'", () => {
-    const screens = ["components/credits/CreditsPage.tsx", "components/credits/TailorCost.tsx", "components/credits/UseCredits.tsx", "components/dashboard/Dashboard.tsx", "lib/credits/client.ts", "lib/credits/policy.ts"];
+    const screens = ["components/credits/CreditsPage.tsx", "components/credits/CreditsPill.tsx", "components/credits/TailorCost.tsx", "components/credits/UseCredits.tsx", "components/dashboard/Dashboard.tsx", "lib/dashboard/client.ts", "lib/credits/client.ts", "lib/credits/policy.ts"];
     for (const f of screens) {
       const src = read(...f.split("/"));
       const code = src.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, "");
@@ -723,9 +724,9 @@ describe("the dashboard's notes", () => {
       const body = route.slice(route.indexOf(`export async function ${verb}`));
       assert.ok(body.indexOf("if (!KARAK_CREDITS_ON) return notFound();") < body.indexOf("try {"), verb);
     }
-    for (const f of ["components/jdmatch/ApplicationPack.tsx", "components/coverletter/CoverLetterPanel.tsx", "components/linkedin/LinkedinMessagePanel.tsx"]) {
+    for (const f of ["components/jdmatch/ApplicationPack.tsx", "components/jdmatch/JdMatchPanel.tsx", "components/coverletter/CoverLetterPanel.tsx", "components/linkedin/LinkedinMessagePanel.tsx"]) {
       const src = read(...f.split("/"));
-      for (const m of src.matchAll(/<(TailorCost|UseCredits)\b/g)) {
+      for (const m of src.matchAll(/<(TailorCost|UseCredits|CreditsPill)\b/g)) {
         const before = src.slice(Math.max(0, m.index! - 160), m.index!);
         assert.ok(before.includes("KARAK_CREDITS_ON &&"), `${f}: <${m[1]}> is drawn without the switch`);
       }
@@ -734,5 +735,120 @@ describe("the dashboard's notes", () => {
       const src = read(...f.split("/"));
       assert.ok(/KARAK_CREDITS_ON \? /.test(src) && src.includes("if (KARAK_CREDITS_ON) {"), f);
     }
+  });
+});
+
+describe("the redesign (22 Dec 2026): pricing compare, the thank-you screen, the header balance, the dashboard", () => {
+  const page = () => read("components", "credits", "CreditsPage.tsx");
+  const strip = (src: string) => src.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, "");
+
+  test("the packs are compared on numbers worked out from the config, and the shared rows are the same on all three", () => {
+    const src = page();
+    // One list of rows, built once per pack from that pack's own credits: no pack can be drawn without a row.
+    assert.equal((src.match(/const rows: Array</g) ?? []).length, 1);
+    for (const key of ["tailors", "packs", "extras", "dashboard", "expiry", "refund"]) assert.ok(src.includes(`["${key}",`), key);
+    assert.ok(src.includes('affordable(pack.credits, "tailor")') && src.includes('affordable(pack.credits, "job_pack")'));
+    assert.ok(src.includes("formatAed(Math.round(q.amountMinor / tailors))"), "the price per tailored CV comes from the price being charged");
+    assert.ok(src.includes("REFUND_POLICY.lastDay") && src.includes("REFUND_POLICY.fullWindowDays"));
+    // What cannot be bought is not a row.
+    assert.ok(!/bullet|template/i.test(strip(src).replace(/bullet_fix_session: "[^"]*",|premium_template: "[^"]*",|every template|grid-?template-?columns/gi, "")));
+    // Job Hunter: first in the page (so first on a phone), recommended, and the only one in the premium colours.
+    assert.ok(src.includes("{hero && <Badge>Recommended</Badge>}"));
+    assert.ok(!/Most popular|Best value|Best seller/i.test(src), "no claim about what other people buy");
+    assert.ok(/\.kc-pack\[data-pack="starter"\] \{ order: 1; \}[\s\S]*job_hunter"\] \{ order: 2; \}[\s\S]*pro"\] \{ order: 3; \}/.test(src), "side by side on a wide screen, in price order");
+  });
+
+  test("HONEST COPY: no promise of a job, no urgency, no scarcity, on any credits screen", () => {
+    for (const f of ["components/credits/CreditsPage.tsx", "components/credits/CreditsPill.tsx", "components/credits/TailorCost.tsx", "components/credits/UseCredits.tsx", "components/dashboard/Dashboard.tsx", "lib/dashboard/client.ts", "lib/credits/policy.ts"]) {
+      const code = strip(read(...f.split("/")));
+      assert.ok(!/get hired|land (the|your|a) job|guarantee|you(?:'|&apos;)ll get|dream job|\d+x more|twice as likely|recruiters love/i.test(code), `${f}: a promise`);
+      assert.ok(!/hurry|limited time|only \d+ left|last chance|ends soon|don(?:'|&apos;)t miss|selling fast|act now/i.test(code), `${f}: urgency`);
+    }
+    assert.ok(page().includes("We can&apos;t promise the job."), "the thank-you screen says what we cannot promise");
+  });
+
+  test("the thank-you screen is a whole state, with what was added, the balance and three next steps", () => {
+    const src = page();
+    const success = src.slice(src.indexOf('if (back === "paid") {'), src.indexOf("return (\n    <div style={shell} data-testid=\"credits-page\" data-view=\"pricing\">"));
+    assert.ok(success.length > 1500);
+    assert.ok(success.includes('data-view="success"') && success.includes("Congratulations") && success.includes("Thank you") && success.includes("Payment received."));
+    assert.ok(success.includes('data-testid="credits-added"') && success.includes("+{n(added)}") && success.includes("data-balance"));
+    for (const [next, href] of [["tailor", "/jd-match"], ["dashboard", "/dashboard"], ["build", "/builder"]]) {
+      assert.ok(new RegExp(`href="${href}"[^>]*data-next="${next}"`).test(success), next);
+    }
+    assert.equal((success.match(/className="kc-gold"/g) ?? []).length, 1, "one primary action");
+    // The packs are not drawn under it: it is a state, not a banner.
+    assert.ok(!success.includes("kc-packs"));
+    // The figure is only shown when it is known, from the pack named on the way back or from the re-check.
+    assert.ok(src.includes('if (word === "paid" && isPackId(pack)) setAdded(packById(pack).credits);'));
+    assert.ok(src.includes("if (d.justPaidCredits && d.justPaidCredits > 0) setAdded(d.justPaidCredits);"));
+    assert.ok(success.includes("{added !== null && ("));
+  });
+
+  test("the way back names the pack with one closed-list word, and still no id or amount", () => {
+    const route = read("app", "api", "credits", "return", "route.ts");
+    assert.ok(route.includes('return to(word === "paid" && isPackId(packId) ? `paid&pack=${packId}` : word);'));
+    assert.ok(!/amount|provider_ref|paymentId|\$\{user/.test(strip(route.slice(route.indexOf("export async function GET")))));
+  });
+
+  test("pending and failed are states of their own, and say what did NOT happen", () => {
+    const src = page();
+    assert.ok(src.includes("No credits have been added yet.") && src.includes('data-testid="credits-check-again"') && src.includes("You do not need to pay again."));
+    assert.ok(src.includes("The payment did not go through and you were not charged.") && src.includes("You left the payment page. Nothing was charged"));
+    assert.ok(src.includes('data-testid="credits-try-again"'));
+  });
+
+  test("REDUCED MOTION: the confetti is not drawn at all, and nothing else on the page moves", () => {
+    const src = page();
+    assert.ok(/@media \(prefers-reduced-motion: reduce\) \{\s*\.kc-confetti \{ display: none; \}/.test(src));
+    // Every animation is declared inside the no-preference query, runs once, and none is declared outside it.
+    const css = src.slice(src.indexOf("const CSS = `"), src.indexOf("`;", src.indexOf("const CSS = `")));
+    const outside = css.replace(/@media \(prefers-reduced-motion: no-preference\) \{[\s\S]*?\n\}/, "").replace(/@keyframes [\s\S]*?\}\s*\}/g, "");
+    assert.ok(!/animation\s*:/.test(outside), "an animation outside the motion query");
+    assert.ok(!/infinite/.test(css), "nothing loops");
+    assert.ok(src.includes('className="kc-confetti" aria-hidden="true"'), "the confetti is decoration and is hidden from screen readers");
+  });
+
+  test("the header balance is drawn for a signed-in person only, behind the switch, and on no free screen", () => {
+    const pill = read("components", "credits", "CreditsPill.tsx");
+    assert.ok(pill.includes("if (balance === null) return null;"));
+    assert.ok(pill.includes("setBalance(info?.signedIn ? (info.balance ?? 0) : null)"));
+    assert.ok(pill.includes("window.addEventListener(CREDITS_CHANGED, read)") && pill.includes('document.addEventListener("visibilitychange", onShow)'), "it updates without a reload");
+    assert.ok(!/localStorage|sessionStorage|startAccount|track\(/.test(strip(pill)));
+    const walk = (dir: string): string[] =>
+      fs.readdirSync(path.join(ROOT, dir), { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(`${dir}/${e.name}`) : /\.tsx?$/.test(e.name) ? [`${dir}/${e.name}`] : []));
+    const users = [...walk("components"), ...walk("app")].filter((f) => /<CreditsPill\b/.test(read(...f.split("/"))));
+    assert.deepEqual(users.sort(), ["components/coverletter/CoverLetterPanel.tsx", "components/credits/CreditsPage.tsx", "components/jdmatch/JdMatchPanel.tsx", "components/linkedin/LinkedinMessagePanel.tsx"]);
+  });
+
+  test("recent credit activity: plain words, newest first, and never a payment or generation id", async () => {
+    const { credits, user, tick } = await setup(12000);
+    await credits.spend(user, "job_pack", "gen-00000001");
+    tick();
+    await credits.spend(user, "tailor", "gen-00000002");
+    tick();
+    await credits.refundSpend(user, "gen-00000002");
+    tick();
+    await credits.spend(user, "cover_letter", "gen-00000003");
+    const list = await credits.activity(user);
+    assert.deepEqual(list.map((a) => [a.kind, a.credits, a.action]), [["spend", -300, "cover_letter"], ["refund", 1000, null], ["spend", -1000, "tailor"], ["spend", -1200, "job_pack"], ["purchase", 12000, null]]);
+    assert.deepEqual(list.map(activityLine), ["Extra cover letter", "Returned to you: that one did not finish", "Tailored CV", "Full job pack", "Credits bought"]);
+    const out = JSON.stringify(list);
+    assert.ok(!/gen-0000|pay-1|pay:|spend:|"ref"/.test(out), out);
+    assert.deepEqual(Object.keys(list[0]).sort(), ["action", "at", "credits", "kind"]);
+    assert.equal((await credits.activity(user, 2)).length, 2);
+    const other = await setup();
+    assert.deepEqual(await other.credits.activity(other.user), []);
+    const route = read("app", "api", "credits", "activity", "route.ts");
+    assert.ok(route.indexOf("if (!KARAK_CREDITS_ON) return notFound();") < route.indexOf("try {", route.indexOf("export async function GET")));
+  });
+
+  test("the dashboard's encouragement counts real things and is not drawn when there is nothing to count", () => {
+    const src = read("components", "dashboard", "Dashboard.tsx");
+    assert.ok(src.includes("if (thisWeek > 0) cheer.push(") && src.includes("if (interviews > 0) cheer.push(") && src.includes("if (offers > 0) cheer.push("));
+    assert.ok(src.includes("{cheer.length > 0 && ("));
+    assert.ok(src.includes("applications.filter((a) => now - Date.parse(a.createdAt) <= WEEK"), "this week is counted from this account's own applications");
+    assert.ok(src.includes("applications[0]?.cv?.personal?.firstName"), "the name comes from the account's saved application, not the builder");
+    assert.equal((src.match(/className="cv-btn-primary"/g) ?? []).length, 1, "one primary action on the dashboard");
   });
 });
