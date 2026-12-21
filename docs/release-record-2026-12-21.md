@@ -18,6 +18,7 @@ deployment.
 | 6 | Wave 3A site: CTA wording; privacy page (cost log, Clarity cookies, typed-summary letter) | 14:42:44 | site #77, `689cf6c` | site #73, two commits of #72 |
 | 7 | Wave 3A app: guided start (1C); seniority layer; share first; checker 3C (share OFF); CTA wording; year-only dates | 14:43:42 | app #117, `5854ca9` | #91, #94, #95, #104, #101, #100 |
 | 8 | Wave 3B app: Karak Credits code merged, switch OFF (no visible change) | 15:13:23 | app #118, `2b68ec0` | #108, #109, #110, #111, #112 |
+| 9 | Karak part 6 (switches OFF): Review-step banner fix; post-download card tighter on phones; main-CV rule, bullet-fix session and typed-summary letter credits merged but not visible | 16:54:00 | app #119, `8dae3a3` | (new) |
 
 Each wave was built as one checked branch and merged once, so production
 received one tested deployment per wave. GitHub shows every original pull
@@ -34,6 +35,7 @@ revert the merge on `main`.
 
 | Before | App | Site |
 |---|---|---|
+| Karak part 6 (#119) | `2b68ec0` | (unchanged) |
 | Wave 3B | `5854ca9` | (unchanged) |
 | Wave 3A | `3e65609` | `94e1b1b` |
 | Banner fix | `e8cb2e2` | (unchanged) |
@@ -108,6 +110,34 @@ sentence; no request to any host carries the name typed.
    and the body of #118 say 1,187 browser checks with Karak off. The right
    sum is 1,087: an addition error of mine, not a different result. It is
    corrected in the changelog on this branch.
+
+### After #119 (16:54)
+
+Visible to a visitor from #119: "Start a new CV" on the Review step can be
+pressed with the cookie banner showing (desktop first visit), and the card
+after a download is tighter on a phone. Not visible, because the switches
+are off: the main-CV rule on JD Match, the bullet-fix session and the
+typed-summary letter's credits option.
+
+Production after it: the release check 74 of 75; the project's checks run
+against production: banner 85 of 85 (with the Review step at three sizes),
+share-first 52, guided start 78, Karak-off gates 28, credits-off 6, the
+application pack 380 of 384. CI on `main` green.
+
+- The one release-check miss is a limit I set from a local measurement: the
+  card is 441px tall on a 390px phone on production, signed out, against
+  423px locally. Production draws the paid-review sentence in the card and
+  my local build does not. Its height on production before #119 was not
+  measured, so no before-and-after figure is claimed for production.
+- The four pack-check misses are one thing: with accounts working (as on
+  production) the applications section shows its sign-in line even with no
+  application saved, and the check expects no section at all. That section
+  is not touched by #119. The pack check on production also needs
+  `SMOKE_PRICE=on`, because the price question is on there.
+- The scheduled production monitor (issue #46) has failed daily since
+  22 Nov on one builder check that expects the old "next step" links where
+  production shows the pack button. It failed the same way before today.
+  Its two import checks, which failed on 20 Dec, pass since the release.
 
 ## 5. Deviations from the pack
 
@@ -205,15 +235,15 @@ the one thing only Abdullah can do, and the sooner the better.
 | # | Blocker | Whose |
 |---|---|---|
 | 1 | Cleanup SQL for the test rows (two test payments, 24,000 test credits), with the `live_payments = 0` guard, after the last Preview sitting and before any Production variable | Abdullah |
-| 2 | Master CV immutability: accepting a tailoring plan must stop updating the CV in the builder | Claude Code, as a held draft for review |
+| 2 | Master CV immutability | **Merged 21 Dec 16:54 (#119), behind the Karak switch** |
 | 3 | The accountant's confirmation of the 5-year record period, then the privacy wording, terms and refund page | Abdullah, then Claude Code |
 | 4 | GTM: part B above | Abdullah |
-| 5 | Bullet-fix gate on `/api/fix-rewrite`; the credits option on 6C's typed-summary letter | Claude Code |
+| 5 | Bullet-fix session (10 rewrites for 100 credits, his yes of 21 Dec) and the credits option on the typed-summary letter | **Merged 21 Dec 16:54 (#119), behind the switches.** The AI fixes switch needs its own yes, the policy paragraph (site #72's last commit) and the cost-log migration |
 | 6 | Site #74 (the home card's price sentence): merged only in the switch-on release | Claude Code, on his word |
 | 7 | The launch offer's start date (`NEXT_PUBLIC_KARAK_LAUNCH_START`) and the Production variables, typed by him | Abdullah |
 | 8 | Switch-on in test mode is his own test only; the same day ends with real money live or the switch off again | Abdullah |
 | 9 | Real money: its own reviewed pull request (the code has no live mode) and his separate yes | Abdullah |
-| 10 | His look at the 520px post-download card on a phone | Abdullah |
+| 10 | The post-download card on a phone | **Trimmed in #119** (441px signed out on production) |
 
 Not blocking, his choice: Ziina's written approval (declined, accepted
 risk); PayPal's sandbox test.

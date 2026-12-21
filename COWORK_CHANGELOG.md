@@ -6,6 +6,15 @@ considered done. This is the shared handoff record between Cowork, Claude Code a
 Format:
 
 ```
+## [2026-12-22 16:58] Docs: release record, Karak part 6 merged (switches off)
+
+**Goal:** owner's approval of 21 Dec to merge #119 with the switches off; the record gains its ship time, rollback point and production checks.
+**Files:**
+- - edited: `docs/release-record-2026-12-21.md`.
+**Notes / risks / follow-up:**
+- - #119 live 16:54:00 Dubai time, main `8dae3a3`. Karak, AI fixes, OCR and the 3C share still off; site #74 not merged.
+- Production: release check 74 of 75 (the miss is a card-height limit set from a local figure), banner 85, share 52, start 78, gates off 28, credits off 6, pack 380 of 384 (a check that does not expect the sign-in line; not from this merge).
+**Suggested commit:** docs: release record, Karak part 6 merged with the switches off
 ## [2026-12-22 15:40] Docs: release record for 21 Dec, GTM steps and the 7-day reading plan
 
 **Goal:** owner's brief of 21 Dec: after the waves, record ship times, merged PRs, switches, checks and deviations, give the GTM publish steps and a 7-day traction plan, and list what still blocks the Karak switch-on.
