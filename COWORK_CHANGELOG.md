@@ -6,6 +6,18 @@ considered done. This is the shared handoff record between Cowork, Claude Code a
 Format:
 
 ```
+## [2026-12-21 16:05] Wave 3B released: Karak Credits code, switched OFF in production
+
+**Goal:** owner's approval of 21 Dec to release the held work in waves (execution pack, draft #113). Wave 3B merges #108, #109, #110, #111 and #112 in that order. Nothing a visitor can see changes: `NEXT_PUBLIC_KARAK_CREDITS` is set for Preview only.
+**Files:**
+- - merged: `karak-credits`, `karak-gates`, `karak-polish`, `karak-nav`, `karak-finish`.
+- by hand, per the pack: the report page's header has the dashboard link, then the old Share button only while the 3C switch is off; the builder bar keeps the guided start's `readiness` on the score chip with the dashboard link after it.
+- the dashboard row on the card after a download now sits directly under share-first's share actions (`components/builder/DownloadSupportCard.tsx`); the order and rotation tests in `lib/server/spendGate.test.ts` and the card checks in `scripts/gates-smoke.mjs` say so; `CLAUDE.md` too.
+**Notes / risks / follow-up:**
+- - Production: `/credits`, `/dashboard`, `/admin/refunds` and every `/api/credits/*` route answer 404; no pill, no dashboard link, no price on any screen; the builder, the checker and the export files import no credits code (tests). Checked in Vercel before the merge: the Karak, payments and Ziina variables exist for Preview only.
+- Before the merge, on four builds: production's switches with Karak off 1,187 browser checks; a plain build for `smoke:builder` 68; everything on locally 667 (gates 423, credits 72, 3C share 52, AI fixes 120); production's switches with the cookie banner 73. None failed. Typecheck, lint at 10, all 6 suites, `smoke:pdf`.
+- NOT done and still blocking any switch-on: accepting a tailoring plan still updates the CV in the builder; the bullet-fix gate; the test rows in the database; the accountant's answer and the privacy wording; GTM; site #74 (not merged).
+**Suggested commit:** merge: wave 3B (Karak Credits code, switch off)
 ## [2026-12-21 15:05] Wave 3A released: guided start, seniority layer, share first, checker 3C (off), CTA wording, year-only dates
 
 **Goal:** owner's approval of 21 Dec to release the held work in waves (execution pack, draft #113). Wave 3A merges #91, #94, #95, #104, #101 and #100 in that order.
