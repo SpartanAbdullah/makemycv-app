@@ -516,3 +516,37 @@ export function trackCredits(
     ...(params.outcome && (CHECKOUT_BACKS as readonly string[]).includes(params.outcome) ? { outcome: params.outcome } : {}),
   });
 }
+
+// Karak Credits, part 2 (2026-12-21, held; not in GTM).
+// credits_spent { action, context }: `action` is what was paid for, or
+//   "trial" for the free tailoring; `context` is the balance afterwards as a
+//   band (none | under_1000 | 1000_to_4999 | 5000_plus). Never the balance.
+// credits_refused { action, outcome }: the gate said no (sign_in | top_up).
+// dashboard_action { action, outcome? }: a tap on the dashboard. For
+//   "status", `outcome` is the status chosen. Never a title or a company.
+export const CREDIT_SPEND_ACTIONS = ["trial", "tailor", "job_pack", "cover_letter", "linkedin_message", "bullet_fix_session", "premium_template"] as const;
+export type CreditSpendAction = (typeof CREDIT_SPEND_ACTIONS)[number];
+export const BALANCE_BANDS = ["none", "under_1000", "1000_to_4999", "5000_plus"] as const;
+export type BalanceBand = (typeof BALANCE_BANDS)[number];
+
+export function trackCreditsSpent(action: CreditSpendAction, band: BalanceBand): void {
+  if (!(CREDIT_SPEND_ACTIONS as readonly string[]).includes(action) || !(BALANCE_BANDS as readonly string[]).includes(band)) return;
+  track("credits_spent", { action, context: band });
+}
+
+export function trackCreditsRefused(action: CreditSpendAction, outcome: "sign_in" | "top_up"): void {
+  if (!(CREDIT_SPEND_ACTIONS as readonly string[]).includes(action) || (outcome !== "sign_in" && outcome !== "top_up")) return;
+  track("credits_refused", { action, outcome });
+}
+
+export const DASHBOARD_ACTIONS = ["view", "tailor_new", "top_up", "status", "company", "open_application", "open_master"] as const;
+export type DashboardAction = (typeof DASHBOARD_ACTIONS)[number];
+export const DASHBOARD_STATUSES = ["applied", "interview", "offer", "rejected", "cleared"] as const;
+
+export function trackDashboard(action: DashboardAction, status?: (typeof DASHBOARD_STATUSES)[number]): void {
+  if (!(DASHBOARD_ACTIONS as readonly string[]).includes(action)) return;
+  track("dashboard_action", {
+    action,
+    ...(action === "status" && status && (DASHBOARD_STATUSES as readonly string[]).includes(status) ? { outcome: status } : {}),
+  });
+}

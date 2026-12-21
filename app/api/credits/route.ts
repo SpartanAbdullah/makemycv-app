@@ -3,7 +3,11 @@ import { clearSessionCookie, currentUser, json, notFound } from "@/lib/server/ac
 import { checkout, credits, logCreditsError } from "@/lib/server/creditsHttp";
 import { supabaseConfigured } from "@/lib/server/supabase";
 import { PROVIDER_ORDER } from "@/lib/payments/provider";
-import { daysToExpiry } from "@/lib/credits/ledger";
+import { PAY_PREFIX, daysToExpiry } from "@/lib/credits/ledger";
+import { refundable } from "@/lib/credits/policy";
+import { gate } from "@/lib/server/gateHttp";
+import { getClientIp } from "@/lib/server/rateLimit";
+import { trialKey } from "@/lib/server/trialKey";
 
 /**
  * GET: the signed-in person's balance, worked out from the ledger, with the
@@ -16,9 +20,13 @@ export async function GET(request: Request) {
   if (!KARAK_CREDITS_ON) return notFound();
   try {
     const providers = checkout.available(PROVIDER_ORDER);
-    if (!supabaseConfigured()) return json({ signedIn: false, providers });
+    // The trial is remembered by a keyed hash of the address, never the address.
+    const ip = trialKey(getClientIp(request)) ?? "";
+    const trialFor = (userId: string | null) =>
+      gate.trialOpen({ route: "tailor", userId, ip, ref: null, action: null, pack: null }).catch(() => false);
+    if (!supabaseConfigured()) return json({ signedIn: false, providers, tailorTrial: false });
     const user = await currentUser(request);
-    if (!user) return clearSessionCookie(json({ signedIn: false, providers }));
+    if (!user) return clearSessionCookie(json({ signedIn: false, providers, tailorTrial: await trialFor(null) }));
     // A payment that was still pending when the person came back: ask the
     // provider again now, so it ends without a webhook. Never fatal.
     const justPaid = await checkout.settleRecent(user.id).catch(() => false);
@@ -26,7 +34,10 @@ export async function GET(request: Request) {
     return json({
       signedIn: true,
       justPaid,
+      tailorTrial: await trialFor(user.id),
       balance: b.balance,
+      // How many of them were bought in the last 60 days, for the delete question. A count, like the balance.
+      refundableCredits: b.lots.filter((lot) => lot.ref.startsWith(PAY_PREFIX) && refundable(lot.grantedAt, new Date())).reduce((sum, lot) => sum + lot.remaining, 0),
       nextExpiry: b.nextExpiry ? { credits: b.nextExpiry.credits, days: daysToExpiry(b, new Date()) } : null,
       providers,
     });

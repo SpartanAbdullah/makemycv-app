@@ -41,6 +41,8 @@ type Props = {
   deviceCount: number;
   /** Applications in view (browser and account), for the delete question. */
   totalCount: number;
+  /** Karak Credits (held): added to the delete question when the account holds credits. */
+  deleteWarning?: string;
 };
 
 type Step = "closed" | "email" | "code";
@@ -59,7 +61,7 @@ const link: React.CSSProperties = {
 };
 const alertLine: React.CSSProperties = { ...quiet, minHeight: 20, color: "var(--severity-error-text)" };
 
-export const AccountEntry = ({ deviceCount, totalCount }: Props) => {
+export const AccountEntry = ({ deviceCount, totalCount, deleteWarning = "" }: Props) => {
   const account = useAccount();
   const [step, setStep] = useState<Step>("closed");
   const [email, setEmail] = useState("");
@@ -170,7 +172,10 @@ export const AccountEntry = ({ deviceCount, totalCount }: Props) => {
               }
             }}
           >
-            <p style={body}>{deleteAccountQuestion(totalCount)}</p>
+            <p style={body}>
+              {deleteAccountQuestion(totalCount)}
+              {deleteWarning}
+            </p>
             <div style={row}>
               <button
                 ref={keepRef}

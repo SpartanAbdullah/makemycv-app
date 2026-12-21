@@ -42,18 +42,58 @@ export const isSpendAction = (v: unknown): v is SpendAction => typeof v === "str
 export const JOB_PACK_SEPARATE = SPEND.tailor + SPEND.cover_letter + SPEND.linkedin_message;
 
 /**
- * The launch offer. PROPOSED dates: the owner sets the start on the day the
- * switch goes on. `startsOn` is null until then, which means "no offer": the
- * code cannot show a launch price before someone has written its first day.
+ * The launch offer (owner, 21 Dec 2026): 50% off for four weeks from a first
+ * day he sets at switch-on. Until a first day is set there is no offer: the
+ * code cannot show a launch price before someone has written its date.
  */
+const isDay = (v: unknown): v is string => typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v));
+
+/**
+ * The offer's first day comes from NEXT_PUBLIC_KARAK_LAUNCH_START
+ * ("YYYY-MM-DD", Dubai time), so the owner sets it in the deployment on the
+ * day the switch goes on, with no code change. Unset or not a date means no
+ * offer. The same value is compiled into the server and the page, so the
+ * price shown is the price charged.
+ */
+export const launchStartFrom = (raw: string | undefined): string | null => (isDay(raw) ? raw : null);
+
+/** The launch offer runs four weeks (owner, 21 Dec 2026): the first day and the 27 after it. */
+export const LAUNCH_DAYS = 28;
+export const launchEndFrom = (startsOn: string | null): string | null =>
+  startsOn ? new Date(Date.parse(`${startsOn}T00:00:00Z`) + (LAUNCH_DAYS - 1) * 86_400_000).toISOString().slice(0, 10) : null;
+
 export const LAUNCH_OFFER = {
   id: "launch_50",
   percentOff: 50,
   /** First day of the offer, "YYYY-MM-DD" in Dubai time, or null while it has not been set. */
-  startsOn: null as string | null,
-  /** Last day of the offer (inclusive), Dubai time. */
-  endsOn: "2027-01-31",
-} as const;
+  startsOn: launchStartFrom(process.env.NEXT_PUBLIC_KARAK_LAUNCH_START),
+  /** Last day of the offer (inclusive), Dubai time: four weeks from the first day. Null while there is no first day. */
+  endsOn: launchEndFrom(launchStartFrom(process.env.NEXT_PUBLIC_KARAK_LAUNCH_START)),
+};
+
+/**
+ * The spends a person can actually make today. The other two have a locked
+ * price and no product yet (the AI bullet-fix session arrives with held
+ * draft #96; no premium template exists), so the pricing page does not list
+ * them: a price is not shown for something that cannot be bought.
+ */
+export const SPEND_ON_SALE = ["tailor", "job_pack", "cover_letter", "linkedin_message"] as const satisfies readonly SpendAction[];
+
+/** The pack the pricing page leads with (owner, 21 Dec 2026: it nets the most per fee). */
+export const HERO_PACK: PackId = "job_hunter";
+
+/**
+ * What is free, as the pricing page lists it above the packs. Each line is
+ * true of the product today; a line is only added here when it is.
+ */
+export const FREE_LIST = [
+  "Build your CV, with every template",
+  "Download as PDF and Word, with no watermark",
+  "No sign-up to build or download",
+  "The ATS checker and its fix list",
+  "Your first AI-tailored CV",
+  "The free tools: cover letter, LinkedIn message and the rest, within a daily allowance",
+] as const;
 
 export type Offer = { id: string; percentOff: number; endsOn: string };
 
@@ -61,8 +101,8 @@ export type Offer = { id: string; percentOff: number; endsOn: string };
 const dubaiDay = (now: Date): string => new Date(now.getTime() + 4 * 3600_000).toISOString().slice(0, 10);
 
 /** The offer in force at `now`, or null. `launch` lets a test or a preview pass its own dates. */
-export function offerFor(now: Date, launch: { id: string; percentOff: number; startsOn: string | null; endsOn: string } = LAUNCH_OFFER): Offer | null {
-  if (!launch.startsOn) return null;
+export function offerFor(now: Date, launch: { id: string; percentOff: number; startsOn: string | null; endsOn: string | null } = LAUNCH_OFFER): Offer | null {
+  if (!launch.startsOn || !launch.endsOn) return null;
   const today = dubaiDay(now);
   if (today < launch.startsOn || today > launch.endsOn) return null;
   return { id: launch.id, percentOff: launch.percentOff, endsOn: launch.endsOn };

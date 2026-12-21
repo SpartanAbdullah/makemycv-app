@@ -24,6 +24,7 @@
     "capture:previews": "node scripts/capture-previews.js",
     "smoke:builder": "node scripts/builder-smoke.mjs",
     "smoke:credits": "node scripts/credits-smoke.mjs",
+    "smoke:gates": "node scripts/gates-smoke.mjs",
     "smoke:checker": "node scripts/checker-smoke.mjs",
     "smoke:review": "node scripts/import-review-smoke.mjs",
     "smoke:queue": "node scripts/checker-queue-smoke.mjs",

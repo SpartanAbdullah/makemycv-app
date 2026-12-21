@@ -37,7 +37,7 @@ async function open(viewport, state) {
   const json = (route, body, status = 200) => route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) });
   await ctx.route("**/api/account", (r) => json(r, state.signedIn ? { signedIn: true, email: EMAIL, credits: 0 } : { signedIn: false }));
   await ctx.route("**/api/account/applications**", (r) => json(r, { applications: [] }));
-  await ctx.route("**/api/credits", (r) => json(r, state.signedIn ? { signedIn: true, balance: state.balance, nextExpiry: state.nextExpiry ?? null, providers: state.providers } : { signedIn: false, providers: state.providers }));
+  await ctx.route("**/api/credits", (r) => json(r, state.signedIn ? { signedIn: true, justPaid: Boolean(state.justPaid), balance: state.balance, nextExpiry: state.nextExpiry ?? null, providers: state.providers } : { signedIn: false, providers: state.providers }));
   await ctx.route("**/api/credits/checkout", (r) => {
     sent.push(r.request().postDataJSON());
     if (state.checkoutStatus && state.checkoutStatus !== 200) return json(r, { error: "provider_error" }, state.checkoutStatus);
@@ -93,16 +93,16 @@ async function on(viewport, name) {
   await page.getByTestId("credits-page").waitFor({ timeout: 30000 });
   await page.locator('[data-pack="starter"] [data-pay="ziina"]').waitFor({ timeout: 15000 });
   check((await page.getByTestId("credits-test-banner").innerText()).includes("no real money is taken"), `${name}: the page says it is test mode and no real money is taken`);
-  const free = await page.getByTestId("credits-free-line").innerText();
-  check(/stay free/.test(free) && /no\s+sign-up/.test(free) && /no subscription and nothing renews/.test(free), `${name}: it says what stays free and that nothing renews`);
+  const free = `${await page.getByTestId("credits-free-line").innerText()} ${await page.getByTestId("credits-free-list").innerText()}`;
+  check(/no watermark/.test(free) && /No sign-up/.test(free) && /no subscription and nothing renews/.test(free), `${name}: it says what stays free and that nothing renews`);
   const packs = await page.locator("[data-pack]").evaluateAll((els) => els.map((e) => ({ id: e.getAttribute("data-pack"), price: e.querySelector("[data-price]")?.textContent?.trim(), struck: Boolean(e.querySelector("s")), offer: Boolean(e.querySelector("[data-offer]")), popular: /Most popular/.test(e.textContent), pay: [...e.querySelectorAll("[data-pay]")].map((b) => `${b.getAttribute("data-pay")}:${b.textContent.trim()}`) })));
-  check(JSON.stringify(packs.map((p) => [p.id, p.price])) === JSON.stringify([["starter", "AED 29"], ["job_hunter", "AED 59"], ["pro", "AED 99"]]), `${name}: three packs at AED 29, 59 and 99`, packs.map((p) => p.price));
+  check(JSON.stringify(packs.map((p) => [p.id, p.price])) === JSON.stringify([["job_hunter", "AED 59"], ["starter", "AED 29"], ["pro", "AED 99"]]), `${name}: three packs at AED 59 (first), 29 and 99`, packs.map((p) => p.price));
   check(packs.every((p) => !p.struck && !p.offer), `${name}: with no dated offer set, no price is crossed out and no offer is claimed`);
   check(packs.find((p) => p.id === "job_hunter").popular && !packs.find((p) => p.id === "starter").popular, `${name}: Job Hunter is marked most popular`);
-  check(packs[0].pay[0] === "ziina:Pay by card" && packs[0].pay[1] === "paypal:PayPal (USD 7.90)", `${name}: card (Ziina) first, PayPal second with its dollar price`, packs[0].pay);
+  check(packs[0].pay[0] === "ziina:Pay by card" && packs[0].pay[1] === "paypal:PayPal (USD 16.07)", `${name}: card (Ziina) first, PayPal second with its dollar price`, packs[0].pay);
   check((await page.getByTestId("credits-paypal-note").innerText()).includes("cannot charge in dirhams"), `${name}: it says why PayPal charges in dollars`);
   const spend = await page.getByTestId("credits-spend-list").innerText();
-  check(/1,000/.test(spend) && /300/.test(spend) && /200/.test(spend) && /1,200/.test(spend) && /100/.test(spend) && /500/.test(spend), `${name}: the six spends are listed with their credits`);
+  check(/1,000/.test(spend) && /300/.test(spend) && /200/.test(spend) && /1,200/.test(spend), `${name}: the four spends on sale are listed with their credits`);
   check((await page.locator("[data-balance]").innerText()) === "0", `${name}: the balance is on the page`);
   const fold = await page.locator('[data-pack="starter"] [data-pay="ziina"]').evaluate((el) => el.getBoundingClientRect().width);
   check(fold >= 44, `${name}: pay buttons are full size`, String(fold));
@@ -131,7 +131,7 @@ async function on(viewport, name) {
   await ctx.close();
 
   // 3. Other states.
-  for (const [word, expect] of [["failed", "did not go through and you were not charged"], ["cancelled", "Nothing was charged"], ["pending", "still being confirmed"], ["unknown", "could not match that payment"]]) {
+  for (const [word, expect] of [["failed", "did not go through and you were not charged"], ["cancelled", "Nothing was charged"], ["pending", "No credits have been added yet"], ["unknown", "could not match that payment"]]) {
     const s = await open(viewport, { signedIn: true, balance: 0, providers: ["ziina", "paypal"] });
     await s.page.goto(`${BASE}/credits?back=${word}`, { waitUntil: "networkidle" });
     const text = await s.page.getByTestId("credits-back").innerText().catch(() => "");
@@ -142,6 +142,26 @@ async function on(viewport, name) {
     const s = await open(viewport, { signedIn: true, balance: 0, providers: ["ziina", "paypal"] });
     await s.page.goto(`${BASE}/credits?back=free_credits_10000`, { waitUntil: "networkidle" });
     check((await s.page.getByTestId("credits-back").count()) === 0, `${name}: a word that is not on the list shows nothing`);
+    await s.ctx.close();
+  }
+  {
+    // Pending, then the provider finishes: "Check again" finds it. No credits before, the pack's credits after.
+    const st = { signedIn: true, balance: 0, providers: ["ziina"] };
+    const s = await open(viewport, st);
+    await s.page.goto(`${BASE}/credits?back=pending`, { waitUntil: "networkidle" });
+    const again = s.page.getByTestId("credits-check-again");
+    await again.waitFor({ timeout: 10000 });
+    check((await s.page.locator("[data-balance]").innerText()) === "0", `${name}: pending adds no credits`);
+    check((await again.evaluate((e) => e.getBoundingClientRect().height)) >= 44, `${name}: pending has a full-size "Check again" button`);
+    await again.click();
+    await s.page.waitForTimeout(800);
+    check((await s.page.getByTestId("credits-back").getAttribute("data-back")) === "pending" && (await s.page.locator("[data-balance]").innerText()) === "0", `${name}: checking again while it is still pending changes nothing`);
+    st.balance = 12000;
+    st.justPaid = true;
+    await again.click();
+    await s.page.waitForFunction(() => document.querySelector('[data-testid="credits-back"]')?.getAttribute("data-back") === "paid", null, { timeout: 8000 }).catch(() => {});
+    check((await s.page.getByTestId("credits-back").getAttribute("data-back")) === "paid" && (await s.page.locator("[data-balance]").innerText()) === "12,000", `${name}: once the provider says paid, "Check again" shows the credits`);
+    await shot(s.page, `credits-${name}-5-pending-then-paid`);
     await s.ctx.close();
   }
   {
@@ -159,7 +179,7 @@ async function on(viewport, name) {
     await s.page.locator('[data-pack="starter"] [data-pay="ziina"]').waitFor({ timeout: 15000 });
     check(await s.page.locator('[data-pack="starter"] [data-pay="ziina"]').isDisabled(), `${name}: signed out, the pay buttons cannot be pressed`);
     check((await s.page.getByTestId("credits-error").innerText()).includes("Sign in above"), `${name}: and the page says to sign in`);
-    check((await s.page.locator("[data-price]").first().innerText()) === "AED 29", `${name}: prices are shown to someone who is not signed in`);
+    check((await s.page.locator("[data-price]").first().innerText()) === "AED 59", `${name}: prices are shown to someone who is not signed in`);
     await shot(s.page, `credits-${name}-4-signed-out`);
     await s.ctx.close();
   }

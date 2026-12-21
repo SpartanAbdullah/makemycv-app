@@ -1,3 +1,5 @@
+import { KARAK_CREDITS_ON } from "@/lib/config/karakCredits";
+import { gated } from "@/lib/server/gateHttp";
 import { NextResponse } from "next/server";
 import { Ratelimit } from "@upstash/ratelimit";
 import { spendCapResponse, takePackCall } from "@/lib/server/spendGuard";
@@ -63,6 +65,18 @@ const limits = {
   }),
 };
 
+// Karak Credits (held, off): a request paid for with credits, or covered by a
+// job pack, is outside the free daily allowance above. It still has a burst
+// window and a generous ceiling of its own, so a stolen session cannot run
+// up model calls without limit.
+const paidLimits = {
+  daily: makeLimiter({
+    limiter: Ratelimit.slidingWindow(60, "24 h"),
+    prefix: "mmcv_tailor_paid_daily",
+  }),
+  burst: limits.burst,
+};
+
 function rateLimitedResponse(retryAfterSeconds: number) {
   const safeRetryAfter = Math.max(1, Math.ceil(retryAfterSeconds));
   return NextResponse.json(
@@ -114,8 +128,19 @@ async function askModel(apiKey: string, req: TailorRequest, timeoutMs: number): 
 const nothingToChange = () =>
   NextResponse.json({ error: NOTHING_TO_CHANGE, message: NOTHING_TO_CHANGE_MESSAGE }, { status: 422 });
 
+/**
+ * With Karak Credits on, the request goes through the spend gate first
+ * (lib/server/spendGate.ts): it decides free, trial, paid or refused, and
+ * gives back whatever was taken when the answer below is not a 200. With the
+ * switch off this is the route exactly as it was.
+ */
 export async function POST(request: Request) {
   if (!APPLICATION_PACK_ON) return NextResponse.json({ error: "Not found" }, { status: 404 });
+  if (KARAK_CREDITS_ON) return gated(request, "tailor", (opts) => handle(request, opts));
+  return handle(request, { paid: false });
+}
+
+async function handle(request: Request, opts: { paid: boolean }): Promise<NextResponse> {
   try {
     const apiKey = process.env.ANTHROPIC_API_KEY;
     if (!apiKey || apiKey === "replace_with_your_key") {
@@ -126,7 +151,7 @@ export async function POST(request: Request) {
     }
 
     const ip = getClientIp(request);
-    const throttle = await checkRateLimit(ip, limits);
+    const throttle = await checkRateLimit(ip, opts.paid ? paidLimits : limits);
     if (!throttle.allowed) return rateLimitedResponse(throttle.retryAfterSeconds);
 
     // Validation before spend: every string is clipped again on the server,

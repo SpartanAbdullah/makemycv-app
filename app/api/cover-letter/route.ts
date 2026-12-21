@@ -1,3 +1,5 @@
+import { KARAK_CREDITS_ON } from "@/lib/config/karakCredits";
+import { gated } from "@/lib/server/gateHttp";
 import { NextResponse } from "next/server";
 import { Ratelimit } from "@upstash/ratelimit";
 import { spendCapResponse, takeSpendUnits } from "@/lib/server/spendGuard";
@@ -47,6 +49,18 @@ const limits = {
     limiter: Ratelimit.slidingWindow(2, "60 s"),
     prefix: "mmcv_cl_burst",
   }),
+};
+
+// Karak Credits (held, off): a request paid for with credits, or covered by a
+// job pack, is outside the free daily allowance above. It still has a burst
+// window and a generous ceiling of its own, so a stolen session cannot run
+// up model calls without limit.
+const paidLimits = {
+  daily: makeLimiter({
+    limiter: Ratelimit.slidingWindow(60, "24 h"),
+    prefix: "mmcv_cl_paid_daily",
+  }),
+  burst: limits.burst,
 };
 
 function rateLimitedResponse(retryAfterSeconds: number) {
@@ -156,7 +170,18 @@ async function callHaiku(apiKey: string, req: CoverLetterRequest): Promise<strin
   return responseText(await res.json());
 }
 
+/**
+ * With Karak Credits on, the request goes through the spend gate first
+ * (lib/server/spendGate.ts): it decides free, trial, paid or refused, and
+ * gives back whatever was taken when the answer below is not a 200. With the
+ * switch off this is the route exactly as it was.
+ */
 export async function POST(request: Request) {
+  if (KARAK_CREDITS_ON) return gated(request, "cover_letter", (opts) => handle(request, opts));
+  return handle(request, { paid: false });
+}
+
+async function handle(request: Request, opts: { paid: boolean }): Promise<NextResponse> {
   try {
     const apiKey = process.env.ANTHROPIC_API_KEY;
     if (!apiKey || apiKey === "replace_with_your_key") {
@@ -164,7 +189,7 @@ export async function POST(request: Request) {
     }
 
     const ip = getClientIp(request);
-    const throttle = await checkRateLimit(ip, limits);
+    const throttle = await checkRateLimit(ip, opts.paid ? paidLimits : limits);
     if (!throttle.allowed) return rateLimitedResponse(throttle.retryAfterSeconds);
 
     const body = await request.json().catch(() => null);

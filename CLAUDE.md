@@ -363,8 +363,55 @@ a webhook or a return address is only a reason to ask. **Test mode only:**
 line, PayPal has only the sandbox host, and `payments.test.ts` fails if any
 of that changes. Going live is a reviewed code change, never a setting. No
 provider key is ever committed. Nothing about a card or a payer is stored
-or logged. Not built: the spend gates on the AI tools and the dashboard, so
-credits must not be sold yet.
+or logged.
+
+**Karak Credits, part 2 (built 2026-12-21, held, same switch;
+`docs/karak-credits-part2-2026-12.md`).** The spend gate
+(`lib/server/spendGate.ts`) is the one place that decides free, trial, paid,
+covered by a pack or refused, and the one place that gives back what was
+taken: `/api/tailor`, `/api/cover-letter` and `/api/linkedin-message` each
+call `gated()` behind `KARAK_CREDITS_ON` and are otherwise untouched. Rules
+that must hold: the browser sends an action and an id, never a price; a
+route may charge only its own actions; anything but a 200 refunds before the
+answer leaves; a used id is refused, never honoured (it could be replayed
+into a refund); **no builder, export or checker file imports credits code**
+(`spendGate.test.ts` fails on one), so not having credits can never stop a
+download. The cover letter and message tools stay free inside their daily
+allowance: credits only buy one more past it, and a job pack covers one of
+each (owner's decision). Tailoring is one free trial, then paid; with no
+account the trial is remembered for 90 days under a keyed hash of the
+address (`lib/server/trialKey.ts`), never the address. The refund, deletion
+and retention rules are the owner's of 21 Dec 2026 and live in
+`lib/credits/policy.ts`, with every sentence about them: a refund is in full
+while unspent within 30 days, pro rata for unused credits up to day 60,
+and nothing after day 60 (`refundDue()`; the provider cannot refund later),
+and is made BY HAND in the provider's dashboard: no code sends one. The
+delete question says which credits are refunded and which are simply
+deleted (`deletionCreditsWarning(balance, refundableCredits)`). Refunds owed
+after deletions are listed for the owner at `/admin/refunds`
+(`lib/server/adminRefunds.ts`): the existing email-code sign-in plus the
+server-side `ADMIN_EMAILS` list, a 404 to everyone else, eleven named
+columns of `pro_payments` and no other table. It is not an admin system:
+anything else an owner needs to see gets the same treatment, column list
+and test included, or it is not built. The privacy wording about payments
+is NOT published until an accountant confirms the 5 years. Both Karak migrations
+were applied to the production Supabase project on 22 Dec 2026 (Preview
+shares it); production still has the switch off. A new environment needs
+both, in date order. Deleting an account runs `closeOut()` first
+(`lib/server/closeOut.ts`): paid payment rows are kept 5 years with
+`user_id` null and the refund owed written on them; everything else of the
+account is deleted at once. A column that could name a person never goes on
+`pro_payments`. The dashboard (`/dashboard`) keeps statuses on the server
+only (`pro_application_tracking`) and never writes the CV in the builder or
+the saved application. A price is shown only for what can be bought
+(`SPEND_ON_SALE`); the launch offer starts on
+`NEXT_PUBLIC_KARAK_LAUNCH_START` and runs four weeks. `ZIINA_API_TOKEN` is
+read in `lib/payments/ziina.ts` only and goes into the Authorization header
+only; the owner sets it in the hosting environment and it is never asked
+for, pasted, committed or logged. Not built: the bullet-fix gate (its route
+is on held draft #96), premium templates, and the owner's decision that
+accepting a tailoring plan must stop updating the CV in the builder (after
+the merge wave that touches the JD Match panel; **no switch-on before it**).
 
 `canTailorByDomain()` in `lib/utils/entitlements.ts` is the single checkpoint
 for the free-vs-Pro line on domain personalisation. Every tailoring branch calls

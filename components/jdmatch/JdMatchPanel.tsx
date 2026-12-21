@@ -67,6 +67,8 @@ import { JdTailor } from "./JdTailor";
 import { PassInterestPrompt } from "./PassInterestPrompt";
 import { ApplicationPack, type PackMissingTerm, type PackPhase } from "./ApplicationPack";
 import { APPLICATION_PACK_ON } from "../../lib/config/applicationPack";
+import { KARAK_CREDITS_ON } from "../../lib/config/karakCredits";
+import { noteScores } from "../../lib/dashboard/client";
 import { useTailorPlan } from "../../hooks/useTailorPlan";
 import { buildTailorRequest, excerptIsTailorable, TAILOR_LIMITS } from "../../lib/tailor/payload";
 import {
@@ -266,6 +268,8 @@ export const JdMatchPanel = () => {
   // Bumped whenever the pack is left, so a plan that arrives for an ad the
   // user has already moved on from is dropped instead of staged.
   const packRun = useRef(0);
+  // Karak Credits (held, off): the match score when tailoring began, for the dashboard.
+  const packScoreBefore = useRef<number | null>(null);
 
   // Standalone page: hydrate the store ourselves (idempotent). See Phase A.
   useEffect(() => {
@@ -437,6 +441,7 @@ export const JdMatchPanel = () => {
       return;
     }
     const runId = (packRun.current += 1);
+    packScoreBefore.current = result?.score ?? null;
     const outcome = await tailorPlan.run(request);
     if (runId !== packRun.current) return; // the user moved on while it ran
     if (!outcome) return; // the hook holds the error; the card shows it
@@ -496,6 +501,9 @@ export const JdMatchPanel = () => {
     if (signedIn) {
       if (savedHere) void syncDeviceApplications();
       else void sendToAccount(application);
+      // Karak Credits (held, off): two numbers for the dashboard's card.
+      // Never the ad or the CV. It waits for the account to hold the application.
+      if (KARAK_CREDITS_ON) void noteScores(application.id, packScoreBefore.current, result?.score ?? null);
     }
     const saved = savedHere || signedIn;
     if (saved) track("application_saved");

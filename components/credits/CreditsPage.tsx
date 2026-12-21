@@ -6,7 +6,9 @@ import { AccountEntry } from "../account/AccountEntry";
 import { Logo } from "../Logo";
 import { useAccount } from "../../hooks/useAccount";
 import { EXPIRY_REMINDER_DAYS } from "../../lib/credits/ledger";
-import { CREDIT_VALIDITY_DAYS, JOB_PACK_SEPARATE, PACKS, SPEND, affordable, formatAed, quote, type PackId } from "../../lib/credits/pricing";
+import { CREDIT_VALIDITY_DAYS, FREE_LIST, HERO_PACK, SPEND_ON_SALE, JOB_PACK_SEPARATE, PACKS, SPEND, affordable, formatAed, quote, type PackId } from "../../lib/credits/pricing";
+import { deletionCreditsWarning, refundSentence } from "../../lib/credits/policy";
+import { CREDITS_CHANGED } from "../../lib/credits/client";
 import { usdFor } from "../../lib/payments/fees";
 import type { ProviderId } from "../../lib/payments/provider";
 import { trackCredits, type CheckoutBack } from "../../lib/analyticsEvents";
@@ -22,11 +24,11 @@ import { trackCredits, type CheckoutBack } from "../../lib/analyticsEvents";
  * Nothing here blocks anything that is free: the builder, the downloads and
  * the checker never ask for credits.
  */
-type Info = { signedIn: boolean; balance?: number; nextExpiry?: { credits: number; days: number | null } | null; providers: ProviderId[] };
+type Info = { signedIn: boolean; justPaid?: boolean; balance?: number; refundableCredits?: number; nextExpiry?: { credits: number; days: number | null } | null; providers: ProviderId[] };
 
 const BACK: Record<CheckoutBack, { tone: "good" | "plain" | "warn"; text: string }> = {
   paid: { tone: "good", text: "Payment received. Your credits are in your balance." },
-  pending: { tone: "plain", text: "Your payment is still being confirmed. Your credits appear here as soon as it is; nothing more is needed from you." },
+  pending: { tone: "plain", text: "Your payment is still being confirmed. No credits have been added yet. This page checks again each time it opens, or you can check now." },
   failed: { tone: "warn", text: "The payment did not go through and you were not charged. You can try again." },
   cancelled: { tone: "plain", text: "You left the payment page. Nothing was charged." },
   signed_out: { tone: "warn", text: "Sign in again to see your balance. If you paid, your credits are safe in your account." },
@@ -34,9 +36,9 @@ const BACK: Record<CheckoutBack, { tone: "good" | "plain" | "warn"; text: string
 };
 
 const LABEL: Record<keyof typeof SPEND, string> = {
-  tailor: "Tailor my CV to a job ad",
-  cover_letter: "Cover letter",
-  linkedin_message: "LinkedIn or recruiter message",
+  tailor: "Tailor my CV to a job ad (after your free one)",
+  cover_letter: "An extra cover letter, beyond the free daily ones",
+  linkedin_message: "An extra LinkedIn or recruiter message, beyond the free daily ones",
   job_pack: "Full job pack (tailored CV, cover letter and message)",
   bullet_fix_session: "AI bullet-fix session",
   premium_template: "Premium template",
@@ -53,6 +55,8 @@ export default function CreditsPage() {
   // One clock for the whole page, read once in the browser, so the server
   // and the first client render agree and a price cannot change mid-page.
   const [now, setNow] = useState<Date | null>(null);
+  const [tick, setTick] = useState(0);
+  const [checking, setChecking] = useState(false);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -72,13 +76,23 @@ export default function CreditsPage() {
     fetch("/api/credits", { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : null))
       .then((d: Info | null) => {
-        if (alive && d) setInfo(d);
+        if (!alive || !d) return;
+        setInfo(d);
+        setChecking(false);
+        // The server asked the provider again and the payment had gone through.
+        if (d.justPaid) setBack((b) => (b === "pending" || b === null ? "paid" : b));
       })
       .catch(() => {});
     return () => {
       alive = false;
     };
-  }, [account.status]);
+  }, [account.status, tick]);
+
+  useEffect(() => {
+    const again = () => setTick((t) => t + 1);
+    window.addEventListener(CREDITS_CHANGED, again);
+    return () => window.removeEventListener(CREDITS_CHANGED, again);
+  }, []);
 
   const pay = async (packId: PackId, provider: ProviderId) => {
     if (busy) return;
@@ -122,15 +136,42 @@ export default function CreditsPage() {
       {back && (
         <div role="status" data-testid="credits-back" data-back={back} style={{ ...card, boxShadow: "none", border: "1px solid var(--ff-line)", fontSize: 14, lineHeight: 1.5, color: BACK[back].tone === "warn" ? "var(--ff-warn)" : "var(--ff-ink)", background: BACK[back].tone === "good" ? "var(--ff-accent-soft)" : "var(--ff-card)" }}>
           {BACK[back].text}
+          {back === "pending" && (
+            <div style={{ marginTop: 10 }}>
+              <button
+                type="button"
+                className="cv-btn-secondary cv-btn--sm"
+                style={{ minHeight: 44, width: "auto" }}
+                disabled={checking}
+                data-testid="credits-check-again"
+                onClick={() => {
+                  setChecking(true);
+                  setTick((t) => t + 1);
+                }}
+              >
+                {checking ? "Checking…" : "Check again"}
+              </button>
+            </div>
+          )}
         </div>
       )}
 
       <section style={card}>
         <h1 style={{ fontFamily: "var(--font-display)", fontSize: 24, fontWeight: 700, color: "var(--ff-ink)", margin: 0 }}>Karak Credits</h1>
         <p style={{ fontSize: 14, lineHeight: 1.6, color: "var(--ff-ink-2)", margin: "6px 0 0" }} data-testid="credits-free-line">
-          Building your CV, every current template, PDF and Word downloads with no watermark, the ATS checker and the free tools stay free, with no
-          sign-up. Credits pay for the extra AI work on a job application. You buy them once: there is no subscription and nothing renews.
+          Credits pay for the extra AI work on a job application. You buy them once: there is no subscription and nothing renews.
         </p>
+        <h2 style={{ fontFamily: "var(--font-display)", fontSize: 15, fontWeight: 700, color: "var(--ff-ink)", margin: "12px 0 6px" }}>Free, and staying free</h2>
+        <ul data-testid="credits-free-list" style={{ margin: 0, padding: 0, listStyle: "none", display: "flex", flexDirection: "column", gap: 4 }}>
+          {FREE_LIST.map((line) => (
+            <li key={line} style={{ display: "flex", gap: 8, fontSize: 14, lineHeight: 1.45, color: "var(--ff-ink-2)" }}>
+              <span aria-hidden="true" style={{ color: "var(--ff-accent)", fontWeight: 700 }}>
+                ✓
+              </span>
+              {line}
+            </li>
+          ))}
+        </ul>
         <div style={{ marginTop: 12, paddingTop: 12, borderTop: "1px solid var(--ff-line)" }} data-testid="credits-balance">
           {balance !== null ? (
             <>
@@ -146,21 +187,43 @@ export default function CreditsPage() {
           ) : (
             <p style={{ margin: "0 0 8px", fontSize: 14, color: "var(--ff-ink-2)" }}>Sign in to buy credits or see your balance. Credits live in your account, so they follow you to any device.</p>
           )}
-          <AccountEntry deviceCount={0} totalCount={0} />
+          <AccountEntry deviceCount={0} totalCount={account.applications.length} deleteWarning={deletionCreditsWarning(balance ?? 0, info?.refundableCredits ?? 0)} />
+          {signedIn && (
+            <p style={{ margin: "8px 0 0", fontSize: 13 }}>
+              <Link href="/dashboard" style={{ color: "var(--ff-accent-dark)", fontWeight: 600 }}>
+                My applications
+              </Link>
+            </p>
+          )}
         </div>
       </section>
 
       <section aria-label="Credit packs" style={{ display: "grid", gap: 12, gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))" }}>
-        {PACKS.map((pack) => {
+        {[...PACKS].sort((a, b) => Number(b.id === HERO_PACK) - Number(a.id === HERO_PACK)).map((pack) => {
           const q = now ? quote(pack.id, now) : null;
+          const hero = pack.id === HERO_PACK;
           return (
-            <div key={pack.id} data-pack={pack.id} style={{ ...card, border: "popular" in pack ? "2px solid var(--ff-accent)" : "1px solid var(--ff-line)", display: "flex", flexDirection: "column", gap: 8 }}>
+            <div
+              key={pack.id}
+              data-pack={pack.id}
+              data-hero={hero ? "" : undefined}
+              style={{
+                ...card,
+                // The hero leads: first in the page and the full width of the row.
+                gridColumn: hero ? "1 / -1" : undefined,
+                padding: hero ? 22 : 18,
+                border: hero ? "2px solid var(--ff-accent)" : "1px solid var(--ff-line)",
+                display: "flex",
+                flexDirection: "column",
+                gap: 8,
+              }}
+            >
               <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
-                <h2 style={{ fontFamily: "var(--font-display)", fontSize: 18, fontWeight: 700, margin: 0, color: "var(--ff-ink)" }}>{pack.name}</h2>
+                <h2 style={{ fontFamily: "var(--font-display)", fontSize: hero ? 22 : 18, fontWeight: 700, margin: 0, color: "var(--ff-ink)" }}>{pack.name}</h2>
                 {"popular" in pack && <span style={{ fontSize: 11, fontWeight: 700, padding: "2px 8px", borderRadius: 999, background: "var(--ff-accent-soft)", color: "var(--ff-accent-dark)" }}>Most popular</span>}
               </div>
               <p style={{ margin: 0, fontSize: 14, color: "var(--ff-ink-2)" }}>{pack.credits.toLocaleString("en-US")} credits</p>
-              <p style={{ margin: 0, fontSize: 22, fontWeight: 700, color: "var(--ff-ink)" }} data-price>
+              <p style={{ margin: 0, fontSize: hero ? 28 : 22, fontWeight: 700, color: "var(--ff-ink)" }} data-price>
                 {q ? formatAed(q.amountMinor) : "\u00a0"}
                 {q && q.offer && (
                   <s style={{ marginLeft: 8, fontSize: 14, fontWeight: 400, color: "var(--ff-muted)" }} data-full-price>
@@ -178,7 +241,7 @@ export default function CreditsPage() {
               </p>
               <div style={{ display: "flex", flexDirection: "column", gap: 6, marginTop: "auto" }}>
                 {providers.includes("ziina") && (
-                  <button type="button" className="cv-btn-primary" disabled={!signedIn || !q || busy !== null} data-pay="ziina" onClick={() => pay(pack.id, "ziina")}>
+                  <button type="button" className={hero ? "cv-btn-primary" : "cv-btn-secondary"} style={{ minHeight: hero ? 52 : 44 }} disabled={!signedIn || !q || busy !== null} data-pay="ziina" onClick={() => pay(pack.id, "ziina")}>
                     {busy === `${pack.id}:ziina` ? "Opening…" : "Pay by card"}
                   </button>
                 )}
@@ -205,7 +268,7 @@ export default function CreditsPage() {
       <section style={card}>
         <h2 style={{ fontFamily: "var(--font-display)", fontSize: 17, fontWeight: 700, margin: "0 0 8px", color: "var(--ff-ink)" }}>What credits pay for</h2>
         <ul style={{ margin: 0, padding: 0, listStyle: "none", display: "flex", flexDirection: "column", gap: 6 }} data-testid="credits-spend-list">
-          {(Object.keys(SPEND) as Array<keyof typeof SPEND>).map((a) => (
+          {SPEND_ON_SALE.map((a) => (
             <li key={a} style={{ display: "flex", justifyContent: "space-between", gap: 12, fontSize: 14, color: "var(--ff-ink-2)" }}>
               <span>{LABEL[a]}</span>
               <span style={{ fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>{SPEND[a].toLocaleString("en-US")}</span>
@@ -215,6 +278,9 @@ export default function CreditsPage() {
         <p style={{ margin: "10px 0 0", fontSize: 13, lineHeight: 1.55, color: "var(--ff-muted)" }}>
           The full job pack costs {SPEND.job_pack.toLocaleString("en-US")} credits; its three parts bought one by one cost {JOB_PACK_SEPARATE.toLocaleString("en-US")}. Credits are valid for{" "}
           {Math.round(CREDIT_VALIDITY_DAYS / 30.4)} months from the day you buy them. If something you paid for fails to generate, its credits go back to your balance by themselves.
+        </p>
+        <p style={{ margin: "8px 0 0", fontSize: 13, lineHeight: 1.55, color: "var(--ff-muted)" }} data-testid="credits-refund">
+          {refundSentence()} Not having credits never stops you building or downloading your CV.
         </p>
       </section>
     </div>
