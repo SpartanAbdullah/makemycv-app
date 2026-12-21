@@ -6,6 +6,14 @@ considered done. This is the shared handoff record between Cowork, Claude Code a
 Format:
 
 ```
+## [2026-12-22 06:00] Karak Credits, part 3: pricing compare, thank-you screen, header balance, richer dashboard (branch `karak-polish` on `karak-gates`, DRAFT, switch OFF)
+
+**Goal:** owner's brief of 22 Dec after his Ziina test payment succeeded: redesign pricing, post-payment, header balance and dashboard for delight and clarity, without touching checkout, ledger, gates, prices or spend values; honest copy; reduced motion; browser checks at both sizes.
+**Files:**
+- rewritten: `components/credits/CreditsPage.tsx`, `components/dashboard/Dashboard.tsx`. New: `components/credits/CreditsPill.tsx`, `app/api/credits/activity/route.ts`, `docs/karak-credits-part3-redesign-2026-12.md`. Edited: `lib/server/credits.ts` (`activity()`), `lib/server/checkout.ts` (`settleRecentCredits()`), `app/api/credits/route.ts` (`justPaidCredits`), `app/api/credits/return/route.ts` (the pack word), `lib/dashboard/client.ts`, `lib/analyticsEvents.ts` (two dashboard actions), one header line each in `JdMatchPanel.tsx`, `CoverLetterPanel.tsx`, `LinkedinMessagePanel.tsx`, the tests, both smoke scripts, `CLAUDE.md`.
+**Notes / risks / follow-up:**
+- NOT released. No price, credit amount, spend value, ledger rule, gate or payment adapter changed. Deviations: the header balance is not in the builder or the checker (those files import no credits code, and the builder bar has no room at 390px: owner's call); no comparison rows for bullet fixes or templates (not on sale); no crosses in the comparison (every pack has every feature); 'Recommended' replaces 'Most popular' (no data behind it). The redesigned screens have not been seen on the real Preview with a real Ziina test payment.
+**Suggested commit:** feat(credits): pricing compare, thank-you screen, header balance and a richer dashboard (held, off)
 ## [2026-12-22 03:40] Karak Credits: both migrations applied to the production database; the short Preview test and its cleanup (branch `karak-gates`, DRAFT #109, switch OFF)
 
 **Goal:** owner's decision of 22 Dec: apply the two Karak migrations to production (Preview shares that database), verify production is untouched, and write the exact test purchase, the rows it creates and the cleanup.

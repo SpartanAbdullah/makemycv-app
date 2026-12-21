@@ -376,9 +376,10 @@ describe("Ziina, end to end against a stand-in for its API", () => {
     assert.equal(await balance(), 0);
     tick(60_000);
     api.intents.get("pi_1")!.status = "completed";
-    assert.equal(await checkout.settleRecent(user.id), true);
+    assert.equal(await checkout.settleRecentCredits(user.id), 12000, "and it says how many credits it added, for the thank-you screen");
     assert.equal(await balance(), 12000);
     assert.equal(await checkout.settleRecent(user.id), false, "a settled payment is not asked about again");
+    assert.equal(await checkout.settleRecentCredits(user.id), 0);
   });
   test("the re-check looks only at this person's payments, of the last day, three at most", async () => {
     const { api, checkout, user, db, buy, tick } = await setup();

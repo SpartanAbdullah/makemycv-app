@@ -55,6 +55,7 @@ import { ApplicationPack, type PackMissingTerm, type PackPhase } from "./Applica
 import { APPLICATION_PACK_ON } from "../../lib/config/applicationPack";
 import { KARAK_CREDITS_ON } from "../../lib/config/karakCredits";
 import { noteScores } from "../../lib/dashboard/client";
+import { CreditsPill } from "../credits/CreditsPill";
 import { useTailorPlan } from "../../hooks/useTailorPlan";
 import { buildTailorRequest, excerptIsTailorable, TAILOR_LIMITS } from "../../lib/tailor/payload";
 import {
@@ -922,6 +923,8 @@ export const JdMatchPanel = () => {
             onDiscard={discardAll}
           />
         ))}
+        {/* Karak Credits (held, off): the signed-in balance. Nothing is drawn for a visitor. */}
+        {KARAK_CREDITS_ON && <CreditsPill />}
       </header>
 
       {hydrated && cvEmpty ? (

@@ -346,7 +346,7 @@ export function trackCreditsRefused(action: CreditSpendAction, outcome: "sign_in
   track("credits_refused", { action, outcome });
 }
 
-export const DASHBOARD_ACTIONS = ["view", "tailor_new", "top_up", "status", "company", "open_application", "open_master"] as const;
+export const DASHBOARD_ACTIONS = ["view", "tailor_new", "top_up", "status", "company", "open_application", "open_master", "check_cv", "build_cv"] as const;
 export type DashboardAction = (typeof DASHBOARD_ACTIONS)[number];
 export const DASHBOARD_STATUSES = ["applied", "interview", "offer", "rejected", "cleared"] as const;
 

@@ -32,7 +32,15 @@ async function dashboard(viewport, name) {
     const y = (sel) => el.querySelector(sel)?.getBoundingClientRect().top ?? -1;
     return [y('[data-testid="dashboard-tailor"]'), y('[data-testid="dashboard-balance"]'), y("[data-application]")];
   });
-  check(order[0] > 0 && order[0] < order[1] && order[1] < order[2], `${name} dashboard: the button, then the balance, then the cards`, order);
+  check(order[1] > 0 && order[1] < order[0] && order[0] < order[2], `${name} dashboard: the welcome and balance, then the button, then the cards`, order);
+  const welcome = await page.getByTestId("dashboard-balance").innerText();
+  check(/Welcome back, Pack/.test(welcome) && /Karak Credits/.test(welcome), `${name} dashboard: a welcome by first name (from the saved application) with the Karak badge`, welcome.slice(0, 80));
+  check(/Enough for 1 tailored CV, or 1 full job pack\./.test(welcome), `${name} dashboard: what the balance is enough for, worked out from it`, welcome);
+  check(/1 application tailored this week\./.test(await page.getByTestId("dashboard-cheer").innerText()), `${name} dashboard: the encouragement counts this account's own applications`, await page.getByTestId("dashboard-cheer").innerText().catch(() => ""));
+  const quick = await root.locator("[data-quick]").evaluateAll((els) => els.map((e) => `${e.getAttribute("aria-label")}→${e.getAttribute("href")}`));
+  check(JSON.stringify(quick) === JSON.stringify(["Check my CV→/resume-checker", "Build my CV→/builder", "Top up→/credits"]), `${name} dashboard: quick actions for the checker, the builder and a top-up`, quick);
+  const act = await page.getByTestId("dashboard-activity").locator("li").evaluateAll((els) => els.map((e) => e.innerText.replace(/\s+/g, " ").trim()));
+  check(act.length === 4 && /^Full job pack .* −1,200$/.test(act[0]) && /^Returned to you: that one did not finish .* \+1,000$/.test(act[1]) && /^Tailored CV .* −1,000$/.test(act[2]) && /^Credits bought .* \+3,000$/.test(act[3]), `${name} dashboard: recent credits in plain words, newest first`, act);
   check((await page.locator("[data-balance]").innerText()) === "1,300", `${name} dashboard: the balance is shown`);
   check((await page.getByRole("link", { name: "Top up" }).getAttribute("href")) === "/credits", `${name} dashboard: Top up leads to the credits page`);
   check((await page.getByTestId("dashboard-expiry").innerText()) === "300 of them expire in 14 days.", `${name} dashboard: credits about to expire are named`);
@@ -41,8 +49,8 @@ async function dashboard(viewport, name) {
   check((await cards.count()) === APPS.length, `${name} dashboard: one card per application`);
   const first = cards.nth(0);
   const text = await first.innerText();
-  check(/Senior Accountant/.test(text) && /Saved 18 Dec 2026/.test(text) && /tailored copy, 3 changes/.test(text), `${name} dashboard: a card has the role, the date and the CV version`, text.slice(0, 140));
-  check(/match 41 → 73/.test(text), `${name} dashboard: the match score before and after is on the card that has one`);
+  check(/Senior Accountant/.test(text) && text.includes(`Saved ${new Date(Date.now() - 3 * 86_400_000).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}`) && /tailored copy, 3 changes/.test(text), `${name} dashboard: a card has the role, the date and the CV version`, text.slice(0, 140));
+  check(/match 41 → 73/.test(text) && /\+32/.test(text) && (await first.locator("[data-score] span[aria-hidden]").count()) >= 2, `${name} dashboard: the match score before and after is on the card that has one, as numbers and as two bars`);
   check(!/match \d/.test(await cards.nth(1).innerText()), `${name} dashboard: a card with no score shows none`);
   const statuses = await first.locator("[data-status]").evaluateAll((els) => els.map((e) => e.textContent.trim()));
   check(JSON.stringify(statuses) === JSON.stringify(["Applied", "Interview", "Offer", "Rejected"]), `${name} dashboard: four statuses`, statuses);
@@ -52,6 +60,9 @@ async function dashboard(viewport, name) {
   await interview.click();
   await pressed(page, 0, "interview", "true");
   check((await interview.getAttribute("aria-pressed")) === "true", `${name} dashboard: one tap sets the status`);
+  const toned = await first.evaluate((el) => [el.getAttribute("data-application-status"), getComputedStyle(el).borderLeftColor, getComputedStyle(el.querySelector('[data-status="interview"]')).backgroundColor, getComputedStyle(el.querySelector('[data-status="offer"]')).backgroundColor]);
+  check(toned[0] === "interview" && toned[2] !== toned[3] && toned[1] !== "rgb(230, 228, 221)", `${name} dashboard: the card and the chosen status take that status's colour`, toned);
+  check(/1 at interview stage\./.test(await page.getByTestId("dashboard-cheer").innerText()), `${name} dashboard: an interview is counted in the encouragement as soon as it is set`);
   check(JSON.stringify(state.puts.at(-1)) === JSON.stringify({ id: "app-00000001", status: "interview" }), `${name} dashboard: the tap sends the id and the status, nothing else`, state.puts.at(-1));
   const offer = first.locator('[data-status="offer"]');
   await offer.click();
@@ -254,7 +265,7 @@ async function pricing(viewport, name) {
   await page.goto(`${BASE}/credits`, { waitUntil: "networkidle" });
   await page.locator('[data-pack="job_hunter"] [data-pay="ziina"]').waitFor({ timeout: 20000 });
   const free = await page.getByTestId("credits-free-list").locator("li").evaluateAll((els) => els.map((e) => e.textContent.replace(/^✓\s*/, "").trim()));
-  check(free.length === 6 && /Download as PDF and Word, with no watermark/.test(free[1]) && /No sign-up/.test(free[2]) && /first AI-tailored CV/.test(free[4]), `${name} pricing: six lines say what is free`, free);
+  check(free.length === 6 && /PDF and Word, no watermark/.test(free[1]) && /No sign-up/.test(free[2]) && /First tailored CV/.test(free[4]) && free.every((f) => f.length <= 30), `${name} pricing: six short lines say what is free`, free);
   const ys = await page.evaluate(() => [document.querySelector('[data-testid="credits-free-list"]').getBoundingClientRect().top, document.querySelector("[data-pack]").getBoundingClientRect().top]);
   check(ys[0] < ys[1], `${name} pricing: the free list is above the packs`, ys);
   const packs = await page.locator("[data-pack]").evaluateAll((els) =>
@@ -263,7 +274,16 @@ async function pricing(viewport, name) {
       hero: e.hasAttribute("data-hero"),
       w: Math.round(e.getBoundingClientRect().width),
       y: Math.round(e.getBoundingClientRect().top),
-      primary: e.querySelectorAll(".cv-btn-primary").length,
+      primary: e.querySelectorAll(".kc-gold").length,
+      x: Math.round(e.getBoundingClientRect().left),
+      bg: getComputedStyle(e).backgroundColor,
+      badge: e.querySelector("[data-karak-badge]")?.textContent.trim() ?? "",
+      bestFor: e.querySelector("[data-best-for]")?.textContent.trim() ?? "",
+      credits: e.querySelector("[data-credits]")?.textContent.replace(/\s+/g, " ").trim() ?? "",
+      creditsSize: parseFloat(getComputedStyle(e.querySelector("[data-credits] span")).fontSize),
+      maths: e.querySelector("[data-maths]")?.textContent.trim() ?? "",
+      rows: [...e.querySelectorAll("[data-row]")].map((r) => r.textContent.replace(/^✓\s*/, "").trim()),
+      cta: e.querySelector('[data-pay="ziina"]')?.textContent.trim() ?? "",
       price: e.querySelector("[data-price]").textContent.trim(),
       priceSize: parseFloat(getComputedStyle(e.querySelector("[data-price]")).fontSize),
       struck: e.querySelectorAll("s").length,
@@ -272,6 +292,21 @@ async function pricing(viewport, name) {
   check(packs[0].id === "job_hunter" && packs[0].hero && packs.filter((p) => p.hero).length === 1, `${name} pricing: Job Hunter is first and is the hero`, packs.map((p) => p.id));
   check(packs[0].primary === 1 && packs[1].primary === 0 && packs[2].primary === 0, `${name} pricing: the one primary button is the hero's`);
   check(packs[0].priceSize > packs[1].priceSize && packs[0].w >= packs[1].w && packs[0].y < packs[1].y, `${name} pricing: the hero is larger and above the other two`, packs.map((p) => [p.w, p.y, p.priceSize]));
+  const byId = Object.fromEntries(packs.map((p) => [p.id, p]));
+  if (viewport.width >= 860) {
+    check(byId.starter.x < byId.job_hunter.x && byId.job_hunter.x < byId.pro.x && Math.abs(byId.starter.y - byId.pro.y) < 2 && byId.job_hunter.y - byId.starter.y < 0 && byId.starter.y - byId.job_hunter.y < 40, `${name} pricing: three packs side by side, Job Hunter in the middle`, packs.map((p) => [p.id, p.x, p.y]));
+  } else {
+    check(byId.job_hunter.y < byId.starter.y && byId.starter.y < byId.pro.y && Math.abs(byId.job_hunter.x - byId.pro.x) < 2, `${name} pricing: stacked, Job Hunter first`, packs.map((p) => [p.id, p.x, p.y]));
+  }
+  check(byId.job_hunter.badge === "◆Recommended" && byId.starter.badge === "" && byId.pro.badge === "" && byId.job_hunter.bg === "rgb(27, 42, 74)" && byId.starter.bg !== byId.job_hunter.bg, `${name} pricing: Job Hunter alone is recommended and in the premium colours`, [byId.job_hunter.badge, byId.job_hunter.bg, byId.starter.bg]);
+  check(/^3,000 credits$/.test(byId.starter.credits) && /^12,000 credits$/.test(byId.job_hunter.credits) && /^30,000 credits$/.test(byId.pro.credits) && packs.every((p) => p.creditsSize >= 36), `${name} pricing: the credits are the biggest thing on each card`, packs.map((p) => [p.credits, p.creditsSize]));
+  check(/trying it/.test(byId.starter.bestFor) && /active job hunt/.test(byId.job_hunter.bestFor) && /applying widely/.test(byId.pro.bestFor), `${name} pricing: a "Best for" line on each`, packs.map((p) => p.bestFor));
+  check(byId.starter.maths === "That works out at AED 9.67 per tailored CV." && byId.job_hunter.maths === "That works out at AED 4.92 per tailored CV." && byId.pro.maths === "That works out at AED 3.30 per tailored CV.", `${name} pricing: the price per tailored CV, worked out from the price`, packs.map((p) => p.maths));
+  check(packs.every((p) => p.rows.length === 6) && byId.starter.rows[0] === "Up to 3 tailored CVs" && byId.job_hunter.rows[0] === "Up to 12 tailored CVs" && byId.pro.rows[0] === "Up to 30 tailored CVs" && /about 10 full job packs/.test(byId.job_hunter.rows[1]) && /about 2 full job packs/.test(byId.starter.rows[1]) && /about 25 full job packs/.test(byId.pro.rows[1]), `${name} pricing: the rows that differ are numbers (3 / 12 / 30 tailored CVs; 2 / 10 / 25 job packs)`, packs.map((p) => p.rows.slice(0, 2)));
+  check([2, 3, 4, 5].every((i) => byId.starter.rows[i] === byId.job_hunter.rows[i] && byId.pro.rows[i] === byId.job_hunter.rows[i]) && /Valid for 12 months/.test(byId.pro.rows[4]) && /Refund within 60 days; in full in the first 30 if unused/.test(byId.pro.rows[5]), `${name} pricing: the other four rows are the same on all three, expiry and refund included`, byId.pro.rows.slice(2));
+  check(byId.job_hunter.cta === "Get 12,000 credits" && byId.starter.cta === "Get 3,000 credits" && byId.pro.cta === "Get 30,000 credits", `${name} pricing: each button says what you get`, packs.map((p) => p.cta));
+  const pageText = await page.getByTestId("credits-page").innerText();
+  check(!/get hired|guarantee|hurry|limited time|only \d+ left|last chance|most popular/i.test(pageText), `${name} pricing: no promise of a job, no urgency, no claim about other buyers`);
   check(JSON.stringify(packs.map((p) => p.price)) === JSON.stringify(["AED 59", "AED 29", "AED 99"]) && packs.every((p) => p.struck === 0), `${name} pricing: full prices, and nothing crossed out while no offer is dated`, packs.map((p) => p.price));
   const spend = (await page.getByTestId("credits-spend-list").innerText()).replace(/\s+/g, " ");
   check(/1,000/.test(spend) && /1,200/.test(spend) && /300/.test(spend) && /200/.test(spend) && !/bullet|template/i.test(spend), `${name} pricing: prices are listed only for what can be bought today`, spend);
@@ -282,6 +317,146 @@ async function pricing(viewport, name) {
   await axe(page, `${name} pricing`, '[data-testid="credits-page"]');
   await shot(page, `pricing-${name}`);
   await ctx.close();
+}
+
+// ── Coming back from the payment page ──────────────────────────────────
+async function payStates(viewport, name) {
+  // 1. Paid: the thank-you screen.
+  for (const reducedMotion of [false, true]) {
+    const tag = `${name} success${reducedMotion ? " (reduced motion)" : ""}`;
+    const s = await open(viewport, { balance: 12000, reducedMotion });
+    await s.page.goto(`${BASE}/credits?back=paid&pack=job_hunter`, { waitUntil: "domcontentloaded" });
+    const state = s.page.getByTestId("credits-back");
+    await state.waitFor({ timeout: 20000 });
+    await s.page.waitForFunction(() => document.querySelector("[data-balance]")?.textContent === "12,000", null, { timeout: 8000 }).catch(() => {});
+    if (!reducedMotion) {
+      const text = (await state.innerText()).replace(/\s+/g, " ");
+      check((await s.page.getByTestId("credits-page").getAttribute("data-view")) === "success" && (await s.page.locator("[data-pack]").count()) === 0, `${tag}: a whole screen of its own, with no packs under it`);
+      check(/Congratulations, you're all set/.test(text) && /Payment received\. Thank you for backing MakeMyCV/.test(text), `${tag}: congratulations and thanks`, text.slice(0, 160));
+      check((await s.page.getByTestId("credits-added").innerText()).replace(/\s+/g, " ") === "Just added +12,000 credits", `${tag}: what was just added, big`, await s.page.getByTestId("credits-added").innerText());
+      check((await s.page.locator("[data-balance]").innerText()) === "12,000" && parseFloat(await s.page.locator("[data-balance]").evaluate((e) => getComputedStyle(e).fontSize)) >= 28, `${tag}: the new balance, big`);
+      const next = await state.locator("[data-next]").evaluateAll((els) => els.map((e) => `${e.textContent.trim()}→${e.getAttribute("href")}:${e.className}`));
+      check(JSON.stringify(next) === JSON.stringify(["Tailor my CV for a job→/jd-match:kc-gold", "Go to my dashboard→/dashboard:kc-ghost", "Build my CV→/builder:kc-ghost"]), `${tag}: three next steps, tailoring first and primary`, next);
+      check(/We can't promise the job\./.test(text) && !/get hired|guarantee/i.test(text), `${tag}: warm, and honest about what it cannot promise`);
+      check((await state.locator("[data-karak-badge]").innerText()).includes("Karak Credits"), `${tag}: the Karak badge`);
+      check(!s.page.url().includes("back=") && !s.page.url().includes("pack="), `${tag}: the words are taken out of the address`, s.page.url());
+      check((await s.page.evaluate(() => document.activeElement?.tagName)) === "H1", `${tag}: the heading takes the keyboard, so a screen reader announces it`);
+      const small = await state.evaluate((el) => [...el.querySelectorAll("a, button")].map((e) => [e.textContent.trim().slice(0, 20), Math.round(e.getBoundingClientRect().height)]).filter(([, h]) => h < 44));
+      check(small.length === 0, `${tag}: every action is at least 44px tall`, small);
+      const confetti = await s.page.locator("[data-confetti]").evaluate((el) => ({ shown: getComputedStyle(el).display !== "none", pieces: el.children.length, anim: getComputedStyle(el.children[0]).animationName, loops: getComputedStyle(el.children[0]).animationIterationCount, hidden: el.getAttribute("aria-hidden") }));
+      check(confetti.shown && confetti.pieces === 14 && confetti.anim === "kc-fall" && confetti.loops === "1" && confetti.hidden === "true", `${tag}: confetti, once, and hidden from screen readers`, confetti);
+      await noSideScroll(s.page, tag);
+      await axe(s.page, tag, '[data-testid="credits-page"]');
+      await s.page.waitForTimeout(700);
+      await shot(s.page, `success-${name}`);
+      const ev = await events(s.page);
+      check(ev.some((e) => e.event === "checkout_completed" && e.outcome === "paid") && !JSON.stringify(ev).includes("12000") && !JSON.stringify(ev).includes("job_hunter"), `${tag}: checkout_completed is sent, without the amount or the pack`, ev.filter((e) => e.event.startsWith("checkout")));
+      await s.page.getByTestId("credits-buy-more").click();
+      await s.page.locator('[data-pack="job_hunter"]').waitFor({ timeout: 8000 });
+      check((await s.page.getByTestId("credits-back").count()) === 0, `${tag}: "See the packs again" goes back to the pricing page`);
+    } else {
+      const still = await s.page.locator("[data-confetti]").evaluate((el) => getComputedStyle(el).display);
+      const rise = await s.page.locator(".kc-rise").first().evaluate((el) => getComputedStyle(el).animationName);
+      check(still === "none" && rise === "none", `${tag}: no confetti and no movement at all`, [still, rise]);
+      check((await s.page.getByTestId("credits-added").count()) === 1 && (await s.page.locator("[data-balance]").innerText()) === "12,000", `${tag}: and nothing else is missing`);
+      await shot(s.page, `success-reduced-motion-${name}`);
+    }
+    await s.ctx.close();
+  }
+  // A success with no pack named (an older link): the balance, and no invented figure.
+  {
+    const s = await open(viewport, { balance: 3000 });
+    await s.page.goto(`${BASE}/credits?back=paid&pack=platinum`, { waitUntil: "domcontentloaded" });
+    await s.page.getByTestId("credits-back").waitFor({ timeout: 20000 });
+    check((await s.page.getByTestId("credits-added").count()) === 0 && (await s.page.getByTestId("credits-back").getAttribute("data-back")) === "paid", `${name} success: a pack name that is not ours shows no "added" figure`);
+    await s.ctx.close();
+  }
+
+  // 2. Pending, then found.
+  {
+    const s = await open(viewport, { balance: 0 });
+    await s.page.goto(`${BASE}/credits?back=pending`, { waitUntil: "domcontentloaded" });
+    const state = s.page.getByTestId("credits-back");
+    await state.waitFor({ timeout: 20000 });
+    const text = (await state.innerText()).replace(/\s+/g, " ");
+    check((await state.getAttribute("data-back")) === "pending" && /Almost there: your payment is being confirmed/.test(text) && /No credits have been added yet\./.test(text) && /You do not need to pay again\./.test(text), `${name} pending: says it is being confirmed, that nothing was added, and not to pay again`, text);
+    const again = s.page.getByTestId("credits-check-again");
+    check((await again.innerText()) === "Check again" && (await again.evaluate((e) => e.getBoundingClientRect().height)) >= 44, `${name} pending: "Check again" is there, full size`);
+    check((await s.page.locator('[data-pack="job_hunter"]').count()) === 1, `${name} pending: the packs stay on the page`);
+    await axe(s.page, `${name} pending`, '[data-testid="credits-page"]');
+    await state.scrollIntoViewIfNeeded();
+    await shot(s.page, `pending-${name}`);
+    await again.click();
+    await s.page.waitForTimeout(700);
+    check((await state.getAttribute("data-back")) === "pending", `${name} pending: still pending after a check that found nothing`);
+    s.state.balance = 12000;
+    s.state.justPaidCredits = 12000;
+    await again.click();
+    await s.page.getByTestId("credits-added").waitFor({ timeout: 8000 }).catch(() => {});
+    s.state.justPaidCredits = 0;
+    check((await s.page.getByTestId("credits-back").getAttribute("data-back")) === "paid" && (await s.page.getByTestId("credits-added").innerText()).includes("+12,000") && (await s.page.locator("[data-balance]").innerText()) === "12,000", `${name} pending: when the provider confirms, "Check again" turns it into the thank-you screen with +12,000`);
+    await s.ctx.close();
+  }
+
+  // 3. Failed and cancelled.
+  for (const [word, title, body] of [
+    ["failed", "That payment did not go through", /The payment did not go through and you were not charged\. Nothing was added to your balance\./],
+    ["cancelled", "No payment was made", /You left the payment page\. Nothing was charged and nothing was added\./],
+  ]) {
+    const s = await open(viewport, { balance: 0 });
+    await s.page.goto(`${BASE}/credits?back=${word}`, { waitUntil: "domcontentloaded" });
+    const state = s.page.getByTestId("credits-back");
+    await state.waitFor({ timeout: 20000 });
+    check((await state.locator("h1").innerText()) === title && body.test((await state.innerText()).replace(/\s+/g, " ")), `${name} ${word}: a clear state that says nothing was charged`, await state.innerText());
+    check((await state.locator("[data-karak-badge], [data-confetti]").count()) === 0, `${name} ${word}: no celebration`);
+    const retry = s.page.getByTestId("credits-try-again");
+    check((await retry.getAttribute("href")) === "#packs" && (await s.page.locator("#packs [data-pack]").count()) === 3, `${name} ${word}: "Choose a pack" leads to the packs on the same page`);
+    await state.scrollIntoViewIfNeeded();
+    await shot(s.page, `${word}-${name}`);
+    await s.ctx.close();
+  }
+}
+
+// ── The balance in the header ──────────────────────────────────────────
+async function headerPill(viewport, name) {
+  // Signed in: on every screen that has the header.
+  {
+    const s = await open(viewport, { balance: 3000 });
+    for (const [path, label] of [["/jd-match", "JD Match"], ["/cover-letter", "cover letter"], ["/linkedin-message", "recruiter message"], ["/credits", "credits"]]) {
+      await s.page.goto(`${BASE}${path}`, { waitUntil: "domcontentloaded" });
+      const pill = s.page.getByTestId("credits-pill");
+      await pill.waitFor({ timeout: 20000 }).catch(() => {});
+      const got = (await pill.count()) === 1 ? { text: (await pill.innerText()).replace(/\s+/g, " "), href: await pill.getAttribute("href"), inHeader: await pill.evaluate((e) => Boolean(e.closest("header"))), h: await pill.evaluate((e) => e.getBoundingClientRect().height), bg: await pill.evaluate((e) => getComputedStyle(e).backgroundColor), name: await pill.getAttribute("aria-label") } : null;
+      check(got !== null && /^◆ ?3,000 credits$/.test(got.text) && got.href === "/dashboard" && got.inHeader && got.h >= 44 && got.bg === "rgb(27, 42, 74)" && got.name === "Karak Credits: 3,000. Open my dashboard", `${name} header, ${label}: the balance pill, in the premium colours, leading to the dashboard`, got);
+      await noSideScroll(s.page, `${name} header, ${label}`);
+      const cut = await pill.evaluate((e) => { const r = e.getBoundingClientRect(); return r.left < 0 || r.right > document.documentElement.clientWidth; });
+      check(!cut, `${name} header, ${label}: the pill is fully on screen`);
+      if (path === "/jd-match") {
+        await axe(s.page, `${name} header`, "header");
+        await shot(s.page, `header-pill-${name}`);
+      }
+    }
+    // It follows the balance without a reload.
+    await s.page.goto(`${BASE}/jd-match`, { waitUntil: "domcontentloaded" });
+    await analyse(s.page);
+    await s.page.locator('[data-tailor-cost="choice"]').waitFor({ timeout: 8000 }).catch(() => {});
+    await s.page.locator("[data-application-pack]").getByRole("button", { name: "Tailor my CV" }).click();
+    await s.page.locator('[data-application-pack="plan"]').waitFor({ timeout: 10000 });
+    await s.page.waitForFunction(() => document.querySelector("[data-pill-balance]")?.textContent === "2,000", null, { timeout: 8000 }).catch(() => {});
+    check((await s.page.locator("[data-pill-balance]").innerText()) === "2,000", `${name} header: after a spend the pill shows the new balance with no reload`);
+    await s.ctx.close();
+  }
+  // A visitor: the header is what it was.
+  {
+    const s = await open(viewport, { signedIn: false });
+    for (const path of ["/jd-match", "/cover-letter", "/linkedin-message", "/credits"]) {
+      await s.page.goto(`${BASE}${path}`, { waitUntil: "domcontentloaded" });
+      await s.page.locator("header").first().waitFor({ timeout: 20000 });
+      await s.page.waitForTimeout(900);
+      check((await s.page.getByTestId("credits-pill").count()) === 0, `${name} header, signed out, ${path}: no pill, and nothing left in its place`);
+    }
+    await s.ctx.close();
+  }
 }
 
 // ── The tailor card and the cover letter tool ──────────────────────────
@@ -399,7 +574,12 @@ async function tailorCard(viewport, name) {
     const { ctx, page, state } = await open(viewport, { balance: 3000 });
     await page.goto(`${BASE}/cover-letter`, { waitUntil: "domcontentloaded" });
     const write = await fillLetterForm(page);
-    check((await page.locator("[data-use-credits]").count()) === 0 && !/credits/i.test(await page.locator("body").innerText()), `${name} letter: the free tool does not mention credits`);
+    const toolText = await page.evaluate(() => {
+      const copy = document.body.cloneNode(true);
+      copy.querySelectorAll('[data-testid="credits-pill"]').forEach((e) => e.remove());
+      return copy.textContent;
+    });
+    check((await page.locator("[data-use-credits]").count()) === 0 && !/credits/i.test(toolText), `${name} letter: the free tool itself does not mention credits (only the balance in the header does, for someone signed in)`);
     await write.click();
     await page.getByRole("region", { name: "Your cover letter" }).waitFor({ timeout: 10000 });
     check(state.letters[0].action === null && state.letters[0].pack === null && state.balance === 3000, `${name} letter: A FREE LETTER IS STILL FREE, signed in with credits`, state.letters[0]);
@@ -437,6 +617,8 @@ async function off(viewport, name) {
   await page.goto(`${BASE}/jd-match`, { waitUntil: "domcontentloaded" });
   await analyse(page);
   check((await page.locator("[data-tailor-cost]").count()) === 0, `${name} off: the tailor card has no cost line`);
+  await ctx.unroute("**/api/credits/activity");
+  check((await page.getByTestId("credits-pill").count()) === 0 && (await page.evaluate(async () => (await fetch("/api/credits/activity")).status)) === 404, `${name} off: no balance in the header, and the real activity route answers 404`);
   check(!/credits/i.test(await page.locator("[data-application-pack]").innerText()), `${name} off: and does not mention credits`);
   await ctx.unroute("**/api/tailor");
   const sent = [];
@@ -458,7 +640,7 @@ async function off(viewport, name) {
 }
 
 for (const [viewport, size] of [[{ width: 1280, height: 900 }, "laptop"], [{ width: 390, height: 844 }, "phone"]]) {
-  for (const part of OFF ? [off] : [dashboard, deleteQuestion, adminList, pricing, tailorCard]) {
+  for (const part of OFF ? [off] : [dashboard, deleteQuestion, adminList, pricing, payStates, headerPill, tailorCard]) {
     try {
       await part(viewport, size);
     } catch (err) {

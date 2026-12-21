@@ -29,11 +29,13 @@ export async function GET(request: Request) {
     if (!user) return clearSessionCookie(json({ signedIn: false, providers, tailorTrial: await trialFor(null) }));
     // A payment that was still pending when the person came back: ask the
     // provider again now, so it ends without a webhook. Never fatal.
-    const justPaid = await checkout.settleRecent(user.id).catch(() => false);
+    const justPaidCredits = await checkout.settleRecentCredits(user.id).catch(() => 0);
     const b = await credits.balance(user.id);
     return json({
       signedIn: true,
-      justPaid,
+      justPaid: justPaidCredits > 0,
+      // How many credits that re-check added, so the thank-you screen can say so. A count, like the balance.
+      justPaidCredits,
       tailorTrial: await trialFor(user.id),
       balance: b.balance,
       // How many of them were bought in the last 60 days, for the delete question. A count, like the balance.

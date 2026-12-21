@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { KARAK_CREDITS_ON } from "../../lib/config/karakCredits";
 import { UseCredits } from "../credits/UseCredits";
+import { CreditsPill } from "../credits/CreditsPill";
 import { useRouter } from "next/navigation";
 import { bindCvStorage, useCvStore } from "../../lib/store/cvStore";
 import { useLinkedinMessage } from "../../hooks/useLinkedinMessage";
@@ -127,6 +128,8 @@ const PanelHeader = () => {
         <Icon name="chevron-left" size={14} />
         Back to the builder
       </button>
+      {/* Karak Credits (held, off): the signed-in balance, at the far end. Nothing is drawn for a visitor. */}
+      {KARAK_CREDITS_ON && <CreditsPill pushRight />}
     </header>
   );
 };
