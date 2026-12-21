@@ -16,6 +16,13 @@
  *   SegmentedViewToggle      the Edit | Preview and Fix gaps | Your CV pill
  *   the checker report       the "Fix in builder" bar on a phone
  *
+ * A page whose LAST button can end at the bottom of the window needs the same
+ * room, or that button cannot be scrolled clear of the banner (seen on
+ * production on 21 Dec 2026: "Write my cover letter" on a first visit with
+ * no CV). Its <main> pads its bottom by the property:
+ *
+ *   /cover-letter, /linkedin-message, /jd-match, /resume-checker
+ *
  * A NEW control pinned to the bottom of the window must use
  * `var(--mmcv-consent-clear, 0px)` too. scripts/banner-overlap-smoke.mjs
  * checks the three above in a browser.

@@ -17,6 +17,9 @@ export default function CoverLetterPage() {
         display: "flex",
         flexDirection: "column",
         minHeight: "100dvh",
+        // Room for the cookie banner while it shows (lib/consentClearance.ts):
+        // the last button of the page can be scrolled clear of it.
+        paddingBottom: "var(--mmcv-consent-clear, 0px)",
         background: "var(--ff-paper)",
         fontFamily: "var(--font-body)",
       }}
