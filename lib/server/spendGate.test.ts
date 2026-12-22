@@ -1216,11 +1216,12 @@ describe("the bullet-fix session and the remaining gates (21 Dec 2026)", () => {
       s.noteFixSessionAnswer(null, { status: 429, used: "free" });
       s.noteFixSessionAnswer(named, { status: 429, used: "free" });
       assert.deepEqual(s.fixSessionHeaders(), { "x-credits-pack": "fix-00000003" });
-      // The paying request failed and was given back: used by name once, the server says "free", and it is gone.
-      s.beginFixSession("fix-00000004");
-      s.noteFixSessionAnswer(s.currentFixSession(), { status: 502, used: "paid" });
-      s.noteFixSessionAnswer(s.currentFixSession(), { status: 429, used: "free" });
-      assert.equal(s.hasFixSession(), false);
+      // The paying request did not end in a rewrite, so the charge was given back: there is no session, and none is said to be kept.
+      for (const status of [429, 502, 422]) {
+        s.beginFixSession("fix-00000004");
+        s.noteFixSessionAnswer(s.currentFixSession(), { status, used: "paid" });
+        assert.equal(s.hasFixSession(), false, String(status));
+      }
       store.set("makemycv:fixSession", '{"ref":"<script>","paid":true}');
       assert.deepEqual(s.fixSessionHeaders(), {}, "a stored value that is not an id is not sent");
       assert.ok(s.fixSessionRefusal(402)?.includes("Nothing was charged") && s.fixSessionRefusal(401)?.includes("Sign in"));

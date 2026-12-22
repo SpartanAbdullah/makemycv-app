@@ -69,7 +69,9 @@ export function fixSessionHeaders(s: FixSession | null = read()): Record<string,
  * model or a lost connection leaves the paid places where they are.
  *
  * The request that pays: a refusal (no sign-in, not enough credits) means
- * nothing was charged, so there is no session. Credits out of reach says
+ * nothing was charged, so there is no session; nor is there one when it was
+ * charged and did not end in a rewrite, because the charge was given back.
+ * Credits out of reach says
  * nothing either way: the id is kept as it is, and sending it again can
  * never charge twice. After any
  * other answer the id is used by name from now on. If the charge stands it is
@@ -89,7 +91,8 @@ export function noteFixSessionAnswer(sent: FixSession | null, answer: { status: 
     return false;
   }
   if (answer.used === null && answer.status === 503) return false;
-  if (answer.used === null && (answer.status === 401 || answer.status === 402)) {
+  const givenBack = answer.used === "paid" && answer.status !== 200;
+  if (givenBack || (answer.used === null && (answer.status === 401 || answer.status === 402))) {
     forget();
     return false;
   }

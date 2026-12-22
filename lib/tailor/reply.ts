@@ -92,7 +92,7 @@ export type TailorReply =
   | { kind: "declined" }
   | { kind: "unusable" };
 
-/** At its limit, or one short of it: a text cut just after a space loses that space on its way here. */
+/** At its limit, or one short of it: a text cut just after a space loses that space on its way here. (A whole text of exactly that length is left alone too: rare, and nothing is lost.) */
 const maybeCut = (text: string, limit: number) => text.length >= limit - 1;
 
 const PLAN_KEYS = ["summary", "bullets", "skillOrder", "missing"] as const;

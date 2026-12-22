@@ -176,6 +176,8 @@ async function deleteQuestion(viewport, name) {
     await s.page.locator("[data-balance]").waitFor({ timeout: 20000 });
     await s.page.waitForFunction((b) => document.querySelector("[data-balance]")?.textContent === b, init.balance.toLocaleString("en-US"), { timeout: 8000 }).catch(() => {});
     await s.page.getByRole("button", { name: "Delete account" }).click();
+    // The question reads the balance itself, and Delete waits for it: read the words once it has.
+    await s.page.waitForFunction(() => !/Checking your credits/.test(document.querySelector("[data-account-confirm]")?.textContent ?? "Checking your credits"), null, { timeout: 8000 }).catch(() => {});
     const q = (await s.page.locator("[data-account-confirm] p").first().innerText()).replace(/\s+/g, " ").trim();
     check(want.test(q) && !(notWant && notWant.test(q)), `${name} delete question, ${label}: says exactly what happens to the credits`, q);
     if (label === "all older than 60 days") {
