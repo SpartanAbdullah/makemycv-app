@@ -6,6 +6,19 @@ considered done. This is the shared handoff record between Cowork, Claude Code a
 Format:
 
 ```
+## [2026-12-22 23:40] Pro switch-on, held: guarded real-money mode, daily payment check, refund page, runbook
+
+**Goal:** owner's brief of 22 Dec: have the switch-on ready, soonest possible, with checkout still OFF in production and no live charge. HELD: no merge before his switch-on yes; real money needs a second, separate yes.
+**Files:**
+- new: `components/admin/AdminPayments.tsx`, `lib/server/{adminPayments,paymentAlerts,paymentCheck}.ts` (+ test), `app/api/admin/payments`, `app/api/cron/payments`, `vercel.json` (one daily cron), `docs/pro-switch-on-runbook.md`.
+- edited: `lib/payments/{mode,provider,ziina,paypal}.ts` (test, live, live-paused; two locks), `lib/server/{checkout,closeOut,creditsHttp,gateHttp}.ts`, `/api/credits`, `/api/credits/return`, `CreditsPage`, `TailorCost`, `lib/pro/content.ts` and `components/pro/*` (terms and refund links, "not cash", no offer sentence when on sale without a date), the credits, dashboard and admin pages keep clear of the cookie banner, `docs/analytics-events.md`, `CLAUDE.md`, `.env.example`, tests and browser checks.
+**Notes / risks / follow-up:**
+- Merging changes nothing for visitors: with the variables as they are today `/credits`, `/dashboard`, `/admin/refunds` and every payment route answer 404. The daily cron answers 404 too.
+- Real money needs `PAYMENTS_MODE=live`, `PAYMENTS_LIVE_APPROVAL` with the exact phrase, and Vercel Production. Rollback is `live-paused`.
+- Not proven with real money: Ziina's and PayPal's live answers. The first purchase is the owner's own (runbook, E4).
+- Ziina reports no dispute and no refund to us: a daily look at "On hold" in its app is part of the runbook.
+- Needs the site's PR `pro-switch-on` in the same release: `/terms`, `/refunds` and the payment part of `/privacy` live there.
+**Suggested commit:** feat(payments): guarded real-money mode, daily check and refund page (held)
 ## [2026-12-22 21:30] MakeMyCV Pro: the /pro page, a Pro link in the tools, one quiet card at each moment
 
 **Goal:** owner's brief of 22 Dec: Pro was invisible. Give it a name, a page and a place at the right moments, with the checkout switch still OFF and nothing for sale.

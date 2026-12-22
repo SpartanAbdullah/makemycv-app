@@ -358,11 +358,9 @@ delivered. Providers sit behind `lib/payments/provider.ts`: Ziina first,
 PayPal second (PayPal cannot charge in AED: US dollars at the peg). Credits
 are granted in one place, `settle()` in `lib/server/checkout.ts`, and only
 after this server has asked the provider and the amount and currency match;
-a webhook or a return address is only a reason to ask. **Test mode only:**
-`PAYMENTS_MODE` must be `test`, Ziina requests carry `test: true` from one
-line, PayPal has only the sandbox host, and `payments.test.ts` fails if any
-of that changes. Going live is a reviewed code change, never a setting. No
-provider key is ever committed. Nothing about a card or a payer is stored
+a webhook or a return address is only a reason to ask. Which money a server
+handles is `lib/payments/mode.ts` and nothing else: see "Real money" below.
+No provider key is ever committed. Nothing about a card or a payer is stored
 or logged.
 
 **Karak Credits, part 2 (built 2026-12-21, held, same switch;
@@ -394,7 +392,8 @@ server-side `ADMIN_EMAILS` list, a 404 to everyone else, eleven named
 columns of `pro_payments` and no other table. It is not an admin system:
 anything else an owner needs to see gets the same treatment, column list
 and test included, or it is not built. The privacy wording about payments
-is NOT published until an accountant confirms the 5 years. Both Karak migrations
+is on www behind `NEXT_PUBLIC_PRO_OPEN` and is drawn only once packs are on
+sale; the 5 years are the owner's decision, not confirmed by an accountant. Both Karak migrations
 were applied to the production Supabase project on 22 Dec 2026 (Preview
 shares it); production still has the switch off. A new environment needs
 both, in date order.
@@ -481,6 +480,32 @@ the balance pill is still nowhere in the builder or the checker. *The
 typed-summary letter's* credits option sends the request the free button
 would (`currentRequest()` in `CoverLetterPanel.tsx`), never a letter from an
 empty CV.
+
+**Real money (built 2026-12-22, held on branch `pro-switch-on`;
+`docs/pro-switch-on-runbook.md` is the owner's step list).** Rules that hold,
+each with a test. *Two locks and a place* (`lib/payments/mode.ts`):
+`PAYMENTS_MODE=live` counts only with `PAYMENTS_LIVE_APPROVAL` holding the
+exact phrase and on Vercel's Production; anything half-made is OFF, never
+test. The rollback is `live-paused` (nothing new is sold, everything paid is
+still looked after), never `off`, once a customer has paid. *Test and real
+rows never mix*: a server settles only rows of its own kind. In test mode on
+Production only an address on `ADMIN_EMAILS` can start a payment; in live
+mode only `APP_ORIGIN` can. *A mismatch is never "not charged"*: the person is
+told not to pay again and the owner is mailed. *The owner's page*
+(`/admin/refunds`, `lib/server/adminPayments.ts`) finds a payment by email or
+reference, takes back unused credits for a refund or a dispute, and shows a
+named column list; it never sends money and never repeats the address. *The
+daily check* (`lib/server/paymentCheck.ts`, `/api/cron/payments`,
+`vercel.json`, 08:00 Dubai) asks again about unfinished payments and paid
+PayPal ones, and mails the owner every day, also when all is well: no mail
+means it did not run. Ziina reports no refund and no dispute, so the mail says
+to look at "On hold" by hand; do not write anywhere that the site watches Ziina
+disputes. The mails and the alerts hold our own payment id and counts, never a
+person. *Nothing on sale means free*: when no provider can sell to a person,
+tailoring falls back to the free daily allowance instead of a price they
+cannot pay. *The legal pages are on www* (`/terms`, `/refunds`, the payments
+section of `/privacy`) and are built from `lib/pro/content.ts`, so a rule
+changes there and in `policy.ts` together, never in a page.
 
 **MakeMyCV Pro, the public name (2026-12-22, owner's brief).** Customers read
 "MakeMyCV Pro"; "Powered by Karak Credits" is the second line. The page is
