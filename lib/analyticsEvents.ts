@@ -501,7 +501,7 @@ export function trackReportShare(action: ReportShareAction): void {
 // Never an amount, a payment id, an email address or anything from a CV.
 export const CREDITS_EVENTS = ["pricing_view", "checkout_started", "checkout_completed", "checkout_pending", "checkout_failed"] as const;
 export type CreditsEvent = (typeof CREDITS_EVENTS)[number];
-export const CHECKOUT_BACKS = ["paid", "pending", "failed", "cancelled", "signed_out", "unknown"] as const;
+export const CHECKOUT_BACKS = ["paid", "pending", "failed", "cancelled", "signed_out", "unknown", "refunded", "checking"] as const;
 export type CheckoutBack = (typeof CHECKOUT_BACKS)[number];
 export const CREDIT_PACK_IDS = ["starter", "job_hunter", "pro"] as const;
 export const CREDIT_RAILS = ["ziina", "paypal"] as const;

@@ -40,6 +40,16 @@ export function TailorCost() {
     );
   }
 
+  // Nothing is on sale to this person: the server tailors free inside the
+  // daily allowance (lib/server/gateHttp.ts), so no price is named here.
+  if (info.providers.length === 0 && (balance ?? 0) < SPEND.tailor) {
+    return (
+      <p style={quiet} data-tailor-cost="free">
+        Credits are not on sale right now, so tailoring is free inside a daily limit. Building and downloading your CV is always free.
+      </p>
+    );
+  }
+
   if (!signedIn) {
     return (
       <p style={quiet} data-tailor-cost="signed-out">

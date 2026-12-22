@@ -47,7 +47,16 @@ type Info = {
   refundableCredits?: number;
   nextExpiry?: { credits: number; days: number | null } | null;
   providers: ProviderId[];
+  test?: boolean;
+  paused?: boolean;
 };
+
+/** The pages a buyer should be able to read before paying. They are on www. */
+const TERMS = [
+  ["Terms", "https://www.makemycv.ae/terms"],
+  ["Refunds", "https://www.makemycv.ae/refunds"],
+  ["Privacy", "https://www.makemycv.ae/privacy"],
+] as const;
 
 const n = (v: number) => v.toLocaleString("en-US");
 
@@ -73,6 +82,8 @@ const NOTICE: Record<Exclude<CheckoutBack, "paid" | "pending">, { title: string;
   failed: { title: "That payment did not go through", text: "The payment did not go through and you were not charged. Nothing was added to your balance. You can try again whenever you like.", tone: "warn", retry: true },
   cancelled: { title: "No payment was made", text: "You left the payment page. Nothing was charged and nothing was added. The packs are below if you want to come back to it.", tone: "plain", retry: true },
   signed_out: { title: "Sign in to see your balance", text: "Sign in again to see your balance. If you paid, your credits are safe in your account.", tone: "warn", retry: false },
+  refunded: { title: "This payment was refunded", text: "The payment provider says this payment was refunded or is under dispute, so its unused credits are no longer in your account. If that is not what you expect, email hello@makemycv.ae.", tone: "plain", retry: false },
+  checking: { title: "We are checking this payment", text: "The payment provider's answer does not match what we asked for, so no credits were added. We have been told and will check it by hand. Please do not pay again. Email hello@makemycv.ae with the time of the payment and we will credit it or refund it.", tone: "warn", retry: false },
   unknown: { title: "We could not match that payment", text: "We could not match that payment to this account. If you were charged, email us and we will sort it out.", tone: "plain", retry: false },
 };
 
@@ -232,7 +243,7 @@ export default function CreditsPage() {
     </header>
   );
   const nav = <AppNav current="credits" />;
-  const testBanner = (
+  const testBanner = info?.test === true && (
     <div data-testid="credits-test-banner" role="note" style={{ ...card, background: "var(--ff-warn-soft)", color: "var(--ff-warn)", fontSize: 13, lineHeight: 1.5, boxShadow: "none" }}>
       <strong>Test mode.</strong> Payments on this page are test payments: no real money is taken and no real card is charged.
     </div>
@@ -502,7 +513,7 @@ export default function CreditsPage() {
       </section>
 
       <p role="status" style={{ minHeight: 20, margin: 0, fontSize: 13, color: "var(--ff-warn)" }} data-testid="credits-error">
-        {error || (info && providers.length === 0 ? "Payments are not switched on yet. Nothing can be bought on this page today." : !signedIn && providers.length > 0 ? "Sign in above to use the pay buttons." : "")}
+        {error || (info?.paused ? "Sales are paused for now. Credits you already have still work." : info && providers.length === 0 ? "Payments are not switched on yet. Nothing can be bought on this page today." : !signedIn && providers.length > 0 ? "Sign in above to use the pay buttons." : "")}
       </p>
       {providers.includes("ziina") && (
         <p style={{ margin: 0, fontSize: 12.5, lineHeight: 1.5, color: "var(--ff-muted)" }} data-testid="credits-pay-note">
@@ -531,6 +542,14 @@ export default function CreditsPage() {
         </p>
         <p style={{ margin: "8px 0 0", fontSize: 13, lineHeight: 1.55, color: "var(--ff-muted)" }} data-testid="credits-refund">
           {refundSentence()} Not having credits never stops you building or downloading your CV.
+        </p>
+        <p style={{ margin: "8px 0 0", fontSize: 13, lineHeight: 1.55, color: "var(--ff-muted)" }} data-testid="credits-terms">
+          Credits cannot be exchanged for cash or moved to another account. Buying a pack means you accept our terms.{" "}
+          {TERMS.map(([label, href]) => (
+            <a key={href} href={href} target="_blank" rel="noopener noreferrer" style={{ color: "var(--ff-accent-dark)", fontWeight: 600, textDecoration: "underline", display: "inline-flex", alignItems: "center", minHeight: 44, marginRight: 14 }}>
+              {label}
+            </a>
+          ))}
         </p>
       </section>
     </div>

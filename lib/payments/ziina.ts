@@ -13,8 +13,9 @@
  *            of the request body with the webhook's secret
  *   minimum payment: AED 2
  *
- * `test: true` is sent on every request this file makes. There is no code
- * path that sends `test: false`.
+ * TEST OR REAL is one flag on the request, `test`, and it is set in one
+ * place from the server's mode (lib/payments/mode.ts). Ziina's answer does
+ * not repeat the flag, so our own row remembers it.
  *
  * This is also the spec Ziina sent the owner on 21 Dec 2026 (server-side POST
  * /payment_intent in fils with success and cancel addresses, `redirect_url`
@@ -27,12 +28,23 @@
  * Authorization header only: never an address, a body, a row, an error or a
  * log line (a test checks each).
  *
- * NOT VERIFIED AGAINST THE REAL API (this code has never called it): whether test
- * payments call the webhook, and the exact key encoding of the signature.
- * The checkout does not depend on either: it asks for the status itself.
+ * WHAT ZIINA DOES NOT TELL US (docs read 22 Dec 2026). A payment intent has
+ * no field for a refund or a dispute, there is no list of payments, and no
+ * dispute call or event. So a refund or a dispute at Ziina is entered by the
+ * owner at /admin/refunds, and the daily report says to look at "On hold" in
+ * the Ziina app. Do not write code here that reads a dispute from the status:
+ * it is not there.
+ *
+ * ONE WEBHOOK ADDRESS PER ACCOUNT: registering a second one replaces the
+ * first. Only a server in real-money mode may register (`registerWebhook`),
+ * or a preview would silently take production's place.
+ *
+ * NOT VERIFIED AGAINST THE REAL API: a webhook delivery. Test purchases on
+ * Preview have gone through (Dec 2026) without one, because the checkout
+ * does not depend on it: it asks for the status itself.
  */
 import { createHmac, timingSafeEqual } from "node:crypto";
-import { ZIINA_API } from "./mode";
+import { ZIINA_API, paymentsMode, selling, type PaymentsMode } from "./mode";
 import { ProviderError, type CheckoutRequest, type CheckoutSession, type Fetch, type PaymentProvider, type PaymentState, type PaymentStatus, type WebhookEvent, type WebhookInput } from "./provider";
 
 /** Ziina's published webhook source addresses (docs.ziina.com/api-reference/webhook, 21 Dec 2026). */
@@ -51,7 +63,12 @@ const STATE: Record<string, PaymentState> = {
 
 type Env = Record<string, string | undefined>;
 
-export function makeZiina(env: Env = process.env, fetcher: Fetch = fetch): PaymentProvider {
+export type Ziina = PaymentProvider & {
+  /** Tell Ziina where to send its events. Real-money mode only. True when Ziina said it was saved. */
+  registerWebhook(url: string): Promise<boolean>;
+};
+
+export function makeZiina(env: Env = process.env, fetcher: Fetch = fetch, mode: () => PaymentsMode = () => paymentsMode(env)): Ziina {
   const token = () => env.ZIINA_API_TOKEN ?? "";
   const call = async (path: string, init: RequestInit): Promise<Record<string, unknown>> => {
     if (!token()) throw new ProviderError("ziina", "not_configured");
@@ -72,6 +89,9 @@ export function makeZiina(env: Env = process.env, fetcher: Fetch = fetch): Payme
     configured: () => Boolean(token()),
 
     async create(req: CheckoutRequest): Promise<CheckoutSession> {
+      const m = mode();
+      // Nothing is sent when sales are off, or when the caller and this file disagree about whose money it is.
+      if (!selling(m) || req.test !== (m === "test")) throw new ProviderError("ziina", "live_refused");
       const data = await call("/payment_intent", {
         method: "POST",
         body: JSON.stringify({
@@ -82,8 +102,8 @@ export function makeZiina(env: Env = process.env, fetcher: Fetch = fetch): Payme
           cancel_url: req.cancelUrl,
           failure_url: req.cancelUrl,
           allow_tips: false,
-          // Test mode only. See the header of this file and lib/payments/mode.ts.
-          test: true,
+          // The one place the flag is set. See the header and lib/payments/mode.ts.
+          test: m !== "live",
         }),
       });
       if (typeof data.id !== "string" || typeof data.redirect_url !== "string") throw new ProviderError("ziina", "bad_reply");
@@ -98,6 +118,14 @@ export function makeZiina(env: Env = process.env, fetcher: Fetch = fetch): Payme
         amountMinor: typeof data.amount === "number" ? data.amount : null,
         currency: data.currency_code === "AED" ? "AED" : null,
       };
+    },
+
+    async registerWebhook(url: string): Promise<boolean> {
+      const secret = env.ZIINA_WEBHOOK_SECRET ?? "";
+      if (!secret) throw new ProviderError("ziina", "not_configured");
+      if (mode() !== "live" && mode() !== "live-paused") throw new ProviderError("ziina", "live_refused");
+      const data = await call("/webhook", { method: "POST", body: JSON.stringify({ url, secret }) });
+      return data.success === true;
     },
 
     async verifyWebhook({ rawBody, headers, ip }: WebhookInput): Promise<WebhookEvent | null> {

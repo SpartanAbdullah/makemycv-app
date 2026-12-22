@@ -1,0 +1,255 @@
+import { describe, test } from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { makeTestDb } from "./accountTestDb";
+import { makeAdminPayments } from "./adminPayments";
+import { makeCheckout, PAYMENT_PROBLEMS } from "./checkout";
+import { makeCloseOut } from "./closeOut";
+import { makeCredits } from "./credits";
+import { makePaymentAlerts, PROBLEM_TEXT } from "./paymentAlerts";
+import { CHECK_LIMITS, makePaymentCheck, reportMail, reportProblems } from "./paymentCheck";
+import type { PaymentsMode } from "../payments/mode";
+import type { OpenDispute, PaymentProvider, PaymentStatus } from "../payments/provider";
+
+const read = (...p: string[]) => fs.readFileSync(path.join(process.cwd(), ...p), "utf8").replace(/\r\n/g, "\n");
+const T0 = new Date("2027-03-01T04:00:00.000Z");
+const DAY = 86_400_000;
+const ago = (days: number) => new Date(T0.getTime() - days * DAY).toISOString();
+const EMAIL = "sample.person@example.com";
+
+async function setup(mode: PaymentsMode = "live") {
+  const db = makeTestDb();
+  const at = { mode, now: T0, disputes: [] as OpenDispute[], says: new Map<string, PaymentStatus | "down">() };
+  const now = () => at.now;
+  const credits = makeCredits(db, now);
+  const asked: string[] = [];
+  const provider = (id: "ziina" | "paypal", currency: "AED" | "USD"): PaymentProvider => ({
+    id,
+    currency,
+    configured: () => true,
+    create: async () => ({ providerRef: "unused", redirectUrl: "https://pay.example" }),
+    status: async (ref) => {
+      asked.push(ref);
+      const s = at.says.get(ref);
+      if (s === "down") {
+        const { ProviderError } = await import("../payments/provider");
+        throw new ProviderError(id, "http", 503);
+      }
+      return s ?? { state: "pending", amountMinor: null, currency: null };
+    },
+    verifyWebhook: async () => null,
+    ...(id === "paypal" ? { openDisputes: async () => at.disputes } : {}),
+  });
+  const checkout = makeCheckout({ db, credits, providers: { ziina: provider("ziina", "AED"), paypal: provider("paypal", "USD") }, now, mode: () => at.mode, liveOrigin: "https://app.example" });
+  const closing = makeCloseOut(db, credits, now);
+  const check = makePaymentCheck({ db, checkout, sweep: closing.sweep, mode: () => at.mode, now, clock: () => 0 });
+  const user = (await db.insert<{ id: string }>("pro_users", { email: EMAIL, disclosure_version: "1" })).id;
+  const row = async (ref: string, more: Record<string, unknown> = {}) =>
+    (await db.insert<{ id: string }>("pro_payments", { user_id: user, provider: "ziina", pack_id: "starter", credits: 3000, amount_minor: 2900, currency: "AED", status: "created", provider_ref: ref, test: at.mode === "test", created_at: ago(1), ...more })).id;
+  const bought = async (ref: string, days: number, more: Record<string, unknown> = {}) => {
+    const id = await row(ref, { status: "paid", paid_at: ago(days), created_at: ago(days), ...more });
+    await db.insert("pro_credit_ledger", { user_id: user, delta: 3000, reason: "purchase", ref: `pay:${id}`, created_at: ago(days), expires_at: ago(days - 365) });
+    return id;
+  };
+  return { db, at, credits, checkout, closing, check, user, row, bought, asked, admin: makeAdminPayments({ db, credits, checkout, now }) };
+}
+const PAID: PaymentStatus = { state: "paid", amountMinor: 2900, currency: "AED" };
+
+describe("the daily payment check", () => {
+  test("somebody who paid and closed the tab gets their credits, days later too, once", async () => {
+    const s = await setup();
+    await s.row("a", { created_at: ago(9) });
+    s.at.says.set("a", PAID);
+    const r = await s.check();
+    assert.deepEqual(r?.open, { asked: 1, credited: 1, closed: 0, stillOpen: 0 });
+    assert.equal((await s.credits.balance(s.user)).balance, 3000);
+    await s.check();
+    assert.equal((await s.credits.balance(s.user)).balance, 3000);
+    assert.equal(r?.sales.count, 1);
+    assert.deepEqual(reportProblems(r!), []);
+  });
+  test("it leaves alone: a checkout of the last minutes, one too old, one never opened at the provider, and rows of the other mode", async () => {
+    const s = await setup();
+    await s.row("new", { created_at: new Date(T0.getTime() - 60_000).toISOString() });
+    await s.row("old", { created_at: ago(CHECK_LIMITS.openDays + 1) });
+    await s.row("none", { provider_ref: null });
+    await s.row("testmoney", { test: true });
+    const r = await s.check();
+    assert.deepEqual(s.asked, []);
+    assert.equal(r?.testRows, 1);
+    assert.match(reportProblems(r!).join(" "), /1 test payment is still in the table/);
+  });
+  test("ZIINA'S PAID PAYMENTS ARE NOT ASKED ABOUT: it would prove nothing, and the email says to look in the app", async () => {
+    const s = await setup();
+    await s.bought("z", 3);
+    const r = await s.check();
+    assert.deepEqual(s.asked, []);
+    assert.equal(r?.paid.asked, 0);
+    assert.match(reportMail("o@example.com", r!, "https://app.example").text, /open the Ziina app and check "On hold"/);
+  });
+  test("PayPal: a refund and a dispute found later take the credits back, and the report says so", async () => {
+    const s = await setup();
+    const refunded = await s.bought("p1", 40, { provider: "paypal", currency: "USD", amount_minor: 790 });
+    const disputed = await s.bought("p2", 100, { provider: "paypal", currency: "USD", amount_minor: 790 });
+    s.at.says.set("p1", { state: "refunded", amountMinor: 790, currency: "USD" });
+    s.at.says.set("p2", { state: "paid", amountMinor: 790, currency: "USD" });
+    s.at.disputes = [{ paymentId: disputed }, { paymentId: null }];
+    const r = await s.check();
+    assert.deepEqual([r?.paid, r?.disputes], [{ asked: 2, takenBack: 1 }, { marked: 1, unmatched: 1 }]);
+    const status = (id: string) => s.db.tables.pro_payments.find((p) => p.id === id)?.status;
+    assert.deepEqual([status(refunded), status(disputed)], ["refunded", "disputed"]);
+    assert.equal((await s.credits.balance(s.user)).balance, 0);
+    assert.equal(reportProblems(r!).length, 2);
+  });
+  test("one row that fails does not hide the others, and every kind of trouble is counted", async () => {
+    const s = await setup();
+    for (const ref of ["down", "wrong", "ok"]) await s.row(ref);
+    s.at.says.set("down", "down");
+    s.at.says.set("wrong", { ...PAID, amountMinor: 100 });
+    s.at.says.set("ok", PAID);
+    const r = await s.check();
+    assert.deepEqual([r?.attention.providerErrors, r?.attention.mismatch, r?.open.credited], [1, 1, 1]);
+  });
+  test("what there is no room for is said, never dropped in silence", async () => {
+    const s = await setup();
+    for (let i = 0; i < CHECK_LIMITS.rows + 1; i += 1) await s.row(`r${i}`);
+    const r = await s.check();
+    assert.equal(r?.open.asked, CHECK_LIMITS.rows);
+    assert.equal(r?.notChecked, 1);
+    assert.match(reportProblems(r!).join(" "), /1 payment was not looked at/);
+  });
+  test("a refund owed and close to its last day is the thing to look at", async () => {
+    const s = await setup();
+    await s.bought("due", 56, { refund_due_minor: 1000 });
+    const r = await s.check();
+    assert.deepEqual(r?.refunds, { owed: 1, soonestDays: 4 });
+    const mail = reportMail("o@example.com", r!, "https://app.example");
+    assert.match(mail.subject, /1 thing to look at/);
+    assert.match(mail.text, /A refund you owe has 4 days left/);
+  });
+  test("off: nothing is asked and nothing is reported. Paused: everything is still looked after", async () => {
+    const s = await setup("off");
+    assert.equal(await s.check(), null);
+    assert.deepEqual(s.db.calls.filter((c) => c.includes("pro_payments")), []);
+    const p = await setup("live-paused");
+    await p.row("a");
+    p.at.says.set("a", PAID);
+    const r = await p.check();
+    assert.equal(r?.open.credited, 1);
+    assert.match(reportMail("o@example.com", r!, "https://app.example").text, /Sales are paused/);
+  });
+  test("the email names no person, address, reference or payment", async () => {
+    const s = await setup();
+    const id = await s.bought("SECRETREF", 2);
+    const mail = JSON.stringify(reportMail("o@example.com", (await s.check())!, "https://app.example"));
+    for (const secret of [EMAIL, s.user, id, "SECRETREF"]) assert.ok(!mail.includes(secret), secret);
+  });
+});
+
+describe("alerts to the owner", () => {
+  test("every problem has a sentence and something to do", () => {
+    assert.deepEqual(Object.keys(PROBLEM_TEXT).sort(), [...PAYMENT_PROBLEMS].sort());
+  });
+  test("it names our own payment id and nothing else, keeps to the limit, and never throws", async () => {
+    const sent: Array<{ to: string; text: string }> = [];
+    const logged: string[] = [];
+    let allowed = true;
+    const alert = makePaymentAlerts({ to: () => ["o@example.com"], send: async (m) => void sent.push(m), allow: async () => allowed, origin: "https://app.example", log: (k) => void logged.push(k) });
+    await alert("mismatch", { id: "11111111-1111-4111-8111-111111111111", provider: "ziina" });
+    assert.match(sent[0].text, /Our payment id: 11111111-1111-4111-8111-111111111111/);
+    assert.match(sent[0].text, /https:\/\/app\.example\/admin\/refunds/);
+    allowed = false;
+    await alert("mismatch", null);
+    assert.equal(sent.length, 1);
+    await makePaymentAlerts({ to: () => ["o@example.com"], send: async () => Promise.reject(new Error("x")), allow: async () => true, origin: "", log: (k) => void logged.push(k) })("no_account", null);
+    assert.deepEqual(logged, ["mismatch", "mismatch", "no_account", "alert_not_sent"]);
+  });
+});
+
+describe("the owner refunds one payment, or says it is disputed", () => {
+  test("found by the sign-in address, our id or the provider's reference; the address and the user never come back", async () => {
+    const s = await setup();
+    const id = await s.bought("8f0c1111-1111-4111-8111-111111111111", 10);
+    await s.row("open_one");
+    for (const q of [EMAIL, ` ${EMAIL.toUpperCase()} `, id, "8f0c1111-1111-4111-8111-111111111111"]) {
+      const found = await s.admin.find(q);
+      assert.equal(found?.length, 1, q);
+      assert.ok(!JSON.stringify(found).includes(s.user) && !JSON.stringify(found).includes(EMAIL));
+      assert.deepEqual(Object.keys(found![0]).sort(), ["currency", "dueMinor", "id", "packId", "paidAt", "paidMinor", "provider", "reference", "refundBy", "status", "test", "unused"]);
+    }
+    assert.deepEqual(await s.admin.find("nobody@example.com"), []);
+    for (const bad of ["", "x", "a b", "id=eq.1&select=*", null, 5, "(1,2)"]) assert.equal(await s.admin.find(bad), null, String(bad));
+  });
+  test("a refund: the credits go first, the amount follows the refund rules, a second press does nothing", async () => {
+    const s = await setup();
+    const id = await s.bought("r", 10);
+    await s.credits.spend(s.user, "tailor", "generation-1");
+    assert.deepEqual(await s.admin.startRefund(id), { dueMinor: 1933 });
+    assert.equal((await s.credits.balance(s.user)).balance, 0);
+    const row = s.db.tables.pro_payments[0];
+    assert.deepEqual([row.status, row.refund_due_minor, row.refund_done_at], ["refunded", 1933, null]);
+    assert.equal(await s.admin.startRefund(id), null);
+    // Deleting the account afterwards does not lose what is owed.
+    await s.closing.closeOut(s.user);
+    assert.deepEqual([row.user_id, row.refund_due_minor], [null, 1933]);
+  });
+  test("full in 30 days unused; nothing after day 60, nothing for used-up credits, nothing for an unknown id", async () => {
+    const s = await setup();
+    const fresh = await s.bought("fresh", 29);
+    assert.deepEqual(await s.admin.startRefund(fresh), { dueMinor: 2900 });
+    const late = await s.bought("late", 61);
+    assert.equal(await s.admin.startRefund(late), null);
+    assert.equal(s.db.tables.pro_payments.find((p) => p.id === late)?.status, "paid");
+    for (const bad of [null, "", "x", "99999999-9999-4999-8999-999999999999"]) assert.equal(await s.admin.startRefund(bad), null);
+  });
+  test("a dispute takes the credits back and owes no refund; a later 'paid' from the provider does not give them again", async () => {
+    const s = await setup();
+    const id = await s.bought("d", 5);
+    assert.equal(await s.admin.markDisputed(id), true);
+    assert.equal(await s.admin.markDisputed(id), false);
+    s.at.says.set("d", PAID);
+    assert.equal((await s.checkout.settle(id, s.user)).outcome, "refunded");
+    assert.equal((await s.credits.balance(s.user)).balance, 0);
+  });
+});
+
+describe("an account deleted while a payment is open", () => {
+  test("the row stays a while without the person, and is removed if the money never comes", async () => {
+    const s = await setup();
+    await s.row("open", { created_at: new Date(T0.getTime() - 60_000).toISOString() });
+    await s.row("stale", { created_at: ago(3) });
+    await s.closing.closeOut(s.user);
+    assert.deepEqual(s.db.tables.pro_payments.map((p) => [p.provider_ref, p.user_id, p.status]), [["open", null, "created"]]);
+    s.at.now = new Date(T0.getTime() + 31 * DAY);
+    assert.equal(await s.closing.sweep(), 1);
+    assert.equal(s.db.tables.pro_payments.length, 0);
+  });
+});
+
+describe("the doors", () => {
+  test("the daily job: 404 without its secret, compared without leaking it, before any work", () => {
+    const src = read("app", "api", "cron", "payments", "route.ts");
+    const body = src.slice(src.indexOf("export async function GET"));
+    const order = ["if (!KARAK_CREDITS_ON) return notFound();", "if (secret.length < 16) return notFound();", "timingSafeEqual(", "runPaymentCheck()"].map((x) => body.indexOf(x));
+    assert.deepEqual([...order].sort((a, b) => a - b), order);
+    assert.ok(order.every((i) => i > 0));
+    assert.deepEqual(JSON.parse(read("vercel.json")).crons, [{ path: "/api/cron/payments", schedule: "0 4 * * *" }]);
+  });
+  test("the owner's actions: the sign-in and the list come first, a search is never in an address, and no code sends money", () => {
+    const src = read("app", "api", "admin", "payments", "route.ts");
+    const body = src.slice(src.indexOf("export async function POST"));
+    const gate = body.indexOf("if (!user || !isAdmin(user.email)) return notFound();");
+    assert.ok(gate > 0 && gate < body.indexOf("request.json()") && body.indexOf("sameOrigin(request)") < body.indexOf("request.json()"));
+    assert.ok(!/export async function GET/.test(src));
+    for (const f of [["lib", "payments", "ziina.ts"], ["lib", "payments", "paypal.ts"], ["lib", "server", "adminPayments.ts"]]) assert.ok(!/\/refund["'`]|\/transfer/.test(read(...f)), f.join("/"));
+  });
+  test("tailoring asks nobody to buy what is not on sale", () => {
+    const src = read("lib", "server", "gateHttp.ts");
+    assert.match(src, /if \(route === "tailor" && asksToPay && !canBuy\) return run\(\{ paid: false \}\);/);
+  });
+  test("no message about money that moved says 'not charged'", () => {
+    const back = read("app", "api", "credits", "return", "route.ts");
+    for (const [from, to] of [["mismatch", "checking"], ["no_account", "checking"], ["refunded", "refunded"]]) assert.match(back, new RegExp(`${from}: "${to}"`));
+  });
+});

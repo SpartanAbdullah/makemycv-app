@@ -22,6 +22,10 @@ export type CreditsInfo = {
   refundableCredits?: number;
   nextExpiry?: { credits: number; days: number | null } | null;
   providers: ProviderId[];
+  /** Payments here are test payments. */
+  test?: boolean;
+  /** Sales are paused; credits already bought still work. */
+  paused?: boolean;
   /** True while this person can still use the one free tailoring. */
   tailorTrial?: boolean;
 };

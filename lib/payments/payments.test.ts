@@ -5,7 +5,7 @@ import path from "node:path";
 import { createHmac } from "node:crypto";
 import { makeZiina, ZIINA_WEBHOOK_IPS } from "./ziina";
 import { makePayPal } from "./paypal";
-import { paymentsMode, PAYPAL_LIVE_HOST } from "./mode";
+import { LIVE_APPROVAL, paymentsMode, selling, settlesTest, testIsOwnerOnly, type PaymentsMode } from "./mode";
 import { PROVIDER_ORDER, type CheckoutRequest, type Fetch, type PaymentProvider, type PaymentStatus } from "./provider";
 import { makeCheckout } from "../server/checkout";
 import { makeCredits } from "../server/credits";
@@ -14,25 +14,45 @@ import { makeTestDb } from "../server/accountTestDb";
 // Line endings are normalised: a Windows checkout has CRLF, and the tests below search for "\n".
 const read = (...p: string[]) => fs.readFileSync(path.join(process.cwd(), ...p), "utf8").replace(/\r\n/g, "\n");
 const reply = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
-const REQ: CheckoutRequest = { paymentId: "11111111-1111-4111-8111-111111111111", amountMinor: 1450, currency: "AED", description: "MakeMyCV Starter", returnUrl: "https://app.example/api/credits/return?p=x", cancelUrl: "https://app.example/credits?back=cancelled" };
+const REQ: CheckoutRequest = { paymentId: "11111111-1111-4111-8111-111111111111", amountMinor: 1450, currency: "AED", description: "MakeMyCV Starter", returnUrl: "https://app.example/api/credits/return?p=x", cancelUrl: "https://app.example/credits?back=cancelled", test: true };
 
-describe("test mode only", () => {
-  test("payments are off unless PAYMENTS_MODE is exactly test; there is no live mode", () => {
-    assert.equal(paymentsMode({}), "off");
-    assert.equal(paymentsMode({ PAYMENTS_MODE: "live" }), "off");
-    assert.equal(paymentsMode({ PAYMENTS_MODE: "production" }), "off");
+describe("whose money: off, test, live, paused", () => {
+  const LIVE = { PAYMENTS_MODE: "live", PAYMENTS_LIVE_APPROVAL: LIVE_APPROVAL, VERCEL_ENV: "production" };
+  test("payments are off unless a mode is asked for by its exact name", () => {
+    for (const asked of [undefined, "", "production", "LIVE", "Test", "live ", "1", "on"]) assert.equal(paymentsMode({ ...LIVE, PAYMENTS_MODE: asked }), "off", String(asked));
     assert.equal(paymentsMode({ PAYMENTS_MODE: "test" }), "test");
+  });
+  test("REAL MONEY needs the mode, the approval phrase and the production deployment; anything less is off, never test", () => {
+    assert.equal(paymentsMode(LIVE), "live");
+    assert.equal(paymentsMode({ ...LIVE, PAYMENTS_MODE: "live-paused" }), "live-paused");
+    for (const PAYMENTS_MODE of ["live", "live-paused"]) {
+      for (const approval of [undefined, "", "yes", "1", "true", LIVE_APPROVAL.toUpperCase(), `${LIVE_APPROVAL} `]) assert.equal(paymentsMode({ ...LIVE, PAYMENTS_MODE, PAYMENTS_LIVE_APPROVAL: approval }), "off", String(approval));
+      for (const env of [undefined, "", "preview", "development"]) assert.equal(paymentsMode({ ...LIVE, PAYMENTS_MODE, VERCEL_ENV: env }), "off", String(env));
+    }
+  });
+  test("what each mode may do", () => {
+    const table = (["off", "test", "live", "live-paused"] as PaymentsMode[]).map((m) => [m, selling(m), settlesTest(m)]);
+    assert.deepEqual(table, [["off", false, null], ["test", true, true], ["live", true, false], ["live-paused", false, false]]);
+    assert.equal(testIsOwnerOnly("test", { VERCEL_ENV: "production" }), true);
+    assert.equal(testIsOwnerOnly("test", { VERCEL_ENV: "preview" }), false);
+    assert.equal(testIsOwnerOnly("live", { VERCEL_ENV: "production" }), false);
+  });
+  test("the approval phrase is written in one code file, and no example file fills it in", () => {
+    assert.match(read(".env.example"), /^PAYMENTS_LIVE_APPROVAL=$/m);
+    assert.match(read(".env.example"), /^PAYMENTS_MODE=$/m);
+    assert.match(read(".env.example"), /^CRON_SECRET=$/m);
   });
   test("Ziina is first, PayPal second", () => {
     assert.deepEqual(PROVIDER_ORDER, ["ziina", "paypal"]);
   });
-  test("every Ziina request says test: true, and none can say false", async () => {
+  test("a Ziina request says whose money it is, from the mode, in one place", async () => {
     const sent: Array<{ url: string; body: Record<string, unknown> | null }> = [];
     const fetcher: Fetch = async (url, init) => {
       sent.push({ url, body: init?.body ? JSON.parse(String(init.body)) : null });
       return reply({ id: "pi_test_123456", redirect_url: "https://pay.ziina.com/payment_intent/pi_test_123456", status: "requires_payment_instrument" });
     };
-    const ziina = makeZiina({ ZIINA_API_TOKEN: "test-token" }, fetcher);
+    let mode: PaymentsMode = "test";
+    const ziina = makeZiina({ ZIINA_API_TOKEN: "test-token" }, fetcher, () => mode);
     const session = await ziina.create(REQ);
     assert.equal(session.providerRef, "pi_test_123456");
     assert.equal(sent[0].url, "https://api-v2.ziina.com/api/payment_intent");
@@ -40,21 +60,51 @@ describe("test mode only", () => {
     const src = read("lib", "payments", "ziina.ts");
     const code = src.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, "");
     assert.equal((code.match(/\btest:/g) ?? []).length, 1, "one place sets the test flag");
-    assert.ok(code.includes("test: true,"));
+    assert.ok(code.includes('test: m !== "live",'));
+    mode = "live";
+    await ziina.create({ ...REQ, test: false });
+    assert.equal(sent[1].body?.test, false);
+    // The caller and the adapter disagree, or sales are off or paused: nothing is sent.
+    for (const [m, t] of [["live", true], ["test", false], ["off", true], ["off", false], ["live-paused", false], ["live-paused", true]] as Array<[PaymentsMode, boolean]>) {
+      mode = m;
+      await assert.rejects(ziina.create({ ...REQ, test: t }), /live_refused/, `${m} ${t}`);
+    }
+    assert.equal(sent.length, 2);
   });
-  test("PayPal only ever talks to the sandbox host", async () => {
+  test("only a real-money server registers Ziina's webhook (one address per account: a preview would take production's place)", async () => {
+    const sent: Array<{ url: string; body: string }> = [];
+    let mode: PaymentsMode = "test";
+    const ziina = makeZiina({ ZIINA_API_TOKEN: "t", ZIINA_WEBHOOK_SECRET: "s-made-up" }, async (url, init) => (sent.push({ url, body: String(init?.body) }), reply({ success: true })), () => mode);
+    await assert.rejects(ziina.registerWebhook("https://app.example/hook"), /live_refused/);
+    mode = "off";
+    await assert.rejects(ziina.registerWebhook("https://app.example/hook"), /live_refused/);
+    assert.equal(sent.length, 0);
+    mode = "live";
+    assert.equal(await ziina.registerWebhook("https://app.example/hook"), true);
+    assert.deepEqual(sent.map((x) => [x.url, JSON.parse(x.body)]), [["https://api-v2.ziina.com/api/webhook", { url: "https://app.example/hook", secret: "s-made-up" }]]);
+    await assert.rejects(makeZiina({ ZIINA_API_TOKEN: "t" }, async () => reply({ success: true }), () => "live").registerWebhook("https://app.example/hook"), /not_configured/);
+  });
+  test("PayPal's host follows the mode, and no variable can name another", async () => {
     const hosts: string[] = [];
+    let mode: PaymentsMode = "test";
     const fetcher: Fetch = async (url) => {
       hosts.push(new URL(url).host);
       if (url.endsWith("/v1/oauth2/token")) return reply({ access_token: "sandbox-token" });
       return reply({ id: "5O190127TN364715T", status: "PAYER_ACTION_REQUIRED", links: [{ rel: "payer-action", href: "https://www.sandbox.paypal.com/checkoutnow?token=5O190127TN364715T" }] });
     };
-    const paypal = makePayPal({ PAYPAL_CLIENT_ID: "id", PAYPAL_CLIENT_SECRET: "secret", PAYPAL_API_BASE: "https://api-m.paypal.com" }, fetcher);
+    const paypal = makePayPal({ PAYPAL_CLIENT_ID: "id", PAYPAL_CLIENT_SECRET: "secret", PAYPAL_API_BASE: "https://api-m.paypal.com" }, fetcher, () => mode);
     const session = await paypal.create({ ...REQ, amountMinor: 395, currency: "USD" });
     assert.equal(session.providerRef, "5O190127TN364715T");
     assert.ok(hosts.every((h) => h === "api-m.sandbox.paypal.com"), hosts.join(","));
+    const live: string[] = [];
     const src = read("lib", "payments", "paypal.ts");
-    assert.ok(!src.includes(PAYPAL_LIVE_HOST) && !src.includes("PAYPAL_API_BASE"));
+    assert.ok(!/https:\/\/api-m/.test(src) && !src.includes("PAYPAL_API_BASE"), "hosts are named in mode.ts only");
+    hosts.splice(0);
+    mode = "live";
+    await paypal.create({ ...REQ, amountMinor: 395, currency: "USD", test: false });
+    live.push(...hosts);
+    assert.deepEqual(live, ["api-m.paypal.com", "api-m.paypal.com"]);
+    await assert.rejects(paypal.create({ ...REQ, currency: "USD", test: true }), /live_refused/);
     assert.equal(paypal.currency, "USD");
   });
   test("no key, token or secret is in the repository", () => {
@@ -122,17 +172,20 @@ function fakeProvider(id: "ziina" | "paypal", currency: "AED" | "USD") {
 }
 
 describe("checkout: paid means the provider said so, for the amount we asked", () => {
-  const setup = async (mode: "test" | "off" = "test") => {
+  const setup = async (start: PaymentsMode = "test", more: Partial<Parameters<typeof makeCheckout>[0]> = {}) => {
+    const at: { mode: PaymentsMode } = { mode: start };
+    const told: Array<[string, string | null]> = [];
     const db = makeTestDb();
     const now = () => new Date("2027-03-01T08:00:00.000Z");
     const credits = makeCredits(db, now);
     const ziina = fakeProvider("ziina", "AED");
     const paypal = fakeProvider("paypal", "USD");
-    const checkout = makeCheckout({ db, credits, providers: { ziina: ziina.provider, paypal: paypal.provider }, now, mode: () => mode });
+    const checkout = makeCheckout({ db, credits, providers: { ziina: ziina.provider, paypal: paypal.provider }, now, mode: () => at.mode, liveOrigin: ORIGIN, onProblem: async (what, p) => void told.push([what, p?.id ?? null]), ...more });
     const user = { id: (await db.insert<{ id: string }>("pro_users", { email: "sample.person@example.com", disclosure_version: "1" })).id, email: "sample.person@example.com" };
-    return { db, credits, checkout, ziina, paypal, user };
+    return { db, credits, checkout, ziina, paypal, user, at, told };
   };
   const ORIGIN = "https://app.example";
+  const PAID = { state: "paid", amountMinor: 2900, currency: "AED" } as const;
 
   test("the price comes from the server; the provider is told our id and the pack's name, nothing about the person", async () => {
     const { checkout, ziina, user, db } = await setup();
@@ -230,11 +283,124 @@ describe("checkout: paid means the provider said so, for the amount we asked", (
     assert.equal(ziina.state.created.length, 0);
     assert.equal(db.tables.pro_payments.length, 0);
   });
+
+  // ── Real money (22 Dec 2026, held) ────────────────────────────────────
+  test("LIVE: the row and the request both say it is real, and a completed payment grants once", async () => {
+    const { checkout, credits, ziina, user, db } = await setup("live");
+    const s = await checkout.start(user, "starter", "ziina", ORIGIN);
+    assert.ok(s.ok);
+    assert.equal(db.tables.pro_payments[0].test, false);
+    assert.equal(ziina.state.created[0].test, false);
+    ziina.state.status = PAID;
+    assert.equal((await checkout.settle(s.ok ? s.paymentId : "", user.id)).outcome, "paid");
+    assert.equal((await checkout.settle(s.ok ? s.paymentId : "", user.id)).outcome, "already_paid");
+    assert.equal((await credits.balance(user.id)).balance, 3000);
+  });
+  test("A TEST PAYMENT NEVER GIVES CREDITS ON A REAL-MONEY SERVER, nor the other way round", async () => {
+    for (const [from, to] of [["test", "live"], ["test", "live-paused"], ["live", "test"]] as Array<[PaymentsMode, PaymentsMode]>) {
+      const { checkout, credits, ziina, user, at } = await setup(from);
+      const s = await checkout.start(user, "starter", "ziina", ORIGIN);
+      ziina.state.status = PAID;
+      at.mode = to;
+      const asked = ziina.state.asked;
+      assert.equal((await checkout.settle(s.ok ? s.paymentId : "", user.id)).outcome, "off", `${from} → ${to}`);
+      await checkout.webhook("ziina", { rawBody: JSON.stringify({ ref: "ziina_ref_1" }), headers: new Headers(), ip: null });
+      assert.equal(await checkout.settleRecentCredits(user.id), 0);
+      assert.equal((await credits.balance(user.id)).balance, 0);
+      assert.equal(ziina.state.asked, asked, "the provider is not even asked");
+    }
+  });
+  test("LIVE: nothing is sold from any address but the app's own (an old deployment stays reachable for ever)", async () => {
+    const { checkout, user, ziina, db } = await setup("live");
+    for (const origin of ["https://makemycv-app-abc123.vercel.app", "http://app.example", "https://app.example.evil.test"]) assert.deepEqual(await checkout.start(user, "starter", "ziina", origin), { ok: false, reason: "off" }, origin);
+    assert.equal(ziina.state.created.length + db.tables.pro_payments.length, 0);
+    const none = await setup("live", { liveOrigin: undefined });
+    assert.equal((await none.checkout.start(none.user, "starter", "ziina", ORIGIN)).ok, false, "with no address configured nothing is sold");
+  });
+  test("PAUSED (the rollback): nothing new starts, and a payment already made is still credited and still reversed", async () => {
+    const { checkout, credits, ziina, user, at } = await setup("live");
+    const s = await checkout.start(user, "starter", "ziina", ORIGIN);
+    at.mode = "live-paused";
+    assert.deepEqual(checkout.available(PROVIDER_ORDER, user.email), []);
+    assert.deepEqual(checkout.about(), { test: false, paused: true });
+    assert.deepEqual(await checkout.start(user, "starter", "ziina", ORIGIN), { ok: false, reason: "off" });
+    ziina.state.status = PAID;
+    assert.equal(await checkout.settleRecentCredits(user.id), 3000);
+    ziina.state.status = { ...PAID, state: "refunded" };
+    assert.equal((await checkout.settle(s.ok ? s.paymentId : "", user.id)).outcome, "refunded");
+    assert.equal((await credits.balance(user.id)).balance, 0);
+  });
+  test("the owner's own test on production: only the people let in can see or start a checkout", async () => {
+    const { checkout, user, ziina } = await setup("test", { mayBuy: (email) => email === "owner@example.com" });
+    assert.deepEqual(checkout.available(PROVIDER_ORDER), []);
+    assert.deepEqual(checkout.available(PROVIDER_ORDER, user.email), []);
+    assert.deepEqual(checkout.available(PROVIDER_ORDER, "owner@example.com"), ["ziina", "paypal"]);
+    assert.deepEqual(await checkout.start(user, "starter", "ziina", ORIGIN), { ok: false, reason: "off" });
+    assert.equal(ziina.state.created.length, 0);
+    assert.equal((await checkout.start({ ...user, email: "owner@example.com" }, "starter", "ziina", ORIGIN)).ok, true);
+  });
+  test("the owner is told: a mismatch, a refund, credits that could not be written; and never about an ordinary payment", async () => {
+    const { checkout, ziina, user, told, db } = await setup("live");
+    const s = await checkout.start(user, "starter", "ziina", ORIGIN);
+    const id = s.ok ? s.paymentId : "";
+    ziina.state.status = { ...PAID, amountMinor: 200 };
+    await checkout.settle(id, user.id);
+    ziina.state.status = PAID;
+    const insertNew = db.insertNew;
+    db.insertNew = async () => {
+      throw new Error("down");
+    };
+    await assert.rejects(checkout.settle(id, user.id));
+    assert.equal(db.tables.pro_payments[0].status, "created", "it stays open, so the next check writes the credits");
+    db.insertNew = insertNew;
+    assert.equal((await checkout.settle(id, user.id)).outcome, "paid");
+    ziina.state.status = { ...PAID, state: "refunded" };
+    await checkout.settle(id, user.id);
+    await checkout.settle(id, user.id);
+    assert.deepEqual(told, [["mismatch", id], ["grant_failed", id], ["refund_or_dispute", id]]);
+  });
+  test("an alert that cannot be sent changes nothing about the payment", async () => {
+    const { checkout, ziina, user } = await setup("live", { onProblem: async () => Promise.reject(new Error("no mail")) });
+    const s = await checkout.start(user, "starter", "ziina", ORIGIN);
+    ziina.state.status = { ...PAID, amountMinor: 1 };
+    assert.equal((await checkout.settle(s.ok ? s.paymentId : "", user.id)).outcome, "mismatch");
+  });
+  test("a payment that lands after its account was deleted is owed back in full and gives nobody credits", async () => {
+    const { checkout, ziina, user, db, told } = await setup("live");
+    const s = await checkout.start(user, "starter", "ziina", ORIGIN);
+    const id = s.ok ? s.paymentId : "";
+    db.tables.pro_payments[0].user_id = null;
+    ziina.state.status = PAID;
+    assert.equal((await checkout.settle(id)).outcome, "no_account");
+    assert.equal((await checkout.settle(id)).outcome, "already_paid", "once");
+    assert.deepEqual([db.tables.pro_payments[0].status, db.tables.pro_payments[0].refund_due_minor], ["paid", 2900]);
+    assert.equal(db.tables.pro_credit_ledger.length, 0);
+    assert.deepEqual(told, [["no_account", id]]);
+  });
+  test("PayPal's open disputes: ours takes the credits back, one we cannot match is counted and told", async () => {
+    const { checkout, credits, paypal, user, told, at } = await setup("live");
+    const s = await checkout.start(user, "starter", "paypal", ORIGIN);
+    const id = s.ok ? s.paymentId : "";
+    paypal.state.status = { state: "paid", amountMinor: 790, currency: "USD" };
+    await checkout.settle(id, user.id);
+    paypal.provider.openDisputes = async () => [{ paymentId: id }, { paymentId: null }, { paymentId: "99999999-9999-4999-8999-999999999999" }];
+    assert.deepEqual(await checkout.settleDisputes(), { marked: 1, unmatched: 2, failed: false });
+    assert.equal((await credits.balance(user.id)).balance, 0);
+    assert.deepEqual(await checkout.settleDisputes(), { marked: 0, unmatched: 2, failed: false }, "a second run marks nothing again");
+    // A dispute event carries no order: it makes us ask for the list.
+    paypal.provider.verifyWebhook = async () => ({ providerRef: null, hint: "disputed" });
+    assert.equal((await checkout.webhook("paypal", { rawBody: "{}", headers: new Headers(), ip: null })).accepted, true);
+    assert.deepEqual(told.map((t) => t[0]), ["refund_or_dispute", "unmatched_dispute"]);
+    // Paid still reads "paid" at PayPal while disputed: the credits do not come back.
+    assert.equal((await checkout.settle(id, user.id)).outcome, "refunded");
+    at.mode = "off";
+    assert.deepEqual(await checkout.settleDisputes(), { marked: 0, unmatched: 0, failed: false });
+  });
 });
 
 describe("switched off, nothing exists", () => {
   test("every credits route answers 404 before it does anything", () => {
-    for (const f of [["app", "api", "credits", "route.ts"], ["app", "api", "credits", "checkout", "route.ts"], ["app", "api", "credits", "return", "route.ts"], ["app", "api", "credits", "webhook", "[provider]", "route.ts"]]) {
+    for (const f of [["app", "api", "credits", "route.ts"], ["app", "api", "credits", "checkout", "route.ts"], ["app", "api", "credits", "return", "route.ts"], ["app", "api", "credits", "webhook", "[provider]", "route.ts"], ["app", "api", "admin", "payments", "route.ts"], ["app", "api", "cron", "payments", "route.ts"]]) {
       const src = read(...f);
       const body = src.slice(src.search(/export async function (GET|POST)/));
       const gate = body.indexOf("if (!KARAK_CREDITS_ON) return notFound();");
@@ -326,7 +492,7 @@ describe("Ziina, end to end against a stand-in for its API", () => {
     const now = () => clock;
     const credits = makeCredits(db, now);
     const api = fakeZiina();
-    const checkout = makeCheckout({ db, credits, providers: { ziina: makeZiina(env, api.fetcher) }, now, mode: () => "test" });
+    const checkout = makeCheckout({ db, credits, providers: { ziina: makeZiina(env, api.fetcher, () => "test") }, now, mode: () => "test" });
     const user = { id: (await db.insert<{ id: string }>("pro_users", { email: "sample.person@example.com", disclosure_version: "1" })).id, email: "sample.person@example.com" };
     const balance = async () => (await credits.balance(user.id)).balance;
     const buy = async (pack = "job_hunter") => {

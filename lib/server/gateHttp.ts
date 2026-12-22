@@ -8,10 +8,11 @@
 import { NextResponse } from "next/server";
 import { Ratelimit } from "@upstash/ratelimit";
 import { currentUser } from "./accountHttp";
-import { credits, logCreditsError } from "./creditsHttp";
+import { checkout, credits, logCreditsError } from "./creditsHttp";
 import { getClientIp, makeLimiter } from "./rateLimit";
 import { trialKey } from "./trialKey";
 import { RETENTION } from "../credits/policy";
+import { PROVIDER_ORDER } from "../payments/provider";
 import { makeSpendGate, readGateHeaders, skipsFreeAllowance, type GateRefusal, type GateRoute, type Trial } from "./spendGate";
 import { sbDelete, sbInsert, sbInsertNew, sbPatch, sbSelect, sbUpsert, supabaseConfigured } from "./supabase";
 
@@ -71,6 +72,11 @@ const refuse = (r: GateRefusal) => {
  * whether this request is outside the free daily allowance. Whatever it
  * answers is passed on; anything but a 200 gives the credits (or the trial,
  * or the pack's part) back before the answer leaves.
+ *
+ * NOBODY IS TOLD TO BUY WHAT IS NOT ON SALE. When the gate asks for a
+ * sign-in or for credits and this person cannot buy any here (payments off,
+ * paused, or the owner's own test on production), tailoring runs as it did
+ * before credits: free, inside its daily allowance.
  */
 export async function gated(
   request: Request,
@@ -84,14 +90,20 @@ export async function gated(
   if (!wantsCredits && route !== "tailor") return run({ paid: false });
 
   let opened;
+  let canBuy = false;
   try {
-    const userId = supabaseConfigured() ? ((await currentUser(request))?.id ?? null) : null;
-    opened = await gate.open({ route, userId, ip: trialKey(getClientIp(request)) ?? "", ...headers });
+    const user = supabaseConfigured() ? await currentUser(request) : null;
+    canBuy = checkout.available(PROVIDER_ORDER, user?.email ?? null).length > 0;
+    opened = await gate.open({ route, userId: user?.id ?? null, ip: trialKey(getClientIp(request)) ?? "", ...headers });
   } catch {
     logCreditsError(`gate/${route}`, "open_failed");
     return NextResponse.json({ error: "credits_unavailable" }, { status: 503, headers: noStore });
   }
-  if (!opened.ok) return refuse(opened.refusal);
+  if (!opened.ok) {
+    const asksToPay = opened.refusal.status === 401 || opened.refusal.status === 402;
+    if (route === "tailor" && asksToPay && !canBuy) return run({ paid: false });
+    return refuse(opened.refusal);
+  }
 
   const { ticket } = opened;
   let res: NextResponse;

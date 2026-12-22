@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import type { RefundRow } from "../../lib/server/adminRefunds";
+import AdminPayments from "./AdminPayments";
 
 /**
  * The owner's list of refunds owed after account deletions (Karak Credits,
@@ -88,7 +89,7 @@ export default function AdminRefunds() {
     <div style={wrap} data-testid="admin-refunds" data-state="ready">
       <h1 style={{ fontFamily: "var(--font-display)", fontSize: 22, fontWeight: 700, margin: 0, color: "var(--ff-ink)" }}>Refunds owed</h1>
       <p style={quiet}>
-        Unused credits of deleted accounts. Refund each one in the provider&apos;s own dashboard, against the reference shown, then mark it paid. Marking it
+        Unused credits of deleted accounts, and refunds you started below. Refund each one in the provider&apos;s own dashboard, against the reference shown, then mark it paid. Marking it
         paid sends no money. A refund has to be made within 60 days of the payment.
       </p>
       <p role="status" style={{ ...quiet, minHeight: 20, color: "var(--ff-red)" }}>
@@ -123,7 +124,7 @@ export default function AdminRefunds() {
                   </code>
                 </p>
                 <p style={quiet}>
-                  Paid {day(r.paidAt)} · account deleted {day(r.accountDeletedAt)} ·{" "}
+                  Paid {day(r.paidAt)} · {r.accountDeletedAt ? `account deleted ${day(r.accountDeletedAt)}` : "asked for by the customer"} ·{" "}
                   <span data-deadline style={{ color: late ? "var(--ff-red)" : soon ? "var(--ff-warn)" : "var(--ff-muted)", fontWeight: late || soon ? 600 : 400 }}>
                     {left === null
                       ? "no payment date"
@@ -189,6 +190,8 @@ export default function AdminRefunds() {
           </ul>
         </section>
       )}
+
+      <AdminPayments onRefundStarted={() => void load()} />
     </div>
   );
 }

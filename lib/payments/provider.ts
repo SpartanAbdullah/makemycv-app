@@ -10,7 +10,9 @@
  * asked for. A webhook body or a return address is only ever a reason to
  * ask. Nothing a browser or an unsigned request says is believed.
  *
- * TEST MODE ONLY in this build (lib/payments/mode.ts).
+ * Test or real money is lib/payments/mode.ts's decision, and it is said twice:
+ * the request carries it (`test`) and the adapter compares it with its own
+ * mode. If the two ever disagree nothing is sent.
  */
 
 export const PROVIDER_IDS = ["ziina", "paypal"] as const;
@@ -31,6 +33,8 @@ export type CheckoutRequest = {
   description: string;
   returnUrl: string;
   cancelUrl: string;
+  /** True for a test payment. The adapter refuses a request that does not match its own mode. */
+  test: boolean;
 };
 
 export type CheckoutSession = { providerRef: string; redirectUrl: string };
@@ -51,6 +55,9 @@ export type WebhookEvent = {
   hint: PaymentState | "other";
 };
 
+/** A dispute the provider says is open. `paymentId` is our own id when the provider repeats it, else null. */
+export type OpenDispute = { paymentId: string | null };
+
 export type WebhookInput = { rawBody: string; headers: Headers; ip: string | null };
 
 export interface PaymentProvider {
@@ -66,6 +73,8 @@ export interface PaymentProvider {
   status(providerRef: string): Promise<PaymentStatus>;
   /** Is this delivery really from the provider? Then what is it about. Null = reject it. */
   verifyWebhook(input: WebhookInput): Promise<WebhookEvent | null>;
+  /** Open disputes, asked from the provider. Absent when the provider has no way to ask (Ziina). */
+  openDisputes?(): Promise<OpenDispute[]>;
 }
 
 export class ProviderError extends Error {

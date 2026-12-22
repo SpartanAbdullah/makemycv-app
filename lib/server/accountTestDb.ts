@@ -37,6 +37,9 @@ function matches(row: Row, params: URLSearchParams): boolean {
     const cell = row[key];
     if (value === "is.null") {
       if (cell !== null && cell !== undefined) return false;
+    } else if ((cell === null || cell === undefined) && /^[gl]t\./.test(value)) {
+      // As in SQL: nothing is before or after a null.
+      return false;
     } else if (value.startsWith("eq.")) {
       if (String(cell ?? "") !== value.slice(3)) return false;
     } else if (value.startsWith("gt.")) {
