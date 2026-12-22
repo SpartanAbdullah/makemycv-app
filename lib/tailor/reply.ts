@@ -258,6 +258,10 @@ export function readTailorReply(data: unknown, request: TailorRequest): TailorRe
     if (!cv.summary) {
       // Nothing to rewrite. Writing one from nothing is authoring, not editing.
       dropped.summary = ["invalid"];
+    } else if (cv.summary.length >= TAILOR_LIMITS.summaryChars) {
+      // It may have been cut to fit, like a bullet at its limit. The page cannot put a rewrite of half a summary in, so it is not
+      // offered, and a plan with nothing else in it is "nothing to change", which nobody pays for.
+      dropped.summary = ["invalid"];
     } else if (rawSummary === cv.summary) {
       dropped.summary = ["unchanged"];
     } else if (isCosmeticRewrite(cv.summary, rawSummary)) {

@@ -831,7 +831,7 @@ describe("the redesign (22 Dec 2026): pricing compare, the thank-you screen, the
   test("the header balance is drawn for a signed-in person only, behind the switch, and on no free screen", () => {
     const pill = read("components", "credits", "CreditsPill.tsx");
     assert.ok(pill.includes("if (balance === null) return null;"));
-    assert.ok(pill.includes("setBalance(info?.signedIn ? (info.balance ?? 0) : null)"));
+    assert.ok(pill.includes("setBalance(info?.signedIn && !signOutPending() ? (info.balance ?? 0) : null)"));
     assert.ok(pill.includes("window.addEventListener(CREDITS_CHANGED, read)") && pill.includes('document.addEventListener("visibilitychange", onShow)'), "it updates without a reload");
     assert.ok(!/localStorage|sessionStorage|startAccount|track\(/.test(strip(pill)));
     const walk = (dir: string): string[] =>
@@ -1187,14 +1187,35 @@ describe("the bullet-fix session and the remaining gates (21 Dec 2026)", () => {
       assert.deepEqual(s.fixSessionHeaders(), {});
       s.beginFixSession("fix-00000001");
       assert.deepEqual(s.fixSessionHeaders(), { "x-credits-ref": "fix-00000001", "x-credits-action": "bullet_fix_session" });
-      s.noteFixSessionAnswer("paid");
+      const paying = s.currentFixSession();
+      assert.equal(s.noteFixSessionAnswer(paying, { status: 200, used: "paid" }), false);
       assert.deepEqual(s.fixSessionHeaders(), { "x-credits-pack": "fix-00000001" });
-      s.noteFixSessionAnswer("included");
-      assert.deepEqual(s.fixSessionHeaders(), { "x-credits-pack": "fix-00000001" });
-      s.noteFixSessionAnswer("free"); // every place used: the server answered as it does for anyone
+      const named = s.currentFixSession();
+      // A PAID SESSION SURVIVES a wait of a minute, a busy model, an honest "nothing to rewrite" and a server that does not answer.
+      for (const [status, used] of [[200, "included"], [429, "included"], [422, "included"], [502, "included"], [504, null], [503, null]] as Array<[number, string | null]>) {
+        assert.equal(s.noteFixSessionAnswer(named, { status, used }), false);
+        assert.deepEqual(s.fixSessionHeaders(), { "x-credits-pack": "fix-00000001" }, `${status} ${used}`);
+      }
+      s.noteFixSessionAnswer(named, { status: 429, used: "free" }); // every place used: the server answered as it does for anyone
       assert.deepEqual(s.fixSessionHeaders(), {});
       s.beginFixSession("fix-00000002");
-      s.noteFixSessionAnswer(null); // refused, or it failed before anything was charged
+      s.noteFixSessionAnswer(s.currentFixSession(), { status: 402, used: null, error: "credits_needed" }); // refused: nothing was charged
+      assert.equal(s.hasFixSession(), false);
+      // TWO REWRITES PRESSED AT THE START: one charge, and neither press loses the session the other one paid for.
+      s.beginFixSession("fix-00000003");
+      const [a, b] = [s.currentFixSession(), s.currentFixSession()];
+      assert.equal(s.noteFixSessionAnswer(b, { status: 400, used: null, error: "bad_credits_request" }), true, "send it again, by name");
+      assert.deepEqual(s.fixSessionHeaders(), { "x-credits-pack": "fix-00000003" });
+      assert.equal(s.noteFixSessionAnswer(a, { status: 200, used: "paid" }), false);
+      assert.deepEqual(s.fixSessionHeaders(), { "x-credits-pack": "fix-00000003" });
+      // An answer to a request sent with no session, or under an older one, changes nothing.
+      s.noteFixSessionAnswer(null, { status: 429, used: "free" });
+      s.noteFixSessionAnswer(named, { status: 429, used: "free" });
+      assert.deepEqual(s.fixSessionHeaders(), { "x-credits-pack": "fix-00000003" });
+      // The paying request failed and was given back: used by name once, the server says "free", and it is gone.
+      s.beginFixSession("fix-00000004");
+      s.noteFixSessionAnswer(s.currentFixSession(), { status: 502, used: "paid" });
+      s.noteFixSessionAnswer(s.currentFixSession(), { status: 429, used: "free" });
       assert.equal(s.hasFixSession(), false);
       store.set("makemycv:fixSession", '{"ref":"<script>","paid":true}');
       assert.deepEqual(s.fixSessionHeaders(), {}, "a stored value that is not an id is not sent");

@@ -171,22 +171,25 @@ export function startAccount(): void {
 let rechecking = false;
 /**
  * Asks again who is signed in, when something else says this page is out of
- * date: the person signed in, or out, in another tab. Changes nothing when
+ * date: the person signed in, out, or in as somebody else in another tab, or
+ * the first question of this page got no answer. Changes nothing when
  * the server cannot be reached, while a sign-out is waiting, or while a
  * request of this page is under way.
  */
 export async function recheckAccount(): Promise<void> {
-  if (rechecking || view.busy !== null || signOutPending() || (view.status !== "in" && view.status !== "out")) return;
+  if (rechecking || view.busy !== null || signOutPending() || view.status === "unknown") return;
   rechecking = true;
   const reply = await call<AccountInfo>("GET", "/api/account");
   rechecking = false;
   if (!reply.ok || view.busy !== null || signOutPending()) return;
   if (!reply.data.signedIn) {
     if (view.status === "in") signedOutHere();
+    else if (view.status === "unavailable") set({ status: "out", email: null });
     return;
   }
   if (view.status === "in" && view.email === reply.data.email) return;
-  set({ status: "in", email: reply.data.email });
+  // Somebody else's list is not shown under this name while the right one loads.
+  set({ status: "in", email: reply.data.email, applications: [] });
   await loadAccountApplications();
   await syncDeviceApplications();
 }

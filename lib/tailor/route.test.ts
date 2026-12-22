@@ -62,7 +62,11 @@ describe("/api/tailor", () => {
   test("a plan that changes nothing is marked, so nobody pays for \"nothing to change\"", () => {
     assert.match(code, /if \(KARAK_CREDITS_ON && !planChangesCv\(attempt\.plan, req\)\) answer\.headers\.set\(NOT_CHARGED_HEADER, "1"\);/);
     const gateHttp = fs.readFileSync(path.join(process.cwd(), "lib", "server", "gateHttp.ts"), "utf8").replace(/\r\n/g, "\n");
-    assert.match(gateHttp, /if \(res\.status !== 200 \|\| notCharged\) \{\s*await gate\.close\(ticket, false\)/);
+    assert.match(gateHttp, /if \(res\.status !== 200 \|\| notCharged\) \{\s*const back = await giveBack\(route, ticket\);/);
+    // "This used no credits" is said only when they really went back; a give-back that failed is said, and the owner is told.
+    assert.match(gateHttp, /res\.headers\.set\("x-credits-used", notCharged && back \? "none" : ticket\.kind\);/);
+    assert.match(gateHttp, /if \(!back && ticket\.kind === "paid" && res\.status !== 200\) return notGivenBack\(\);/);
+    assert.match(gateHttp, /if \(ticket\.kind === "paid"\) await alertOwner\("not_given_back", null\);/);
     assert.match(gateHttp, /res\.headers\.delete\(NOT_CHARGED_HEADER\);/);
   });
 

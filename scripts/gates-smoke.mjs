@@ -276,6 +276,37 @@ async function adminList(viewport, name) {
   }
 }
 
+/** Find a payment (22 Dec 2026): the refund that was sent before the dispute began can still be marked. */
+async function adminFind(viewport, name) {
+  const s = await open(viewport, { mockAdmin: true, refunds: { open: [], done: [] } });
+  const id = "33333333-3333-4333-8333-333333333333";
+  let sent = false;
+  await s.page.route("**/api/admin/payments", (r) =>
+    r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ payments: [{ id, provider: "ziina", reference: "pi_synthetic_disputed", packId: "starter", paidMinor: 2900, currency: "AED", status: "disputed", paidAt: "2026-12-10T08:00:00.000Z", test: false, unused: 0, dueMinor: 0, refundBy: "2027-02-08T08:00:00.000Z", createdAt: "2026-12-10T08:00:00.000Z", accountDeleted: false, listedMinor: 2900, refundSent: sent }] }) }));
+  const posts = [];
+  await s.page.route("**/api/admin/refunds", (r) => {
+    if (r.request().method() !== "POST") return r.fallback();
+    posts.push(r.request().postDataJSON());
+    sent = true;
+    return r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ok: true, open: [], done: [] }) });
+  });
+  await s.page.goto(`${BASE}/admin/refunds`, { waitUntil: "domcontentloaded" });
+  await s.page.locator("#payment-query").fill("pi_synthetic_disputed");
+  await s.page.getByRole("button", { name: "Find", exact: true }).click();
+  const row = s.page.locator("[data-payment]");
+  await row.waitFor({ timeout: 15000 });
+  check((await row.locator("[data-dispute-closed]").count()) === 1 && (await row.locator("[data-start-refund], [data-start-dispute]").count()) === 0, `${name} admin find: a disputed payment offers no refund`);
+  await row.locator("[data-refund-was-sent]").click();
+  check(/Only if you sent AED 29\.00 in Ziina before the dispute began/.test(await row.innerText()) && posts.length === 0, `${name} admin find: "I had already sent the refund" asks first`, await row.innerText());
+  await axe(s.page, `${name} admin find`, '[data-testid="admin-payments"]');
+  await noSideScroll(s.page, `${name} admin find`);
+  await shot(s.page, `admin-find-${name}`);
+  await row.locator("[data-confirm-action]").click();
+  await s.page.waitForFunction(() => /already refunded/.test(document.querySelector("[data-admin-say]")?.textContent ?? ""), null, { timeout: 8000 }).catch(() => {});
+  check(JSON.stringify(posts) === JSON.stringify([{ id, paid: true }]) && (await row.locator("button").count()) === 0, `${name} admin find: it is marked once, and nothing is left to press`, posts);
+  await s.ctx.close();
+}
+
 // ── The pricing page ───────────────────────────────────────────────────
 async function pricing(viewport, name) {
   const { ctx, page } = await open(viewport, { balance: 0 });
@@ -1029,7 +1060,7 @@ async function off(viewport, name) {
 }
 
 for (const [viewport, size] of [[{ width: 1280, height: 900 }, "laptop"], [{ width: 390, height: 844 }, "phone"]]) {
-  for (const part of OFF ? [off] : [dashboard, paused, deleteQuestion, adminList, pricing, payStates, headerPill, navigation, afterDownload, tailorCard, masterCv]) {
+  for (const part of OFF ? [off] : [dashboard, paused, deleteQuestion, adminList, adminFind, pricing, payStates, headerPill, navigation, afterDownload, tailorCard, masterCv]) {
     try {
       await part(viewport, size);
     } catch (err) {

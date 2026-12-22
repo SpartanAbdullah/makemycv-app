@@ -215,6 +215,27 @@ describe("the ledger on the server: idempotent, and never overdrawn", () => {
     assert.equal(await credits.reversePurchase(user, "pay-1", 3000), false);
     assert.equal((await credits.balance(user)).balance, 0);
   });
+  test("the line says what was really taken, and a request that fails after it gets its credits back", async () => {
+    const { db, credits, user, tick } = await setup();
+    await credits.grantPurchase(user, "pay-1", 3000);
+    tick();
+    await credits.spend(user, "tailor", "gen-00000004");
+    tick();
+    await credits.reversePurchase(user, "pay-1", 3000);
+    assert.equal(db.tables.pro_credit_ledger.find((l) => l.reason === "reversal")?.delta, -2000);
+    tick();
+    await credits.refundSpend(user, "gen-00000004");
+    assert.equal((await credits.balance(user)).balance, 1000);
+  });
+  test("nothing left to take: no line, and no refused write", async () => {
+    const { db, credits, user, tick } = await setup();
+    await credits.grantPurchase(user, "pay-1", 1000);
+    tick();
+    await credits.spend(user, "tailor", "gen-00000005");
+    tick();
+    assert.equal(await credits.reversePurchase(user, "pay-1", 1000), false);
+    assert.equal(db.tables.pro_credit_ledger.filter((l) => l.reason === "reversal").length, 0);
+  });
   test("deleting the account removes its ledger", async () => {
     const { db, credits, user } = await setup();
     await credits.grantPurchase(user, "pay-1", 3000);

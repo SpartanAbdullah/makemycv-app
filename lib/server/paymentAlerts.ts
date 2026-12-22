@@ -54,10 +54,15 @@ export const PROBLEM_TEXT: Record<PaymentProblem, { subject: string; what: strin
     what: "The provider told us about a completed payment that is not in our table. No credits were given.",
     todo: "If it is a sale you made outside the website, nothing. If not, find it in the provider's dashboard and refund it there.",
   },
+  not_given_back: {
+    subject: "credits could not be given back",
+    what: "Something a customer paid credits for did not work, and giving the credits back failed three times, most likely because the database did not answer. The customer was told that it did not finish.",
+    todo: "If a customer writes that credits are missing, pass it on to Claude Code with the day and the hour of this email: the charge has no refund line beside it.",
+  },
 };
 
 /** Limited as a whole, not per payment: many at once have one cause. */
-const ONE_CAUSE: readonly PaymentProblem[] = ["checkout_failed", "unmatched_dispute", "unmatched_payment"];
+const ONE_CAUSE: readonly PaymentProblem[] = ["checkout_failed", "unmatched_dispute", "unmatched_payment", "not_given_back"];
 export const alertKey = (problem: PaymentProblem, payment: { id: string } | null): string => (payment && !ONE_CAUSE.includes(problem) ? `${problem}:${payment.id}` : problem);
 
 export type AlertDeps = {

@@ -121,12 +121,9 @@ export function makeAdminPayments({ db, credits, checkout, now = () => new Date(
       await db.patch(TABLE, `id=eq.${row.id}&status=eq.paid`, { status: "refunded" }, "id");
       return null;
     }
-    let due = (await view(row)).dueMinor;
-    if (due === 0 && row.refund_due_minor > 0) {
-      // Pressed before and cut off. The credits are gone; the amount from then stands only if it was this refund that took them.
-      const taken = (await credits.lines(row.user_id)).some((line) => line.ref === `${REVERSAL_PREFIX}${PAY_PREFIX}${row.id}`);
-      due = taken ? row.refund_due_minor : 0;
-    }
+    // Pressed before and cut off after the credits were taken: the amount from then stands.
+    const cutOff = row.refund_due_minor > 0 && (await credits.lines(row.user_id)).some((line) => line.ref === `${REVERSAL_PREFIX}${PAY_PREFIX}${row.id}`);
+    const due = cutOff ? row.refund_due_minor : (await view(row)).dueMinor;
     if (due !== row.refund_due_minor && (await db.patch(TABLE, `id=eq.${row.id}&status=eq.paid`, { refund_due_minor: due }, "id")).length === 0) return null;
     if (due === 0) return null;
     await credits.reversePurchase(row.user_id, row.id, row.credits);

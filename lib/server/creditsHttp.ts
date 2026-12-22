@@ -28,7 +28,7 @@ export const closeOut = closing.closeOut;
 
 /** One alert an hour for each payment and kind (lib/server/paymentAlerts.ts, alertKey). If the store cannot answer, the alert is sent: silence is the worse error. */
 const alertLimiter = makeLimiter({ limiter: Ratelimit.fixedWindow(1, "1 h"), prefix: "mmcv_pay_alert" });
-const alertOwner = makePaymentAlerts({
+export const alertOwner = makePaymentAlerts({
   to: () => (emailConfigured() ? [...adminEmails()] : []),
   send: sendEmail,
   allow: async (key) => {

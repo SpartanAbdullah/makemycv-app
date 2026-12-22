@@ -498,16 +498,24 @@ told not to pay again and the owner is mailed. *The owner's page*
 reference, takes back unused credits for a refund or a dispute, and shows a
 named column list; it never sends money and never repeats the address. *A
 dispute keeps what is owed on the row* and only hides it: the refund list, the
-daily mail and "Mark as paid" leave a disputed payment out, and a dispute that
+daily mail leave a disputed payment out, and a dispute that
 is won puts it back (credits for an account that exists, money owed for a
-deleted one). A refund cut off half-way cannot be marked as sent. *Nobody pays
+deleted one). A refund cut off half-way cannot be marked as sent; one sent
+before the dispute began can be ("I had already sent the refund"), or a won
+dispute would give the credits back on top of it. A reversal line holds the
+number really taken, and there is none when nothing was left. *A give-back
+that fails is said* (`giveBack()` in `gateHttp.ts`: three tries, then the
+person is told and the owner mailed), never "nothing was charged". *A paid
+bullet-fix session ends only on the server's "free"*
+(`noteFixSessionAnswer()`), never on a wait or a busy model. *Nobody pays
 for "nothing to change"*: a tailoring that re-words nothing answers 200 with
 `NOT_CHARGED_HEADER` and `gated()` gives everything back. *Too many at once is
 not "used up"*: with credits on, a burst refusal is `burstWait()` (`wait`), and
 no page offers credits for it. *Paid tailorings have their own daily ceiling*
 (`takePackCall(paid)`), so free ones cannot use up a buyer's. *Signed in in
-another tab counts*: `useCredits` believes the newer answer and calls
-`recheckAccount()`. *The
+another tab counts*, as somebody else too: `useCredits` believes the newer
+answer and calls `recheckAccount()` whenever anybody is signed in, except
+while a sign-out waits. *The
 daily check* (`lib/server/paymentCheck.ts`, `/api/cron/payments`,
 `vercel.json`, 08:00 Dubai) asks again about unfinished payments and paid
 PayPal ones, and mails the owner every day, also when all is well: no mail

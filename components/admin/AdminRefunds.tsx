@@ -64,9 +64,7 @@ export default function AdminRefunds() {
         setFailed(
           error === "unfinished"
             ? "Not saved: this refund was cut off before it was finished. Find the payment below by its reference, press Refund it again, then mark it paid here."
-            : error === "disputed"
-              ? "Not saved: this payment is under dispute. Do not send a refund for it. Reload the page."
-              : "That was not saved. Reload the page and try again.",
+            : "That was not saved. Reload the page and try again.",
         );
       }
     } catch {

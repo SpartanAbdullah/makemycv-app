@@ -44,10 +44,12 @@ export function makeCloseOut(db: Db, credits: Credits, now: () => Date = () => n
     /** What is owed for one payment's unused credits today. For a payment under dispute: as if they had not been taken out. */
     const owedFor = (row: Row): number => {
       const taken = `${REVERSAL_PREFIX}${PAY_PREFIX}${row.id}`;
-      const reversed = lines.some((line) => line.ref === taken);
+      const reversal = lines.find((line) => line.ref === taken);
       // The credits are already out: the amount written when they were taken is the one that stands (0 when a dispute took them).
-      if (reversed && (row.status === "paid" || row.refund_due_minor > 0)) return row.refund_due_minor;
-      const lots = balanceAt(lines.filter((line) => line.ref !== taken), at).lots;
+      if (reversal && (row.status === "paid" || row.refund_due_minor > 0)) return row.refund_due_minor;
+      // What was spent AFTER they were taken out came from other packs, and is counted there.
+      const spentLater = (line: (typeof lines)[number]) => reversal !== undefined && (line.reason === "spend" || line.reason === "pack") && line.created_at > reversal.created_at;
+      const lots = balanceAt(lines.filter((line) => line !== reversal && !spentLater(line)), at).lots;
       const remaining = lots.find((lot) => lot.ref === `${PAY_PREFIX}${row.id}`)?.remaining ?? 0;
       return refundDue({ amountMinor: row.amount_minor, credits: row.credits, paidAt: row.paid_at ?? row.created_at, remaining }, at);
     };

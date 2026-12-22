@@ -212,6 +212,15 @@ describe("numbers guard", () => {
     assert.equal(out.dropped.bullets.numbers, 0);
   });
 
+  test("a summary at the sent limit is left alone: the page could not put a rewrite in, so nobody may pay for one", () => {
+    const long = { ...request, cv: { ...request.cv, summary: request.cv.summary.padEnd(TAILOR_LIMITS.summaryChars, " Month-end close and VAT.") } };
+    assert.equal(long.cv.summary.length, TAILOR_LIMITS.summaryChars);
+    const out = plan({ summary: "Accountant with 6 years in UAE trading companies, covering VAT returns and month-end close.", bullets: [], skillOrder: [], missing: ["ACCA"] }, long);
+    assert.equal(out.plan.summary, null);
+    assert.deepEqual(out.dropped.summary, ["invalid"]);
+    assert.equal(planChangesCv(out.plan, long), false);
+  });
+
   test("a summary that loses the years of experience is dropped", () => {
     const out = plan({ summary: "Accountant with experience in UAE trading companies, covering VAT and month-end close.", bullets: [], skillOrder: [], missing: [] });
     assert.equal(out.plan.summary, null);

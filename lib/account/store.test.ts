@@ -221,6 +221,35 @@ describe("signed in or out in another tab", () => {
     assert.deepEqual([getAccountView().status, getAccountView().email, getAccountView().applications], ["out", null, []]);
   });
 
+  test("SOMEBODY ELSE signed in in the other tab: this page shows them, never the first person's name or list", async () => {
+    await signIn(server);
+    await server.accounts.saveApplications((await server.accounts.readSession(server.cookie))!.id, [app("a1")]);
+    resetAccountStoreForTests();
+    startAccount();
+    await settle();
+    assert.equal(getAccountView().applications.length, 1);
+    const seen: string[] = [];
+    const stop = subscribeAccount(() => seen.push(`${getAccountView().email} ${getAccountView().applications.length}`));
+    const other = "bilal@example.com";
+    server.cookie = (await server.accounts.signIn(other)).token;
+    seen.length = 0;
+    await recheckAccount();
+    stop();
+    assert.deepEqual([getAccountView().status, getAccountView().email, getAccountView().applications], ["in", other, []]);
+    assert.ok(!seen.includes(`${other} 1`), "the first person's list was never shown under the second name");
+  });
+
+  test("a page whose first question got no answer finds out later", async () => {
+    await signIn(server);
+    resetAccountStoreForTests();
+    server.next = "offline";
+    startAccount();
+    await settle();
+    assert.equal(getAccountView().status, "unavailable");
+    await recheckAccount();
+    assert.deepEqual([getAccountView().status, getAccountView().email], ["in", EMAIL]);
+  });
+
   test("no answer changes nothing, and nothing is asked before the first answer or while a sign-out waits", async () => {
     await recheckAccount();
     assert.deepEqual(server.requests, []);

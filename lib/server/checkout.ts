@@ -76,7 +76,7 @@ export type SettleOutcome = "paid" | "already_paid" | "pending" | "failed" | "ca
  * What the owner is told about at once (lib/server/paymentAlerts.ts). A
  * closed list, sent with our own payment id and nothing about the person.
  */
-export const PAYMENT_PROBLEMS = ["mismatch", "grant_failed", "checkout_failed", "refund_or_dispute", "no_account", "unmatched_dispute", "unmatched_payment"] as const;
+export const PAYMENT_PROBLEMS = ["mismatch", "grant_failed", "checkout_failed", "refund_or_dispute", "no_account", "unmatched_dispute", "unmatched_payment", "not_given_back"] as const;
 export type PaymentProblem = (typeof PAYMENT_PROBLEMS)[number];
 
 export type CheckoutDeps = {
@@ -317,6 +317,13 @@ export function makeCheckout({ db, credits, providers, now = () => new Date(), m
     const payment = await find(`id=eq.${paymentId}&status=eq.disputed`);
     if (!payment || payment.refund_done_at) return false;
     if (!payment.user_id) return (await db.patch("pro_payments", `id=eq.${payment.id}&status=eq.disputed`, { status: "paid" }, "id")).length > 0;
+    if (!payment.paid_at) {
+      // Disputed before its credits were ever given (the write had failed, or the amount did not match). There is nothing to put
+      // back: the row is open again, and the provider is asked as for any open payment, which gives the credits or tells the owner.
+      if ((await db.patch("pro_payments", `id=eq.${payment.id}&status=eq.disputed`, { status: "created", refund_due_minor: 0 }, "id")).length === 0) return false;
+      await act({ ...payment, status: "created" });
+      return true;
+    }
     // Credits first: if the second write fails the row still says "disputed" and the button works again.
     await credits.undoReversal(payment.user_id, payment.id);
     return (await db.patch("pro_payments", `id=eq.${payment.id}&status=eq.disputed`, { status: "paid", refund_due_minor: 0 }, "id")).length > 0;

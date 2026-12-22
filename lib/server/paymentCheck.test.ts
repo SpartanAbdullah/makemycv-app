@@ -258,9 +258,16 @@ describe("the owner refunds one payment, or says it is disputed", () => {
       assert.ok(Number(row.refund_due_minor) > 0);
       const owed = makeAdminRefunds(s.db);
       assert.deepEqual((await owed.list()).open, []);
-      assert.equal(await owed.setPaid(row.id, true), "disputed");
       assert.equal((await s.check())?.refunds.owed, 0, "and the daily mail does not ask for it");
     }
+    // THE REFUND HAD ALREADY BEEN SENT when the dispute appeared: it can be marked, and winning the dispute then gives no credits back on top of it.
+    const late = await setup();
+    const l = await late.bought("l", 5);
+    await late.admin.startRefund(l);
+    await late.admin.markDisputed(l);
+    assert.equal(await makeAdminRefunds(late.db).setPaid(l, true), "ok");
+    assert.equal(await late.admin.disputeClosed(l), false);
+    assert.equal((await late.credits.balance(late.user)).balance, 0);
     // PayPal gave the money back at the end of the dispute: nothing is left to send.
     paypal.at.says.set("b", { state: "refunded", amountMinor: 790, currency: "USD" });
     await paypal.checkout.settle(b);
@@ -284,6 +291,29 @@ describe("the owner refunds one payment, or says it is disputed", () => {
     assert.deepEqual(await s.credits.balance(s.user), before);
     assert.equal(s.db.tables.pro_payments[0].status, "paid");
     assert.equal(await s.admin.disputeClosed(id), false);
+  });
+  test("a dispute on a payment that never got its credits: closing it asks the provider again, and never says paid by itself", async () => {
+    const s = await setup();
+    const id = await s.row("n", { status: "disputed" });
+    s.at.says.set("n", PAID);
+    assert.equal(await s.admin.disputeClosed(id), true);
+    assert.deepEqual([s.db.tables.pro_payments[0].status, (await s.credits.balance(s.user)).balance], ["paid", 3000]);
+    const m = await setup();
+    const other = await m.row("m", { status: "disputed" });
+    m.at.says.set("m", { ...PAID, amountMinor: 100 });
+    assert.equal(await m.admin.disputeClosed(other), true);
+    assert.deepEqual([m.db.tables.pro_payments[0].status, (await m.credits.balance(m.user)).balance, m.told], ["created", 0, ["mismatch"]]);
+  });
+  test("two packs, one disputed, then a spend from the other, then the account goes: each payment is owed its own credits", async () => {
+    const s = await setup();
+    const a = await s.bought("a", 6);
+    const b = await s.bought("b", 5);
+    await s.admin.markDisputed(a);
+    s.at.now = new Date(s.at.now.getTime() + 60_000);
+    await s.credits.spend(s.user, "tailor", "generation-1");
+    await s.closing.closeOut(s.user);
+    const due = (id: string) => s.db.tables.pro_payments.find((r) => r.id === id)?.refund_due_minor;
+    assert.deepEqual([due(a), due(b)], [2900, 1933]);
   });
   test("a won dispute after a refund was started: the credits are back, so nothing is owed until it is asked for again", async () => {
     const s = await setup();

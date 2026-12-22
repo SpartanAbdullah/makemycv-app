@@ -437,6 +437,7 @@ export const ApplicationPack = (props: Props) => {
           </p>
         )}
         <MissingList missing={props.missing} onToggle={props.onToggleMissing} />
+        {KARAK_CREDITS_ON && <TailorCost />}
         <div>
           <button
             type="button"

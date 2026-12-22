@@ -14,7 +14,7 @@ const money = (minor: number, currency: string) => `${currency} ${(minor / 100).
 const day = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "unknown");
 const PROVIDER: Record<string, string> = { ziina: "Ziina", paypal: "PayPal" };
 const STATUS: Record<string, string> = { paid: "Paid", refunded: "Refunded", disputed: "Disputed", created: "Started, not credited", failed: "Did not go through", cancelled: "Cancelled" };
-type Act = "refund" | "dispute" | "dispute_closed";
+type Act = "refund" | "dispute" | "dispute_closed" | "sent";
 const card: React.CSSProperties = { background: "var(--ff-card)", borderRadius: 14, padding: 16, boxShadow: "var(--shadow-float)", listStyle: "none", display: "flex", flexDirection: "column", gap: 8 };
 const quiet: React.CSSProperties = { fontSize: 13, lineHeight: 1.5, color: "var(--ff-muted)", margin: 0 };
 const cell: React.CSSProperties = { fontSize: 14, color: "var(--ff-ink-2)", margin: 0 };
@@ -29,6 +29,15 @@ async function ask(body: Record<string, unknown>): Promise<{ ok: boolean; data: 
     return { ok: res.ok, data: ((await res.json().catch(() => null)) as Answer | null) ?? {} };
   } catch {
     return { ok: false, data: {} };
+  }
+}
+
+/** The refund went out before the dispute began: the same mark as "Mark as paid" on the list above. */
+async function markSent(id: string): Promise<boolean> {
+  try {
+    return (await fetch("/api/admin/refunds", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id, paid: true }) })).ok;
+  } catch {
+    return false;
   }
 }
 
@@ -52,6 +61,15 @@ export default function AdminPayments({ onRefundStarted }: { onRefundStarted: ()
 
   const act = async (what: Act, p: PaymentView) => {
     setBusy(true);
+    if (what === "sent") {
+      const ok = await markSent(p.id);
+      setConfirming(null);
+      await find();
+      setSay(ok ? `Saved: ${money(p.listedMinor, p.currency)} was already refunded. Tell the bank so in your answer to the dispute.` : "That was not saved. Try again.");
+      if (ok) onRefundStarted();
+      setBusy(false);
+      return;
+    }
     const { ok, data } = await ask({ action: what, id: p.id });
     setConfirming(null);
     await find();
@@ -63,7 +81,9 @@ export default function AdminPayments({ onRefundStarted }: { onRefundStarted: ()
         : what === "refund"
           ? `Now send ${money(data.dueMinor ?? 0, p.currency)} in ${PROVIDER[p.provider]}. It is on the list above until you mark it paid.`
           : what === "dispute_closed"
-            ? p.accountDeleted
+            ? !p.paidAt
+              ? "Done. This payment never got its credits, so the provider was asked about it again. Look at it below: Paid means the credits are there now."
+              : p.accountDeleted
               ? p.listedMinor > 0
                 ? `Done. The account was deleted, so its unused credits are owed as money: ${money(p.listedMinor, p.currency)} is on the list above.`
                 : "Done. The payment counts as paid again. The account was deleted and nothing is owed."
@@ -141,6 +161,13 @@ export default function AdminPayments({ onRefundStarted }: { onRefundStarted: ()
                         <button type="button" className="cv-btn-secondary cv-btn--sm" style={button} disabled={busy} data-dispute-closed onClick={() => setConfirming({ id: p.id, what: "dispute_closed" })}>
                           Dispute closed, I kept the money
                         </button>
+                      ) : null}
+                      {p.status === "disputed" ? (
+                        p.listedMinor > 0 && (
+                          <button type="button" className="cv-btn-secondary cv-btn--sm" style={button} disabled={busy} data-refund-was-sent onClick={() => setConfirming({ id: p.id, what: "sent" })}>
+                            I had already sent the refund
+                          </button>
+                        )
                       ) : (
                         <button type="button" className="cv-btn-secondary cv-btn--sm" style={button} disabled={busy} data-start-dispute onClick={() => setConfirming({ id: p.id, what: "dispute" })}>
                           It is disputed
@@ -153,15 +180,17 @@ export default function AdminPayments({ onRefundStarted }: { onRefundStarted: ()
                       <p style={cell}>
                         {open === "refund"
                           ? `This takes back the ${p.unused.toLocaleString("en-US")} unused credits now and puts ${money(p.dueMinor || p.listedMinor, p.currency)} on your list. You then send the money yourself in ${PROVIDER[p.provider]}. First check that this payment is not under dispute there.`
+                          : open === "sent"
+                            ? `Only if you sent ${money(p.listedMinor, p.currency)} in ${PROVIDER[p.provider]} before the dispute began. The credits then stay taken back, however the dispute ends. If you have not sent it, do not send it now.`
                           : open === "dispute"
                             ? "This takes back the unused credits and hides any refund you have not sent yet from your list while the bank decides. No money is sent. If the dispute closes in your favour you can undo this."
                             : "Only when the provider's app shows the dispute as closed and the money as yours, or when it was marked by mistake. " +
-                              (!p.accountDeleted ? "The credits go back to the customer." : p.listedMinor > 0 ? `The account was deleted, so ${money(p.listedMinor, p.currency)} for its unused credits goes on your list to refund.` : "The account was deleted and nothing is owed.")}
+                              (!p.paidAt ? "This payment never got its credits: the provider is asked about it again." : !p.accountDeleted ? "The credits go back to the customer." : p.listedMinor > 0 ? `The account was deleted, so ${money(p.listedMinor, p.currency)} for its unused credits goes on your list to refund.` : "The account was deleted and nothing is owed.")}
                         {open === "refund" ? " It cannot be undone here." : ""}
                       </p>
                       <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
                         <button type="button" className="cv-btn-primary cv-btn--sm" style={button} disabled={busy} data-confirm-action onClick={() => void act(open, p)}>
-                          {open === "refund" ? "Take the credits back" : open === "dispute" ? "Mark as disputed" : p.accountDeleted ? "Mark as won" : "Put the credits back"}
+                          {open === "refund" ? "Take the credits back" : open === "sent" ? "Yes, it was sent" : open === "dispute" ? "Mark as disputed" : p.accountDeleted ? "Mark as won" : "Put the credits back"}
                         </button>
                         <button type="button" className="cv-btn-secondary cv-btn--sm" style={button} disabled={busy} onClick={() => setConfirming(null)}>
                           Not now

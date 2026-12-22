@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { recheckAccount, type AccountStatus } from "../lib/account/store";
+import { signOutPending } from "../lib/account/pendingSignOut";
 import { useAccount } from "./useAccount";
 import { CREDITS_CHANGED, fetchCredits, type CreditsInfo } from "../lib/credits/client";
 
@@ -15,8 +16,14 @@ import { CREDITS_CHANGED, fetchCredits, type CreditsInfo } from "../lib/credits/
  * Buying happens in a new tab, and so may the sign-in. This page then still
  * believes nobody is signed in while the balance it reads is somebody's: the
  * answer from /api/credits is the newer one, so it counts, and the account is
- * asked for again (recheckAccount).
+ * asked for again (recheckAccount). The other tab may also have signed in as
+ * somebody else, which looks the same from here, so the account is asked for
+ * whenever anybody is signed in. The one exception: a sign-out the server has
+ * not heard yet. The cookie still works then, and what it opens is not shown
+ * and never paid with.
  */
+const usable = (next: CreditsInfo | null): next is CreditsInfo => next !== null && !(next.signedIn && signOutPending());
+
 export function useCredits() {
   const account = useAccount();
   const { status } = account;
@@ -24,14 +31,14 @@ export function useCredits() {
   const [read, setRead] = useState<{ info: CreditsInfo; under: AccountStatus } | null>(null);
   const refresh = useCallback(async () => {
     const next = await fetchCredits();
-    if (next) setRead({ info: next, under: status });
+    if (usable(next)) setRead({ info: next, under: status });
     return next;
   }, [status]);
   useEffect(() => {
     let alive = true;
     const again = () =>
       void fetchCredits().then((next) => {
-        if (alive && next) setRead({ info: next, under: status });
+        if (alive && usable(next)) setRead({ info: next, under: status });
       });
     const onShow = () => {
       if (document.visibilityState === "visible") again();
@@ -46,7 +53,7 @@ export function useCredits() {
     };
   }, [status]);
   useEffect(() => {
-    if (read && read.under === status && (status === "in" || status === "out") && read.info.signedIn !== (status === "in")) void recheckAccount();
+    if (read && read.under === status && (read.info.signedIn || status === "in")) void recheckAccount();
   }, [read, status]);
   // Somebody has just signed out on this page: what was read before is not to be shown any more.
   const info = read && !(read.under === "in" && status === "out") ? read.info : null;

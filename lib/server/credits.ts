@@ -104,7 +104,14 @@ export function makeCredits(db: Db, now: () => Date = () => new Date()) {
       "user_id,ref",
       "id",
     );
-    const after = await balance(userId);
+    let after;
+    try {
+      after = await balance(userId);
+    } catch (err) {
+      // Written, but the check of it could not be read: the caller answers "could not be reached", so nothing may stay charged.
+      if (made.length > 0) await db.remove(TABLE, `user_id=eq.${userId}&ref=eq.${enc(fullRef)}`).catch(() => {});
+      throw err;
+    }
     if (made.length === 0) return { ok: true, balance: after.balance, charged: 0, already: true };
     // More than before: an old shortfall (an account that spent credits which were later removed by hand) is not this spend's doing.
     if (after.shortfall > before.shortfall) {
@@ -130,11 +137,18 @@ export function makeCredits(db: Db, now: () => Date = () => new Date()) {
     return made.length > 0;
   }
 
-  /** The payment was refunded or charged back: take back what is left of its credits. */
+  /**
+   * The payment was refunded or charged back: take back what is left of its
+   * credits. The line holds the number really taken, not the size of the
+   * pack: a request that is running right now and then fails gets its credits
+   * back, and the person's own history reads right. Nothing left, no line.
+   */
   async function reversePurchase(userId: string, paymentId: string, credits: number): Promise<boolean> {
+    const left = (await balance(userId)).lots.find((lot) => lot.ref === `${PAY_PREFIX}${paymentId}`)?.remaining ?? 0;
+    if (left <= 0) return false;
     const made = await db.insertNew(
       TABLE,
-      [{ user_id: userId, delta: -credits, reason: "reversal", ref: `${REVERSAL_PREFIX}${PAY_PREFIX}${paymentId}`, created_at: now().toISOString() }],
+      [{ user_id: userId, delta: -Math.min(left, credits), reason: "reversal", ref: `${REVERSAL_PREFIX}${PAY_PREFIX}${paymentId}`, created_at: now().toISOString() }],
       "user_id,ref",
       "id",
     );

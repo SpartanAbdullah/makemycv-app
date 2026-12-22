@@ -112,13 +112,15 @@ export function makeAdminRefunds(db: Db, now: () => Date = () => new Date()) {
   /**
    * Mark one refund as paid, or take the mark back. Changes nothing else on
    * the row. "unfinished": the refund was cut off before the credits were
-   * settled, so it has to be started again first. "disputed": not ours to send.
+   * settled, so it has to be started again first. A payment under dispute is
+   * not on the list, but money sent for it BEFORE the dispute can still be
+   * marked: without the mark, a dispute that is won would give the credits
+   * back on top of it.
    */
-  async function setPaid(id: unknown, paid: boolean): Promise<"ok" | "not_found" | "unfinished" | "disputed"> {
+  async function setPaid(id: unknown, paid: boolean): Promise<"ok" | "not_found" | "unfinished"> {
     if (typeof id !== "string" || !UUID.test(id)) return "not_found";
     const [row] = await db.select<{ status: string; user_id: string | null; refund_due_minor: number }>(TABLE, `id=eq.${id}&select=status,user_id,refund_due_minor&limit=1`);
     if (!row || row.refund_due_minor <= 0) return "not_found";
-    if (paid && row.status === "disputed") return "disputed";
     if (paid && row.status === "paid" && row.user_id) return "unfinished";
     const changed = await db.patch(
       TABLE,

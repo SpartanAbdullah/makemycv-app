@@ -188,8 +188,9 @@ export default function CreditsPage() {
       setCheckFailed(d === null);
       if (!d) return;
       setInfo(d);
-      // Signed in or out in another tab: this page asks again who it is.
-      if (d.signedIn !== (account.status === "in")) void recheckAccount();
+      // Signed in, out, or in as somebody else in another tab: this page asks
+      // again who it is, so the name on it is the account that pays and is paid for.
+      if (d.signedIn || account.status === "in") void recheckAccount();
       if (d.serverTime) setNow(new Date(d.serverTime));
       const last = d.lastPayment ?? null;
       // Paid: found by this very read, or by another one a moment ago (the

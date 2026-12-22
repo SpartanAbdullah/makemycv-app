@@ -316,7 +316,9 @@ that was already built keeps the values it was built with:
    with credits: app project, Deployments, filter Preview, three dots, Delete.
 
 Check: open an old Preview address, `/credits`, and press a pay button. It must
-say that the payment page could not be opened, or the address must be gone.
+say that the payment page could not be opened, or the address must be gone. If
+you pressed a pay button there, that try left one test row in the table: run B4
+now (it touches test rows only), so that E4 step 5 can say all is fine.
 
 ### E3. Open
 
@@ -361,7 +363,9 @@ Only after this tell anyone that Pro is open.
   closed, I kept the money". The credits the dispute took come back. If the
   account was deleted meanwhile there is nobody to give them to: what is owed
   for them goes on your refund list instead. While a payment is under dispute
-  its refund is not on the list, on purpose.
+  its refund is not on the list, on purpose. If you had **already sent** the
+  refund when the dispute appeared, find the payment and press "I had already
+  sent the refund", so the money and the credits are never given back twice.
 - If "Mark as paid" says the refund was cut off, find the payment below the
   list and press "Refund it" again first.
 - **"I paid and have no credits":** find the person's email at `/admin/refunds`
