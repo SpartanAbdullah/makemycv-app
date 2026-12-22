@@ -199,6 +199,14 @@ export default function Dashboard() {
   // Read once in the browser, so "this week" means the same thing all the way down the page.
   const [now, setNow] = useState(0);
   const applications = account.applications;
+  /** Whose page this is. Somebody else may sign in in another tab, and then nothing of the first person stays on it. */
+  const who = signedIn ? account.email : null;
+  const [shownFor, setShownFor] = useState(who);
+  if (shownFor !== who) {
+    setShownFor(who);
+    setActivity(null);
+    setTracking({});
+  }
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -215,7 +223,7 @@ export default function Dashboard() {
     return () => {
       alive = false;
     };
-  }, [signedIn, applications.length]);
+  }, [signedIn, who, applications.length]);
 
   useEffect(() => {
     if (!signedIn) return;
@@ -230,7 +238,7 @@ export default function Dashboard() {
       alive = false;
       window.removeEventListener(CREDITS_CHANGED, read);
     };
-  }, [signedIn]);
+  }, [signedIn, who]);
 
   const change = async (id: string, patch: Partial<Omit<Tracking, "id">>) => {
     const saved = await saveTracking(id, patch);

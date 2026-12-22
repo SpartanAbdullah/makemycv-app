@@ -81,8 +81,10 @@ export default function AdminPayments({ onRefundStarted }: { onRefundStarted: ()
         : what === "refund"
           ? `Now send ${money(data.dueMinor ?? 0, p.currency)} in ${PROVIDER[p.provider]}. It is on the list above until you mark it paid.`
           : what === "dispute_closed"
-            ? !p.paidAt
-              ? "Done. This payment never got its credits, so the provider was asked about it again. Look at it below: Paid means the credits are there now."
+            ? !p.paidAt && p.listedMinor === 0
+              ? p.accountDeleted
+                ? "Done. The provider was asked about it again. The account was deleted, so if the payment went through, all of it is owed and is on the list above."
+                : "Done. This payment never got its credits, so the provider was asked about it again. Look at it below: Paid means the credits are there now."
               : p.accountDeleted
               ? p.listedMinor > 0
                 ? `Done. The account was deleted, so its unused credits are owed as money: ${money(p.listedMinor, p.currency)} is on the list above.`
@@ -185,7 +187,7 @@ export default function AdminPayments({ onRefundStarted }: { onRefundStarted: ()
                           : open === "dispute"
                             ? "This takes back the unused credits and hides any refund you have not sent yet from your list while the bank decides. No money is sent. If the dispute closes in your favour you can undo this."
                             : "Only when the provider's app shows the dispute as closed and the money as yours, or when it was marked by mistake. " +
-                              (!p.paidAt ? "This payment never got its credits: the provider is asked about it again." : !p.accountDeleted ? "The credits go back to the customer." : p.listedMinor > 0 ? `The account was deleted, so ${money(p.listedMinor, p.currency)} for its unused credits goes on your list to refund.` : "The account was deleted and nothing is owed.")}
+                              (!p.paidAt && p.listedMinor === 0 ? `This payment never got its credits: the provider is asked about it again.${p.accountDeleted ? " The account was deleted, so if it went through, all of it goes on your list to refund." : ""}` : !p.accountDeleted ? "The credits go back to the customer." : p.listedMinor > 0 ? `The account was deleted, so ${money(p.listedMinor, p.currency)} for its unused credits goes on your list to refund.` : "The account was deleted and nothing is owed.")}
                         {open === "refund" ? " It cannot be undone here." : ""}
                       </p>
                       <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>

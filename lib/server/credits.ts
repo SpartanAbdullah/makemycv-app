@@ -15,6 +15,7 @@
  * last credits can both be refused; they can never both succeed. A refused
  * spend leaves no line behind.
  */
+import { insist, NotGivenBackError } from "./insist";
 import type { Db } from "./account";
 import { CREDIT_VALIDITY_DAYS, SPEND, isSpendAction, type SpendAction } from "../credits/pricing";
 import { PAY_PREFIX, REFUND_PREFIX, REVERSAL_PREFIX, SPEND_PREFIX, balanceAt, type Balance, type LedgerLine } from "../credits/ledger";
@@ -98,6 +99,11 @@ export function makeCredits(db: Db, now: () => Date = () => new Date()) {
     // Checked before writing, so the ordinary "not enough" case writes nothing at all.
     if (before.balance < cost) return { ok: false, reason: "insufficient", balance: before.balance, needed: cost };
 
+    /** Take the spend out again. It never ran, so it must not stay charged. */
+    const undo = () =>
+      insist(() => db.remove(TABLE, `user_id=eq.${userId}&ref=eq.${enc(fullRef)}`)).catch(() => {
+        throw new NotGivenBackError();
+      });
     const made = await db.insertNew(
       TABLE,
       [{ user_id: userId, delta: -cost, reason: "spend", ref: fullRef, action, created_at: now().toISOString() }],
@@ -109,14 +115,14 @@ export function makeCredits(db: Db, now: () => Date = () => new Date()) {
       after = await balance(userId);
     } catch (err) {
       // Written, but the check of it could not be read: the caller answers "could not be reached", so nothing may stay charged.
-      if (made.length > 0) await db.remove(TABLE, `user_id=eq.${userId}&ref=eq.${enc(fullRef)}`).catch(() => {});
+      if (made.length > 0) await undo();
       throw err;
     }
     if (made.length === 0) return { ok: true, balance: after.balance, charged: 0, already: true };
     // More than before: an old shortfall (an account that spent credits which were later removed by hand) is not this spend's doing.
     if (after.shortfall > before.shortfall) {
       // Another spend took the credits between the check and the write.
-      await db.remove(TABLE, `user_id=eq.${userId}&ref=eq.${enc(fullRef)}`);
+      await undo();
       const settled = await balance(userId);
       return { ok: false, reason: "insufficient", balance: settled.balance, needed: cost };
     }

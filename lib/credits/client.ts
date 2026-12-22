@@ -123,7 +123,7 @@ export function readCreditsRefusal(status: number, data: unknown): CreditsRefusa
     };
   }
   if (status === 503 && d.error === "credits_unavailable") {
-    return { kind: "unavailable", needed: null, message: "We could not check your credits just now. Nothing was charged. Please try again." };
+    return { kind: "unavailable", needed: null, message: "We could not reach your credits just now. Please try again. Your CV and its downloads stay free." };
   }
   if (status === 400 && d.error === "bad_credits_request") {
     return { kind: "unavailable", needed: null, message: "That did not go through and nothing was charged. Please try again." };

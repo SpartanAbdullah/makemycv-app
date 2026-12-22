@@ -68,8 +68,10 @@ export function fixSessionHeaders(s: FixSession | null = read()): Record<string,
  * which is what it says when every place is used. A wait of a minute, a busy
  * model or a lost connection leaves the paid places where they are.
  *
- * The request that pays: a refusal (no sign-in, not enough credits, credits
- * out of reach) means nothing was charged, so there is no session. After any
+ * The request that pays: a refusal (no sign-in, not enough credits) means
+ * nothing was charged, so there is no session. Credits out of reach says
+ * nothing either way: the id is kept as it is, and sending it again can
+ * never charge twice. After any
  * other answer the id is used by name from now on. If the charge stands it is
  * covered; if it was given back the server says "free" and it is forgotten.
  *
@@ -86,7 +88,8 @@ export function noteFixSessionAnswer(sent: FixSession | null, answer: { status: 
     if (answer.used === "free") forget();
     return false;
   }
-  if ([401, 402, 503].includes(answer.status) && answer.used === null) {
+  if (answer.used === null && answer.status === 503) return false;
+  if (answer.used === null && (answer.status === 401 || answer.status === 402)) {
     forget();
     return false;
   }
@@ -98,6 +101,6 @@ export function noteFixSessionAnswer(sent: FixSession | null, answer: { status: 
 export function fixSessionRefusal(status: number): string | null {
   if (status === 401) return "Sign in to use credits for more rewrites. Your CV is unchanged.";
   if (status === 402) return "There are not enough credits for a rewrite session. Nothing was charged and your CV is unchanged.";
-  if (status === 503) return "Credits could not be reached just now. Nothing was charged and your CV is unchanged.";
+  if (status === 503) return "Credits could not be reached just now. Try again: a session is never charged twice. Your CV is unchanged.";
   return null;
 }

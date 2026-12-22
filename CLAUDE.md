@@ -507,7 +507,10 @@ number really taken, and there is none when nothing was left. *A give-back
 that fails is said* (`giveBack()` in `gateHttp.ts`: three tries, then the
 person is told and the owner mailed), never "nothing was charged". *A paid
 bullet-fix session ends only on the server's "free"*
-(`noteFixSessionAnswer()`), never on a wait or a busy model. *Nobody pays
+(`noteFixSessionAnswer()`), never on a wait or a busy model, and no second
+session is offered while one is held. *A dispute on a payment that never got
+its credits* is closed by asking the provider first; the row stays disputed
+until there is an answer. *Nobody pays
 for "nothing to change"*: a tailoring that re-words nothing answers 200 with
 `NOT_CHARGED_HEADER` and `gated()` gives everything back. *Too many at once is
 not "used up"*: with credits on, a burst refusal is `burstWait()` (`wait`), and

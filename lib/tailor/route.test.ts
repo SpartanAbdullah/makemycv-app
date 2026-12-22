@@ -66,6 +66,7 @@ describe("/api/tailor", () => {
     // "This used no credits" is said only when they really went back; a give-back that failed is said, and the owner is told.
     assert.match(gateHttp, /res\.headers\.set\("x-credits-used", notCharged && back \? "none" : ticket\.kind\);/);
     assert.match(gateHttp, /if \(!back && ticket\.kind === "paid" && res\.status !== 200\) return notGivenBack\(\);/);
+    assert.match(gateHttp, /if \(err instanceof NotGivenBackError\) \{[\s\S]{0,160}return notGivenBack\(\);/);
     assert.match(gateHttp, /if \(ticket\.kind === "paid"\) await alertOwner\("not_given_back", null\);/);
     assert.match(gateHttp, /res\.headers\.delete\(NOT_CHARGED_HEADER\);/);
   });

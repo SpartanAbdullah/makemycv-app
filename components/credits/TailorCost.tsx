@@ -20,13 +20,15 @@ const quiet: React.CSSProperties = { fontSize: 12.5, lineHeight: 1.5, color: "va
 export function TailorCost() {
   const { info, signedIn, balance } = useCredits();
   const [pay, setPay] = useState<Exclude<TailorPay, "auto">>("tailor");
+  const known = info !== null;
   const trial = info?.tailorTrial === true;
 
   // The hook reads this when the button is pressed.
   useEffect(() => {
-    setTailorPay(trial || !signedIn ? "auto" : pay);
+    // Until it is known whether the free one is left, nothing is offered to be charged: no price has been shown yet.
+    setTailorPay(!known || trial || !signedIn ? "auto" : pay);
     return () => setTailorPay("auto");
-  }, [trial, signedIn, pay]);
+  }, [known, trial, signedIn, pay]);
 
   if (!info) return <p style={{ ...quiet, minHeight: 20 }} data-tailor-cost="loading" />;
 

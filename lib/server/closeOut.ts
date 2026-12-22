@@ -47,10 +47,11 @@ export function makeCloseOut(db: Db, credits: Credits, now: () => Date = () => n
       const reversal = lines.find((line) => line.ref === taken);
       // The credits are already out: the amount written when they were taken is the one that stands (0 when a dispute took them).
       if (reversal && (row.status === "paid" || row.refund_due_minor > 0)) return row.refund_due_minor;
-      // What was spent AFTER they were taken out came from other packs, and is counted there.
-      const spentLater = (line: (typeof lines)[number]) => reversal !== undefined && (line.reason === "spend" || line.reason === "pack") && line.created_at > reversal.created_at;
-      const lots = balanceAt(lines.filter((line) => line !== reversal && !spentLater(line)), at).lots;
-      const remaining = lots.find((lot) => lot.ref === `${PAY_PREFIX}${row.id}`)?.remaining ?? 0;
+      const inLot = (some: typeof lines) => balanceAt(some, at).lots.find((lot) => lot.ref === `${PAY_PREFIX}${row.id}`)?.remaining ?? 0;
+      // What is in the pack now (a request that failed after the dispute puts its credits back there) and what the dispute took out:
+      // never more than the pack held at that moment. A refund line counts whenever it was written, as in the ledger itself.
+      const takenOut = reversal ? Math.min(-reversal.delta, inLot(lines.filter((line) => line !== reversal && (line.reason === "refund" || line.created_at <= reversal.created_at)))) : 0;
+      const remaining = Math.min(row.credits, inLot(lines) + takenOut);
       return refundDue({ amountMinor: row.amount_minor, credits: row.credits, paidAt: row.paid_at ?? row.created_at, remaining }, at);
     };
     let kept = 0;

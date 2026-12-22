@@ -1192,7 +1192,7 @@ describe("the bullet-fix session and the remaining gates (21 Dec 2026)", () => {
       assert.deepEqual(s.fixSessionHeaders(), { "x-credits-pack": "fix-00000001" });
       const named = s.currentFixSession();
       // A PAID SESSION SURVIVES a wait of a minute, a busy model, an honest "nothing to rewrite" and a server that does not answer.
-      for (const [status, used] of [[200, "included"], [429, "included"], [422, "included"], [502, "included"], [504, null], [503, null]] as Array<[number, string | null]>) {
+      for (const [status, used] of [[200, "included"], [429, "included"], [422, "included"], [502, "included"], [504, null], [503, null], [500, null]] as Array<[number, string | null]>) {
         assert.equal(s.noteFixSessionAnswer(named, { status, used }), false);
         assert.deepEqual(s.fixSessionHeaders(), { "x-credits-pack": "fix-00000001" }, `${status} ${used}`);
       }
@@ -1201,6 +1201,10 @@ describe("the bullet-fix session and the remaining gates (21 Dec 2026)", () => {
       s.beginFixSession("fix-00000002");
       s.noteFixSessionAnswer(s.currentFixSession(), { status: 402, used: null, error: "credits_needed" }); // refused: nothing was charged
       assert.equal(s.hasFixSession(), false);
+      // The answer to the paying request was lost, then credits were out of reach: the same id is sent again, which cannot charge twice.
+      s.beginFixSession("fix-00000005");
+      s.noteFixSessionAnswer(s.currentFixSession(), { status: 503, used: null, error: "credits_unavailable" });
+      assert.deepEqual(s.fixSessionHeaders(), { "x-credits-ref": "fix-00000005", "x-credits-action": "bullet_fix_session" });
       // TWO REWRITES PRESSED AT THE START: one charge, and neither press loses the session the other one paid for.
       s.beginFixSession("fix-00000003");
       const [a, b] = [s.currentFixSession(), s.currentFixSession()];

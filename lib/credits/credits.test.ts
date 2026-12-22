@@ -227,6 +227,20 @@ describe("the ledger on the server: idempotent, and never overdrawn", () => {
     await credits.refundSpend(user, "gen-00000004");
     assert.equal((await credits.balance(user)).balance, 1000);
   });
+  test("the check after a charge cannot be read: the charge is taken out again, with more than one try; if it cannot be, that is its own error", async () => {
+    for (const failures of [2, 9]) {
+      const { db, credits, user } = await setup();
+      await credits.grantPurchase(user, "pay-1", 3000);
+      const { select, remove, insertNew } = db;
+      let written = false;
+      db.insertNew = (async (...a: Parameters<typeof insertNew>) => { const r = await insertNew(...a); written = true; return r; }) as typeof insertNew;
+      db.select = (async (...a: Parameters<typeof select>) => { if (written) throw new Error("down"); return select(...a); }) as typeof select;
+      let left = failures;
+      db.remove = (async (...a: Parameters<typeof remove>) => { if (left-- > 0) throw new Error("down"); return remove(...a); }) as typeof remove;
+      await assert.rejects(credits.spend(user, "tailor", "gen-00000009"), failures === 2 ? /down/ : /credits_not_given_back/);
+      assert.equal(db.tables.pro_credit_ledger.filter((l) => l.reason === "spend").length, failures === 2 ? 0 : 1);
+    }
+  });
   test("nothing left to take: no line, and no refused write", async () => {
     const { db, credits, user, tick } = await setup();
     await credits.grantPurchase(user, "pay-1", 1000);

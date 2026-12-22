@@ -10,6 +10,7 @@ import { Ratelimit } from "@upstash/ratelimit";
 import { currentUser } from "./accountHttp";
 import { alertOwner, checkout, credits, logCreditsError } from "./creditsHttp";
 import { getClientIp, makeLimiter } from "./rateLimit";
+import { insist, NotGivenBackError } from "./insist";
 import { trialKey } from "./trialKey";
 import { RETENTION } from "../credits/policy";
 import { PROVIDER_ORDER } from "../payments/provider";
@@ -70,20 +71,16 @@ const refuse = (r: GateRefusal) => {
   return NextResponse.json(body, { status, headers: noStore });
 };
 
-const TRIES = 3;
 /** Give back what was taken. Safe to repeat: each give-back is one line or mark. False when it still failed; the owner then hears of a paid one. */
 async function giveBack(route: GateRoute, ticket: Ticket): Promise<boolean> {
-  for (let i = 1; i <= TRIES; i++) {
-    try {
-      await gate.close(ticket, false);
-      return true;
-    } catch {
-      if (i < TRIES) await new Promise((r) => setTimeout(r, 150 * i));
-    }
+  try {
+    await insist(() => gate.close(ticket, false));
+    return true;
+  } catch {
+    logCreditsError(`gate/${route}`, "refund_failed");
+    if (ticket.kind === "paid") await alertOwner("not_given_back", null);
+    return false;
   }
-  logCreditsError(`gate/${route}`, "refund_failed");
-  if (ticket.kind === "paid") await alertOwner("not_given_back", null);
-  return false;
 }
 
 const notGivenBack = () => NextResponse.json({ error: NOT_GIVEN_BACK, message: NOT_GIVEN_BACK }, { status: 500, headers: noStore });
@@ -119,7 +116,12 @@ export async function gated(
     const user = supabaseConfigured() ? await currentUser(request) : null;
     canBuy = checkout.available(PROVIDER_ORDER, user?.email ?? null).length > 0;
     opened = await gate.open({ route, userId: user?.id ?? null, ip: trialKey(getClientIp(request)) ?? "", ...headers });
-  } catch {
+  } catch (err) {
+    if (err instanceof NotGivenBackError) {
+      logCreditsError(`gate/${route}`, "refund_failed");
+      await alertOwner("not_given_back", null);
+      return notGivenBack();
+    }
     logCreditsError(`gate/${route}`, "open_failed");
     return NextResponse.json({ error: "credits_unavailable" }, { status: 503, headers: noStore });
   }

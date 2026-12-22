@@ -47,10 +47,11 @@ type PaymentRow = {
   test: boolean;
   created_at: string;
   paid_at: string | null;
+  refund_due_minor: number;
   /** Set once the owner has sent a refund for this payment. */
   refund_done_at: string | null;
 };
-const COLUMNS = "id,user_id,provider,pack_id,credits,amount_minor,currency,status,provider_ref,test,created_at,paid_at,refund_done_at";
+const COLUMNS = "id,user_id,provider,pack_id,credits,amount_minor,currency,status,provider_ref,test,created_at,paid_at,refund_due_minor,refund_done_at";
 const DAY_MS = 86_400_000;
 /** How far back a person's own page looks for a payment that has no answer yet: as long as the daily check does. */
 export const RECENT_DAYS = 14;
@@ -311,19 +312,31 @@ export function makeCheckout({ db, credits, providers, now = () => new Date(), m
    * for again. When the account is gone there are no credits to give back, so
    * what was owed for them at the deletion returns to the owner's list. False
    * for anything that is not disputed, and for a payment that was refunded.
+   *
+   * A row with no `paid_at` was disputed before we finished giving its
+   * credits. The provider is asked first, and the row stays "disputed" until
+   * the provider has said what became of the money, so the button works again
+   * after "no answer". For a deleted account all of it is then owed.
    */
   async function disputeClosed(paymentId: unknown): Promise<boolean> {
     if (typeof paymentId !== "string" || !UUID.test(paymentId)) return false;
     const payment = await find(`id=eq.${paymentId}&status=eq.disputed`);
     if (!payment || payment.refund_done_at) return false;
-    if (!payment.user_id) return (await db.patch("pro_payments", `id=eq.${payment.id}&status=eq.disputed`, { status: "paid" }, "id")).length > 0;
-    if (!payment.paid_at) {
-      // Disputed before its credits were ever given (the write had failed, or the amount did not match). There is nothing to put
-      // back: the row is open again, and the provider is asked as for any open payment, which gives the credits or tells the owner.
-      if ((await db.patch("pro_payments", `id=eq.${payment.id}&status=eq.disputed`, { status: "created", refund_due_minor: 0 }, "id")).length === 0) return false;
-      await act({ ...payment, status: "created" });
-      return true;
+    // (An amount already owed means the credits had been given: the ordinary way below is the right one.)
+    if (!payment.paid_at && payment.refund_due_minor === 0) {
+      const outcome = await act({ ...payment, status: "created" });
+      if ((outcome === "paid" || outcome === "already_paid") && payment.user_id) {
+        try {
+          // The credits may have been given, and taken out by the dispute, with only the row left behind.
+          await credits.undoReversal(payment.user_id, payment.id);
+        } catch (err) {
+          await db.patch("pro_payments", `id=eq.${payment.id}&status=eq.paid`, { status: "disputed" }, "id");
+          throw err;
+        }
+      }
+      return !["off", "not_found", "provider_error", "pending", "mismatch"].includes(outcome);
     }
+    if (!payment.user_id) return (await db.patch("pro_payments", `id=eq.${payment.id}&status=eq.disputed`, { status: "paid" }, "id")).length > 0;
     // Credits first: if the second write fails the row still says "disputed" and the button works again.
     await credits.undoReversal(payment.user_id, payment.id);
     return (await db.patch("pro_payments", `id=eq.${payment.id}&status=eq.disputed`, { status: "paid", refund_due_minor: 0 }, "id")).length > 0;

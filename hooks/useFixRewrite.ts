@@ -44,6 +44,10 @@ export function useFixRewrite() {
         const refused = used === null ? fixSessionRefusal(res.status) : null;
         if (refused) return { kind: "error", message: refused };
       }
+      // A place of a paid session was refused for now and is still there: no offer to buy another one.
+      if (session && res.status === 429 && res.headers.get("x-credits-used") !== "free") {
+        return { kind: "error", message: "Too many at once. Wait a little and try again. Your rewrite session is kept and your CV is unchanged." };
+      }
       // Seconds apart, not the day's allowance: wait, with no offer to pay.
       if (res.status === 429 && data?.wait && data.message) return { kind: "error", message: `${data.message} Your CV is unchanged.` };
       if (res.status === 429) {
