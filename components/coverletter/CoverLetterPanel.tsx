@@ -17,6 +17,7 @@ import { CreditsPill } from "../credits/CreditsPill";
 import { DashboardLink } from "../nav/DashboardLink";
 import { ProCard } from "../pro/ProCard";
 import { ProNavLink } from "../pro/ProNavLink";
+import { lendJdCarry } from "../../lib/jdMatch/carry";
 import { APPLICATION_PACK_ON } from "../../lib/config/applicationPack";
 import { useRouter } from "next/navigation";
 import { bindCvStorage, useCvStore } from "../../lib/store/cvStore";
@@ -222,7 +223,7 @@ export const CoverLetterPanel = () => {
           Back to the builder
         </button>
         <span style={{ marginLeft: "auto" }}>
-          <ProNavLink />
+          <ProNavLink compact newTab />
         </span>
         {/* Karak Credits (held, off): the signed-in balance, at the far end. Nothing is drawn for a visitor. */}
         {KARAK_CREDITS_ON && (
@@ -479,7 +480,7 @@ export const CoverLetterPanel = () => {
               hasCv={cvUsable}
               note={standalone ? "Letter done. A CV in the UAE format goes with it: build one, or check the one you have." : "Letter done. Open your CV, or check it before you send both."}
             />
-            {APPLICATION_PACK_ON && <ProCard id="cover_letter_end" />}
+            {APPLICATION_PACK_ON && <ProCard id="cover_letter_end" newTab onClick={() => lendJdCarry(jobText)} />}
           </section>
         )}
       </div>

@@ -1,4 +1,4 @@
-import { PRO_LAUNCH_START, PRO_LINKS, PRO_OPEN } from "@/lib/config/proState";
+import { PRO_FIXES_OPEN, PRO_LAUNCH_START, PRO_LINKS, PRO_OPEN } from "@/lib/config/proState";
 import {
   count,
   FREE_VS_PRO,
@@ -6,6 +6,7 @@ import {
   launchOffer,
   markAdWords,
   perTailor,
+  PRO_APPLICATIONS_KEPT,
   PRO_COMPARE_SOON,
   PRO_CTA,
   PRO_DASHBOARD,
@@ -16,6 +17,7 @@ import {
   PRO_PACKS,
   PRO_POWERED_BY,
   PRO_SOON_LABEL,
+  PRO_SPEND_LATER,
   PRO_SPENDS,
   PRO_SUB,
   PRO_VALID_MONTHS,
@@ -25,6 +27,7 @@ import {
   type ProCell,
 } from "@/lib/pro/content";
 import { ProLink } from "./ProLink";
+import { ProOffer } from "./ProOffer";
 import { ProSeen } from "./ProSeen";
 import s from "./pro.module.css";
 
@@ -114,6 +117,9 @@ export function ProPage({ now }: { now: Date }) {
                     </li>
                   ))}
                 </ul>
+                <p className={s.sideSkills}>
+                  Skills: <Mark line={side.skills.join(", ")} />
+                </p>
               </div>
             ))}
             <p className={s.notAdded}>{PRO_EXAMPLE.notAddedLine}</p>
@@ -162,13 +168,9 @@ export function ProPage({ now }: { now: Date }) {
           </h2>
           <p className={s.sub}>
             No subscription and nothing renews. Credits are valid for {PRO_VALID_MONTHS} months.
-            {!PRO_OPEN && " Packs are not on sale yet: these are the prices they will open at."}
+            {!PRO_OPEN && " Packs are not on sale yet: these are the prices without any offer."}
           </p>
-          {offer && (
-            <p className={s.offer} data-pro-offer>
-              {offer}
-            </p>
-          )}
+          <ProOffer start={PRO_LAUNCH_START} made={offer} className={s.offer} />
           <ul className={s.packs}>
             {PRO_PACKS.map((pack) => (
               <li key={pack.id} className={pack.recommended ? `${s.pack} ${s.packHero}` : s.pack} data-pro-pack={pack.id}>
@@ -203,7 +205,10 @@ export function ProPage({ now }: { now: Date }) {
               <div key={a.id} className={s.spend}>
                 <dt>
                   {a.label}
-                  <span>{a.detail}</span>
+                  <span>
+                    {a.detail}
+                    {a.later && !PRO_FIXES_OPEN && ` ${PRO_SPEND_LATER}`}
+                  </span>
                 </dt>
                 <dd>{count(a.credits)}</dd>
               </div>
@@ -216,10 +221,10 @@ export function ProPage({ now }: { now: Date }) {
         <div className={`${s.wrap} ${s.dashGrid}`}>
           <div>
             <h2 id="dashboard-title" className={s.h2}>
-              Every application in one place
+              Your applications in one place
             </h2>
             <p className={s.sub}>
-              The CV you made for each job, the ad it was for and where it stands, with your credits on the same page.
+              The CV you made for each job, the ad it was for and where it stands, with your credits on the same page. Your latest {PRO_APPLICATIONS_KEPT} are kept.
               {!PRO_OPEN && " The dashboard opens when Pro does."}
             </p>
           </div>

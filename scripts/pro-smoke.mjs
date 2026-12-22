@@ -4,6 +4,7 @@
 // Needs production builds of this app (NEXT_PUBLIC_APPLICATION_PACK=1) and,
 // for the www half, of makemycv-site:
 //   SMOKE_BASE=http://localhost:3412 SMOKE_SITE=http://localhost:3411 npm run smoke:pro
+//   SMOKE_REPORT_BASE=<a server reading the made-up report store> adds the report.
 //   SMOKE_SHOTS=<folder> keeps pictures.  SMOKE_OPEN=1 when Karak Credits is on.
 // Every AI route is mocked and every analytics host is blocked, so it can run
 // against production. It never presses a rating.
@@ -88,6 +89,7 @@ async function proPage(base, where, w, h) {
   check((await page.locator("h1").count()) === 1 && /One CV gets you seen\. Pro gets you shortlisted for each job\./.test(text), `${name}: the headline`);
   check(["AED 29", "AED 59", "AED 99", "3,000 credits", "12,000 credits", "30,000 credits"].every((t) => text.includes(t)), `${name}: the three packs`);
   check((await page.locator("[data-pro-pack='job_hunter']").innerText()).includes("Recommended"), `${name}: Job Hunter is the recommended one`);
+  check(!/open at/.test(text) && /Your latest 30 are kept/.test(text), `${name}: no opening price is promised, and the limit of the list is said`);
   check(/Made-up example/.test(text) && /Preview with made-up data/.test(text), `${name}: the example and the dashboard are labelled as made up`);
   check((await page.locator("[data-pro-page] s, [data-pro-page] del").count()) === 0, `${name}: no crossed-out price`);
   if (!OPEN) {
@@ -192,6 +194,17 @@ async function app(w, h) {
     await axe(page, `JD Match @${w}, card`, "[data-pro-card='jd_match_result']");
   } else check(false, `JD Match @${w}: the result ends with the Pro card`, (await page.locator("main").innerText()).slice(0, 400));
   await noSideScroll(page, `JD Match @${w}`);
+  // Work that is only in memory survives every Pro link: each opens a new tab.
+  const staged = page.getByRole("button", { name: /^Add to skills/ }).first();
+  if (await staged.count()) await staged.click();
+  const acceptAll = page.getByRole("button", { name: /^Accept all \(\d+\)/ });
+  check((await acceptAll.count()) === 1, `JD Match @${w}: a change is staged`);
+  for (const sel of ["[data-pro-link='nav']", "[data-pro-link='jd_match_intro']", "[data-pro-link='jd_match_result']"]) {
+    const [tab] = await Promise.all([ctx.waitForEvent("page"), page.locator(sel).first().click()]);
+    await tab.waitForURL("**/pro", { timeout: 20000 }).catch(() => {});
+    check(tab.url().endsWith("/pro") && page.url().includes("/jd-match") && (await acceptAll.count()) === 1, `JD Match @${w}: ${sel} opens a new tab and the staged change is still here`, tab.url());
+    await tab.close();
+  }
   check(errors.length === 0, `JD Match @${w}: no page error`, errors);
   await ctx.close();
 
@@ -207,6 +220,20 @@ async function app(w, h) {
   check(await page.locator("[data-pro-link='nav']").isVisible(), `ATS checker @${w}: the Pro link`);
   await shot(page, `app-checker-${w}`);
   await ctx.close();
+
+  // A report, when the server reads the made-up store (scripts/mock-report-store.mjs).
+  if (process.env.SMOKE_REPORT_BASE) {
+    ({ ctx, page } = await open(w, h, { cv: false }));
+    await page.goto(`${process.env.SMOKE_REPORT_BASE}/resume-checker/report/corpus-weak_bullets`, { waitUntil: "networkidle" });
+    const card = page.locator("[data-pro-card='checker_report']");
+    check((await card.count()) === 1 && /first one free/i.test(await card.innerText()), `checker report @${w}: the Pro card`);
+    check(await page.locator("[data-pro-link='nav']").isVisible(), `checker report @${w}: the Pro link`);
+    await card.scrollIntoViewIfNeeded();
+    await noSideScroll(page, `checker report @${w}`);
+    await axe(page, `checker report @${w}, card`, "[data-pro-card='checker_report']");
+    await shot(page, `app-checker-report-${w}`);
+    await ctx.close();
+  }
 
   // Builder: nothing on Step 1, one card on Review, one row after a download.
   ({ ctx, page, errors } = await open(w, h));
@@ -244,6 +271,8 @@ async function app(w, h) {
     await page.goto(`${APP}${url}`, { waitUntil: "networkidle" });
     check(await page.locator("[data-pro-link='nav']").isVisible(), `${url} @${w}: the Pro link`);
     check((await page.locator(`[data-pro-card='${id}']`).count()) === 0, `${url} @${w}: no card before the result`);
+    const openAd = page.getByRole("button", { name: /Paste the job ad/ });
+    if (await openAd.count()) await openAd.click();
     for (const box of await page.locator("textarea").all()) await box.fill(AD);
     if (id === "cover_letter_end") {
       await page.getByLabel(/^Company/).fill("Rimal Motors Group");
@@ -256,6 +285,14 @@ async function app(w, h) {
     if (shown) {
       await card.scrollIntoViewIfNeeded();
       await shot(page, `app-${id}-${w}`);
+      const [tab] = await Promise.all([ctx.waitForEvent("page"), card.getByRole("link").click()]);
+      await tab.getByLabel("Job description").waitFor({ timeout: 20000 });
+      await tab.waitForTimeout(500);
+      check((await tab.getByLabel("Job description").inputValue()) === AD, `${url} @${w}: "Tailor my CV to the ad" opens JD Match with the ad in the box`);
+      check(await card.isVisible(), `${url} @${w}: and the text just written is still here`);
+      await tab.close();
+      await page.waitForTimeout(2300);
+      check((await page.evaluate(() => sessionStorage.getItem("makemycv:jdCarry"))) === null, `${url} @${w}: the ad is not left behind in this tab`);
     }
     await noSideScroll(page, `${url} @${w}`);
     await ctx.close();
@@ -283,6 +320,28 @@ if (SITE) {
   });
   check(fits.ok, "www menu @1024: every link on one line, with room between them", fits);
   await shot(page, "www-nav-1024");
+  await ctx.close();
+}
+// The narrowest common phone: the tools' headers keep one row for the logo, Back and Pro.
+for (const url of ["/cover-letter", "/linkedin-message"]) {
+  const { ctx, page } = await open(360, 740);
+  await page.goto(`${APP}${url}`, { waitUntil: "networkidle" });
+  const high = await page.locator("[data-pro-link='nav']").evaluate((a) => a.closest("header, div[style*='flex']").offsetHeight);
+  const [link, back] = [await page.locator("[data-pro-link='nav']").boundingBox(), await page.getByRole("button", { name: "Back to the builder" }).first().boundingBox()];
+  check(Math.abs(link.y + link.height / 2 - (back.y + back.height / 2)) < 12, `${url} @360: Pro sits beside Back, not under it`, { link, back, high });
+  await ctx.close();
+}
+if (SITE) {
+  // Enlarged text: every pack's price stays inside its box.
+  const { ctx, page } = await open(390, 844, { cv: false });
+  await page.goto(`${SITE}/`, { waitUntil: "networkidle" });
+  const out = await page.evaluate(() => {
+    const root = document.querySelector("[data-pro-home]");
+    const sizes = [...root.querySelectorAll("*")].map((e) => [e, parseFloat(getComputedStyle(e).fontSize)]);
+    for (const [e, px] of sizes) e.style.fontSize = `${px * 1.5}px`;
+    return [...root.querySelectorAll("li b")].map((b) => Math.round(b.closest("ul").getBoundingClientRect().right - b.getBoundingClientRect().right));
+  });
+  check(out.length === 3 && out.every((d) => d >= 0), "www home @390, text at 150%: every price is inside the box", out);
   await ctx.close();
 }
 // The checkout route takes a POST. Switched off it answers 404 before it reads anything.

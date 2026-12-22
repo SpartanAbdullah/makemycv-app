@@ -56,8 +56,10 @@ export const PRO_SPENDS: readonly ProSpend[] = [
   { id: "job_pack", label: "Full job pack", detail: "The tailored CV, a cover letter and a recruiter message for the same job.", credits: 1200 },
   { id: "cover_letter", label: "Extra cover letter", detail: "When the free ones for the day are used up.", credits: 300 },
   { id: "linkedin_message", label: "Extra recruiter message", detail: "When the free ones for the day are used up.", credits: 200 },
-  { id: "bullet_fix_session", label: "Bullet-fix session", detail: "AI rewrites for weak bullet points. Not available yet: it comes after launch.", credits: 100, later: true },
+  { id: "bullet_fix_session", label: "Bullet-fix session", detail: "More AI rewrites from your ATS report's fix list, past the free ones. The bullet rewriter in the builder stays free.", credits: 100, later: true },
 ];
+/** Added to a `later` line until its own switch is on (PRO_FIXES_OPEN in lib/config/proState.ts). */
+export const PRO_SPEND_LATER = "Not on sale at launch: it comes later.";
 
 export const PRO_VALID_MONTHS = 12;
 export const PRO_REFUND = { fullDays: 30, lastDay: 60 } as const;
@@ -101,12 +103,16 @@ export const PRO_EXAMPLE = {
   ad: { title: "Accounts Payable Accountant, Dubai", asks: ["Supplier reconciliation", "Accounts payable", "SAP", "VAT returns", "Oracle"] },
   before: {
     title: "Same CV for every job",
-    headline: "Accountant, payables side",
+    headline: "Accountant",
+    skills: ["Excel", "VAT returns", "SAP", "Accounts payable"],
     bullets: ["Checked supplier statements and invoices in SAP for about 40 vendors every month.", "Did the papers for VAT returns each quarter."],
   },
   after: {
     title: "Tailored to this ad",
-    headline: "Accounts Payable Accountant",
+    // The same headline: tailoring rewords the summary and the bullets and puts
+    // the skills in a new order (lib/tailor/applyPlan.ts). It never changes a title.
+    headline: "Accountant",
+    skills: ["Accounts payable", "SAP", "VAT returns", "Excel"],
     bullets: ["Supplier reconciliation and invoice checks in SAP for about 40 vendors every month.", "Prepared the papers for quarterly VAT returns."],
   },
   /** On the ad, not on the CV: the honest half of the example. */
@@ -132,6 +138,7 @@ export const FREE_VS_PRO: ReadonlyArray<{ label: string; free: ProCell; pro: Pro
   { label: "PDF and Word download, no watermark", free: true, pro: true },
   { label: "ATS checker and fix list", free: true, pro: true },
   { label: "Match your CV to a job ad and see the gaps", free: true, pro: true },
+  { label: "AI bullet rewriter in the builder", free: "Free within a daily limit", pro: "Free within a daily limit" },
   { label: "CV tailored to a job ad", free: "Your first one", pro: "Every job you apply for" },
   { label: "Cover letters and recruiter messages", free: "Free within a daily limit", pro: "More on a busy day" },
   { label: "Full job pack: CV, letter and message together", free: null, pro: true },
@@ -141,6 +148,9 @@ export const FREE_VS_PRO: ReadonlyArray<{ label: string; free: ProCell; pro: Pro
 /** Under the table while packs are not on sale. */
 export const PRO_COMPARE_SOON =
   "This is how it works once packs are on sale. Until then, tailoring and the full job pack are free within a daily limit, and the dashboard is not open yet.";
+
+/** How many applications an account keeps (the app's ACCOUNT_LIMITS.applications). */
+export const PRO_APPLICATIONS_KEPT = 30;
 
 // ── Dashboard preview: made-up data ─────────────────────────────────────
 
@@ -175,7 +185,7 @@ export const proFaqs = (open: boolean): ProFaq[] => [
   open
     ? {
         q: "What do I pay to try it?",
-        a: `Nothing. Your first tailored CV is free. After that, a tailored CV uses ${count(spend("tailor"))} credits and a full job pack uses ${count(spend("job_pack"))}.`,
+        a: `Nothing. Your first tailored CV is free. After that, a tailored CV uses ${count(spend("tailor"))} credits and a full job pack uses ${count(spend("job_pack"))}. There is one free tailoring for each internet connection, so on a shared one, such as an office or a flat, it may already be used.`,
       }
     : {
         q: "Can I buy a pack today?",

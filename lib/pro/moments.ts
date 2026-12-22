@@ -42,7 +42,7 @@ export const PRO_MOMENTS = {
   },
   cover_letter_end: {
     title: "The letter fits the job. Does the CV?",
-    body: "MakeMyCV Pro rewords your CV for the same ad, using only what it already says. Your first one is free.",
+    body: "MakeMyCV Pro rewords your CV for the job ad, using only what it already says. Your first one is free.",
     cta: "Tailor my CV to the ad",
     go: "tailor",
   },

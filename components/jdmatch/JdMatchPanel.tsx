@@ -1024,7 +1024,7 @@ export const JdMatchPanel = () => {
             <Icon name="chevron-left" size={14} />
             Back to the builder
           </button>
-          <ProNavLink compact />
+          <ProNavLink compact newTab />
         </div>
         {fixable && !cvEmpty && (savedCount !== null ? (
           <span
@@ -1162,12 +1162,6 @@ export const JdMatchPanel = () => {
                       the introduction says it, and what stays free. */}
                   {KARAK_CREDITS_ON && <TailorPriceLine />}
                 </p>
-                {/* MakeMyCV Pro, one line: what is free here and what Pro is. */}
-                {APPLICATION_PACK_ON && (
-                  <div style={{ marginTop: 8, color: "var(--ff-ink-2)" }}>
-                    <ProCard id="jd_match_intro" variant="row" />
-                  </div>
-                )}
               </div>
 
               {/* Paste box */}
@@ -1229,6 +1223,14 @@ export const JdMatchPanel = () => {
                   <p style={{ marginTop: 8, fontSize: 12, color: "var(--ff-muted)" }}>
                     Loading your saved CV…
                   </p>
+                )}
+                {/* MakeMyCV Pro, one line: what is free here and what Pro is.
+                    Under the box, so the box stays where it was on a phone;
+                    in a new tab, so staged changes are not lost. */}
+                {APPLICATION_PACK_ON && (
+                  <div style={{ marginTop: 12, color: "var(--ff-ink-2)" }}>
+                    <ProCard id="jd_match_intro" variant="row" newTab />
+                  </div>
                 )}
               </div>
 
@@ -1726,7 +1728,7 @@ export const JdMatchPanel = () => {
                       {resultCopied ? "Copied ✓" : "Copy result"}
                     </button>
                     <BuildCheckPair tool="jd_match" hasCv note="Done here? Open your CV in the builder, or run the full ATS check on it." />
-                    {APPLICATION_PACK_ON && <ProCard id="jd_match_result" />}
+                    {APPLICATION_PACK_ON && <ProCard id="jd_match_result" newTab />}
                   </div>
                 </div>
               )}

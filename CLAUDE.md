@@ -489,7 +489,7 @@ empty CV.
 (`content.ts`, `moments.ts` for the quiet cards, `track.ts` for the two
 events). `content.test.ts` fails when a price or credit amount differs from
 `lib/credits/pricing.ts`. `lib/pro/{content,moments,track}.ts` and
-`components/pro/{ProPage,ProCard,ProLink,ProSeen}.tsx` + `pro.module.css` are
+`components/pro/{ProPage,ProCard,ProLink,ProOffer,ProSeen}.tsx` + `pro.module.css` are
 byte-identical copies of the site's: edit both. `lib/config/proState.ts` is
 per project. *Off means "launching soon".* While `NEXT_PUBLIC_KARAK_CREDITS`
 is off the prices are shown, nothing can be bought, no button leads to
@@ -502,7 +502,14 @@ result), under the share actions after a download, the end of the letter and
 the message, the free tools and the blog. **The builder has ONE, on the Review
 step**: none on Step 1, none in its top bar, and the credits pill stays out.
 The row after a download is one line on a 390px phone, because the card has a
-height limit (`smoke:share`). *Events* carry `surface` and nothing else
+height limit (`smoke:share`). *Nothing is lost by a press.* On a page that
+holds work only in memory (JD Match, the letter, the message) every Pro link
+opens a new tab (`newTab`), or staged changes and the text just written go
+without a word; the letter and message cards lend the ad to that tab
+(`lendJdCarry()`). *The example shows only what tailoring does*: reworded
+bullets and skills in a new order, never a changed headline. The bullet-fix
+session says it comes later until `NEXT_PUBLIC_AI_FIXES` is on (the site's
+`NEXT_PUBLIC_PRO_FIXES`). *Events* carry `surface` and nothing else
 (`PRO_SURFACES`). The old price question (AED 19 / 49) is retired in code
 (`PACK_PRICE_RETIRED`): its prices contradict the packs. `npm run smoke:pro`
 is the browser check, both projects, laptop and phone.

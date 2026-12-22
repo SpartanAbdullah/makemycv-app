@@ -24,6 +24,20 @@ export function stashJdCarry(jobText: string): void {
   }
 }
 
+/**
+ * For a link that opens JD Match in a NEW tab (the end of a cover letter or a
+ * recruiter message, 22 Dec 2026). The new tab starts with a copy of this
+ * tab's session storage; then the ad is taken out here, so it does not turn
+ * up in this tab's JD Match later. With no ad there is nothing to lend.
+ */
+export function lendJdCarry(jobText: string): void {
+  if (!jobText.trim()) return;
+  stashJdCarry(jobText);
+  window.setTimeout(() => {
+    if (read() === jobText.slice(0, MAX_CHARS)) takeJdCarry();
+  }, 2000);
+}
+
 function read(): string | null {
   try {
     const raw = window.sessionStorage.getItem(JD_CARRY_KEY);

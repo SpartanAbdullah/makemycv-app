@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { CREDIT_VALIDITY_DAYS, FREE_LIST, HERO_PACK, LAUNCH_DAYS, LAUNCH_OFFER, PACKS, SPEND } from "../credits/pricing";
+import { ACCOUNT_LIMITS } from "../account/shared";
 import { REFUND_POLICY } from "../credits/policy";
 import { realOrganisationsIn } from "../data/sampleNames";
 import { checkRewrite, guardsFailed, isCosmeticRewrite } from "../tailor/guards";
@@ -12,6 +13,7 @@ import {
   launchOffer,
   markAdWords,
   perTailor,
+  PRO_APPLICATIONS_KEPT,
   PRO_DASHBOARD,
   PRO_EXAMPLE,
   PRO_HEADLINE,
@@ -19,6 +21,7 @@ import {
   PRO_OFFER_COMING,
   PRO_PACKS,
   PRO_REFUND,
+  PRO_SPEND_LATER,
   PRO_SPENDS,
   PRO_VALID_MONTHS,
   proFaqs,
@@ -50,8 +53,12 @@ describe("MakeMyCV Pro: the page quotes what the shop charges", () => {
     for (const s of PRO_SPENDS) assert.equal(s.credits, SPEND[s.id], s.id);
     // Not built, so not offered (pricing.ts, SPEND_ON_SALE).
     assert.ok(!PRO_SPENDS.some((s) => (s.id as string) === "premium_template"));
-    // Behind a switch that is off: said in the line itself.
-    assert.match(PRO_SPENDS.find((s) => s.id === "bullet_fix_session")!.detail, /not available yet/i);
+    // What has a switch of its own is said to come later until that switch is on.
+    assert.deepEqual(PRO_SPENDS.filter((s) => s.later).map((s) => s.id), ["bullet_fix_session"]);
+    assert.match(PRO_SPEND_LATER, /not on sale at launch/i);
+    assert.match(read("components", "pro", "ProPage.tsx"), /a\.later && !PRO_FIXES_OPEN/);
+    assert.match(read("lib", "config", "proState.ts"), /PRO_FIXES_OPEN = PRO_OPEN && AI_FIXES_ON/);
+    assert.equal(PRO_APPLICATIONS_KEPT, ACCOUNT_LIMITS.applications);
     assert.equal(PRO_VALID_MONTHS, Math.round(CREDIT_VALIDITY_DAYS / 30.4));
     assert.deepEqual({ ...PRO_REFUND }, { fullDays: REFUND_POLICY.fullWindowDays, lastDay: REFUND_POLICY.lastDay });
     assert.deepEqual({ ...PRO_OFFER }, { percentOff: LAUNCH_OFFER.percentOff, days: LAUNCH_DAYS });
@@ -94,16 +101,22 @@ describe("MakeMyCV Pro: honest copy", () => {
 
   test("the example obeys the rules the real tailoring obeys", () => {
     const { before, after, notAdded, ad } = PRO_EXAMPLE;
-    const excerpt = [before.headline, ...before.bullets].join("\n");
+    const excerpt = [before.headline, ...before.skills, ...before.bullets].join("\n");
+    // Tailoring never changes the headline, and only reorders skills.
+    assert.equal(after.headline, before.headline);
+    assert.deepEqual([...after.skills].sort(), [...before.skills].sort());
+    assert.ok(!/headline/.test(noComments(read("lib", "tailor", "applyPlan.ts"))), "tailoring now writes a headline: the example may show it");
     after.bullets.forEach((b, i) => {
       assert.deepEqual(guardsFailed(checkRewrite(b, before.bullets[i], excerpt, excerpt)), [], b);
       assert.ok(!isCosmeticRewrite(before.bullets[i], b), b);
     });
-    assert.ok(ad.asks.includes(notAdded) && !JSON.stringify(after).includes(notAdded));
+    // The one thing said to be missing is the only thing missing.
+    const cv = JSON.stringify(after).toLowerCase();
+    assert.deepEqual(ad.asks.filter((a) => !cv.includes(a.toLowerCase())), [notAdded]);
     assert.match(PRO_EXAMPLE.label, /made-up/i);
     // More of the ad's words after than before.
     const hits = (side: typeof before | typeof after) =>
-      new Set([side.headline, ...side.bullets].flatMap((l) => markAdWords(l)).filter((p) => p.hit).map((p) => p.text.toLowerCase())).size;
+      new Set([...side.bullets].flatMap((l) => markAdWords(l)).filter((p) => p.hit).map((p) => p.text.toLowerCase())).size;
     assert.ok(hits(after) > hits(before), `${hits(after)} > ${hits(before)}`);
     assert.equal(markAdWords(after.bullets[0]).map((p) => p.text).join(""), after.bullets[0]);
   });
@@ -135,6 +148,13 @@ describe("MakeMyCV Pro: where it may be drawn", () => {
     assert.equal((review.match(/<ProCard/g) ?? []).length, 1);
     // Never in the dialog that stands before a download.
     assert.ok(!/pro\/Pro/.test(read("components", "builder", "ExportGateDialog.tsx")));
+  });
+
+  test("on a page that holds work only in memory, every Pro link opens a new tab", () => {
+    for (const f of [["jdmatch", "JdMatchPanel.tsx"], ["jdmatch", "JdLanding.tsx"], ["coverletter", "CoverLetterPanel.tsx"], ["linkedin", "LinkedinMessagePanel.tsx"]]) {
+      const links = read("components", ...f).match(/<Pro(Card|NavLink)[^>]*?newTab|<Pro(Card|NavLink)/g) ?? [];
+      assert.ok(links.length > 0 && links.every((l) => l.endsWith("newTab")), f.join("/"));
+    }
   });
 
   test("open is the Karak switch and nothing else", () => {

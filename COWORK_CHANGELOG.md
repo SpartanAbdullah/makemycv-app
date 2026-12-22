@@ -17,7 +17,9 @@ Format:
 - The builder's top bar has no Pro link on purpose: the brief allows the builder one card, on Review.
 - The price question (AED 19 / 49) contradicted the pack prices, so it no longer shows. `NEXT_PUBLIC_PACK_PRICE_TEST` does nothing now.
 - `pro_view` and `pro_cta_click` reach GA4 only after the owner publishes the GTM steps in `docs/analytics-events.md`.
-- At switch-on the site needs `NEXT_PUBLIC_PRO_OPEN=1` in the same release.
+- At switch-on the site needs `NEXT_PUBLIC_PRO_OPEN=1` in the same release (and `NEXT_PUBLIC_PRO_FIXES=1` when AI fixes go on).
+- An independent review before release found 12 faults, all fixed: the example no longer changes the headline (tailoring never does), no page promises the opening price, Pro links on JD Match, the letter and the message open a new tab so nothing staged or written is lost, the ad travels to JD Match from the two end cards.
+- Known at switch-on: the free tailoring is one per internet address per 90 days, so a second person on shared Wi-Fi is asked to pay; the page says so once Pro is open.
 **Suggested commit:** feat(pro): MakeMyCV Pro page, header links and quiet cards (nothing on sale)
 ## [2026-12-22 17:25] Checks follow production: the monitor's builder check, the pack check's sign-in line, a card-height check
 

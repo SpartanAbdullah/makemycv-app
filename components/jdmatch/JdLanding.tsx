@@ -243,7 +243,7 @@ export const JdLanding = ({ jobText, onJobText, below }: { jobText: string; onJo
         <div style={card}>
           <BuildCheckPair tool="jd_match" hasCv={false} note="Not applying for a particular job yet? Start with the CV itself." />
         </div>
-        {APPLICATION_PACK_ON && <ProCard id="jd_match_intro" />}
+        {APPLICATION_PACK_ON && <ProCard id="jd_match_intro" newTab />}
         {below}
       </div>
     </div>
