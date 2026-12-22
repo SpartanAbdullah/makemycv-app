@@ -220,7 +220,9 @@ describe("the question stays an honest question (source contract)", () => {
       read("lib", "config", "packPriceTest.ts"),
       /export const PACK_PRICE_TEST_ON = process\.env\.NEXT_PUBLIC_PACK_PRICE_TEST === "1";/,
     );
-    assert.match(hook, /const ON = PACK_PRICE_TEST_ON && APPLICATION_PACK_ON;/);
+    assert.match(hook, /const ON = PACK_PRICE_TEST_ON && APPLICATION_PACK_ON && !PACK_PRICE_RETIRED;/);
+    // Retired with the MakeMyCV Pro campaign: /pro states other packs and prices.
+    assert.match(read("lib", "config", "packPriceTest.ts"), /export const PACK_PRICE_RETIRED: boolean = true;/);
     // With the test off, neither record is read for gating.
     assert.match(hook, /useClientValue\(ON \? readPackCount : zero, 0\)/);
     assert.match(hook, /useClientValue\(ON \? readPackPriceRaw : nothing, SSR_PENDING\)/);

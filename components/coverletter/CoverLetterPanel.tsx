@@ -15,6 +15,9 @@ import { KARAK_CREDITS_ON } from "../../lib/config/karakCredits";
 import { UseCredits } from "../credits/UseCredits";
 import { CreditsPill } from "../credits/CreditsPill";
 import { DashboardLink } from "../nav/DashboardLink";
+import { ProCard } from "../pro/ProCard";
+import { ProNavLink } from "../pro/ProNavLink";
+import { APPLICATION_PACK_ON } from "../../lib/config/applicationPack";
 import { useRouter } from "next/navigation";
 import { bindCvStorage, useCvStore } from "../../lib/store/cvStore";
 import { useCoverLetter } from "../../hooks/useCoverLetter";
@@ -218,9 +221,12 @@ export const CoverLetterPanel = () => {
           <Icon name="chevron-left" size={14} />
           Back to the builder
         </button>
+        <span style={{ marginLeft: "auto" }}>
+          <ProNavLink />
+        </span>
         {/* Karak Credits (held, off): the signed-in balance, at the far end. Nothing is drawn for a visitor. */}
         {KARAK_CREDITS_ON && (
-          <span style={{ display: "inline-flex", alignItems: "center", gap: 8, flexWrap: "wrap", marginLeft: "auto" }}>
+          <span style={{ display: "inline-flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
             <DashboardLink />
             <CreditsPill />
           </span>
@@ -473,6 +479,7 @@ export const CoverLetterPanel = () => {
               hasCv={cvUsable}
               note={standalone ? "Letter done. A CV in the UAE format goes with it: build one, or check the one you have." : "Letter done. Open your CV, or check it before you send both."}
             />
+            {APPLICATION_PACK_ON && <ProCard id="cover_letter_end" />}
           </section>
         )}
       </div>

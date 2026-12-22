@@ -35,6 +35,7 @@
     "smoke:pack": "node scripts/pack-smoke.mjs",
     "smoke:account": "node scripts/account-smoke.mjs",
     "smoke:share": "node scripts/share-smoke.mjs",
+    "smoke:pro": "node scripts/pro-smoke.mjs",
     "smoke:describe": "node scripts/describe-smoke.mjs",
     "smoke:describe-leftovers": "node scripts/describe-leftovers-smoke.mjs",
     "smoke:start": "node scripts/start-smoke.mjs",

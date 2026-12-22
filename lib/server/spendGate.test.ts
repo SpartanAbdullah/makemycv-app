@@ -960,6 +960,8 @@ describe("the card after a download, and the price said where tailoring is descr
     assert.deepEqual(order, [...order].sort((a, b) => a - b));
     assert.equal((card.match(/<DashboardLink\b/g) ?? []).length, 1);
     assert.ok(/<ShareRow showTailor=\{shareTailor\} \/>\s*(\{\/\*[\s\S]*?\*\/\}\s*)?<DashboardLink variant="row" \/>/.test(body), "the dashboard row is directly under the share actions");
+    // The MakeMyCV Pro row (22 Dec 2026): after the dashboard row, outside the rotation, never before a share action.
+    assert.ok(at('<ProCard id="post_download" variant="row" />') > at('<DashboardLink variant="row" />') && at('<ProCard id="post_download" variant="row" />') < at('aria-label="Dismiss"'), "the Pro row is under the dashboard row");
   });
 
   test("the rotation is untouched: still exactly one ask per export, decided where it always was", () => {

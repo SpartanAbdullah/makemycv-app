@@ -3,6 +3,7 @@ import UploadDropzone from "@/components/resume-checker/UploadDropzone";
 import ExampleReportPreview from "@/components/resume-checker/ExampleReportPreview";
 import { Logo } from "@/components/Logo";
 import { DashboardLink } from "@/components/nav/DashboardLink";
+import { ProNavLink } from "@/components/pro/ProNavLink";
 import { JsonLd } from "@/components/seo/JsonLd";
 import {
   CHECKLIST,
@@ -198,6 +199,7 @@ export default function ResumeCheckerPage() {
                 is one (2026-12-22). No balance, no credits code; nothing for a
                 visitor. */}
             <DashboardLink variant="onDark" />
+            <ProNavLink onDark />
           </div>
           <div className="mb-4 inline-flex rounded-full bg-white/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-white/80">
             Free · No sign-up · UAE-focused

@@ -36,6 +36,43 @@ A page view is sent when the **path** changes (`mmcv_route_change`, pushed by
 `components/analytics/RouteTracker.tsx`). A change of `?step=` in the builder
 is no longer a page view: `builder_step` is the step measure.
 
+## New on 22 Dec 2026: MakeMyCV Pro
+
+Sent by both sites, through `lib/pro/track.ts` only (the same file in both
+repos). NOT in GTM yet: the steps are below.
+
+| Event | When | Parameters |
+|---|---|---|
+| `pro_view` | a MakeMyCV Pro place came into view, once per place and tab | `surface` |
+| `pro_cta_click` | a link in that place was pressed | `surface` |
+
+`surface`, one of:
+
+- both sites: `nav`, `pro_hero`, `pro_packs`, `pro_end`
+- www: `nav_mobile`, `footer`, `home_strip`, `home_section`, `tool_end`, `blog`
+- app: `checker_report`, `jd_match_intro`, `jd_match_result`,
+  `post_download`, `cover_letter_end`, `linkedin_message_end`, `review_step`
+
+`nav`, `nav_mobile` and `footer` send `pro_cta_click` only: a menu link is
+always on screen, so a view of it says nothing. Never a pack, a price, a page
+address or anything typed. The pages are told apart by the page address GA4
+already has.
+
+**GTM steps (owner publishes; container GTM-5H2LMVJT).**
+
+1. Triggers, New, Custom Event. Event name `^(pro_view|pro_cta_click)$`, tick
+   "Use regex matching", fires on All Custom Events. Name it
+   `CE - MakeMyCV Pro events`.
+2. Tags, New, Google Analytics: GA4 Event. Same measurement id as the other
+   event tags. Event name `{{Event}}`. One parameter: name `surface`, value
+   `{{DLV - surface}}` (the variable exists since container version 4).
+   Trigger: `CE - MakeMyCV Pro events`. Name it `GA4 - MakeMyCV Pro events`.
+3. Preview on www.makemycv.ae/pro: both events show `surface` and nothing
+   else. Publish.
+
+`surface` is already an event-scoped custom dimension in GA4. Neither event is
+a key event: `cv_export` stays the number the product is judged on.
+
 ## New on 11 Dec 2026
 
 ### ATS checker

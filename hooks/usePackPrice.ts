@@ -4,7 +4,7 @@ import { useCallback, useState } from "react";
 import { notifyClientValues, useClientValue } from "../components/consent/useClientValue";
 import { track } from "../lib/analytics";
 import { APPLICATION_PACK_ON } from "../lib/config/applicationPack";
-import { PACK_PRICE_TEST_ON } from "../lib/config/packPriceTest";
+import { PACK_PRICE_RETIRED, PACK_PRICE_TEST_ON } from "../lib/config/packPriceTest";
 import {
   countPackShown,
   packPriceStage,
@@ -17,8 +17,8 @@ import {
   type PackPriceStage,
 } from "../lib/packPrice";
 
-/** The question exists only with both switches on. */
-const ON = PACK_PRICE_TEST_ON && APPLICATION_PACK_ON;
+/** The question exists only with both switches on, and it was retired on 22 Dec 2026. */
+const ON = PACK_PRICE_TEST_ON && APPLICATION_PACK_ON && !PACK_PRICE_RETIRED;
 const SSR_PENDING = "__ssr__";
 const zero = () => 0;
 const nothing = () => "";

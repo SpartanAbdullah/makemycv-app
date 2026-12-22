@@ -5,6 +5,8 @@ import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { Icon } from "../builder/Icon";
 import BuildCheckPair from "../ui/BuildCheckPair";
+import { ProCard } from "../pro/ProCard";
+import { APPLICATION_PACK_ON } from "../../lib/config/applicationPack";
 import { track } from "../../lib/analytics";
 import { defaultCvData, useCvStore } from "../../lib/store/cvStore";
 import { buildHeatmap } from "../../lib/jdMatch/heatmap";
@@ -241,6 +243,7 @@ export const JdLanding = ({ jobText, onJobText, below }: { jobText: string; onJo
         <div style={card}>
           <BuildCheckPair tool="jd_match" hasCv={false} note="Not applying for a particular job yet? Start with the CV itself." />
         </div>
+        {APPLICATION_PACK_ON && <ProCard id="jd_match_intro" />}
         {below}
       </div>
     </div>

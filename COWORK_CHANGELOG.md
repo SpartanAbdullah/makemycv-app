@@ -6,6 +6,19 @@ considered done. This is the shared handoff record between Cowork, Claude Code a
 Format:
 
 ```
+## [2026-12-22 21:30] MakeMyCV Pro: the /pro page, a Pro link in the tools, one quiet card at each moment
+
+**Goal:** owner's brief of 22 Dec: Pro was invisible. Give it a name, a page and a place at the right moments, with the checkout switch still OFF and nothing for sale.
+**Files:**
+- new: `app/pro/page.tsx`, `lib/pro/{content,moments,track}.ts` (+ test), `lib/config/proState.ts`, `components/pro/*`, `scripts/pro-smoke.mjs` (`npm run smoke:pro`).
+- edited: JD Match (header link, introduction, result, and the landing without a CV), cover letter and recruiter message (header link, end card), the checker page and report, the card after a download (one line under the share actions), the Review step (one card); the old pack price question is retired in code; `docs/analytics-events.md` (two events, GTM steps), `CLAUDE.md`, tests.
+**Notes / risks / follow-up:**
+- Off means "launching soon": prices are shown, nothing can be bought, `/credits`, `/dashboard` and `/api/credits/*` still answer 404. No production variable changed.
+- The builder's top bar has no Pro link on purpose: the brief allows the builder one card, on Review.
+- The price question (AED 19 / 49) contradicted the pack prices, so it no longer shows. `NEXT_PUBLIC_PACK_PRICE_TEST` does nothing now.
+- `pro_view` and `pro_cta_click` reach GA4 only after the owner publishes the GTM steps in `docs/analytics-events.md`.
+- At switch-on the site needs `NEXT_PUBLIC_PRO_OPEN=1` in the same release.
+**Suggested commit:** feat(pro): MakeMyCV Pro page, header links and quiet cards (nothing on sale)
 ## [2026-12-22 17:25] Checks follow production: the monitor's builder check, the pack check's sign-in line, a card-height check
 
 **Goal:** owner's brief of 21 Dec: the scheduled production monitor had failed every day since 22 Nov (issue #46) on a card that was right, and the pack check failed on production for a sign-in line. Checks only; no product file changes.
