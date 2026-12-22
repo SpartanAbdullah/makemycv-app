@@ -12,6 +12,7 @@ import { CREDIT_VALIDITY_DAYS, FREE_LIST, HERO_PACK, SPEND_ON_SALE, JOB_PACK_SEP
 import { REFUND_POLICY, deletionCreditsWarning, refundSentence } from "../../lib/credits/policy";
 import { CREDITS_CHANGED, creditsChanged } from "../../lib/credits/client";
 import { usdFor } from "../../lib/payments/fees";
+import { PRO_CREDITS_ARE } from "../../lib/pro/content";
 import type { ProviderId } from "../../lib/payments/provider";
 import { trackCredits, type CheckoutBack } from "../../lib/analyticsEvents";
 
@@ -543,14 +544,14 @@ export default function CreditsPage() {
         <p style={{ margin: "8px 0 0", fontSize: 13, lineHeight: 1.55, color: "var(--ff-muted)" }} data-testid="credits-refund">
           {refundSentence()} Not having credits never stops you building or downloading your CV.
         </p>
-        <p style={{ margin: "8px 0 0", fontSize: 13, lineHeight: 1.55, color: "var(--ff-muted)" }} data-testid="credits-terms">
-          Credits cannot be exchanged for cash or moved to another account. Buying a pack means you accept our terms.{" "}
+        <div style={{ margin: "8px 0 0", fontSize: 13, lineHeight: 1.55, color: "var(--ff-muted)" }} data-testid="credits-terms">
+          <p style={{ margin: 0 }}>{PRO_CREDITS_ARE} Buying a pack means you accept our terms.</p>
           {TERMS.map(([label, href]) => (
             <a key={href} href={href} target="_blank" rel="noopener noreferrer" style={{ color: "var(--ff-accent-dark)", fontWeight: 600, textDecoration: "underline", display: "inline-flex", alignItems: "center", minHeight: 44, marginRight: 14 }}>
               {label}
             </a>
           ))}
-        </p>
+        </div>
       </section>
     </div>
   );

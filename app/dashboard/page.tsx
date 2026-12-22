@@ -12,7 +12,7 @@ export const metadata: Metadata = {
 export default function Page() {
   if (!KARAK_CREDITS_ON) notFound();
   return (
-    <main style={{ minHeight: "100dvh", background: "var(--ff-paper)", fontFamily: "var(--font-body)" }}>
+    <main style={{ minHeight: "100dvh", paddingBottom: "var(--mmcv-consent-clear, 0px)", background: "var(--ff-paper)", fontFamily: "var(--font-body)" }}>
       <Dashboard />
     </main>
   );

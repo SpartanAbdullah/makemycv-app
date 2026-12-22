@@ -63,6 +63,10 @@ export const PRO_SPEND_LATER = "Not on sale at launch: it comes later.";
 
 export const PRO_VALID_MONTHS = 12;
 export const PRO_REFUND = { fullDays: 30, lastDay: 60 } as const;
+/** Years a payment record is kept after its account is deleted; days the free tailoring is remembered with no account (policy.ts, RETENTION). */
+export const PRO_RETENTION = { paymentYears: 5, trialDays: 90 } as const;
+/** What credits are not. On the pack list, in the terms and on the credits page. */
+export const PRO_CREDITS_ARE = "Credits only work here, for your own applications. They cannot be exchanged for cash or moved to another account.";
 
 const spend = (id: ProSpend["id"]): number => PRO_SPENDS.find((s) => s.id === id)!.credits;
 export const tailorsIn = (credits: number): number => Math.floor(credits / spend("tailor"));
@@ -82,11 +86,12 @@ const longDay = (day: string): string =>
 
 /**
  * The one sentence about the offer. `start` is NEXT_PUBLIC_KARAK_LAUNCH_START
- * ("YYYY-MM-DD", Dubai time). No date: it is coming. A date: both dates.
- * After the last day: nothing at all (null).
+ * ("YYYY-MM-DD", Dubai time). A date: both dates. After the last day:
+ * nothing at all (null). No date: it is coming, but only while packs are not
+ * on sale. Once they are, nobody is told that a better price may follow.
  */
-export function launchOffer(start: string | undefined, now: Date): string | null {
-  if (!isDay(start)) return PRO_OFFER_COMING;
+export function launchOffer(start: string | undefined, now: Date, open = false): string | null {
+  if (!isDay(start)) return open ? null : PRO_OFFER_COMING;
   const end = new Date(Date.parse(`${start}T00:00:00Z`) + (PRO_OFFER.days - 1) * 86_400_000).toISOString().slice(0, 10);
   // Dubai is UTC+4 all year.
   const today = new Date(now.getTime() + 4 * 3_600_000).toISOString().slice(0, 10);
@@ -199,6 +204,14 @@ export const proFaqs = (open: boolean): ProFaq[] => [
     q: "Can I get a refund?",
     a: `Yes, for ${PRO_REFUND.lastDay} days after you buy a pack. In the first ${PRO_REFUND.fullDays} days you get the full price back if you have not used any of its credits. Otherwise you are refunded for the credits you have not used, in proportion to what you paid. After ${PRO_REFUND.lastDay} days there is no refund, and your credits stay yours to use until they expire.`,
   },
+  ...(open
+    ? [
+        {
+          q: "Can I turn credits into cash or give them to someone else?",
+          a: `No. ${PRO_CREDITS_ARE} If you change your mind about a pack, ask for a refund instead.`,
+        },
+      ]
+    : []),
   {
     q: "Will Pro add things to my CV that are not true?",
     a: "No. It works from what your CV already says. It never adds a figure, tool, licence or employer, and you see each change before and after, and keep or skip each one.",

@@ -89,7 +89,7 @@ describe("controls pinned to the bottom of the window make room", () => {
   });
 
   it("the tool pages: the last button can be scrolled clear of the banner", () => {
-    for (const page of ["app/cover-letter/page.tsx", "app/linkedin-message/page.tsx", "app/jd-match/page.tsx", "app/resume-checker/page.tsx"]) {
+    for (const page of ["app/cover-letter/page.tsx", "app/linkedin-message/page.tsx", "app/jd-match/page.tsx", "app/resume-checker/page.tsx", "app/credits/page.tsx", "app/dashboard/page.tsx", "app/admin/refunds/page.tsx"]) {
       assert.ok(/paddingBottom: "var\(--mmcv-consent-clear, 0px\)"/.test(read(page)), page);
     }
   });

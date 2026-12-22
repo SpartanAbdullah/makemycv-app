@@ -4,7 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { CREDIT_VALIDITY_DAYS, FREE_LIST, HERO_PACK, LAUNCH_DAYS, LAUNCH_OFFER, PACKS, SPEND } from "../credits/pricing";
 import { ACCOUNT_LIMITS } from "../account/shared";
-import { REFUND_POLICY } from "../credits/policy";
+import { REFUND_POLICY, RETENTION } from "../credits/policy";
 import { realOrganisationsIn } from "../data/sampleNames";
 import { checkRewrite, guardsFailed, isCosmeticRewrite } from "../tailor/guards";
 import {
@@ -21,6 +21,7 @@ import {
   PRO_OFFER_COMING,
   PRO_PACKS,
   PRO_REFUND,
+  PRO_RETENTION,
   PRO_SPEND_LATER,
   PRO_SPENDS,
   PRO_VALID_MONTHS,
@@ -61,13 +62,19 @@ describe("MakeMyCV Pro: the page quotes what the shop charges", () => {
     assert.equal(PRO_APPLICATIONS_KEPT, ACCOUNT_LIMITS.applications);
     assert.equal(PRO_VALID_MONTHS, Math.round(CREDIT_VALIDITY_DAYS / 30.4));
     assert.deepEqual({ ...PRO_REFUND }, { fullDays: REFUND_POLICY.fullWindowDays, lastDay: REFUND_POLICY.lastDay });
+    // The privacy page on www is built from these two.
+    assert.deepEqual({ ...PRO_RETENTION }, { paymentYears: RETENTION.paymentRecordYears, trialDays: RETENTION.trialDays });
     assert.deepEqual({ ...PRO_OFFER }, { percentOff: LAUNCH_OFFER.percentOff, days: LAUNCH_DAYS });
     assert.ok(FREE_LIST.includes("Your first AI-tailored CV"));
   });
 
   test("the offer is named only with its dates", () => {
     const now = new Date("2027-01-10T08:00:00Z");
-    for (const none of [undefined, "", "soon", "2027-13-45"]) assert.equal(launchOffer(none, now), PRO_OFFER_COMING);
+    for (const none of [undefined, "", "soon", "2027-13-45"]) {
+      assert.equal(launchOffer(none, now), PRO_OFFER_COMING);
+      assert.equal(launchOffer(none, now, true), null, "on sale with no offer: nobody is told that one may come");
+    }
+    assert.equal(launchOffer("2027-01-10", now, true), launchOffer("2027-01-10", now));
     assert.doesNotMatch(PRO_OFFER_COMING, /\d|%/);
     const live = launchOffer("2027-01-10", now)!;
     assert.match(live, /50% off every pack from 10 January 2027 to 6 February 2027/);

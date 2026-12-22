@@ -186,7 +186,7 @@ export function reportProblems(r: PaymentReport): string[] {
   if (a.unexpected) out.push(`${things(a.unexpected, "paid PayPal payment", "paid PayPal payments")} no longer read as paid. Nothing was changed. Look at them in PayPal.`);
   if (a.providerErrors) out.push(`The provider did not answer ${things(a.providerErrors, "question", "questions")}. They are asked again tomorrow.`);
   if (a.crashed) out.push(`${things(a.crashed, "payment", "payments")} could not be updated in our database. They are tried again tomorrow. If this repeats, look at the database.`);
-  if (r.notChecked) out.push(`${things(r.notChecked, "payment was", "payments were")} not looked at: there was no time left. They are first in line tomorrow only if fewer are waiting, so tell your developer if this repeats.`);
+  if (r.notChecked) out.push(`${things(r.notChecked, "payment was", "payments were")} not looked at: there was no time left. If this line comes back tomorrow, tell your developer.`);
   if (r.refunds.soonestDays !== null && r.refunds.soonestDays <= CHECK_LIMITS.refundSoonDays)
     out.push(r.refunds.soonestDays < 0 ? "A refund you owe is past the 60 days in which the provider accepts it. Contact the provider." : `A refund you owe has ${things(r.refunds.soonestDays, "day", "days")} left before the provider refuses it.`);
   if (r.testRows) out.push(`${things(r.testRows, "test payment is", "test payments are")} still in the table. Run the clean-up from the runbook, unless you are testing on Preview now.`);
