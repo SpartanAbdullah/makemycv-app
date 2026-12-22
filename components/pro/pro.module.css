@@ -1,0 +1,178 @@
+/* MakeMyCV Pro (22 Dec 2026). Byte-identical in makemycv-app and
+   makemycv-site: change both together. Navy and gold are Pro's own colours;
+   green stays the colour of the free product. Nothing here moves, so there is
+   nothing to switch off for reduced motion.
+
+   Resets are written with :where(.page), which adds no weight, so a class
+   always wins over them whatever the order. */
+
+.page, .card, .row, .strip, .home {
+  --navy: #1b2a4a;
+  --navy-deep: #131f38;
+  --gold: #c49a48;
+  --gold-lt: #e2bd74;
+  --gold-soft: #f6efe0;
+  --gold-ink: #7a5c1c;
+  --paper: #fbfaf7;
+  --ink: #0b0f0c;
+  --ink-2: #3e463f;
+  --line: #e2dfd5;
+}
+
+:where(.page, .home, .card, .strip) :where(h1, h2, h3, p, ul, dl, dd, dt, figure) { margin: 0; padding: 0; }
+:where(.page, .home) :where(ul) { list-style: none; }
+
+.page { background: var(--paper); color: var(--ink); line-height: 1.55; }
+.wrap { width: 100%; max-width: 1120px; margin: 0 auto; padding: 0 20px; box-sizing: border-box; }
+.narrow { max-width: 760px; }
+.section { padding: 64px 0; }
+.tint { background: #f4f1ea; }
+.srOnly { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.h2 { font-family: var(--font-display, inherit); font-size: clamp(26px, 3.4vw, 38px); font-weight: 700; line-height: 1.15; letter-spacing: -0.02em; text-wrap: balance; max-width: 720px; }
+.h3 { margin-top: 48px; font-family: var(--font-display, inherit); font-size: 20px; font-weight: 700; }
+.sub { margin-top: 14px; font-size: 16px; color: var(--ink-2); max-width: 640px; }
+
+/* Hero */
+.hero, .end { background: var(--navy); color: #fff; }
+.hero { padding: 48px 0 56px; }
+.heroGrid { display: grid; gap: 40px; }
+.heroGrid > *, .dashGrid > *, .homeGrid > * { min-width: 0; }
+.brandLine { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; font-size: 16px; color: var(--gold-lt); }
+.soon { font-size: 13px; font-weight: 600; color: var(--navy-deep); background: var(--gold-lt); border-radius: 999px; padding: 3px 11px; }
+.h1 { margin-top: 18px; font-family: var(--font-display, inherit); font-size: clamp(36px, 5.2vw, 60px); font-weight: 700; line-height: 1.05; letter-spacing: -0.025em; text-wrap: balance; color: #fff; }
+.gold { color: var(--gold-lt); }
+.lead { margin-top: 20px; font-size: 18px; color: rgba(255, 255, 255, 0.88); max-width: 560px; }
+.ctas { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 28px; }
+.primary, .ghost, .outline { display: inline-flex; align-items: center; justify-content: center; min-height: 52px; box-sizing: border-box; padding: 0 26px; border-radius: 999px; font-size: 16px; font-weight: 700; text-align: center; text-decoration: none; }
+.primary { background: var(--gold-lt); color: var(--navy-deep); }
+.primary:hover { background: #edcd8d; }
+.ghost { color: #fff; border: 1px solid rgba(255, 255, 255, 0.45); }
+.ghost:hover { background: rgba(255, 255, 255, 0.08); }
+.outline { color: var(--navy); border: 1px solid var(--navy); }
+.outline:hover { background: rgba(27, 42, 74, 0.06); }
+.primary:focus-visible, .ghost:focus-visible, .stripLink:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+.outline:focus-visible, .cardLink:focus-visible, .rowLink:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
+.status { margin-top: 18px; font-size: 15px; color: #fff; max-width: 540px; }
+.small { margin-top: 8px; font-size: 14px; color: rgba(255, 255, 255, 0.78); max-width: 540px; }
+
+/* The example: one sheet, the ad on top, before and after under it */
+.example, .dash { background: #fff; color: var(--ink); border-radius: 14px; overflow: hidden; }
+.example { box-shadow: 0 24px 60px rgba(0, 0, 0, 0.28); }
+.label { padding: 10px 18px; font-size: 13px; font-weight: 600; color: var(--gold-ink); background: var(--gold-soft); }
+.ad { padding: 14px 18px; border-bottom: 1px solid var(--line); }
+.adTitle { font-weight: 700; font-size: 15px; }
+.adAsks { font-size: 14px; color: var(--ink-2); }
+.before, .after { padding: 16px 18px; }
+.before { color: #565d55; }
+.after { background: #fffdf8; border-left: 4px solid var(--gold); padding-left: 14px; }
+.sideTitle { font-size: 13px; font-weight: 600; }
+.after .sideTitle { color: var(--gold-ink); }
+.sideHeadline { margin-top: 6px; font-size: 17px; font-weight: 700; }
+.sideList { margin-top: 6px; display: grid; gap: 6px; font-size: 14.5px; }
+.sideList li { padding-left: 14px; position: relative; }
+.sideList li::before { content: ""; position: absolute; left: 0; top: 0.62em; width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
+.mark { background: var(--gold-soft); color: inherit; font-weight: 600; border-bottom: 2px solid var(--gold); }
+.before .mark { background: none; font-weight: inherit; border-bottom: 1px solid #b9b5a8; }
+.sideSkills { margin-top: 8px; font-size: 14px; }
+.notAdded { padding: 12px 18px 14px; font-size: 14px; color: var(--ink-2); border-top: 1px solid var(--line); }
+
+/* Free and Pro */
+.table { width: 100%; margin-top: 28px; border-collapse: collapse; font-size: 15.5px; }
+.table th, .table td { padding: 14px 12px; border-bottom: 1px solid var(--line); text-align: center; vertical-align: middle; }
+.table th[scope="row"] { text-align: left; font-weight: 500; padding-left: 0; width: 48%; }
+.table thead th { font-size: 17px; font-weight: 700; }
+.table td { width: 26%; color: var(--ink-2); }
+.table thead th:last-child, .table td:last-child { background: var(--gold-soft); color: var(--navy); font-weight: 600; }
+.tick { font-weight: 700; color: #0a5c37; }
+.none { color: #6b7269; }
+
+/* Packs */
+.offer { margin-top: 18px; padding-left: 14px; border-left: 4px solid var(--gold); font-size: 15px; font-weight: 600; color: var(--navy); }
+.packs { display: grid; gap: 16px; margin-top: 28px; }
+.pack { display: flex; flex-direction: column; background: #fff; border: 1px solid var(--line); border-radius: 18px; padding: 24px; }
+.packHero { background: var(--navy); color: #fff; border: 2px solid var(--gold); }
+.badge { align-self: flex-start; margin-bottom: 12px; font-size: 13px; font-weight: 700; color: var(--navy-deep); background: var(--gold-lt); border-radius: 999px; padding: 4px 12px; }
+.packName { font-family: var(--font-display, inherit); font-size: 21px; font-weight: 700; }
+.packFor { font-size: 14.5px; color: var(--ink-2); }
+.price { margin-top: 16px; font-family: var(--font-display, inherit); font-size: 40px; font-weight: 700; line-height: 1.05; letter-spacing: -0.02em; }
+.credits { font-size: 16px; font-weight: 600; color: var(--gold-ink); }
+.packList { margin: 16px 0 20px; display: grid; gap: 6px; font-size: 14.5px; color: var(--ink-2); }
+.packHero .packFor, .packHero .packList { color: rgba(255, 255, 255, 0.86); }
+.packHero .credits { color: var(--gold-lt); }
+.pack > a, .packSoon { margin-top: auto; }
+.packSoon { padding-top: 14px; border-top: 1px solid var(--line); font-size: 14px; font-weight: 600; color: var(--gold-ink); }
+.packHero .packSoon { color: var(--gold-lt); border-top-color: rgba(255, 255, 255, 0.2); }
+.spends { margin-top: 14px; max-width: 760px; }
+.spend { display: flex; justify-content: space-between; gap: 20px; padding: 13px 0; border-bottom: 1px solid #dcd8cc; }
+.spend dt { font-weight: 600; font-size: 15.5px; }
+.spend dt span { display: block; font-weight: 400; font-size: 14px; color: var(--ink-2); }
+.spend dd { font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+/* Dashboard preview */
+.dashGrid { display: grid; gap: 28px; }
+.dash { border: 1px solid var(--line); box-shadow: 0 18px 44px rgba(27, 42, 74, 0.12); }
+.dashTop { background: var(--navy); color: rgba(255, 255, 255, 0.86); padding: 18px; font-size: 14px; }
+.dashBalance { color: #fff; font-size: 15px; }
+.dashBalance strong { font-family: var(--font-display, inherit); font-size: 32px; line-height: 1.1; color: var(--gold-lt); }
+.dashJobs li, .dashSpends li { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 12px 18px; border-bottom: 1px solid var(--line); font-size: 14px; color: var(--ink-2); }
+.dashJobs strong { display: block; font-size: 15px; color: var(--ink); }
+.dashJobs em { font-style: normal; font-size: 13px; font-weight: 600; color: var(--navy); border: 1px solid #b8bfce; border-radius: 999px; padding: 3px 11px; }
+.dashSpends li { padding-top: 8px; padding-bottom: 8px; font-variant-numeric: tabular-nums; }
+.dashSpends li:last-child { border-bottom: 0; }
+
+/* Questions, end */
+.faqs { margin-top: 24px; border-top: 1px solid #dcd8cc; }
+.faq { border-bottom: 1px solid #dcd8cc; }
+.faq summary { cursor: pointer; padding: 16px 0; font-size: 17px; font-weight: 600; }
+.faq summary:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+.faq p { padding-bottom: 18px; font-size: 15.5px; color: var(--ink-2); }
+.end { padding: 56px 0 calc(64px + var(--mmcv-consent-clear, 0px)); }
+
+/* The quiet card and the one-line row */
+.card { display: block; background: #fff; color: var(--ink); border: 1px solid var(--line); border-left: 4px solid var(--gold); border-radius: 14px; padding: 16px 18px; text-align: left; }
+.cardTitle { font-size: 16px; font-weight: 700; line-height: 1.35; color: var(--navy); }
+.cardBody { margin-top: 5px; font-size: 14px; line-height: 1.5; color: var(--ink-2); }
+.cardSoon { margin-top: 6px; font-size: 13px; line-height: 1.5; color: var(--gold-ink); }
+.cardLink { display: inline-flex; align-items: center; min-height: 44px; margin-bottom: -10px; font-size: 14.5px; font-weight: 700; color: var(--navy); text-decoration: underline; text-decoration-color: var(--gold); text-decoration-thickness: 2px; text-underline-offset: 4px; }
+.row { margin: 0; font-size: 13px; line-height: 20px; }
+.rowLink { display: inline-block; padding: 12px 0; margin: -12px 0; font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
+
+/* The home page of www */
+.strip { background: var(--navy); color: #fff; }
+.stripIn { max-width: 1400px; margin: 0 auto; padding: 12px 24px; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 2px 18px; font-size: 15px; text-align: center; }
+.stripIn strong { color: var(--gold-lt); }
+.stripLink { display: inline-flex; align-items: center; min-height: 44px; font-weight: 700; color: #fff; text-decoration: underline; text-decoration-color: var(--gold-lt); text-decoration-thickness: 2px; text-underline-offset: 4px; }
+.home { background: var(--navy); color: #fff; padding: 64px 0; }
+.homeGrid { display: grid; gap: 32px; }
+.homeList { margin-top: 20px; display: grid; gap: 10px; font-size: 16px; color: rgba(255, 255, 255, 0.9); }
+.homeList li { padding-left: 26px; position: relative; }
+.homeList li::before { content: "✓" / ""; position: absolute; left: 0; color: var(--gold-lt); font-weight: 700; }
+.homePacks { background: var(--navy-deep); border: 1px solid rgba(226, 189, 116, 0.4); border-radius: 18px; padding: 8px 22px; align-self: center; }
+.homePacks li { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 16px; padding: 16px 0; border-bottom: 1px solid rgba(255, 255, 255, 0.14); font-size: 15px; color: rgba(255, 255, 255, 0.82); }
+.homePacks li:last-child { border-bottom: 0; }
+.homePacks li > span { flex: 1 1 130px; min-width: 0; }
+.homePacks strong { display: block; font-size: 17px; color: #fff; }
+.homePacks em { display: inline-block; margin-left: 8px; font-style: normal; font-size: 12.5px; font-weight: 700; color: var(--navy-deep); background: var(--gold-lt); border-radius: 999px; padding: 2px 9px; white-space: nowrap; }
+.homeSide { align-self: center; }
+.homeTitle { margin-top: 16px; }
+.homePacks b { font-family: var(--font-display, inherit); font-size: 24px; color: var(--gold-lt); white-space: nowrap; }
+
+@media (min-width: 720px) {
+  .section, .home { padding: 88px 0; }
+  .row { font-size: 14px; }
+}
+@media (min-width: 900px) {
+  .hero { padding: 80px 0 88px; }
+  .heroGrid { grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr); align-items: center; gap: 56px; }
+  .packs { grid-template-columns: 1fr 1.12fr 1fr; }
+  .packHero { padding: 28px; }
+  .dashGrid { grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); align-items: center; gap: 56px; }
+  .homeGrid { grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.8fr); gap: 56px; }
+}
+@media (max-width: 520px) {
+  .ctas { flex-direction: column; }
+  .table { font-size: 14px; }
+  .table th, .table td { padding: 12px 6px; }
+  .table th[scope="row"] { width: 44%; }
+  .table td { width: 28%; }
+}

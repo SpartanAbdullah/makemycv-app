@@ -23,6 +23,8 @@
 //   SMOKE_PRICE=on npm run smoke:pack      (the question, then the whole flow
 //                                           again for a browser that answered)
 //
+// RETIRED 22 Dec 2026 (PACK_PRICE_RETIRED in lib/config/packPriceTest.ts): the
+// question is never asked now, so SMOKE_PRICE=on fails until that is false.
 // Without SMOKE_PRICE the flag-on run also checks that the question never
 // appears on a build that has the price flag off.
 //

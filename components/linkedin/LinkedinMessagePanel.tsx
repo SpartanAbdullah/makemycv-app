@@ -6,6 +6,10 @@ import { KARAK_CREDITS_ON } from "../../lib/config/karakCredits";
 import { UseCredits } from "../credits/UseCredits";
 import { CreditsPill } from "../credits/CreditsPill";
 import { DashboardLink } from "../nav/DashboardLink";
+import { ProCard } from "../pro/ProCard";
+import { ProNavLink } from "../pro/ProNavLink";
+import { lendJdCarry } from "../../lib/jdMatch/carry";
+import { APPLICATION_PACK_ON } from "../../lib/config/applicationPack";
 import { useRouter } from "next/navigation";
 import { bindCvStorage, useCvStore } from "../../lib/store/cvStore";
 import { useLinkedinMessage } from "../../hooks/useLinkedinMessage";
@@ -130,9 +134,12 @@ const PanelHeader = () => {
         <Icon name="chevron-left" size={14} />
         Back to the builder
       </button>
+      <span style={{ marginLeft: "auto" }}>
+        <ProNavLink compact newTab />
+      </span>
       {/* Karak Credits (held, off): the signed-in balance, at the far end. Nothing is drawn for a visitor. */}
       {KARAK_CREDITS_ON && (
-          <span style={{ display: "inline-flex", alignItems: "center", gap: 8, flexWrap: "wrap", marginLeft: "auto" }}>
+          <span style={{ display: "inline-flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
             <DashboardLink />
             <CreditsPill />
           </span>
@@ -377,6 +384,7 @@ const LinkedinMessageForm = () => {
           </p>
           {/* 6C: every tool ends with the same two next steps. */}
           <BuildCheckPair tool="linkedin_message" hasCv={cvUsable} note="Message done. Open your CV, or check it before the recruiter does." />
+          {APPLICATION_PACK_ON && <ProCard id="linkedin_message_end" newTab onClick={() => lendJdCarry(jobText)} />}
         </section>
       )}
     </div>

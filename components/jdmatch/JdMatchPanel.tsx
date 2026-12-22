@@ -73,6 +73,8 @@ import { noteScores } from "../../lib/dashboard/client";
 import { CreditsPill } from "../credits/CreditsPill";
 import { TailorPriceLine } from "../credits/TailorPriceLine";
 import { DashboardLink } from "../nav/DashboardLink";
+import { ProCard } from "../pro/ProCard";
+import { ProNavLink } from "../pro/ProNavLink";
 import { useTailorPlan } from "../../hooks/useTailorPlan";
 import { buildTailorRequest, excerptIsTailorable, TAILOR_LIMITS } from "../../lib/tailor/payload";
 import {
@@ -1022,6 +1024,7 @@ export const JdMatchPanel = () => {
             <Icon name="chevron-left" size={14} />
             Back to the builder
           </button>
+          <ProNavLink compact newTab />
         </div>
         {fixable && !cvEmpty && (savedCount !== null ? (
           <span
@@ -1138,7 +1141,7 @@ export const JdMatchPanel = () => {
                   live CV on the right — they&apos;re <strong style={{ color: "var(--ff-ink-2)" }}>staged for review</strong>,
                   so nothing is saved until you <strong style={{ color: "var(--ff-ink-2)" }}>Accept all</strong>,{" "}
                   <span data-accept-intro>{emphasise(COPY.intro)}</span>{" "}
-                  <span data-accept-download>{emphasise(COPY.download)}</span>
+                  <span data-accept-download>{emphasise(COPY.download)}</span>{" "}
                   If the ad asks for something that is not true for you, press <strong style={{ color: "var(--ff-ink-2)" }}>Not mine</strong>:
                   it will not be offered again.
                   When the AI rewords a bullet to fit the job it won&apos;t invent
@@ -1220,6 +1223,14 @@ export const JdMatchPanel = () => {
                   <p style={{ marginTop: 8, fontSize: 12, color: "var(--ff-muted)" }}>
                     Loading your saved CV…
                   </p>
+                )}
+                {/* MakeMyCV Pro, one line: what is free here and what Pro is.
+                    Under the box, so the box stays where it was on a phone;
+                    in a new tab, so staged changes are not lost. */}
+                {APPLICATION_PACK_ON && (
+                  <div style={{ marginTop: 12, color: "var(--ff-ink-2)" }}>
+                    <ProCard id="jd_match_intro" variant="row" newTab />
+                  </div>
                 )}
               </div>
 
@@ -1717,6 +1728,7 @@ export const JdMatchPanel = () => {
                       {resultCopied ? "Copied ✓" : "Copy result"}
                     </button>
                     <BuildCheckPair tool="jd_match" hasCv note="Done here? Open your CV in the builder, or run the full ATS check on it." />
+                    {APPLICATION_PACK_ON && <ProCard id="jd_match_result" newTab />}
                   </div>
                 </div>
               )}

@@ -19,6 +19,9 @@ import ReportViewed from "@/components/resume-checker/ReportViewed";
 import { RatingStrip } from "@/components/feedback/RatingStrip";
 import { Logo } from "@/components/Logo";
 import { DashboardLink } from "@/components/nav/DashboardLink";
+import { ProCard } from "@/components/pro/ProCard";
+import { ProNavLink } from "@/components/pro/ProNavLink";
+import { APPLICATION_PACK_ON } from "@/lib/config/applicationPack";
 import { SUPPORT_URL } from "@/lib/config/support";
 
 export const runtime = "nodejs";
@@ -118,6 +121,7 @@ export default async function ReportPage({
             <span className="hidden text-xs text-slate-500 sm:inline">
               Report <span className="font-mono text-slate-700">{shortReportId(reportId)}</span> · available 24h
             </span>
+            <ProNavLink />
             <DashboardLink />
             {/* 3C: one way to share. With the score-only share on, the old
                 button (it shares the report, CV included) is not drawn. */}
@@ -163,6 +167,7 @@ export default async function ReportPage({
             <FixQueue items={queue} total={report.total} reportId={reportId} />
             {/* 3B: the job the person is aiming for. Optional, closed until asked. */}
             <ReportJobTarget reportId={reportId} total={report.total} />
+            {APPLICATION_PACK_ON && <ProCard id="checker_report" />}
             {/* 3C: a share that shows the score and not the CV, and the
                 report as a PDF. Behind NEXT_PUBLIC_CHECKER_SHARE. */}
             {CHECKER_SHARE_ON && (

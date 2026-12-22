@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 import Link from "next/link";
 import { DashboardLink } from "../nav/DashboardLink";
+import { ProCard } from "../pro/ProCard";
 import { KOFI_URL } from "../../lib/config/support";
 import { HUMAN_REVIEW_URL } from "../../lib/config/humanReview";
 import { track, trackOncePerSession } from "../../lib/analytics";
@@ -274,6 +275,11 @@ export const DownloadSupportCard = ({
               Nothing is drawn for a visitor or while the dashboard is
               switched off, so the free card is what it was. */}
           <DashboardLink variant="row" />
+          {/* MakeMyCV Pro, one line (22 Dec 2026): after the share actions and
+              outside the rotation below, like the row above. Words and a
+              link, no price and no credits code. Not after a download from
+              JD Match: that CV has just been tailored. */}
+          {shareTailor && APPLICATION_PACK_ON && <ProCard id="post_download" variant="row" />}
         </div>
         {/* 32px visual + .ff-hit-target's 8px bleed = 48px touch target. */}
         <button

@@ -17,4 +17,12 @@
  * NEXT_PUBLIC_* is inlined at build time, so turning this on or off needs a
  * redeploy.
  */
+/**
+ * RETIRED on 22 Dec 2026, with the MakeMyCV Pro campaign: /pro states the
+ * real packs and prices, and this question offers two other bundles at other
+ * prices. One product may not show two price lists. The code and its tests
+ * stay; the question is not asked whatever the variable below says.
+ */
+export const PACK_PRICE_RETIRED: boolean = true;
+
 export const PACK_PRICE_TEST_ON = process.env.NEXT_PUBLIC_PACK_PRICE_TEST === "1";

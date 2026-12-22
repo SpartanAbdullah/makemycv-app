@@ -39,6 +39,8 @@ import { StartOverDialog } from "../StartOverDialog";
 import { useUiStore } from "../../../lib/store/uiStore";
 import { TemplatePreviewModal } from "../../preview/TemplatePreviewModal";
 import { ShareScoreCard } from "../../ShareScoreCard";
+import { ProCard } from "../../pro/ProCard";
+import { APPLICATION_PACK_ON } from "../../../lib/config/applicationPack";
 import { ScoreBasics } from "../ScoreBasics";
 import { formatBasics, scoreReadiness } from "../../../lib/scoreReadiness";
 import { useSharedScoreReport, useSharedScoreReadiness, useGuardedDownload } from "../BuilderShell";
@@ -733,6 +735,9 @@ export const ReviewStep = ({
             <div style={{ textAlign: "center" }}>
               {scoreReady && <ShareScoreCard total={score.total} />}
             </div>
+            {/* MakeMyCV Pro (22 Dec 2026): the only Pro line in the builder,
+                under every download button and never before one. */}
+            {APPLICATION_PACK_ON && <ProCard id="review_step" />}
 
             {/* Backup / restore — deliberately separated from the export
                 actions above. A .json backup is not something you send to an
