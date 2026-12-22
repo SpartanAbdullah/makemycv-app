@@ -49,14 +49,21 @@ describe("/api/tailor", () => {
       at("process.env.ANTHROPIC_API_KEY"),
       at("checkRateLimit(ip, opts.paid ? paidLimits : limits)"),
       at("parseTailorRequest(body)"),
-      at("takePackCall()"),
+      at("takePackCall(opts.paid)"),
       at("askWithOneRetry<Attempt>("),
     ];
     assert.deepEqual(order, [...order].sort((a, b) => a - b));
   });
 
   test("every call is charged, the retry included", () => {
-    assert.equal((code.match(/takePackCall\(\)/g) ?? []).length, 2);
+    assert.equal((code.match(/takePackCall\(opts\.paid\)/g) ?? []).length, 2);
+  });
+
+  test("a plan that changes nothing is marked, so nobody pays for \"nothing to change\"", () => {
+    assert.match(code, /if \(KARAK_CREDITS_ON && !planChangesCv\(attempt\.plan, req\)\) answer\.headers\.set\(NOT_CHARGED_HEADER, "1"\);/);
+    const gateHttp = fs.readFileSync(path.join(process.cwd(), "lib", "server", "gateHttp.ts"), "utf8").replace(/\r\n/g, "\n");
+    assert.match(gateHttp, /if \(res\.status !== 200 \|\| notCharged\) \{\s*await gate\.close\(ticket, false\)/);
+    assert.match(gateHttp, /res\.headers\.delete\(NOT_CHARGED_HEADER\);/);
   });
 
   test("the pack never draws on the budget the free AI tools share", () => {

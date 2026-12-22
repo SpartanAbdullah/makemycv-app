@@ -59,7 +59,16 @@ export default function AdminRefunds() {
     try {
       const res = await fetch("/api/admin/refunds", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id, paid }) });
       if (res.ok) setData((await res.json()) as Data);
-      else setFailed("That was not saved. Reload the page and try again.");
+      else {
+        const { error } = (await res.json().catch(() => ({}))) as { error?: string };
+        setFailed(
+          error === "unfinished"
+            ? "Not saved: this refund was cut off before it was finished. Find the payment below by its reference, press Refund it again, then mark it paid here."
+            : error === "disputed"
+              ? "Not saved: this payment is under dispute. Do not send a refund for it. Reload the page."
+              : "That was not saved. Reload the page and try again.",
+        );
+      }
     } catch {
       setFailed("That was not saved. Check your connection and try again.");
     }

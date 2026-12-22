@@ -10,6 +10,7 @@ import {
 } from "@/lib/server/anthropic";
 import { callAnthropic } from "@/lib/server/anthropicCall";
 import { checkRateLimit, getClientIp, makeLimiter } from "@/lib/server/rateLimit";
+import { burstWait } from "@/lib/server/burstWait";
 import { logAiFailure } from "@/lib/server/logRouteError";
 import { FIX_MAX_TOKENS, NOTHING_TO_REWRITE, NOTHING_TO_REWRITE_MESSAGE, parseFixRequest } from "@/lib/fixRewrite/shared";
 import { buildFixPrompt } from "@/lib/fixRewrite/prompt";
@@ -82,13 +83,14 @@ async function handle(request: Request, opts: { paid: boolean }): Promise<NextRe
       return NextResponse.json({ error: "This feature is temporarily unavailable. Please try again later." }, { status: 503 });
     }
     const throttle = await checkRateLimit(getClientIp(request), opts.paid ? paidLimits : limits);
+    if (!throttle.allowed && KARAK_CREDITS_ON && throttle.window === "burst") return burstWait(throttle.retryAfterSeconds);
     if (!throttle.allowed) return rateLimited(throttle.retryAfterSeconds);
 
     const req = parseFixRequest(await request.json().catch(() => null));
     if (!req) return NextResponse.json({ error: "Nothing to rewrite was sent." }, { status: 400 });
 
     const spend = await takeSpendUnits(1);
-    if (!spend.allowed) return spendCapResponse(spend.retryAfterSeconds);
+    if (!spend.allowed) return spendCapResponse(spend.retryAfterSeconds, opts.paid);
 
     const { system, user } = buildFixPrompt(req);
     let apiFailed = false;

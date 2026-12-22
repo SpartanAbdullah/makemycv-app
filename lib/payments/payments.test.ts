@@ -319,6 +319,15 @@ describe("checkout: paid means the provider said so, for the amount we asked", (
     const none = await setup("live", { liveOrigin: undefined });
     assert.equal((await none.checkout.start(none.user, "starter", "ziina", ORIGIN)).ok, false, "with no address configured nothing is sold");
   });
+  test("TWO READS AT ONCE (the page and the balance in its header): both are told the payment went through just now", async () => {
+    const { checkout, credits, ziina, user } = await setup("live");
+    await checkout.start(user, "starter", "ziina", ORIGIN);
+    ziina.state.status = PAID;
+    const both = await Promise.all([checkout.recent(user.id), checkout.recent(user.id)]);
+    assert.deepEqual(both.map((r) => [r.last?.state, r.last?.fresh]), [["paid", true], ["paid", true]]);
+    assert.equal(both.reduce((sum, r) => sum + r.granted, 0), 3000);
+    assert.equal((await credits.balance(user.id)).balance, 3000);
+  });
   test("PAUSED (the rollback): nothing new starts, and a payment already made is still credited and still reversed", async () => {
     const { checkout, credits, ziina, user, at } = await setup("live");
     const s = await checkout.start(user, "starter", "ziina", ORIGIN);

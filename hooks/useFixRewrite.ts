@@ -33,7 +33,7 @@ export function useFixRewrite() {
         }),
       );
       const data = (await res.json().catch(() => null)) as
-        | { rewrite?: unknown; error?: string; message?: string; retryAfter?: number; supportUrl?: string }
+        | { rewrite?: unknown; error?: string; message?: string; retryAfter?: number; supportUrl?: string; wait?: boolean }
         | null;
       // A session in hand: what the server says about it, before anything else.
       if (hasFixSession()) {
@@ -41,6 +41,8 @@ export function useFixRewrite() {
         noteFixSessionAnswer(res.ok || res.status === 422 ? res.headers.get("x-credits-used") : null);
         if (refused) return { kind: "error", message: refused };
       }
+      // Seconds apart, not the day's allowance: wait, with no offer to pay.
+      if (res.status === 429 && data?.wait && data.message) return { kind: "error", message: `${data.message} Your CV is unchanged.` };
       if (res.status === 429) {
         return {
           kind: "rate_limited",

@@ -61,6 +61,9 @@ export const gate = makeSpendGate({
   trial,
 });
 
+/** A 200 that is not worth paying for: whatever was taken for it goes back. Set by the route, removed here. */
+export const NOT_CHARGED_HEADER = "x-credits-not-charged";
+
 const noStore = { "Cache-Control": "no-store" };
 const refuse = (r: GateRefusal) => {
   const { status, ...body } = r;
@@ -70,8 +73,9 @@ const refuse = (r: GateRefusal) => {
 /**
  * Run one AI route behind the gate. `run` is the route as it was, told only
  * whether this request is outside the free daily allowance. Whatever it
- * answers is passed on; anything but a 200 gives the credits (or the trial,
- * or the pack's part) back before the answer leaves.
+ * answers is passed on; anything but a 200, or a 200 the route marked as not
+ * worth paying for, gives the credits (or the trial, or the pack's part) back
+ * before the answer leaves.
  *
  * NOBODY IS TOLD TO BUY WHAT IS NOT ON SALE. When the gate asks for a
  * sign-in or for credits and this person cannot buy any here (payments off,
@@ -113,9 +117,11 @@ export async function gated(
     await gate.close(ticket, false).catch(() => logCreditsError(`gate/${route}`, "refund_failed"));
     throw err;
   }
-  if (res.status !== 200) {
+  const notCharged = res.headers.has(NOT_CHARGED_HEADER);
+  res.headers.delete(NOT_CHARGED_HEADER);
+  if (res.status !== 200 || notCharged) {
     await gate.close(ticket, false).catch(() => logCreditsError(`gate/${route}`, "refund_failed"));
   }
-  res.headers.set("x-credits-used", ticket.kind);
+  res.headers.set("x-credits-used", notCharged ? "none" : ticket.kind);
   return res;
 }

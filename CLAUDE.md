@@ -196,7 +196,9 @@ implementation detail.
   the period, so the two change together). Places that
   say this and change together: `ACCOUNT_DISCLOSURE` in
   `lib/account/shared.ts` (the notice above the send button; bump
-  `ACCOUNT_DISCLOSURE_VERSION` when its meaning changes), the privacy policy
+  `ACCOUNT_DISCLOSURE_VERSION` when its meaning changes; with Karak Credits on
+  the notice is `ACCOUNT_DISCLOSURE_CREDITS`, with its own version, both read
+  through `accountDisclosure()`), the privacy policy
   on www (accounts, the `mmcv_session` cookie, Supabase and Resend in the
   provider list, the "no accounts" sentences), the builder footer and Review
   step lines ("…in this browser only, not in any account" when the switch is
@@ -494,14 +496,35 @@ mode only `APP_ORIGIN` can. *A mismatch is never "not charged"*: the person is
 told not to pay again and the owner is mailed. *The owner's page*
 (`/admin/refunds`, `lib/server/adminPayments.ts`) finds a payment by email or
 reference, takes back unused credits for a refund or a dispute, and shows a
-named column list; it never sends money and never repeats the address. *The
+named column list; it never sends money and never repeats the address. *A
+dispute keeps what is owed on the row* and only hides it: the refund list, the
+daily mail and "Mark as paid" leave a disputed payment out, and a dispute that
+is won puts it back (credits for an account that exists, money owed for a
+deleted one). A refund cut off half-way cannot be marked as sent. *Nobody pays
+for "nothing to change"*: a tailoring that re-words nothing answers 200 with
+`NOT_CHARGED_HEADER` and `gated()` gives everything back. *Too many at once is
+not "used up"*: with credits on, a burst refusal is `burstWait()` (`wait`), and
+no page offers credits for it. *Paid tailorings have their own daily ceiling*
+(`takePackCall(paid)`), so free ones cannot use up a buyer's. *Signed in in
+another tab counts*: `useCredits` believes the newer answer and calls
+`recheckAccount()`. *The
 daily check* (`lib/server/paymentCheck.ts`, `/api/cron/payments`,
 `vercel.json`, 08:00 Dubai) asks again about unfinished payments and paid
 PayPal ones, and mails the owner every day, also when all is well: no mail
 means it did not run. Ziina reports no refund and no dispute, so the mail says
 to look at "On hold" by hand; do not write anywhere that the site watches Ziina
 disputes. The mails and the alerts hold our own payment id and counts, never a
-person. *Nothing on sale means free*: when no provider can sell to a person,
+person. *The price shown is the price charged*: the page sends the amount it
+drew (`amountMinor`) and the server refuses with `price_changed` when its own
+differs; the browser's number is only compared, never charged. *What became of
+a payment comes from the server's list* (`lastPayment`, 14 days back with
+`?full=1`), not only from the word in the address; "you were not charged" is
+said only when the provider said so, never after Back. *The balance reads every
+line* (`lines()` pages 500 at a time) and does not depend on the order of lines
+of one millisecond. *Deleting an account asks about credits itself*
+(`AccountEntry` reads the balance; the button waits for it). *A link to
+`/credits` from a screen that holds work in memory is `CreditsLink`* (a new
+tab). *Nothing on sale means free*: when no provider can sell to a person,
 tailoring falls back to the free daily allowance instead of a price they
 cannot pay. *The legal pages are on www* (`/terms`, `/refunds`, the payments
 section of `/privacy`) and are built from `lib/pro/content.ts`, so a rule

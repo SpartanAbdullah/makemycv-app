@@ -168,6 +168,29 @@ export function startAccount(): void {
   })();
 }
 
+let rechecking = false;
+/**
+ * Asks again who is signed in, when something else says this page is out of
+ * date: the person signed in, or out, in another tab. Changes nothing when
+ * the server cannot be reached, while a sign-out is waiting, or while a
+ * request of this page is under way.
+ */
+export async function recheckAccount(): Promise<void> {
+  if (rechecking || view.busy !== null || signOutPending() || (view.status !== "in" && view.status !== "out")) return;
+  rechecking = true;
+  const reply = await call<AccountInfo>("GET", "/api/account");
+  rechecking = false;
+  if (!reply.ok || view.busy !== null || signOutPending()) return;
+  if (!reply.data.signedIn) {
+    if (view.status === "in") signedOutHere();
+    return;
+  }
+  if (view.status === "in" && view.email === reply.data.email) return;
+  set({ status: "in", email: reply.data.email });
+  await loadAccountApplications();
+  await syncDeviceApplications();
+}
+
 /* ─── Signing in and out ──────────────────────────────────────────────────── */
 
 export async function requestCode(email: string): Promise<AccountError | null> {
@@ -326,6 +349,7 @@ export function resetAccountStoreForTests(): void {
   started = false;
   syncing = false;
   syncAgain = false;
+  rechecking = false;
   listeners.clear();
   onDeviceChange = () => {};
 }

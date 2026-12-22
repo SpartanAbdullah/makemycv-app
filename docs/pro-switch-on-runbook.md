@@ -147,9 +147,8 @@ commit;
 ```
 
 Then run B1: `payment_rows` must equal `live_payments`. Test credits that were
-already spent stay in the list as spends of the account that made them. That
-account should be yours; if it also holds a real purchase, tell Claude Code
-before you run this.
+already spent stay in the list as old spends of the account that made them
+(yours). They take nothing from credits bought later and need no action.
 
 ---
 
@@ -306,9 +305,18 @@ If the launch day has moved, change `NEXT_PUBLIC_KARAK_LAUNCH_START` in
 pages show the full prices and no offer.
 
 **Switch the test shop off.** Preview uses the same database, so a test purchase
-there would give credits that work on the real site. In the app project delete
-the **Preview** entries of `PAYMENTS_MODE` and `ZIINA_API_TOKEN`. Leave the
-Production ones.
+there would give credits that work on the real site. Two steps, because a Preview
+that was already built keeps the values it was built with:
+
+1. In the app project delete the **Preview** entries of `PAYMENTS_MODE` and
+   `ZIINA_API_TOKEN`. Leave the Production ones.
+2. At ziina.com/business/connect remove the **old key**, the one Preview used,
+   but only if Production has its own key (C2, row 3). If both use the same key,
+   leave the key and instead delete the old Preview deployments of the branches
+   with credits: app project, Deployments, filter Preview, three dots, Delete.
+
+Check: open an old Preview address, `/credits`, and press a pay button. It must
+say that the payment page could not be opened, or the address must be gone.
 
 ### E3. Open
 
@@ -350,7 +358,12 @@ Only after this tell anyone that Pro is open.
   the payment at `/admin/refunds` and press "It is disputed". Never refund a
   payment that is under dispute.
 - **A dispute that closed and you kept the money:** the same payment, "Dispute
-  closed, I kept the money". The credits the dispute took come back.
+  closed, I kept the money". The credits the dispute took come back. If the
+  account was deleted meanwhile there is nobody to give them to: what is owed
+  for them goes on your refund list instead. While a payment is under dispute
+  its refund is not on the list, on purpose.
+- If "Mark as paid" says the refund was cut off, find the payment below the
+  list and press "Refund it" again first.
 - **"I paid and have no credits":** find the person's email at `/admin/refunds`
   (payments without an answer are listed too) and press "Check payments now". If
   Ziina or PayPal says it was paid, the credits are added.
@@ -396,6 +409,12 @@ promoted (or Auto-assign is on).
    promise, on a page that takes money. It stays until you say otherwise. A line
    that promises only what Pro does: "One CV gets you seen. Pro fits it to each
    job."
-9. **A refund for a fault after day 60** cannot go back through Ziina or PayPal.
+9. **A daily ceiling on tailoring protects you from a runaway bill:** 300 free
+   and 1,000 paid model calls a day, counted apart (about US$3 and US$10 at the
+   price we measured). Someone who meets it is not charged and is told to come back later.
+   To raise it, add `AI_PACK_DAILY_CAP` or `AI_PACK_PAID_DAILY_CAP` with a
+   number (Production) and Redeploy. Letters and messages share the ceiling of
+   the other free tools.
+10. **A refund for a fault after day 60** cannot go back through Ziina or PayPal.
    The refund page says you would agree another way, such as a bank transfer.
    Tell Claude Code if you want that said differently.

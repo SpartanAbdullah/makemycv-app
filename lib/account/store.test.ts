@@ -18,6 +18,7 @@ import {
   getAccountView,
   removeFromAccount,
   renameInAccount,
+  recheckAccount,
   requestCode,
   resetAccountStoreForTests,
   sendToAccount,
@@ -199,6 +200,40 @@ describe("finding out who is signed in", () => {
     assert.equal(view.status, "in");
     assert.equal(view.email, EMAIL);
     assert.deepEqual(view.applications.map((a) => a.id), ["a1"]);
+  });
+});
+
+describe("signed in or out in another tab", () => {
+  test("the page that thought nobody was signed in finds out, with the applications of the account", async () => {
+    await signIn(server);
+    await server.accounts.saveApplications((await server.accounts.readSession(server.cookie))!.id, [app("a1")]);
+    const cookie = server.cookie;
+    server.cookie = null;
+    resetAccountStoreForTests();
+    startAccount();
+    await settle();
+    assert.equal(getAccountView().status, "out");
+    server.cookie = cookie;
+    await recheckAccount();
+    assert.deepEqual([getAccountView().status, getAccountView().email, getAccountView().applications.map((a) => a.id)], ["in", EMAIL, ["a1"]]);
+    server.cookie = null;
+    await recheckAccount();
+    assert.deepEqual([getAccountView().status, getAccountView().email, getAccountView().applications], ["out", null, []]);
+  });
+
+  test("no answer changes nothing, and nothing is asked before the first answer or while a sign-out waits", async () => {
+    await recheckAccount();
+    assert.deepEqual(server.requests, []);
+    await signIn(server);
+    server.next = "offline";
+    await recheckAccount();
+    assert.equal(getAccountView().status, "in");
+    server.next = "offline";
+    await signOut();
+    const asked = server.requests.length;
+    await recheckAccount();
+    assert.equal(server.requests.length, asked);
+    assert.equal(getAccountView().status, "out");
   });
 });
 

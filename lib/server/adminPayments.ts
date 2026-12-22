@@ -115,6 +115,12 @@ export function makeAdminPayments({ db, credits, checkout, now = () => new Date(
     const row = (await db.select<Raw>(TABLE, `id=eq.${id}&status=eq.paid&select=${COLUMNS}&limit=1`))[0];
     // A deleted account's refund was worked out when it was deleted.
     if (!row?.user_id) return null;
+    if (row.refund_done_at) {
+      // The money has been sent. Only what was left undone is finished; it is never asked for twice.
+      await credits.reversePurchase(row.user_id, row.id, row.credits);
+      await db.patch(TABLE, `id=eq.${row.id}&status=eq.paid`, { status: "refunded" }, "id");
+      return null;
+    }
     let due = (await view(row)).dueMinor;
     if (due === 0 && row.refund_due_minor > 0) {
       // Pressed before and cut off. The credits are gone; the amount from then stands only if it was this refund that took them.

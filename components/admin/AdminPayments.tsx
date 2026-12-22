@@ -63,7 +63,11 @@ export default function AdminPayments({ onRefundStarted }: { onRefundStarted: ()
         : what === "refund"
           ? `Now send ${money(data.dueMinor ?? 0, p.currency)} in ${PROVIDER[p.provider]}. It is on the list above until you mark it paid.`
           : what === "dispute_closed"
-            ? "Done. The payment counts as paid again and the credits that were taken out are back."
+            ? p.accountDeleted
+              ? p.listedMinor > 0
+                ? `Done. The account was deleted, so its unused credits are owed as money: ${money(p.listedMinor, p.currency)} is on the list above.`
+                : "Done. The payment counts as paid again. The account was deleted and nothing is owed."
+              : "Done. The payment counts as paid again and the credits that were taken out are back. If the customer still wants a refund, press Refund it."
             : "Marked as disputed. The unused credits were taken back. Answer the dispute with the provider and do not refund it as well.",
     );
     if (ok) onRefundStarted();
@@ -123,10 +127,10 @@ export default function AdminPayments({ onRefundStarted }: { onRefundStarted: ()
                   {(p.accountDeleted || p.status === "refunded") && p.status !== "created" && (
                     <p style={quiet} data-listed>
                       {p.accountDeleted ? "The account was deleted. " : ""}
-                      {p.listedMinor === 0 ? "No refund is on the list above." : p.refundSent ? `Refund of ${money(p.listedMinor, p.currency)} already sent.` : `Refund on the list above: ${money(p.listedMinor, p.currency)}.`}
+                      {p.status === "disputed" ? (p.refundSent ? `Refund of ${money(p.listedMinor, p.currency)} already sent.` : p.listedMinor > 0 && p.accountDeleted ? `Do not refund it now. If you win the dispute, ${money(p.listedMinor, p.currency)} is owed for the unused credits.` : "") : p.listedMinor === 0 ? "No refund is on the list above." : p.refundSent ? `Refund of ${money(p.listedMinor, p.currency)} already sent.` : `Refund on the list above: ${money(p.listedMinor, p.currency)}.`}
                     </p>
                   )}
-                  {(p.status === "paid" || p.status === "refunded" || (p.status === "disputed" && !p.accountDeleted)) && !open && (
+                  {(p.status === "paid" || p.status === "refunded" || (p.status === "disputed" && !p.refundSent)) && !open && (
                     <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
                       {p.status === "paid" && !p.accountDeleted && (p.dueMinor > 0 || p.listedMinor > 0) && (
                         <button type="button" className="cv-btn-secondary cv-btn--sm" style={button} disabled={busy} data-start-refund onClick={() => setConfirming({ id: p.id, what: "refund" })}>
@@ -150,13 +154,14 @@ export default function AdminPayments({ onRefundStarted }: { onRefundStarted: ()
                         {open === "refund"
                           ? `This takes back the ${p.unused.toLocaleString("en-US")} unused credits now and puts ${money(p.dueMinor || p.listedMinor, p.currency)} on your list. You then send the money yourself in ${PROVIDER[p.provider]}. First check that this payment is not under dispute there.`
                           : open === "dispute"
-                            ? "This takes back the unused credits and removes any refund you have not sent yet from your list. No money is sent. If the dispute closes in your favour you can put the credits back."
-                            : "Only when the provider's app shows the dispute as closed and the money as yours, or when it was marked by mistake. The credits go back to the customer."}
+                            ? "This takes back the unused credits and hides any refund you have not sent yet from your list while the bank decides. No money is sent. If the dispute closes in your favour you can undo this."
+                            : "Only when the provider's app shows the dispute as closed and the money as yours, or when it was marked by mistake. " +
+                              (!p.accountDeleted ? "The credits go back to the customer." : p.listedMinor > 0 ? `The account was deleted, so ${money(p.listedMinor, p.currency)} for its unused credits goes on your list to refund.` : "The account was deleted and nothing is owed.")}
                         {open === "refund" ? " It cannot be undone here." : ""}
                       </p>
                       <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
                         <button type="button" className="cv-btn-primary cv-btn--sm" style={button} disabled={busy} data-confirm-action onClick={() => void act(open, p)}>
-                          {open === "refund" ? "Take the credits back" : open === "dispute" ? "Mark as disputed" : "Put the credits back"}
+                          {open === "refund" ? "Take the credits back" : open === "dispute" ? "Mark as disputed" : p.accountDeleted ? "Mark as won" : "Put the credits back"}
                         </button>
                         <button type="button" className="cv-btn-secondary cv-btn--sm" style={button} disabled={busy} onClick={() => setConfirming(null)}>
                           Not now

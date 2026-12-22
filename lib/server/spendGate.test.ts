@@ -588,7 +588,7 @@ describe("the owner's refunds list: what it shows and does", () => {
     assert.ok(!out.includes("sample.person") && !out.includes(user) && !out.includes("Sample") && !out.includes("user_id"));
     const src = read("lib", "server", "adminRefunds.ts");
     const columns = /const COLUMNS = "([^"]+)"/.exec(src)?.[1].split(",") ?? [];
-    assert.deepEqual(columns, ["id", "provider", "provider_ref", "pack_id", "amount_minor", "refund_due_minor", "currency", "paid_at", "account_deleted_at", "refund_done_at", "test"]);
+    assert.deepEqual(columns, ["id", "provider", "provider_ref", "pack_id", "amount_minor", "refund_due_minor", "currency", "paid_at", "account_deleted_at", "refund_done_at", "test", "status"]);
     assert.ok(!/select=\*/.test(src));
     assert.deepEqual([...src.matchAll(/"pro_[a-z_]+"/g)].map((m) => m[0]), ['"pro_payments"'], "it reads one table");
     const page = read("components", "admin", "AdminRefunds.tsx");
@@ -597,24 +597,24 @@ describe("the owner's refunds list: what it shows and does", () => {
   test("mark as paid moves it to the paid list and changes nothing else; undo brings it back", async () => {
     const { admin, db, soon } = await seeded();
     const before = { ...db.tables.pro_payments.find((r) => r.id === soon) };
-    assert.equal(await admin.setPaid(soon, true), true);
+    assert.equal(await admin.setPaid(soon, true), "ok");
     const after = db.tables.pro_payments.find((r) => r.id === soon)!;
     assert.deepEqual({ ...after, refund_done_at: null }, before);
     assert.equal(after.refund_done_at, T0.toISOString());
     let lists = await admin.list();
     assert.ok(!lists.open.some((r) => r.id === soon) && lists.done[0].id === soon);
-    assert.equal(await admin.setPaid(soon, true), false, "marking it twice does nothing");
-    assert.equal(await admin.setPaid(soon, false), true);
+    assert.equal(await admin.setPaid(soon, true), "not_found", "marking it twice does nothing");
+    assert.equal(await admin.setPaid(soon, false), "ok");
     lists = await admin.list();
     assert.ok(lists.open.some((r) => r.id === soon) && lists.done.length === 0);
-    assert.equal(await admin.setPaid(soon, false), false);
+    assert.equal(await admin.setPaid(soon, false), "not_found");
   });
   test("it cannot mark a payment with nothing owed, one that does not exist, or anything that is not an id", async () => {
     const { admin, db } = await seeded();
     const nothingOwed = db.tables.pro_payments.find((r) => r.provider_ref === "pi_nothing_owed")!.id as string;
     const live = db.tables.pro_payments.find((r) => r.provider_ref === "pi_live_account")!.id as string;
     for (const id of [nothingOwed, live, "00000000-0000-4000-8000-000000000000", "", "x", "pi_soon", `${nothingOwed}&refund_due_minor=gte.0`, null, 5, {}]) {
-      assert.equal(await admin.setPaid(id, true), false, String(id));
+      assert.equal(await admin.setPaid(id, true), "not_found", String(id));
     }
     assert.ok(db.tables.pro_payments.every((r) => r.refund_done_at === null));
   });

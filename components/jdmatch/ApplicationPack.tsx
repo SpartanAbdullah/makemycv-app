@@ -85,6 +85,8 @@ type Props = {
   onAcceptAll: () => void;
   onDiscardAll: () => void;
   missing: PackMissingTerm[];
+  /** Something was taken for the last answer (Karak Credits). */
+  charged: boolean;
   onToggleMissing: (term: PackMissingTerm, next: boolean) => void;
   acceptedCount: number;
   onDownload: () => void;
@@ -429,6 +431,11 @@ export const ApplicationPack = (props: Props) => {
         <p data-pack-nothing-note style={body}>
           {NOTHING_TO_CHANGE_MESSAGE}
         </p>
+        {KARAK_CREDITS_ON && !props.charged && (
+          <p data-pack-not-charged style={body}>
+            This check used no credits. If you had a free tailoring left, you still have it.
+          </p>
+        )}
         <MissingList missing={props.missing} onToggle={props.onToggleMissing} />
         <div>
           <button

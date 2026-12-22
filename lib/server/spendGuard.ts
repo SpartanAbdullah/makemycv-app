@@ -63,13 +63,21 @@ export const PARSE_SPEND_UNITS = 3;
  */
 const DEFAULT_PACK_DAILY_CAP = 300;
 
-function packDailyCap(): number {
-  const raw = Number.parseInt(process.env.AI_PACK_DAILY_CAP ?? "", 10);
-  return Number.isFinite(raw) && raw > 0 ? raw : DEFAULT_PACK_DAILY_CAP;
+/**
+ * Tailorings paid with Karak Credits (2026-12-22) are counted apart, under
+ * "aiGuard:packPaid:<date>": a busy day of free trials must never refuse
+ * somebody who has paid. A ceiling is still needed (a stolen session, a
+ * loop). Cap: AI_PACK_PAID_DAILY_CAP, default 1,000 calls a day.
+ */
+const DEFAULT_PACK_PAID_DAILY_CAP = 1000;
+
+function packDailyCap(paid: boolean): number {
+  const raw = Number.parseInt((paid ? process.env.AI_PACK_PAID_DAILY_CAP : process.env.AI_PACK_DAILY_CAP) ?? "", 10);
+  return Number.isFinite(raw) && raw > 0 ? raw : paid ? DEFAULT_PACK_PAID_DAILY_CAP : DEFAULT_PACK_DAILY_CAP;
 }
 
-function packDateKey(now: Date): string {
-  return `aiGuard:pack:${now.toISOString().slice(0, 10)}`;
+function packDateKey(now: Date, paid: boolean): string {
+  return `aiGuard:${paid ? "packPaid" : "pack"}:${now.toISOString().slice(0, 10)}`;
 }
 
 function dailyCap(): number {
@@ -175,25 +183,26 @@ const packFallbackBucket: Bucket = {
   tokens: PACK_FALLBACK_CAPACITY,
   lastRefillMs: Date.now(),
 };
+const paidPackFallbackBucket: Bucket = { ...packFallbackBucket };
 
 /**
  * Count one /api/tailor model call against the pack's own daily budget. Same
  * contract as takeSpendUnits: call after the per-IP limiter and validation,
  * immediately before the model call; never throws.
  */
-export async function takePackCall(): Promise<SpendVerdict> {
+export async function takePackCall(paid = false): Promise<SpendVerdict> {
   const now = new Date();
   try {
-    const key = packDateKey(now);
+    const key = packDateKey(now, paid);
     const total = await kv.incrby(key, 1);
     if (total <= 1) await kv.expire(key, KEY_TTL_SECONDS);
-    if (total > packDailyCap()) {
+    if (total > packDailyCap(paid)) {
       return { allowed: false, retryAfterSeconds: secondsUntilNextUtcDay(now) };
     }
     return { allowed: true };
   } catch (err) {
     console.warn("[spendGuard] KV unreachable, using in-memory pack bucket:", err);
-    return takeFromBucket(packFallbackBucket, 1, PACK_FALLBACK_CAPACITY, PACK_FALLBACK_REFILL_PER_HOUR);
+    return takeFromBucket(paid ? paidPackFallbackBucket : packFallbackBucket, 1, PACK_FALLBACK_CAPACITY, PACK_FALLBACK_REFILL_PER_HOUR);
   }
 }
 
@@ -202,16 +211,18 @@ export async function takePackCall(): Promise<SpendVerdict> {
  * because every AI client (useAIImprove, useJdMatch, useBulletRewrite,
  * UploadDropzone) renders `data.error` for non-429 failures; `message` /
  * `supportUrl` / `retryAfter` mirror the 429 shape for any consumer that
- * reads those instead.
+ * reads those instead. `paid`: the request was paid with credits, which the
+ * spend gate gives back before this answer leaves.
  */
-export function spendCapResponse(retryAfterSeconds: number) {
+export function spendCapResponse(retryAfterSeconds: number, paid = false) {
   const safeRetryAfter = Math.max(1, Math.ceil(retryAfterSeconds));
   // Every AI route refuses through here, so this one line is how a spent cap
   // (or a KV outage draining the per-instance fallback bucket) shows up in
   // Vercel's runtime-error clusters (logAiFailure, lib/server/logRouteError.ts).
   logAiFailure("spendGuard", "spend_cap");
-  const friendly =
-    "Our free AI tools are in unusually high demand and have hit today's " +
+  const friendly = paid
+    ? "Our AI tools are at their limit for today, so this could not be written. Nothing was charged. Please try again later; the limit resets every day."
+    : "Our free AI tools are in unusually high demand and have hit today's " +
     "overall usage limit. Please try again later — the limit resets daily. " +
     "If you'd like to help cover AI costs, tips via Ko-fi are appreciated.";
   return NextResponse.json(

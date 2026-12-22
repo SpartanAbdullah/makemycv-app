@@ -124,6 +124,8 @@ async function dashboard(viewport, name) {
   check(dash.every((e) => Object.keys(e).every((k) => ["event", "action", "outcome"].includes(k))), `${name} dashboard: the events carry an action and an outcome only`, dash[0]);
 
   await page.getByRole("button", { name: "Delete account" }).click();
+  // The delete button waits for the balance, and so does this check.
+  await page.waitForFunction(() => /unused credits/.test(document.querySelector("[data-account-confirm]")?.textContent ?? ""), null, { timeout: 8000 }).catch(() => {});
   const question = (await page.locator("[data-account-confirm] p").first().innerText()).replace(/\s+/g, " ");
   check(/Delete your account and the 2 applications saved in it\?/.test(question) && /Your 1,300 unused credits are refunded in proportion to what you paid, to the card or account you paid with\./.test(question) && !/cannot be refunded/.test(question), `${name} dashboard: deleting the account says what happens to unused credits`, question);
   await ctx.close();
@@ -585,7 +587,7 @@ async function navigation(viewport, name) {
     await back.waitFor({ timeout: 15000 });
     await back.click();
     await s.page.waitForURL(/\/dashboard/, { timeout: 20000 });
-    await s.page.locator("[data-balance]").waitFor({ timeout: 15000 });
+    await s.page.locator("[data-balance]").filter({ hasText: /\d/ }).waitFor({ timeout: 15000 }).catch(() => {});
     check((await s.page.getByTestId("dashboard-welcome").innerText()).startsWith("Welcome back") && (await s.page.locator("[data-balance]").innerText()) === "24,000", `${name} round trip: builder → dashboard, still signed in, balance there`);
     check((await storedCv(s.page)) === draft, `${name} round trip: the dashboard did not touch the CV draft`);
     // dashboard → builder again
@@ -747,6 +749,40 @@ async function tailorCard(viewport, name) {
     await ctx.close();
   }
 
+  // 1b. Nothing to re-word: nothing is taken, and the page says so.
+  {
+    const { ctx, page, state } = await open(viewport, { signedIn: true, balance: 3000, tailorNothing: true });
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await analyse(page);
+    await page.locator('[data-tailor-cost="choice"]').waitFor({ timeout: 8000 }).catch(() => {});
+    await tailorButton(page).click();
+    const card = page.locator('[data-application-pack="nothing"]');
+    await card.waitFor({ timeout: 10000 });
+    check(/This check used no credits\./.test(await card.innerText()) && state.balance === 3000, `${name} nothing to change: it says that no credits were used`, await card.innerText());
+    check(!(await events(page)).some((e) => e.event === "credits_spent"), `${name} nothing to change: no credits_spent event`);
+    await shot(page, `nothing-to-change-${name}`);
+    await ctx.close();
+  }
+
+  // 1c. Signed in and bought in the other tab; this one still thinks nobody is there.
+  {
+    const { ctx, page, state } = await open(viewport, { signedIn: false, trial: false });
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await analyse(page);
+    await page.locator('[data-tailor-cost="signed-out"]').waitFor({ timeout: 8000 });
+    state.signedIn = true;
+    state.balance = 3000;
+    await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+    const choice = page.locator('[data-tailor-cost="choice"]');
+    await choice.waitFor({ timeout: 8000 }).catch(() => {});
+    check((await choice.count()) === 1 && /You have 3,000 credits/.test(await choice.innerText()), `${name} other tab: back on this page, the credits are here with no reload`);
+    await tailorButton(page).click();
+    await page.locator('[data-application-pack="plan"]').waitFor({ timeout: 10000 }).catch(() => {});
+    check(state.tailor[0]?.action === "tailor" && state.balance === 2000, `${name} other tab: and the tailoring is paid with them`, state.tailor);
+    check((await page.getByTestId("credits-pill").count()) === 1, `${name} other tab: the header shows the signed-in balance too`);
+    await ctx.close();
+  }
+
   // 2. Not enough credits.
   {
     const { ctx, page, state } = await open(viewport, { balance: 300 });
@@ -854,6 +890,15 @@ async function tailorCard(viewport, name) {
     await write.click();
     const use = page.locator('[data-use-credits="cover_letter"]');
     await use.waitFor({ timeout: 8000 });
+    state.letterFreeUsed = false;
+    state.letterBurst = true;
+    await write.click();
+    await page.getByText("That was too many at once. Wait a minute, then try again.").waitFor({ timeout: 8000 }).catch(() => {});
+    check((await page.getByText("That was too many at once.").count()) === 1 && (await page.locator("[data-use-credits]").count()) === 0, `${name} letter: too many at once is a wait, and credits are not offered for it`);
+    state.letterBurst = false;
+    state.letterFreeUsed = true;
+    await write.click();
+    await page.locator("[data-use-credits]").waitFor({ timeout: 8000 });
     check((await page.getByText("You've used your cover letters for now.").count()) === 1, `${name} letter: the allowance message is the one it always was`);
     const offer = use.getByRole("button", { name: "Write this letter now for 300 credits" });
     await offer.waitFor({ timeout: 8000 }).catch(() => {});

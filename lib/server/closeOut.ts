@@ -23,10 +23,10 @@
  */
 import type { Db } from "./account";
 import type { Credits } from "./credits";
-import { PAY_PREFIX } from "../credits/ledger";
+import { PAY_PREFIX, REVERSAL_PREFIX, balanceAt } from "../credits/ledger";
 import { RETENTION, refundDue } from "../credits/policy";
 
-type Row = { id: string; status: string; amount_minor: number; credits: number; paid_at: string | null; created_at: string; provider_ref: string | null; refund_due_minor: number };
+type Row = { id: string; status: string; amount_minor: number; credits: number; paid_at: string | null; created_at: string; provider_ref: string | null; refund_due_minor: number; refund_done_at: string | null };
 const TABLE = "pro_payments";
 const YEAR_MS = 365.25 * 86_400_000;
 const enc = encodeURIComponent;
@@ -39,8 +39,18 @@ export function makeCloseOut(db: Db, credits: Credits, now: () => Date = () => n
   /** Returns how many payment records were kept, and how many of them have a refund owed. */
   async function closeOut(userId: string): Promise<{ kept: number; refundsOwed: number }> {
     const at = now();
-    const rows = await db.select<Row>(TABLE, `user_id=eq.${userId}&select=id,status,amount_minor,credits,paid_at,created_at,provider_ref,refund_due_minor`);
-    const lots = new Map((await credits.balance(userId)).lots.map((lot) => [lot.ref, lot.remaining]));
+    const rows = await db.select<Row>(TABLE, `user_id=eq.${userId}&select=id,status,amount_minor,credits,paid_at,created_at,provider_ref,refund_due_minor,refund_done_at`);
+    const lines = await credits.lines(userId);
+    /** What is owed for one payment's unused credits today. For a payment under dispute: as if they had not been taken out. */
+    const owedFor = (row: Row): number => {
+      const taken = `${REVERSAL_PREFIX}${PAY_PREFIX}${row.id}`;
+      const reversed = lines.some((line) => line.ref === taken);
+      // The credits are already out: the amount written when they were taken is the one that stands (0 when a dispute took them).
+      if (reversed && (row.status === "paid" || row.refund_due_minor > 0)) return row.refund_due_minor;
+      const lots = balanceAt(lines.filter((line) => line.ref !== taken), at).lots;
+      const remaining = lots.find((lot) => lot.ref === `${PAY_PREFIX}${row.id}`)?.remaining ?? 0;
+      return refundDue({ amountMinor: row.amount_minor, credits: row.credits, paidAt: row.paid_at ?? row.created_at, remaining }, at);
+    };
     let kept = 0;
     let refundsOwed = 0;
     for (const row of rows) {
@@ -62,16 +72,19 @@ export function makeCloseOut(db: Db, credits: Credits, now: () => Date = () => n
         await db.remove(TABLE, `id=eq.${row.id}`);
         continue;
       }
-      const due =
-        row.status === "paid"
-          ? // The larger of the two: a refund that was started and cut off has its amount on the row and its credits already gone.
-            Math.max(row.refund_due_minor, refundDue({ amountMinor: row.amount_minor, credits: row.credits, paidAt: row.paid_at ?? row.created_at, remaining: lots.get(`${PAY_PREFIX}${row.id}`) ?? 0 }, at))
-          : row.refund_due_minor;
+      const due = row.status === "refunded" || row.refund_done_at ? row.refund_due_minor : owedFor(row);
+      if (row.status === "paid" && due > 0) {
+        // The amount, then the credits, then the name: cut off anywhere, nobody keeps credits that are also being refunded.
+        await db.patch(TABLE, `id=eq.${row.id}`, { refund_due_minor: due }, "id");
+        await credits.reversePurchase(userId, row.id, row.credits);
+      }
       await db.patch(TABLE, `id=eq.${row.id}`, { user_id: null, account_deleted_at: at.toISOString(), refund_due_minor: due }, "id");
       kept += 1;
-      if (due > 0) refundsOwed += 1;
+      // Under dispute the bank decides first: the amount is written down but owed only if the dispute is won.
+      if (due > 0 && row.status !== "disputed" && !row.refund_done_at) refundsOwed += 1;
     }
-    await sweep();
+    // Housekeeping of other rows. It runs again tomorrow and must not stop this person's deletion.
+    await sweep().catch(() => 0);
     return { kept, refundsOwed };
   }
 

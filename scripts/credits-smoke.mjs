@@ -238,6 +238,50 @@ async function on(viewport, name) {
     await shot(s.page, `credits-${name}-5-pending-then-paid`);
     await s.ctx.close();
   }
+  for (const [state, expect] of [["failed", /did not go through and you were not charged/], ["refunded", /refunded or is under dispute/], ["checking", /do not pay again/]]) {
+    // A declined card comes back by the same address as "I changed my mind": the server's list says which it was.
+    const s = await open(viewport, { signedIn: true, balance: 0, providers: ["ziina"], lastPayment: { state, packId: "starter", credits: 3000, fresh: false } });
+    await s.page.goto(`${BASE}/credits?back=cancelled`, { waitUntil: "networkidle" });
+    await s.page.waitForFunction((w) => document.querySelector('[data-testid="credits-back"]')?.getAttribute("data-back") === w, state, { timeout: 8000 }).catch(() => {});
+    check(expect.test(await s.page.getByTestId("credits-back").innerText()), `${name}: back=cancelled, but the payment was ${state}: it says so`, await s.page.getByTestId("credits-back").innerText());
+    await s.ctx.close();
+  }
+  {
+    // Pending on the way back, confirmed hours ago by somebody else's read: still the thank-you screen, with the credits.
+    const st = { signedIn: true, balance: 3000, providers: ["ziina"], lastPayment: { state: "paid", packId: "starter", credits: 3000, fresh: false } };
+    const s = await open(viewport, st);
+    await s.page.goto(`${BASE}/credits?back=pending`, { waitUntil: "networkidle" });
+    await s.page.waitForFunction(() => document.querySelector('[data-testid="credits-back"]')?.getAttribute("data-back") === "paid", null, { timeout: 8000 }).catch(() => {});
+    check((await s.page.getByTestId("credits-back").getAttribute("data-back")) === "paid" && /\+3,000/.test(await s.page.getByTestId("credits-back").innerText()), `${name}: pending, but already confirmed: the thank-you screen with the credits`);
+    await s.ctx.close();
+  }
+  {
+    // Paid in the bank's app or another tab: coming back to this tab is enough.
+    const st = { signedIn: true, balance: 0, providers: ["ziina"], lastPayment: { state: "pending", packId: "starter", credits: 3000, fresh: true } };
+    const s = await open(viewport, st);
+    await s.page.goto(`${BASE}/credits?back=pending`, { waitUntil: "networkidle" });
+    st.balance = 3000;
+    st.lastPayment = { ...st.lastPayment, state: "paid" };
+    await s.page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+    await s.page.waitForFunction(() => document.querySelector('[data-testid="credits-back"]')?.getAttribute("data-back") === "paid", null, { timeout: 8000 }).catch(() => {});
+    check((await s.page.getByTestId("credits-back").getAttribute("data-back")) === "paid", `${name}: coming back to the tab checks again by itself`);
+    await s.ctx.close();
+  }
+  {
+    // The balance could not be read: a signed-in person is told that, never "sign in".
+    const st = { signedIn: true, balance: 3000, providers: ["ziina"], down: true };
+    const s = await open(viewport, st);
+    await s.page.goto(`${BASE}/credits`, { waitUntil: "networkidle" });
+    const box = s.page.getByTestId("credits-balance");
+    await s.page.getByTestId("credits-balance-failed").waitFor({ timeout: 8000 }).catch(() => {});
+    const text = await box.innerText();
+    check(/could not read your balance/.test(text) && !/Sign in/.test(text), `${name}: a balance that cannot be read is said, and a signed-in person is not told to sign in`, text);
+    st.down = false;
+    await box.getByTestId("credits-check-again").click();
+    await s.page.locator("[data-balance]").waitFor({ timeout: 8000 }).catch(() => {});
+    check((await s.page.locator("[data-balance]").innerText().catch(() => "")) === "3,000", `${name}: and "Check again" reads it`);
+    await s.ctx.close();
+  }
   {
     // Came back with Back, but the money had gone through: the server's list wins over the word in the address.
     const s = await open(viewport, { signedIn: true, balance: 12000, providers: ["ziina"], lastPayment: { state: "paid", packId: "job_hunter", credits: 12000, fresh: true } });

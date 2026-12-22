@@ -4,6 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { makeTestDb } from "./accountTestDb";
 import { makeAdminPayments } from "./adminPayments";
+import { makeAdminRefunds } from "./adminRefunds";
 import { makeCheckout, PAYMENT_PROBLEMS, type PaymentProblem } from "./checkout";
 import { makeCloseOut } from "./closeOut";
 import { makeCredits } from "./credits";
@@ -240,7 +241,7 @@ describe("the owner refunds one payment, or says it is disputed", () => {
     assert.equal(await s.admin.startRefund(id), null);
     assert.equal(s.db.tables.pro_payments[0].refund_due_minor, 0);
   });
-  test("DISPUTED WHILE A REFUND IS OWED: it leaves the owed list, or the money would go back twice", async () => {
+  test("DISPUTED WHILE A REFUND IS OWED: it leaves the owed list, or the money would go back twice; the amount stays on record", async () => {
     const byHand = await setup();
     const a = await byHand.bought("a", 5);
     await byHand.admin.startRefund(a);
@@ -251,7 +252,19 @@ describe("the owner refunds one payment, or says it is disputed", () => {
     paypal.at.disputes = [{ paymentId: b }];
     await paypal.check();
     assert.ok(paypal.told.includes("refund_or_dispute"), "and the owner hears about it");
-    for (const s of [byHand, paypal]) assert.deepEqual([s.db.tables.pro_payments[0].status, s.db.tables.pro_payments[0].refund_due_minor], ["disputed", 0]);
+    for (const s of [byHand, paypal]) {
+      const row = s.db.tables.pro_payments[0];
+      assert.equal(row.status, "disputed");
+      assert.ok(Number(row.refund_due_minor) > 0);
+      const owed = makeAdminRefunds(s.db);
+      assert.deepEqual((await owed.list()).open, []);
+      assert.equal(await owed.setPaid(row.id, true), "disputed");
+      assert.equal((await s.check())?.refunds.owed, 0, "and the daily mail does not ask for it");
+    }
+    // PayPal gave the money back at the end of the dispute: nothing is left to send.
+    paypal.at.says.set("b", { state: "refunded", amountMinor: 790, currency: "USD" });
+    await paypal.checkout.settle(b);
+    assert.deepEqual([paypal.db.tables.pro_payments[0].status, paypal.db.tables.pro_payments[0].refund_due_minor], ["refunded", 0]);
     // A refund already sent stays on record.
     const sent = await setup();
     const c = await sent.bought("c", 5, { status: "refunded", refund_due_minor: 2900, refund_done_at: ago(1) });
@@ -271,6 +284,74 @@ describe("the owner refunds one payment, or says it is disputed", () => {
     assert.deepEqual(await s.credits.balance(s.user), before);
     assert.equal(s.db.tables.pro_payments[0].status, "paid");
     assert.equal(await s.admin.disputeClosed(id), false);
+  });
+  test("a won dispute after a refund was started: the credits are back, so nothing is owed until it is asked for again", async () => {
+    const s = await setup();
+    const id = await s.bought("w", 5);
+    await s.admin.startRefund(id);
+    await s.admin.markDisputed(id);
+    assert.equal(await s.admin.disputeClosed(id), true);
+    const row = s.db.tables.pro_payments[0];
+    assert.deepEqual([row.status, row.refund_due_minor, (await s.credits.balance(s.user)).balance], ["paid", 0, 3000]);
+    assert.deepEqual(await s.admin.startRefund(id), { dueMinor: 2900 });
+  });
+  test("AN ACCOUNT DELETED WHILE ITS PAYMENT IS UNDER DISPUTE: what is owed is on record, asked for only once the dispute is won", async () => {
+    const s = await setup();
+    const id = await s.bought("w", 5);
+    await s.credits.spend(s.user, "tailor", "generation-1");
+    await s.admin.markDisputed(id);
+    assert.deepEqual(await s.closing.closeOut(s.user), { kept: 1, refundsOwed: 0 });
+    await s.db.remove("pro_users", `id=eq.${s.user}`);
+    const refunds = makeAdminRefunds(s.db, () => s.at.now);
+    const row = s.db.tables.pro_payments[0];
+    assert.deepEqual([row.user_id, row.status, row.refund_due_minor, (await refunds.list()).open.length], [null, "disputed", 1933, 0]);
+    assert.equal(await s.admin.disputeClosed(id), true);
+    assert.deepEqual([row.status, (await refunds.list()).open.map((r) => r.dueMinor)], ["paid", [1933]]);
+    assert.equal(await refunds.setPaid(id, true), "ok");
+    // …and the same when the dispute starts after the deletion.
+    const late = await setup();
+    const b = await late.bought("late", 5);
+    await late.closing.closeOut(late.user);
+    await late.admin.markDisputed(b);
+    assert.deepEqual((await makeAdminRefunds(late.db).list()).open, []);
+    await late.admin.disputeClosed(b);
+    assert.deepEqual((await makeAdminRefunds(late.db).list()).open.map((r) => r.dueMinor), [2900]);
+  });
+  test("a refund that was cut off cannot be marked as sent, and one that was sent is never asked for again", async () => {
+    const s = await setup();
+    const id = await s.bought("r", 5, { refund_due_minor: 2900 });
+    const refunds = makeAdminRefunds(s.db, () => s.at.now);
+    assert.equal(await refunds.setPaid(id, true), "unfinished");
+    const row = s.db.tables.pro_payments[0];
+    row.refund_done_at = ago(0);
+    assert.equal(await s.admin.startRefund(id), null);
+    assert.deepEqual([row.status, row.refund_due_minor, (await s.credits.balance(s.user)).balance], ["refunded", 2900, 0]);
+  });
+  test("a deletion cut off half-way never leaves credits that are also being refunded; a second try owes the same", async () => {
+    const s = await setup();
+    const id = await s.bought("r", 5);
+    const patch = s.db.patch.bind(s.db);
+    let calls = 0;
+    s.db.patch = (async (...args: Parameters<typeof patch>) => {
+      calls += 1;
+      if (calls === 2) throw new Error("connection lost");
+      return patch(...args);
+    }) as typeof patch;
+    await assert.rejects(s.closing.closeOut(s.user));
+    const row = s.db.tables.pro_payments[0];
+    assert.deepEqual([row.user_id, row.refund_due_minor, (await s.credits.balance(s.user)).balance], [s.user, 2900, 0]);
+    assert.deepEqual(await s.closing.closeOut(s.user), { kept: 1, refundsOwed: 1 });
+    assert.deepEqual([row.id, row.user_id, row.refund_due_minor], [id, null, 2900]);
+  });
+  test("an amount left on the row by a refund that took nothing back is worked out again at the deletion; a failed clean-up does not stop it", async () => {
+    const s = await setup();
+    await s.bought("r", 10, { refund_due_minor: 2900 });
+    for (let i = 0; i < 3; i += 1) await s.credits.spend(s.user, "tailor", `generation-${i}`);
+    s.db.remove = (async () => {
+      throw new Error("connection lost");
+    }) as typeof s.db.remove;
+    assert.deepEqual(await s.closing.closeOut(s.user), { kept: 1, refundsOwed: 0 });
+    assert.equal(s.db.tables.pro_payments[0].refund_due_minor, 0);
   });
   test("a dispute takes the credits back and owes no refund; a later 'paid' from the provider does not give them again", async () => {
     const s = await setup();

@@ -181,14 +181,14 @@ export function makeCheckout({ db, credits, providers, now = () => new Date(), m
   async function takeBack(payment: PaymentRow, state: "refunded" | "disputed"): Promise<void> {
     if (payment.user_id) await credits.reversePurchase(payment.user_id, payment.id, payment.credits);
     if (payment.status === state) return;
-    await db.patch("pro_payments", `id=eq.${payment.id}`, { status: state, ...(state === "disputed" ? notOwed(payment) : {}) }, "id");
+    // The bank gave the money back at the end of the dispute, so a refund that was waiting is not owed on top of it.
+    const settled = payment.status === "disputed" && !payment.refund_done_at ? { refund_due_minor: 0 } : {};
+    // An amount already owed STAYS on a disputed row: if the dispute is won it is owed again. The lists leave disputed rows out.
+    await db.patch("pro_payments", `id=eq.${payment.id}`, { status: state, ...settled }, "id");
     // A dispute is always news, also on a payment the owner was about to
     // refund. "Refunded" after the owner's own refund or a dispute is not.
     if (state === "disputed" || (payment.status !== "refunded" && payment.status !== "disputed")) await tell("refund_or_dispute", payment);
   }
-
-  /** While the bank is taking the money back it must not be sent a second time: a refund not sent yet leaves the owed list. */
-  const notOwed = (payment: PaymentRow) => (payment.refund_done_at ? {} : { refund_due_minor: 0 });
 
   /** Money came in for an account that is gone: all of it is owed back, and the owner hears about it. */
   async function oweAll(payment: PaymentRow): Promise<SettleOutcome> {
@@ -300,23 +300,26 @@ export function makeCheckout({ db, credits, providers, now = () => new Date(), m
     const payment = await find(`id=eq.${paymentId}&status=in.(paid,refunded)`);
     if (!payment) return false;
     if (payment.user_id) await credits.reversePurchase(payment.user_id, payment.id, payment.credits);
-    await db.patch("pro_payments", `id=eq.${payment.id}`, { status: "disputed", ...notOwed(payment) }, "id");
+    await db.patch("pro_payments", `id=eq.${payment.id}`, { status: "disputed" }, "id");
     return true;
   }
 
   /**
    * The dispute is over and the money stayed with us (or the button was
-   * pressed by mistake): the credits that were taken out go back, with their
-   * old expiry date. False for anything that is not a disputed payment of an
-   * account that still exists, and for one that was refunded.
+   * pressed by mistake). The credits that were taken out go back with their
+   * old expiry date, and nothing is owed: a refund that was waiting is asked
+   * for again. When the account is gone there are no credits to give back, so
+   * what was owed for them at the deletion returns to the owner's list. False
+   * for anything that is not disputed, and for a payment that was refunded.
    */
   async function disputeClosed(paymentId: unknown): Promise<boolean> {
     if (typeof paymentId !== "string" || !UUID.test(paymentId)) return false;
     const payment = await find(`id=eq.${paymentId}&status=eq.disputed`);
-    if (!payment?.user_id || payment.refund_done_at) return false;
+    if (!payment || payment.refund_done_at) return false;
+    if (!payment.user_id) return (await db.patch("pro_payments", `id=eq.${payment.id}&status=eq.disputed`, { status: "paid" }, "id")).length > 0;
     // Credits first: if the second write fails the row still says "disputed" and the button works again.
     await credits.undoReversal(payment.user_id, payment.id);
-    return (await db.patch("pro_payments", `id=eq.${payment.id}&status=eq.disputed`, { status: "paid" }, "id")).length > 0;
+    return (await db.patch("pro_payments", `id=eq.${payment.id}&status=eq.disputed`, { status: "paid", refund_due_minor: 0 }, "id")).length > 0;
   }
 
   /** A delivery from a provider. False = it was not theirs (answer 401). True = handled, or nothing to do. */
@@ -386,7 +389,7 @@ export function makeCheckout({ db, credits, providers, now = () => new Date(), m
               : shown.status === "refunded" || shown.status === "disputed"
                 ? "refunded"
                 : "pending";
-    const fresh = state === "pending" ? t - Date.parse(shown.created_at) < 2 * DAY_MS : state === "paid" && (seen === "paid" || (shown.paid_at !== null && t - Date.parse(shown.paid_at) < 3_600_000));
+    const fresh = state === "pending" ? t - Date.parse(shown.created_at) < 2 * DAY_MS : state === "paid" && (seen === "paid" || seen === "already_paid" || (shown.paid_at !== null && t - Date.parse(shown.paid_at) < 3_600_000));
     return { granted, last: { state, packId: shown.pack_id, credits: shown.credits, fresh } };
   }
 

@@ -1,5 +1,5 @@
 import { KARAK_CREDITS_ON } from "@/lib/config/karakCredits";
-import { gated } from "@/lib/server/gateHttp";
+import { NOT_CHARGED_HEADER, gated } from "@/lib/server/gateHttp";
 import { NextResponse } from "next/server";
 import { Ratelimit } from "@upstash/ratelimit";
 import { spendCapResponse, takePackCall } from "@/lib/server/spendGuard";
@@ -14,6 +14,7 @@ import {
 } from "@/lib/server/anthropic";
 import { callAnthropic } from "@/lib/server/anthropicCall";
 import { checkRateLimit, getClientIp, makeLimiter } from "@/lib/server/rateLimit";
+import { burstWait } from "@/lib/server/burstWait";
 import { logAiFailure } from "@/lib/server/logRouteError";
 import { askWithOneRetry } from "@/lib/ai/improveReply";
 import { parseTailorRequest, type TailorRequest } from "@/lib/tailor/payload";
@@ -152,6 +153,7 @@ async function handle(request: Request, opts: { paid: boolean }): Promise<NextRe
 
     const ip = getClientIp(request);
     const throttle = await checkRateLimit(ip, opts.paid ? paidLimits : limits);
+    if (!throttle.allowed && KARAK_CREDITS_ON && throttle.window === "burst") return burstWait(throttle.retryAfterSeconds);
     if (!throttle.allowed) return rateLimitedResponse(throttle.retryAfterSeconds);
 
     // Validation before spend: every string is clipped again on the server,
@@ -168,8 +170,8 @@ async function handle(request: Request, opts: { paid: boolean }): Promise<NextRe
       );
     }
 
-    const spend = await takePackCall();
-    if (!spend.allowed) return spendCapResponse(spend.retryAfterSeconds);
+    const spend = await takePackCall(opts.paid);
+    if (!spend.allowed) return spendCapResponse(spend.retryAfterSeconds, opts.paid);
 
     // One retry when the reply could not be read (cut off, prose instead of
     // JSON). A refusal or an empty plan is an answer and is not asked again.
@@ -180,7 +182,7 @@ async function handle(request: Request, opts: { paid: boolean }): Promise<NextRe
     const remainingMs = () => ANTHROPIC_TIMEOUT_MS - (Date.now() - startedAt);
     const attempt = await askWithOneRetry<Attempt>(
       (n) => askModel(apiKey, req, n === 1 ? ANTHROPIC_TIMEOUT_MS : remainingMs()),
-      async () => remainingMs() >= RETRY_MIN_BUDGET_MS && (await takePackCall()).allowed,
+      async () => remainingMs() >= RETRY_MIN_BUDGET_MS && (await takePackCall(opts.paid)).allowed,
     );
 
     if (attempt.kind === "upstream") {
@@ -207,7 +209,11 @@ async function handle(request: Request, opts: { paid: boolean }): Promise<NextRe
     // is nothing to show, which is the same honest answer.
     if (!planChangesCv(attempt.plan, req) && attempt.plan.missing.length === 0) return nothingToChange();
 
-    return NextResponse.json({ plan: attempt.plan, dropped: attempt.dropped });
+    const answer = NextResponse.json({ plan: attempt.plan, dropped: attempt.dropped });
+    // Nothing re-worded, only a list of what the ad also asks for: the page
+    // calls that "nothing to change", so nobody pays for it (gated() reads this).
+    if (KARAK_CREDITS_ON && !planChangesCv(attempt.plan, req)) answer.headers.set(NOT_CHARGED_HEADER, "1");
+    return answer;
   } catch (err) {
     if (isTimeoutError(err)) {
       logAiFailure(ROUTE, "timeout");

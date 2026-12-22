@@ -7,6 +7,7 @@ import { Logo } from "../Logo";
 import { CreditsPill } from "./CreditsPill";
 import { AppNav } from "../nav/AppNav";
 import { useAccount } from "../../hooks/useAccount";
+import { recheckAccount } from "../../lib/account/store";
 import { EXPIRY_REMINDER_DAYS } from "../../lib/credits/ledger";
 import { CREDIT_VALIDITY_DAYS, FREE_LIST, HERO_PACK, SPEND_ON_SALE, PACKS, SPEND, affordable, formatAed, isPackId, packById, quote, type PackId } from "../../lib/credits/pricing";
 import { REFUND_POLICY, refundSentence } from "../../lib/credits/policy";
@@ -155,6 +156,11 @@ export default function CreditsPage() {
   const [checking, setChecking] = useState(false);
   const [checkFailed, setCheckFailed] = useState(false);
   const stateHeading = useRef<HTMLHeadingElement>(null);
+  /** `back` for the read that is already under way when it changes. */
+  const backRef = useRef<CheckoutBack | null>(null);
+  useEffect(() => {
+    backRef.current = back;
+  }, [back]);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -182,19 +188,26 @@ export default function CreditsPage() {
       setCheckFailed(d === null);
       if (!d) return;
       setInfo(d);
+      // Signed in or out in another tab: this page asks again who it is.
+      if (d.signedIn !== (account.status === "in")) void recheckAccount();
       if (d.serverTime) setNow(new Date(d.serverTime));
       const last = d.lastPayment ?? null;
       // Paid: found by this very read, or by another one a moment ago (the
       // balance in the header asks the server too, and may have been first).
-      if (d.justPaid || (last?.state === "paid" && last.fresh)) {
+      // For somebody who came back to a pending payment, a paid one is that
+      // payment, however long ago the provider said yes: ask by state alone.
+      const paidLast = last?.state === "paid" ? last : null;
+      if (d.justPaid || paidLast?.fresh || (paidLast && backRef.current === "pending")) {
         if (d.justPaidCredits && d.justPaidCredits > 0) setAdded(d.justPaidCredits);
         else if (last) setAdded((a) => a ?? last.credits);
         setBack((b) => (d.justPaid || (b !== null && b !== "failed" && b !== "refunded") ? "paid" : b));
         return;
       }
-      // No longer pending, and not paid: say what it became.
+      // Not paid: say what it became. The address knows less than the server
+      // does: a declined card comes back by the same address as "I changed my
+      // mind", and somebody who was signed out was told nothing at all.
       const ended = last && last.state !== "pending" && last.state !== "paid" ? last.state : null;
-      setBack((b) => (b === "pending" && ended ? ended : b === "signed_out" && d.signedIn ? null : b));
+      setBack((b) => ((b === "pending" || b === "cancelled") && ended ? ended : b === "signed_out" && d.signedIn ? ended : b));
     });
     return () => {
       alive = false;
@@ -203,8 +216,16 @@ export default function CreditsPage() {
 
   useEffect(() => {
     const again = () => setTick((t) => t + 1);
+    // The payment may have been finished in another tab, or in the bank's app.
+    const onShow = () => {
+      if (document.visibilityState === "visible") again();
+    };
     window.addEventListener(CREDITS_CHANGED, again);
-    return () => window.removeEventListener(CREDITS_CHANGED, again);
+    document.addEventListener("visibilitychange", onShow);
+    return () => {
+      window.removeEventListener(CREDITS_CHANGED, again);
+      document.removeEventListener("visibilitychange", onShow);
+    };
   }, []);
 
   // Coming back with the browser's Back button can bring the page exactly as
@@ -260,7 +281,7 @@ export default function CreditsPage() {
 
   const signedIn = account.status === "in";
   const providers = info?.providers ?? [];
-  const balance = info?.signedIn ? (info.balance ?? 0) : null;
+  const balance = info?.signedIn && account.status !== "out" ? (info.balance ?? 0) : null;
   const expiring = info?.nextExpiry && info.nextExpiry.days !== null && info.nextExpiry.days <= EXPIRY_REMINDER_DAYS ? info.nextExpiry : null;
   const last = info?.lastPayment ?? null;
   const checkAgain = (
@@ -335,9 +356,9 @@ export default function CreditsPage() {
             <div data-testid="credits-balance" style={{ flex: "1 1 200px", background: "rgba(255,255,255,0.08)", border: "1px solid rgba(255,255,255,0.18)", borderRadius: 16, padding: "14px 12px" }}>
               <p style={{ margin: 0, fontSize: 13, color: "rgba(255,255,255,0.8)" }}>Your balance</p>
               <p style={{ ...display, fontSize: 30, color: "#fff" }} data-balance>
-                {balance === null ? "…" : n(balance)}
+                {balance !== null ? n(balance) : checkFailed ? "?" : "…"}
               </p>
-              <p style={{ margin: 0, fontSize: 13, color: "rgba(255,255,255,0.8)" }}>credits</p>
+              <p style={{ margin: 0, fontSize: 13, color: "rgba(255,255,255,0.8)" }}>{balance === null && checkFailed ? "We could not read it. Your credits are safe: reload the page in a moment." : "credits"}</p>
             </div>
           </div>
           {expiring && (
@@ -470,6 +491,19 @@ export default function CreditsPage() {
               </p>
             )}
           </>
+        ) : info === null && signedIn ? (
+          checkFailed ? (
+            <>
+              <p style={{ margin: 0, fontSize: 14, color: "var(--ff-ink-2)" }} data-testid="credits-balance-failed">
+                We could not read your balance. Your credits are safe in your account.
+              </p>
+              {back !== "pending" && checkAgain}
+            </>
+          ) : (
+            <p style={{ margin: 0, fontSize: 14, color: "var(--ff-ink-2)" }} data-testid="credits-balance-reading">
+              Reading your balance…
+            </p>
+          )
         ) : (
           <p style={{ margin: 0, fontSize: 14, color: "var(--ff-ink-2)" }}>{info?.paused ? "Sign in to see your balance." : "Sign in to buy credits or see your balance."} Credits live in your account, so they follow you to any device.</p>
         )}

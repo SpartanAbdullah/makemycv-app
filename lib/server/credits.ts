@@ -106,7 +106,8 @@ export function makeCredits(db: Db, now: () => Date = () => new Date()) {
     );
     const after = await balance(userId);
     if (made.length === 0) return { ok: true, balance: after.balance, charged: 0, already: true };
-    if (after.shortfall > 0) {
+    // More than before: an old shortfall (an account that spent credits which were later removed by hand) is not this spend's doing.
+    if (after.shortfall > before.shortfall) {
       // Another spend took the credits between the check and the write.
       await db.remove(TABLE, `user_id=eq.${userId}&ref=eq.${enc(fullRef)}`);
       const settled = await balance(userId);

@@ -156,7 +156,8 @@ export function makePaymentCheck({ db, checkout, sweep, mode, now = () => new Da
     if (disputes.failed) attention.providerErrors += 1;
 
     // The refunds the owner still has to send, and how long is left.
-    const owed = await db.select<{ paid_at: string | null }>(TABLE, `test=eq.${test}&refund_due_minor=gt.0&refund_done_at=is.null&order=paid_at.asc&limit=500&select=paid_at`);
+    // Not the disputed ones: the bank is dealing with those.
+    const owed = await db.select<{ paid_at: string | null }>(TABLE, `test=eq.${test}&status=in.(paid,refunded)&refund_due_minor=gt.0&refund_done_at=is.null&order=paid_at.asc&limit=500&select=paid_at`);
     report.refunds.owed = owed.length;
     const first = owed.find((r) => r.paid_at)?.paid_at;
     if (first) report.refunds.soonestDays = Math.floor((Date.parse(first) + REFUND_POLICY.lastDay * DAY_MS - at.getTime()) / DAY_MS);

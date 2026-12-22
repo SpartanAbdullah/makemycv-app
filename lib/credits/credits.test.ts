@@ -179,6 +179,21 @@ describe("the ledger on the server: idempotent, and never overdrawn", () => {
     assert.ok(end.balance >= 0);
     assert.equal(db.tables.pro_credit_ledger.filter((l) => l.reason === "spend").length, wins);
   });
+  test("an old hole in the account (credits removed by hand after they were spent) does not refuse a spend that is covered", async () => {
+    const { db, credits, user, tick } = await setup();
+    await credits.grantPurchase(user, "pay-test", 3000);
+    tick();
+    await credits.spend(user, "tailor", "gen-0000000a");
+    await db.remove("pro_credit_ledger", `user_id=eq.${user}&ref=eq.pay:pay-test`);
+    tick();
+    await credits.grantPurchase(user, "pay-real", 3000);
+    tick();
+    const before = await credits.balance(user);
+    assert.deepEqual([before.shortfall, before.balance], [1000, 3000], "and it takes nothing from what was bought later");
+    const spent = await credits.spend(user, "tailor", "gen-0000000b");
+    assert.equal(spent.ok, true);
+    assert.equal((await credits.balance(user)).balance, before.balance - 1000);
+  });
   test("a failed generation gives its credits back, once", async () => {
     const { credits, user, tick } = await setup();
     await credits.grantPurchase(user, "pay-1", 3000);
