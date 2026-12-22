@@ -6,7 +6,7 @@ considered done. This is the shared handoff record between Cowork, Claude Code a
 Format:
 
 ```
-## [2026-12-22 23:40] Pro switch-on, held: guarded real-money mode, daily payment check, refund page, runbook
+## [2026-12-22 13:50] Pro switch-on, held: guarded real-money mode, daily payment check, refund page, runbook
 
 **Goal:** owner's brief of 22 Dec: have the switch-on ready, soonest possible, with checkout still OFF in production and no live charge. HELD: no merge before his switch-on yes; real money needs a second, separate yes.
 **Files:**

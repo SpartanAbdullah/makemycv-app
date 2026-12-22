@@ -45,13 +45,29 @@ type PaymentRow = {
   status: "created" | "paid" | "failed" | "cancelled" | "refunded" | "disputed";
   provider_ref: string | null;
   test: boolean;
+  created_at: string;
+  paid_at: string | null;
+  /** Set once the owner has sent a refund for this payment. */
+  refund_done_at: string | null;
 };
-const COLUMNS = "id,user_id,provider,pack_id,credits,amount_minor,currency,status,provider_ref,test";
+const COLUMNS = "id,user_id,provider,pack_id,credits,amount_minor,currency,status,provider_ref,test,created_at,paid_at,refund_done_at";
+const DAY_MS = 86_400_000;
+/** How far back a person's own page looks for a payment that has no answer yet: as long as the daily check does. */
+export const RECENT_DAYS = 14;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export type StartResult =
   | { ok: true; redirectUrl: string; paymentId: string }
-  | { ok: false; reason: "off" | "unknown_pack" | "unknown_provider" | "provider_unavailable" | "provider_error" };
+  | { ok: false; reason: "off" | "unknown_pack" | "unknown_provider" | "provider_unavailable" | "provider_error" | "price_changed" };
+
+/** The person's newest payment, for their own page: what became of it, and how many credits it was for. No id. */
+export type LastPayment = {
+  state: "pending" | "checking" | "paid" | "failed" | "cancelled" | "refunded";
+  packId: PackId;
+  credits: number;
+  /** Paid within the last hour, so a thank-you still makes sense; or, while pending, started within two days, so it is worth a mention. */
+  fresh: boolean;
+};
 
 /** What settle() found. A closed list: it is what the return page and analytics may say. */
 export type SettleOutcome = "paid" | "already_paid" | "pending" | "failed" | "cancelled" | "refunded" | "mismatch" | "no_account" | "not_found" | "off" | "provider_error";
@@ -60,7 +76,7 @@ export type SettleOutcome = "paid" | "already_paid" | "pending" | "failed" | "ca
  * What the owner is told about at once (lib/server/paymentAlerts.ts). A
  * closed list, sent with our own payment id and nothing about the person.
  */
-export const PAYMENT_PROBLEMS = ["mismatch", "grant_failed", "checkout_failed", "refund_or_dispute", "no_account", "unmatched_dispute"] as const;
+export const PAYMENT_PROBLEMS = ["mismatch", "grant_failed", "checkout_failed", "refund_or_dispute", "no_account", "unmatched_dispute", "unmatched_payment"] as const;
 export type PaymentProblem = (typeof PAYMENT_PROBLEMS)[number];
 
 export type CheckoutDeps = {
@@ -90,7 +106,12 @@ export function makeCheckout({ db, credits, providers, now = () => new Date(), m
     return order.filter((id) => providers[id]?.configured());
   }
 
-  async function start(user: AccountUser, packId: unknown, providerId: unknown, origin: string): Promise<StartResult> {
+  /**
+   * `shownMinor` is the price in fils the person was looking at. When it is
+   * not today's (the launch offer ended while the page was open) nothing
+   * starts: nobody is sent to pay an amount they have not seen.
+   */
+  async function start(user: AccountUser, packId: unknown, providerId: unknown, origin: string, shownMinor?: unknown): Promise<StartResult> {
     const m = mode();
     if (!selling(m) || !mayBuy(user.email)) return { ok: false, reason: "off" };
     if (m === "live" && origin !== liveOrigin) return { ok: false, reason: "off" };
@@ -100,6 +121,7 @@ export function makeCheckout({ db, credits, providers, now = () => new Date(), m
     if (!provider.configured()) return { ok: false, reason: "provider_unavailable" };
 
     const q = quote(packId, now());
+    if (shownMinor !== undefined && shownMinor !== q.amountMinor) return { ok: false, reason: "price_changed" };
     // PayPal cannot charge in AED: the dollar amount at the peg, in cents.
     const amountMinor = provider.currency === "AED" ? q.amountMinor : Math.round(q.amountMinor / AED_PER_USD);
     if (provider.id === "ziina" && amountMinor < ZIINA_MIN_MINOR) return { ok: false, reason: "provider_unavailable" };
@@ -159,9 +181,20 @@ export function makeCheckout({ db, credits, providers, now = () => new Date(), m
   async function takeBack(payment: PaymentRow, state: "refunded" | "disputed"): Promise<void> {
     if (payment.user_id) await credits.reversePurchase(payment.user_id, payment.id, payment.credits);
     if (payment.status === state) return;
-    await db.patch("pro_payments", `id=eq.${payment.id}`, { status: state }, "id");
-    // "refunded" after "refunded" by the owner's own hand is not news; a first one is.
-    if (payment.status !== "refunded" && payment.status !== "disputed") await tell("refund_or_dispute", payment);
+    await db.patch("pro_payments", `id=eq.${payment.id}`, { status: state, ...(state === "disputed" ? notOwed(payment) : {}) }, "id");
+    // A dispute is always news, also on a payment the owner was about to
+    // refund. "Refunded" after the owner's own refund or a dispute is not.
+    if (state === "disputed" || (payment.status !== "refunded" && payment.status !== "disputed")) await tell("refund_or_dispute", payment);
+  }
+
+  /** While the bank is taking the money back it must not be sent a second time: a refund not sent yet leaves the owed list. */
+  const notOwed = (payment: PaymentRow) => (payment.refund_done_at ? {} : { refund_due_minor: 0 });
+
+  /** Money came in for an account that is gone: all of it is owed back, and the owner hears about it. */
+  async function oweAll(payment: PaymentRow): Promise<SettleOutcome> {
+    await db.patch("pro_payments", `id=eq.${payment.id}`, { status: "paid", paid_at: now().toISOString(), refund_due_minor: payment.amount_minor }, "id");
+    await tell("no_account", payment);
+    return "no_account";
   }
 
   async function act(payment: PaymentRow): Promise<SettleOutcome> {
@@ -173,7 +206,7 @@ export function makeCheckout({ db, credits, providers, now = () => new Date(), m
     let amountMinor: number | null;
     let currency: string | null;
     try {
-      ({ state, amountMinor, currency } = await provider.status(payment.provider_ref));
+      ({ state, amountMinor, currency } = await provider.status(payment.provider_ref, { capture: payment.user_id !== null }));
     } catch (err) {
       if (err instanceof ProviderError) return "provider_error";
       throw err;
@@ -189,11 +222,8 @@ export function makeCheckout({ db, credits, providers, now = () => new Date(), m
       if (!payment.user_id) {
         // A record whose account was deleted. Already closed out: nothing to do.
         if (payment.status === "paid") return "already_paid";
-        // The account went while the payment was open. There is nobody to give
-        // credits to, so all of it is owed back: it goes on the refunds list.
-        await db.patch("pro_payments", `id=eq.${payment.id}`, { status: "paid", paid_at: now().toISOString(), refund_due_minor: payment.amount_minor }, "id");
-        await tell("no_account", payment);
-        return "no_account";
+        // The account went while the payment was open: nobody to give credits to.
+        return oweAll(payment);
       }
       let wrote: boolean;
       try {
@@ -203,7 +233,11 @@ export function makeCheckout({ db, credits, providers, now = () => new Date(), m
         await tell("grant_failed", payment);
         throw err;
       }
-      if (payment.status !== "paid") await db.patch("pro_payments", `id=eq.${payment.id}`, { status: "paid", paid_at: now().toISOString() }, "id");
+      if (payment.status !== "paid") {
+        const kept = await db.patch("pro_payments", `id=eq.${payment.id}&user_id=eq.${payment.user_id}`, { status: "paid", paid_at: now().toISOString() }, "id");
+        // The account was deleted between reading the row and this write, and its credits with it.
+        if (kept.length === 0) return oweAll(payment);
+      }
       return wrote ? "paid" : "already_paid";
     }
     if (state === "refunded" || state === "disputed") {
@@ -230,20 +264,25 @@ export function makeCheckout({ db, credits, providers, now = () => new Date(), m
    * credits back for the ones that are ours. `unmatched` are disputes the
    * provider did not tie to a payment of ours: for the owner to look at.
    */
-  async function settleDisputes(): Promise<{ marked: number; unmatched: number; failed: boolean }> {
-    const out = { marked: 0, unmatched: 0, failed: false };
+  async function settleDisputes(stop: () => boolean = () => false): Promise<{ marked: number; unmatched: number; left: number; failed: boolean }> {
+    const out = { marked: 0, unmatched: 0, left: 0, failed: false };
     const test = settlesTest(mode());
     if (test === null) return out;
     for (const provider of Object.values(providers)) {
       if (!provider?.openDisputes || !provider.configured()) continue;
       try {
-        for (const dispute of await provider.openDisputes()) {
+        for (const dispute of await provider.openDisputes(stop)) {
+          // No time left to read it: said in the report, never counted as "not ours".
+          if (dispute.notRead) {
+            out.left += 1;
+            continue;
+          }
           const payment = dispute.paymentId && UUID.test(dispute.paymentId) ? await find(`id=eq.${dispute.paymentId}&provider=eq.${provider.id}`) : null;
           if (!payment || payment.test !== test) {
             out.unmatched += 1;
             continue;
           }
-          if (payment.status === "disputed" || payment.status === "refunded") continue;
+          if (payment.status === "disputed") continue;
           await takeBack(payment, "disputed");
           out.marked += 1;
         }
@@ -255,14 +294,29 @@ export function makeCheckout({ db, credits, providers, now = () => new Date(), m
     return out;
   }
 
-  /** The owner says one payment is disputed (Ziina has no way to ask). False when it is not a paid payment. */
+  /** The owner says one payment is disputed (Ziina has no way to ask), also one whose refund was started. False when it is neither. */
   async function markDisputed(paymentId: unknown): Promise<boolean> {
     if (typeof paymentId !== "string" || !UUID.test(paymentId)) return false;
-    const payment = await find(`id=eq.${paymentId}&status=eq.paid`);
+    const payment = await find(`id=eq.${paymentId}&status=in.(paid,refunded)`);
     if (!payment) return false;
     if (payment.user_id) await credits.reversePurchase(payment.user_id, payment.id, payment.credits);
-    await db.patch("pro_payments", `id=eq.${payment.id}`, { status: "disputed", refund_due_minor: 0 }, "id");
+    await db.patch("pro_payments", `id=eq.${payment.id}`, { status: "disputed", ...notOwed(payment) }, "id");
     return true;
+  }
+
+  /**
+   * The dispute is over and the money stayed with us (or the button was
+   * pressed by mistake): the credits that were taken out go back, with their
+   * old expiry date. False for anything that is not a disputed payment of an
+   * account that still exists, and for one that was refunded.
+   */
+  async function disputeClosed(paymentId: unknown): Promise<boolean> {
+    if (typeof paymentId !== "string" || !UUID.test(paymentId)) return false;
+    const payment = await find(`id=eq.${paymentId}&status=eq.disputed`);
+    if (!payment?.user_id || payment.refund_done_at) return false;
+    // Credits first: if the second write fails the row still says "disputed" and the button works again.
+    await credits.undoReversal(payment.user_id, payment.id);
+    return (await db.patch("pro_payments", `id=eq.${payment.id}&status=eq.disputed`, { status: "paid" }, "id")).length > 0;
   }
 
   /** A delivery from a provider. False = it was not theirs (answer 401). True = handled, or nothing to do. */
@@ -279,43 +333,67 @@ export function makeCheckout({ db, credits, providers, now = () => new Date(), m
     }
     if (!event.providerRef || !/^[A-Za-z0-9_-]{6,80}$/.test(event.providerRef)) return { accepted: true };
     const payment = await find(`provider=eq.${providerId}&provider_ref=eq.${encodeURIComponent(event.providerRef)}`);
-    if (!payment) return { accepted: true };
+    if (!payment) {
+      // Money we have no row for. It may be a sale made outside this website; the owner looks.
+      if (event.hint === "paid") await tell("unmatched_payment", null);
+      return { accepted: true };
+    }
     // The event is only a reason to ask: act() reads the status itself.
     return { accepted: true, outcome: await act(payment) };
   }
 
   /**
-   * Ask again about this person's payments that were started in the last day
-   * and have no answer yet. This is what makes "pending" end without a
-   * webhook: the balance page calls it, so a payment the provider finished a
-   * minute after the person came back is found the next time they look. At
-   * most three questions to the provider per call. True when one of them
-   * granted credits just now.
+   * Ask again about this person's payments that have no answer yet, and say
+   * what became of the newest one. This is what makes "pending" end without a
+   * webhook: the balance is read on many pages, so a payment the provider
+   * finished a minute after the person came back is found the next time they
+   * look. `days` is 1 for those reads and RECENT_DAYS for the credits page
+   * itself. At most three questions to the provider per call.
+   *
+   * `granted` is how many credits it added just now. `last` says the same
+   * thing every time it is asked, so a page never depends on having been the
+   * one read that granted them.
    */
-  async function settleRecent(userId: string): Promise<boolean> {
-    return (await settleRecentCredits(userId)) > 0;
-  }
-
-  /** The same re-check, answering how many credits it granted just now (0 for none), so the page can say "+12,000". */
-  async function settleRecentCredits(userId: string): Promise<number> {
-    if (settlesTest(mode()) === null) return 0;
-    const since = new Date(now().getTime() - 86_400_000).toISOString();
-    const open = await db.select<PaymentRow>(
-      "pro_payments",
-      `user_id=eq.${userId}&status=eq.created&created_at=gt.${encodeURIComponent(since)}&order=created_at.desc&limit=3&select=${COLUMNS}`,
-    );
+  async function recent(userId: string, days = 1): Promise<{ granted: number; last: LastPayment | null }> {
+    const test = settlesTest(mode());
+    if (test === null) return { granted: 0, last: null };
+    const t = now().getTime();
+    const since = encodeURIComponent(new Date(t - RECENT_DAYS * DAY_MS).toISOString());
+    const rows = (
+      await db.select<PaymentRow>("pro_payments", `user_id=eq.${userId}&test=eq.${test}&created_at=gt.${since}&order=created_at.desc&limit=10&select=${COLUMNS}`)
+    ).filter((r) => r.provider_ref);
+    const open = rows.filter((r) => r.status === "created" && t - Date.parse(r.created_at) < days * DAY_MS).slice(0, 3);
+    const outcomes = new Map<string, SettleOutcome>();
     let granted = 0;
     for (const payment of open) {
-      if (!payment.provider_ref) continue;
-      if ((await act(payment)) === "paid") granted += payment.credits;
+      const outcome = await act(payment);
+      outcomes.set(payment.id, outcome);
+      if (outcome === "paid") granted += payment.credits;
     }
-    return granted;
+    // The newest one that was paid just now, or else simply the newest.
+    const shown = rows.find((r) => outcomes.get(r.id) === "paid") ?? rows[0];
+    if (!shown) return { granted, last: null };
+    const seen = outcomes.get(shown.id);
+    const state: LastPayment["state"] =
+      seen === "paid" || seen === "already_paid" || (!seen && shown.status === "paid")
+        ? "paid"
+        : seen === "mismatch" || seen === "no_account"
+          ? "checking"
+          : seen === "failed" || seen === "cancelled" || seen === "refunded"
+            ? seen
+            : shown.status === "failed" || shown.status === "cancelled"
+              ? shown.status
+              : shown.status === "refunded" || shown.status === "disputed"
+                ? "refunded"
+                : "pending";
+    const fresh = state === "pending" ? t - Date.parse(shown.created_at) < 2 * DAY_MS : state === "paid" && (seen === "paid" || (shown.paid_at !== null && t - Date.parse(shown.paid_at) < 3_600_000));
+    return { granted, last: { state, packId: shown.pack_id, credits: shown.credits, fresh } };
   }
 
   /** What a page may say: test money, or real sales that are paused. */
   const about = () => ({ test: mode() === "test", paused: mode() === "live-paused" });
 
-  return { start, settle, settleRecent, settleRecentCredits, settleDisputes, markDisputed, webhook, available, about };
+  return { start, settle, recent, settleDisputes, markDisputed, disputeClosed, webhook, available, about };
 }
 
 export type Checkout = ReturnType<typeof makeCheckout>;

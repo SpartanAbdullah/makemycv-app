@@ -134,10 +134,10 @@ export function makePayPal(env: Env = process.env, fetcher: Fetch = fetch, mode:
       return { providerRef: data.id, redirectUrl: approve };
     },
 
-    async status(providerRef: string): Promise<PaymentStatus> {
+    async status(providerRef: string, { capture = true }: { capture?: boolean } = {}): Promise<PaymentStatus> {
       const ref = encodeURIComponent(providerRef);
       const order = await call(`/v2/checkout/orders/${ref}`, { method: "GET" });
-      if (order.status === "APPROVED") {
+      if (order.status === "APPROVED" && capture) {
         // 422 = already captured (ORDER_ALREADY_CAPTURED): read it again below.
         const captured = await call(`/v2/checkout/orders/${ref}/capture`, { method: "POST", headers: { "PayPal-Request-Id": `mmcv-cap-${providerRef}`, Prefer: "return=representation" }, body: "{}" }, [422]);
         if (captured.status) return read(captured);
@@ -146,7 +146,7 @@ export function makePayPal(env: Env = process.env, fetcher: Fetch = fetch, mode:
       return read(order);
     },
 
-    async openDisputes(): Promise<OpenDispute[]> {
+    async openDisputes(stop: () => boolean = () => false): Promise<OpenDispute[]> {
       const items: Array<{ dispute_id?: unknown }> = [];
       for (let page = 1; page <= DISPUTE_PAGES; page += 1) {
         const list = await call(`/v1/customer/disputes?dispute_state=${encodeURIComponent(OPEN_DISPUTES)}&page_size=${DISPUTE_PAGE}&page=${page}`, { method: "GET" });
@@ -157,6 +157,10 @@ export function makePayPal(env: Env = process.env, fetcher: Fetch = fetch, mode:
       const out: OpenDispute[] = [];
       for (const item of items) {
         if (typeof item.dispute_id !== "string") continue;
+        if (stop()) {
+          out.push({ paymentId: null, notRead: true });
+          continue;
+        }
         // The list names no payment; the dispute's own page does.
         const detail = await call(`/v1/customer/disputes/${encodeURIComponent(item.dispute_id)}`, { method: "GET" });
         const about = Array.isArray(detail.disputed_transactions) ? (detail.disputed_transactions as Array<{ custom?: unknown }>) : [];

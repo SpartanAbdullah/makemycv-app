@@ -58,7 +58,7 @@ export type PaymentReport = {
   disputes: { marked: number; unmatched: number };
   /** Things that need a person. */
   attention: { mismatch: number; noAccount: number; unexpected: number; providerErrors: number; crashed: number };
-  /** Rows there was no room or time for. */
+  /** Rows there was no room or time for. At least: a query stops one past its limit. */
   notChecked: number;
   refunds: { owed: number; soonestDays: number | null };
   /** Payments credited in the last 24 hours, by currency, in minor units. */
@@ -129,7 +129,7 @@ export function makePaymentCheck({ db, checkout, sweep, mode, now = () => new Da
     const limit = CHECK_LIMITS.rows + 1;
     const open = await db.select<{ id: string; provider_ref: string | null }>(
       TABLE,
-      `test=eq.${test}&status=eq.created&created_at=gt.${ago(CHECK_LIMITS.openDays * DAY_MS)}&order=created_at.asc&limit=${limit}&select=id,provider_ref,created_at`,
+      `test=eq.${test}&status=eq.created&created_at=gt.${ago(CHECK_LIMITS.openDays * DAY_MS)}&order=created_at.desc&limit=${limit}&select=id,provider_ref,created_at`,
     );
     const quiet = at.getTime() - CHECK_LIMITS.openMinutes * 60_000;
     const waiting = (open as Array<{ id: string; provider_ref: string | null; created_at?: string }>).filter((r) => r.provider_ref && Date.parse(r.created_at ?? "") < quiet);
@@ -150,7 +150,8 @@ export function makePaymentCheck({ db, checkout, sweep, mode, now = () => new Da
       else if (o === "pending" || o === "failed" || o === "cancelled" || o === "not_found" || o === "off") attention.unexpected += 1;
     });
 
-    const disputes = await checkout.settleDisputes().catch(() => ({ marked: 0, unmatched: 0, failed: true }));
+    const disputes = await checkout.settleDisputes(() => clock() - started > CHECK_LIMITS.budgetMs).catch(() => ({ marked: 0, unmatched: 0, left: 0, failed: true }));
+    report.notChecked += disputes.left;
     report.disputes = { marked: disputes.marked, unmatched: disputes.unmatched };
     if (disputes.failed) attention.providerErrors += 1;
 
@@ -186,10 +187,10 @@ export function reportProblems(r: PaymentReport): string[] {
   if (a.unexpected) out.push(`${things(a.unexpected, "paid PayPal payment", "paid PayPal payments")} no longer read as paid. Nothing was changed. Look at them in PayPal.`);
   if (a.providerErrors) out.push(`The provider did not answer ${things(a.providerErrors, "question", "questions")}. They are asked again tomorrow.`);
   if (a.crashed) out.push(`${things(a.crashed, "payment", "payments")} could not be updated in our database. They are tried again tomorrow. If this repeats, look at the database.`);
-  if (r.notChecked) out.push(`${things(r.notChecked, "payment was", "payments were")} not looked at: there was no time left. If this line comes back tomorrow, tell your developer.`);
+  if (r.notChecked) out.push(`At least ${things(r.notChecked, "payment or dispute was", "payments or disputes were")} not looked at: there was no time left. If this line comes back tomorrow, tell your developer.`);
   if (r.refunds.soonestDays !== null && r.refunds.soonestDays <= CHECK_LIMITS.refundSoonDays)
     out.push(r.refunds.soonestDays < 0 ? "A refund you owe is past the 60 days in which the provider accepts it. Contact the provider." : `A refund you owe has ${things(r.refunds.soonestDays, "day", "days")} left before the provider refuses it.`);
-  if (r.testRows) out.push(`${things(r.testRows, "test payment is", "test payments are")} still in the table. Run the clean-up from the runbook, unless you are testing on Preview now.`);
+  if (r.testRows) out.push(`${things(r.testRows, "test payment is", "test payments are")} still in the table. Run the clean-up from the runbook (B4 once you are selling), unless you are testing on Preview now.`);
   return out;
 }
 

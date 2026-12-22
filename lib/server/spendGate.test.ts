@@ -475,7 +475,9 @@ describe("deleting an account (owner's decisions 2 and 3)", () => {
   });
   test("a checkout that never became a payment is not a record: it goes with the account", async () => {
     const { db, pay, close, user } = await withPayments();
-    for (const status of ["created", "failed", "cancelled"]) await pay(status, 5900, 12000, 1, false);
+    for (const status of ["failed", "cancelled"]) await pay(status, 5900, 12000, 1, false);
+    // Never reached the provider, so nobody can have paid it. One that did reach it is kept a while (paymentCheck.test.ts).
+    await db.insert("pro_payments", { user_id: user, provider: "ziina", pack_id: "job_hunter", credits: 12000, amount_minor: 5900, currency: "AED", status: "created", provider_ref: null, test: true });
     const kept = await pay("refunded", 5900, 12000, 40, false);
     assert.deepEqual(await close.closeOut(user), { kept: 1, refundsOwed: 0 });
     assert.deepEqual(db.tables.pro_payments.map((r) => [r.id, r.refund_due_minor]), [[kept, 0]]);
@@ -510,10 +512,10 @@ describe("deleting an account (owner's decisions 2 and 3)", () => {
     assert.equal(await makeCloseOut(db, makeCredits(db), at(5, 1)).sweep(), 1);
     assert.equal(db.tables.pro_payments.length, 0);
   });
-  test("the delete route closes out before it deletes, and only while the switch is on", () => {
+  test("the delete route closes out before it deletes, also with the switch off: somebody may have paid before a rollback", () => {
     const route = read("app", "api", "account", "route.ts");
     const del = route.slice(route.indexOf("export async function DELETE"));
-    assert.ok(del.indexOf("if (KARAK_CREDITS_ON) await closeOut(user.id);") > 0);
+    assert.ok(/^    await closeOut\(user\.id\);$/m.test(del) && !route.includes("KARAK_CREDITS_ON"), "never behind the switch");
     assert.ok(del.indexOf("await closeOut(user.id)") < del.indexOf("await accounts.deleteAccount(user)"));
     const sql = read("supabase", "migrations", "20261222_karak_gates.sql");
     assert.ok(/on delete set null/.test(sql) && /refund_due_minor/.test(sql) && /account_deleted_at/.test(sql));
@@ -791,10 +793,27 @@ describe("the redesign (22 Dec 2026): pricing compare, the thank-you screen, the
     assert.ok(!/amount|provider_ref|paymentId|\$\{user/.test(strip(route.slice(route.indexOf("export async function GET")))));
   });
 
+  test("the page sends the price it showed, and shows the one the server names when they differ", () => {
+    const src = read("components", "credits", "CreditsPage.tsx");
+    assert.match(src, /JSON\.stringify\(\{ packId, provider, amountMinor: quote\(packId, now\)\.amountMinor \}\)/);
+    assert.match(src, /if \(d\.serverTime\) setNow\(new Date\(d\.serverTime\)\)/);
+    assert.match(read("app", "api", "credits", "checkout", "route.ts"), /price_changed/);
+  });
+  test("every place that deletes an account says first what happens to paid credits", () => {
+    const entry = read("components", "account", "AccountEntry.tsx");
+    assert.match(entry, /setConfirming\(true\);\s+void readCreditsNote\(\);/);
+    assert.match(entry, /disabled=\{busy \|\| creditsNote === null\}/);
+    assert.match(entry, /if \(!KARAK_CREDITS_ON\) return;/);
+  });
+  test("a link to the credits page from a screen that holds unsaved work opens a new tab", () => {
+    assert.match(read("components", "credits", "CreditsLink.tsx"), /href="\/credits" target="_blank"/);
+    for (const f of ["TailorCost", "TailorPriceLine", "UseCredits", "FixSessionOffer"]) assert.doesNotMatch(read("components", "credits", `${f}.tsx`), /href="\/credits"/, f);
+    assert.doesNotMatch(read("components", "jdmatch", "ApplicationPack.tsx"), /href="\/credits"/);
+  });
   test("pending and failed are states of their own, and say what did NOT happen", () => {
     const src = page();
     assert.ok(src.includes("No credits have been added yet.") && src.includes('data-testid="credits-check-again"') && src.includes("You do not need to pay again."));
-    assert.ok(src.includes("The payment did not go through and you were not charged.") && src.includes("You left the payment page. Nothing was charged"));
+    assert.ok(src.includes("The payment did not go through and you were not charged.") && src.includes("If you did pay, your credits appear here by themselves; do not pay again."));
     assert.ok(src.includes('data-testid="credits-try-again"'));
   });
 

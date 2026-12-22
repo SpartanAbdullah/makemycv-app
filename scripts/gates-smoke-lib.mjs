@@ -91,12 +91,12 @@ export async function open(viewport, init) {
     Object.assign(row, patch);
     return json(r, { tracking: row });
   });
-  await ctx.route("**/api/credits", (r) =>
+  await ctx.route(/\/api\/credits(\?full=1)?$/, (r) =>
     json(
       r,
       state.signedIn
-        ? { signedIn: true, justPaid: state.justPaidCredits > 0, justPaidCredits: state.justPaidCredits, balance: state.balance, refundableCredits: state.refundable ?? state.balance, nextExpiry: state.nextExpiry, providers: ["ziina", "paypal"], tailorTrial: state.trial }
-        : { signedIn: false, providers: ["ziina", "paypal"], tailorTrial: state.trial },
+        ? { signedIn: true, justPaid: state.justPaidCredits > 0, justPaidCredits: state.justPaidCredits, balance: state.balance, refundableCredits: state.refundable ?? state.balance, nextExpiry: state.nextExpiry, providers: state.providers ?? ["ziina", "paypal"], tailorTrial: state.trial }
+        : { signedIn: false, providers: state.providers ?? ["ziina", "paypal"], tailorTrial: state.trial },
     ),
   );
   if (init?.mockAdmin) {

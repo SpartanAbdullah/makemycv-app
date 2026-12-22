@@ -40,10 +40,10 @@ async function open(viewport, state) {
   const json = (route, body, status = 200) => route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) });
   await ctx.route("**/api/account", (r) => json(r, state.signedIn ? { signedIn: true, email: EMAIL, credits: 0 } : { signedIn: false }));
   await ctx.route("**/api/account/applications**", (r) => json(r, { applications: [] }));
-  await ctx.route("**/api/credits", (r) => json(r, state.signedIn ? { signedIn: true, test: state.test !== false, paused: Boolean(state.paused), justPaid: Boolean(state.justPaid), balance: state.balance, nextExpiry: state.nextExpiry ?? null, providers: state.providers } : { signedIn: false, test: state.test !== false, paused: Boolean(state.paused), providers: state.providers }));
+  await ctx.route(/\/api\/credits(\?full=1)?$/, (r) => state.down ? json(r, { error: "server_error" }, 500) : json(r, state.signedIn ? { signedIn: true, test: state.test !== false, paused: Boolean(state.paused), justPaid: Boolean(state.justPaid), justPaidCredits: state.justPaidCredits ?? 0, lastPayment: state.lastPayment ?? null, balance: state.balance, nextExpiry: state.nextExpiry ?? null, providers: state.providers } : { signedIn: false, test: state.test !== false, paused: Boolean(state.paused), providers: state.providers }));
   await ctx.route("**/api/credits/checkout", (r) => {
     sent.push(r.request().postDataJSON());
-    if (state.checkoutStatus && state.checkoutStatus !== 200) return json(r, { error: "provider_error" }, state.checkoutStatus);
+    if (state.checkoutStatus && state.checkoutStatus !== 200) return json(r, state.checkoutBody ?? { error: "provider_error" }, state.checkoutStatus);
     state.balance += 3000;
     return json(r, { redirectUrl: `${BASE}/credits?back=paid` });
   });
@@ -103,6 +103,10 @@ async function admin(viewport, name) {
       payment.status = "refunded";
       return r.fulfill({ json: { dueMinor: 4425 } });
     }
+    if (body.action === "dispute_closed") {
+      payment.status = "paid";
+      return r.fulfill({ json: { ok: true } });
+    }
     if (body.action === "check") return r.fulfill({ json: { ran: true, mailed: true, problems: ["A refund you owe has 4 days left."] } });
     return r.fulfill({ status: 409, json: { error: "live_refused" } });
   });
@@ -123,6 +127,15 @@ async function admin(viewport, name) {
   await page.locator("[data-confirm-action]").click();
   await page.waitForFunction(() => /Now send AED 44\.25 in Ziina/.test(document.querySelector("[data-admin-say]")?.textContent ?? ""), null, { timeout: 8000 }).catch(() => {});
   check(/Now send AED 44\.25 in Ziina/.test(await page.locator("[data-admin-say]").innerText()) && (await page.locator("[data-start-refund]").count()) === 0, `${name} admin: after it, the amount to send is said and the button is gone`);
+  // A dispute that closed with the money kept: the credits go back by one button.
+  payment.status = "disputed";
+  await page.getByRole("button", { name: "Find", exact: true }).click();
+  await page.locator("[data-dispute-closed]").waitFor({ timeout: 8000 });
+  await page.locator("[data-dispute-closed]").click();
+  check(!asked.some((a) => a.action === "dispute_closed"), `${name} admin: "Dispute closed" asks first`);
+  await page.locator("[data-confirm-action]").click();
+  await page.waitForFunction(() => /counts as paid again/.test(document.querySelector("[data-admin-say]")?.textContent ?? ""), null, { timeout: 8000 }).catch(() => {});
+  check(asked.some((a) => a.action === "dispute_closed" && a.id === payment.id) && /counts as paid again/.test(await page.locator("[data-admin-say]").innerText()), `${name} admin: and says the credits are back`, await page.locator("[data-admin-say]").innerText());
   await page.locator("[data-run-check]").click();
   await page.waitForFunction(() => /4 days left/.test(document.querySelector("[data-check-result]")?.textContent ?? ""), null, { timeout: 8000 }).catch(() => {});
   check(/4 days left/.test(await page.locator("[data-check-result]").innerText()), `${name} admin: "Check payments now" shows what needs a look`);
@@ -176,7 +189,7 @@ async function on(viewport, name) {
   // 2. Pay: what the page sends, and the way back.
   await page.locator('[data-pack="starter"] [data-pay="ziina"]').click();
   await page.getByTestId("credits-back").waitFor({ timeout: 15000 });
-  check(JSON.stringify(sent[0]) === JSON.stringify({ packId: "starter", provider: "ziina" }), `${name}: the page sends the pack and the provider, and no price`, sent[0]);
+  check(JSON.stringify(sent[0]) === JSON.stringify({ packId: "starter", provider: "ziina", amountMinor: OFFER ? 1450 : 2900 }), `${name}: the page sends the pack, the provider and the price it showed (the server charges its own, and refuses when they differ)`, sent[0]);
   check((await page.getByTestId("credits-back").getAttribute("data-back")) === "paid" && (await page.getByTestId("credits-back").innerText()).includes("Payment received"), `${name}: back from a paid checkout it says so`);
   check(!page.url().includes("back="), `${name}: the word is taken out of the address`, page.url());
   await page.waitForFunction(() => document.querySelector("[data-balance]")?.textContent === "3,000", null, { timeout: 8000 }).catch(() => {});
@@ -191,12 +204,12 @@ async function on(viewport, name) {
   await ctx.close();
 
   // 3. Other states.
-  for (const [word, expect] of [["failed", "did not go through and you were not charged"], ["cancelled", "Nothing was charged"], ["pending", "No credits have been added yet"], ["unknown", "could not match that payment"], ["refunded", "refunded or is under dispute"], ["checking", "Please do not pay again"]]) {
+  for (const [word, expect] of [["failed", "did not go through and you were not charged"], ["cancelled", "do not pay again"], ["pending", "No credits have been added yet"], ["unknown", "could not match that payment"], ["refunded", "refunded or is under dispute"], ["checking", "Please do not pay again"]]) {
     const s = await open(viewport, { signedIn: true, balance: 0, providers: ["ziina", "paypal"] });
     await s.page.goto(`${BASE}/credits?back=${word}`, { waitUntil: "networkidle" });
     const text = await s.page.getByTestId("credits-back").innerText().catch(() => "");
     check(text.includes(expect), `${name}: back=${word} is said in plain words`, text);
-    if (word === "refunded" || word === "checking") check(!/not charged|nothing was charged/i.test(text), `${name}: back=${word} never says the person was not charged`, text);
+    if (word === "refunded" || word === "checking" || word === "cancelled") check(!/not charged|nothing was charged/i.test(text), `${name}: back=${word} never says the person was not charged`, text);
     await s.ctx.close();
   }
   {
@@ -223,6 +236,42 @@ async function on(viewport, name) {
     await s.page.waitForFunction(() => document.querySelector('[data-testid="credits-back"]')?.getAttribute("data-back") === "paid", null, { timeout: 8000 }).catch(() => {});
     check((await s.page.getByTestId("credits-back").getAttribute("data-back")) === "paid" && (await s.page.locator("[data-balance]").innerText()) === "12,000", `${name}: once the provider says paid, "Check again" shows the credits`);
     await shot(s.page, `credits-${name}-5-pending-then-paid`);
+    await s.ctx.close();
+  }
+  {
+    // Came back with Back, but the money had gone through: the server's list wins over the word in the address.
+    const s = await open(viewport, { signedIn: true, balance: 12000, providers: ["ziina"], lastPayment: { state: "paid", packId: "job_hunter", credits: 12000, fresh: true } });
+    await s.page.goto(`${BASE}/credits?back=cancelled`, { waitUntil: "networkidle" });
+    await s.page.waitForFunction(() => document.querySelector('[data-testid="credits-back"]')?.getAttribute("data-back") === "paid", null, { timeout: 8000 }).catch(() => {});
+    check((await s.page.getByTestId("credits-back").getAttribute("data-back")) === "paid" && /\+12,000/.test(await s.page.getByTestId("credits-back").innerText()), `${name}: paid although the person pressed Back: it says so, with the credits`);
+    // The same payment on a later, plain visit is one quiet line, not the thank-you screen again.
+    await s.page.goto(`${BASE}/credits`, { waitUntil: "networkidle" });
+    check((await s.page.getByTestId("credits-back").count()) === 0 && /12,000 credits were added/.test(await s.page.getByTestId("credits-last-paid").innerText()), `${name}: on a plain visit a payment just made is one line`);
+    await s.ctx.close();
+  }
+  {
+    // The tab was closed on the payment page: the next visit knows, and a check that cannot reach us says so.
+    const st = { signedIn: true, balance: 0, providers: ["ziina"], lastPayment: { state: "pending", packId: "starter", credits: 3000, fresh: true } };
+    const s = await open(viewport, st);
+    await s.page.goto(`${BASE}/credits`, { waitUntil: "networkidle" });
+    const card = s.page.getByTestId("credits-open-payment");
+    await card.waitFor({ timeout: 10000 });
+    check(/3,000 credits/.test(await card.innerText()) && /do not pay\s+again/.test(await card.innerText()) && /nothing is owed/.test(await card.innerText()), `${name}: an unfinished payment is still named after a reload`, await card.innerText());
+    await shot(s.page, `credits-${name}-9-open-payment`);
+    st.down = true;
+    await card.getByTestId("credits-check-again").click();
+    await s.page.waitForFunction(() => /could not check/.test(document.querySelector('[data-testid="credits-check-failed"]')?.textContent ?? ""), null, { timeout: 8000 }).catch(() => {});
+    check(/We could not check\. Try again\./.test(await card.innerText()) && (await card.getByTestId("credits-check-again").isEnabled()), `${name}: a check that fails says so and can be pressed again`, await card.innerText());
+    await s.ctx.close();
+  }
+  {
+    // The offer ended while the page was open.
+    const s = await open(viewport, { signedIn: true, balance: 0, providers: ["ziina"], checkoutStatus: 409, checkoutBody: { error: "price_changed", amountMinor: 9900 } });
+    await s.page.goto(`${BASE}/credits`, { waitUntil: "networkidle" });
+    await s.page.locator('[data-pack="pro"] [data-pay="ziina"]').click();
+    const said = s.page.locator('[data-pack="pro"] [role="alert"]');
+    await said.waitFor({ timeout: 8000 });
+    check(/The price has changed\. It is now AED 99(\.00)?\. You were not charged\./.test(await said.innerText()), `${name}: another price than the one shown is never charged without a word`, await said.innerText());
     await s.ctx.close();
   }
   {
@@ -276,8 +325,9 @@ async function on(viewport, name) {
     const s = await open(viewport, { signedIn: true, balance: 0, providers: ["ziina"], checkoutStatus: 502 });
     await s.page.goto(`${BASE}/credits`, { waitUntil: "networkidle" });
     await s.page.locator('[data-pack="pro"] [data-pay="ziina"]').click();
-    await s.page.waitForFunction(() => /You were not charged/.test(document.querySelector('[data-testid="credits-error"]')?.textContent ?? ""), null, { timeout: 10000 }).catch(() => {});
-    check((await s.page.getByTestId("credits-error").innerText()).includes("You were not charged"), `${name}: a provider failure says the person was not charged`);
+    const said = s.page.locator('[data-pack="pro"] [role="alert"]');
+    await said.waitFor({ timeout: 10000 }).catch(() => {});
+    check((await said.innerText()).includes("You were not charged") && !(await said.innerText()).includes("the other way to pay"), `${name}: a provider failure says, under that pack, that the person was not charged`, await said.innerText());
     check(await s.page.locator('[data-pack="pro"] [data-pay="ziina"]').isEnabled(), `${name}: and the button can be pressed again`);
     await s.ctx.close();
   }

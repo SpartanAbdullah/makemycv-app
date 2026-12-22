@@ -8,9 +8,9 @@ import { CreditsPill } from "./CreditsPill";
 import { AppNav } from "../nav/AppNav";
 import { useAccount } from "../../hooks/useAccount";
 import { EXPIRY_REMINDER_DAYS } from "../../lib/credits/ledger";
-import { CREDIT_VALIDITY_DAYS, FREE_LIST, HERO_PACK, SPEND_ON_SALE, JOB_PACK_SEPARATE, PACKS, SPEND, affordable, formatAed, isPackId, packById, quote, type PackId } from "../../lib/credits/pricing";
-import { REFUND_POLICY, deletionCreditsWarning, refundSentence } from "../../lib/credits/policy";
-import { CREDITS_CHANGED, creditsChanged } from "../../lib/credits/client";
+import { CREDIT_VALIDITY_DAYS, FREE_LIST, HERO_PACK, SPEND_ON_SALE, PACKS, SPEND, affordable, formatAed, isPackId, packById, quote, type PackId } from "../../lib/credits/pricing";
+import { REFUND_POLICY, refundSentence } from "../../lib/credits/policy";
+import { CREDITS_CHANGED, creditsChanged, fetchCredits, type CreditsInfo } from "../../lib/credits/client";
 import { usdFor } from "../../lib/payments/fees";
 import { PRO_CREDITS_ARE } from "../../lib/pro/content";
 import type { ProviderId } from "../../lib/payments/provider";
@@ -34,24 +34,17 @@ import { trackCredits, type CheckoutBack } from "../../lib/analyticsEvents";
  * Coming back from the payment page is its own screen, not a line: a
  * payment that went through is thanked and says what was added; one that is
  * still being confirmed says no credits were added yet and offers "Check
- * again"; one that failed or was abandoned says nothing was charged.
+ * again"; one that failed says nothing was charged. Someone who pressed Back
+ * on the payment page may still have paid, so that one does not.
+ *
+ * What the page says about a payment also comes from the server's own list
+ * (`lastPayment`), not only from the word in the address: a reload, a closed
+ * tab or another screen that read the balance first must not lose it.
  * The confetti is CSS only, runs once, and is not drawn at all for someone
  * who asked their device for less motion.
  *
  * Nothing here blocks anything that is free.
  */
-type Info = {
-  signedIn: boolean;
-  justPaid?: boolean;
-  justPaidCredits?: number;
-  balance?: number;
-  refundableCredits?: number;
-  nextExpiry?: { credits: number; days: number | null } | null;
-  providers: ProviderId[];
-  test?: boolean;
-  paused?: boolean;
-};
-
 /** The pages a buyer should be able to read before paying. They are on www. */
 const TERMS = [
   ["Terms", "https://www.makemycv.ae/terms"],
@@ -81,7 +74,7 @@ const FREE_SHORT = ["CV builder, every template", "PDF and Word, no watermark", 
 
 const NOTICE: Record<Exclude<CheckoutBack, "paid" | "pending">, { title: string; text: string; tone: "plain" | "warn"; retry: boolean }> = {
   failed: { title: "That payment did not go through", text: "The payment did not go through and you were not charged. Nothing was added to your balance. You can try again whenever you like.", tone: "warn", retry: true },
-  cancelled: { title: "No payment was made", text: "You left the payment page. Nothing was charged and nothing was added. The packs are below if you want to come back to it.", tone: "plain", retry: true },
+  cancelled: { title: "You left the payment page", text: "You came back without finishing the payment. If you did pay, your credits appear here by themselves; do not pay again. If you did not, the packs are below.", tone: "plain", retry: true },
   signed_out: { title: "Sign in to see your balance", text: "Sign in again to see your balance. If you paid, your credits are safe in your account.", tone: "warn", retry: false },
   refunded: { title: "This payment was refunded", text: "The payment provider says this payment was refunded or is under dispute, so its unused credits are no longer in your account. If that is not what you expect, email hello@makemycv.ae.", tone: "plain", retry: false },
   checking: { title: "We are checking this payment", text: "The payment provider's answer does not match what we asked for, so no credits were added. We have been told and will check it by hand. Please do not pay again. Email hello@makemycv.ae with the time of the payment and we will credit it or refund it.", tone: "warn", retry: false },
@@ -147,17 +140,20 @@ const Confetti = () => (
 
 export default function CreditsPage() {
   const account = useAccount();
-  const [info, setInfo] = useState<Info | null>(null);
+  const [info, setInfo] = useState<CreditsInfo | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
-  const [error, setError] = useState("");
+  /** Said under the pack it happened on, where the person is looking. */
+  const [error, setError] = useState<{ pack: PackId; text: string } | null>(null);
   const [back, setBack] = useState<CheckoutBack | null>(null);
   /** Credits the payment just added, when that is known: from the pack named on the way back, or from the re-check. */
   const [added, setAdded] = useState<number | null>(null);
-  // One clock for the whole page, read once in the browser, so the server
-  // and the first client render agree and a price cannot change mid-page.
+  // One clock for the whole page: the browser's until the server has said
+  // what time it is, then the server's. Every price on the page is drawn
+  // from it, and the price drawn is sent along with "pay" (see pay()).
   const [now, setNow] = useState<Date | null>(null);
   const [tick, setTick] = useState(0);
   const [checking, setChecking] = useState(false);
+  const [checkFailed, setCheckFailed] = useState(false);
   const stateHeading = useRef<HTMLHeadingElement>(null);
 
   useEffect(() => {
@@ -180,19 +176,26 @@ export default function CreditsPage() {
 
   useEffect(() => {
     let alive = true;
-    fetch("/api/credits", { cache: "no-store" })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d: Info | null) => {
-        if (!alive || !d) return;
-        setInfo(d);
-        setChecking(false);
-        // The server asked the provider again and the payment had gone through.
-        if (d.justPaid) {
-          if (d.justPaidCredits && d.justPaidCredits > 0) setAdded(d.justPaidCredits);
-          setBack((b) => (b === "pending" || b === null ? "paid" : b));
-        }
-      })
-      .catch(() => {});
+    void fetchCredits(true).then((d) => {
+      if (!alive) return;
+      setChecking(false);
+      setCheckFailed(d === null);
+      if (!d) return;
+      setInfo(d);
+      if (d.serverTime) setNow(new Date(d.serverTime));
+      const last = d.lastPayment ?? null;
+      // Paid: found by this very read, or by another one a moment ago (the
+      // balance in the header asks the server too, and may have been first).
+      if (d.justPaid || (last?.state === "paid" && last.fresh)) {
+        if (d.justPaidCredits && d.justPaidCredits > 0) setAdded(d.justPaidCredits);
+        else if (last) setAdded((a) => a ?? last.credits);
+        setBack((b) => (d.justPaid || (b !== null && b !== "failed" && b !== "refunded") ? "paid" : b));
+        return;
+      }
+      // No longer pending, and not paid: say what it became.
+      const ended = last && last.state !== "pending" && last.state !== "paid" ? last.state : null;
+      setBack((b) => (b === "pending" && ended ? ended : b === "signed_out" && d.signedIn ? null : b));
+    });
     return () => {
       alive = false;
     };
@@ -204,28 +207,53 @@ export default function CreditsPage() {
     return () => window.removeEventListener(CREDITS_CHANGED, again);
   }, []);
 
+  // Coming back with the browser's Back button can bring the page exactly as
+  // it was left, "Opening the payment page…" and an old price included.
+  useEffect(() => {
+    const onPageShow = (e: PageTransitionEvent) => {
+      if (!e.persisted) return;
+      setBusy(null);
+      setError(null);
+      setTick((t) => t + 1);
+    };
+    window.addEventListener("pageshow", onPageShow);
+    return () => window.removeEventListener("pageshow", onPageShow);
+  }, []);
+
   // A new state is announced and takes the keyboard, so it is not missed.
   useEffect(() => {
     if (back) stateHeading.current?.focus({ preventScroll: false });
   }, [back]);
 
   const pay = async (packId: PackId, provider: ProviderId) => {
-    if (busy) return;
+    if (busy || !now) return;
+    const say = (text: string) => setError({ pack: packId, text });
     setBusy(`${packId}:${provider}`);
-    setError("");
+    setError(null);
     trackCredits("checkout_started", { variant: packId, rail: provider });
     try {
-      const res = await fetch("/api/credits/checkout", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ packId, provider }) });
-      const data = (await res.json().catch(() => null)) as { redirectUrl?: string } | null;
+      const res = await fetch("/api/credits/checkout", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ packId, provider, amountMinor: quote(packId, now).amountMinor }) });
+      const data = (await res.json().catch(() => null)) as { redirectUrl?: string; error?: string; amountMinor?: number } | null;
       if (res.ok && data?.redirectUrl) {
         window.location.assign(data.redirectUrl);
         return;
       }
       trackCredits("checkout_failed", { rail: provider, outcome: res.status === 401 ? "signed_out" : "failed" });
-      setError(res.status === 401 ? "Sign in first: credits belong to an account." : res.status === 429 ? "Too many tries. Wait a minute and try again." : "The payment page could not be opened. You were not charged. Try again, or use the other way to pay.");
+      if (data?.error === "price_changed" && typeof data.amountMinor === "number") {
+        say(`The price has changed. It is now ${formatAed(data.amountMinor)}. You were not charged. Reload the page before you pay.`);
+        setTick((t) => t + 1);
+      } else {
+        say(
+          res.status === 401
+            ? "Sign in first: credits belong to an account."
+            : res.status === 429
+              ? "Too many tries. Wait a minute and try again."
+              : `The payment page could not be opened. You were not charged. Try again${(info?.providers.length ?? 0) > 1 ? ", or use the other way to pay" : ""}.`,
+        );
+      }
     } catch {
       trackCredits("checkout_failed", { rail: provider, outcome: "failed" });
-      setError("The payment page could not be opened. You were not charged.");
+      say("The payment page could not be opened. You were not charged.");
     }
     setBusy(null);
   };
@@ -234,6 +262,28 @@ export default function CreditsPage() {
   const providers = info?.providers ?? [];
   const balance = info?.signedIn ? (info.balance ?? 0) : null;
   const expiring = info?.nextExpiry && info.nextExpiry.days !== null && info.nextExpiry.days <= EXPIRY_REMINDER_DAYS ? info.nextExpiry : null;
+  const last = info?.lastPayment ?? null;
+  const checkAgain = (
+    <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 12 }}>
+      <button
+        type="button"
+        className="cv-btn-primary"
+        style={{ minHeight: 48, width: "auto", padding: "0 22px" }}
+        disabled={checking}
+        data-testid="credits-check-again"
+        onClick={() => {
+          setChecking(true);
+          setCheckFailed(false);
+          setTick((t) => t + 1);
+        }}
+      >
+        {checking ? "Checking…" : "Check again"}
+      </button>
+      <span role="status" style={{ fontSize: 14, color: "var(--ff-ink-2)" }} data-testid="credits-check-failed">
+        {checkFailed && !checking ? "We could not check. Try again." : ""}
+      </span>
+    </div>
+  );
   const months = Math.round(CREDIT_VALIDITY_DAYS / 30.4);
 
   const shell: React.CSSProperties = { margin: "0 auto", width: "100%", maxWidth: 1040, padding: "16px 16px 56px", display: "flex", flexDirection: "column", gap: 16 };
@@ -279,7 +329,7 @@ export default function CreditsPage() {
               <div data-testid="credits-added" style={{ flex: "1 1 200px", background: "rgba(255,255,255,0.08)", border: "1px solid rgba(255,255,255,0.18)", borderRadius: 16, padding: "14px 12px" }}>
                 <p style={{ margin: 0, fontSize: 13, color: "rgba(255,255,255,0.8)" }}>Just added</p>
                 <p style={{ ...display, fontSize: 30, color: GOLD }}>+{n(added)}</p>
-                <p style={{ margin: 0, fontSize: 13, color: "rgba(255,255,255,0.8)" }}>credits</p>
+                <p style={{ margin: 0, fontSize: 13, color: "rgba(255,255,255,0.8)" }}>credits, valid for {months} months</p>
               </div>
             )}
             <div data-testid="credits-balance" style={{ flex: "1 1 200px", background: "rgba(255,255,255,0.08)", border: "1px solid rgba(255,255,255,0.18)", borderRadius: 16, padding: "14px 12px" }}>
@@ -287,9 +337,14 @@ export default function CreditsPage() {
               <p style={{ ...display, fontSize: 30, color: "#fff" }} data-balance>
                 {balance === null ? "…" : n(balance)}
               </p>
-              <p style={{ margin: 0, fontSize: 13, color: "rgba(255,255,255,0.8)" }}>credits, good for {months} months</p>
+              <p style={{ margin: 0, fontSize: 13, color: "rgba(255,255,255,0.8)" }}>credits</p>
             </div>
           </div>
+          {expiring && (
+            <p style={{ margin: 0, fontSize: 13, color: GOLD }} data-testid="credits-expiry">
+              {n(expiring.credits)} of your credits expire in {expiring.days} {expiring.days === 1 ? "day" : "days"}.
+            </p>
+          )}
           <p style={{ margin: "4px 0 0", fontSize: 15, lineHeight: 1.55, color: "#fff", maxWidth: 520 }}>
             Next: pick a job you actually want and let&apos;s make your CV speak to that ad. We can&apos;t promise the job. We can make sure the person reading
             sees why it should be you.
@@ -331,21 +386,25 @@ export default function CreditsPage() {
             Your payment is still being confirmed by the payment provider. <strong>No credits have been added yet.</strong> This usually takes a few seconds.
             This page checks again each time it opens, or you can check now. You do not need to pay again.
           </p>
-          <div>
-            <button
-              type="button"
-              className="cv-btn-primary"
-              style={{ minHeight: 48, width: "auto", padding: "0 22px" }}
-              disabled={checking}
-              data-testid="credits-check-again"
-              onClick={() => {
-                setChecking(true);
-                setTick((t) => t + 1);
-              }}
-            >
-              {checking ? "Checking…" : "Check again"}
-            </button>
-          </div>
+          {checkAgain}
+        </section>
+      )}
+
+      {/* Nobody came back from the payment page just now, but the server has a payment with no answer (a closed tab, a reload). */}
+      {back === null && last?.state === "pending" && last.fresh && (
+        <section data-testid="credits-open-payment" style={{ ...card, border: "1px solid var(--ff-line-strong)", display: "flex", flexDirection: "column", gap: 10 }}>
+          <p style={{ margin: 0, fontSize: 15, lineHeight: 1.55, color: "var(--ff-ink-2)" }}>
+            <strong style={{ color: "var(--ff-ink)" }}>You opened a payment for {n(last.credits)} credits and it has no result yet.</strong> If you paid, do not pay
+            again: your credits are added as soon as the payment provider confirms it. If you did not pay, nothing is owed.
+          </p>
+          {checkAgain}
+        </section>
+      )}
+      {back === null && last?.state === "checking" && (
+        <section data-testid="credits-open-payment" style={{ ...card, border: "2px solid var(--ff-warn)" }}>
+          <p style={{ margin: 0, fontSize: 15, lineHeight: 1.55, color: "var(--ff-ink-2)" }}>
+            <strong style={{ color: "var(--ff-ink)" }}>{NOTICE.checking.title}.</strong> {NOTICE.checking.text}
+          </p>
         </section>
       )}
 
@@ -400,6 +459,11 @@ export default function CreditsPage() {
             <p style={{ margin: 0, fontSize: 15, color: "var(--ff-ink)" }}>
               Your balance: <strong data-balance>{n(balance)}</strong> credits
             </p>
+            {back === null && last?.state === "paid" && last.fresh && (
+              <p style={{ margin: 0, fontSize: 13, color: "var(--ff-ink-2)" }} data-testid="credits-last-paid">
+                Your last payment went through: {n(last.credits)} credits were added.
+              </p>
+            )}
             {expiring && (
               <p style={{ margin: 0, fontSize: 13, color: "var(--ff-warn)" }} data-testid="credits-expiry">
                 {n(expiring.credits)} of them expire in {expiring.days} {expiring.days === 1 ? "day" : "days"}.
@@ -407,9 +471,9 @@ export default function CreditsPage() {
             )}
           </>
         ) : (
-          <p style={{ margin: 0, fontSize: 14, color: "var(--ff-ink-2)" }}>Sign in to buy credits or see your balance. Credits live in your account, so they follow you to any device.</p>
+          <p style={{ margin: 0, fontSize: 14, color: "var(--ff-ink-2)" }}>{info?.paused ? "Sign in to see your balance." : "Sign in to buy credits or see your balance."} Credits live in your account, so they follow you to any device.</p>
         )}
-        <AccountEntry deviceCount={0} totalCount={account.applications.length} deleteWarning={deletionCreditsWarning(balance ?? 0, info?.refundableCredits ?? 0)} />
+        <AccountEntry deviceCount={0} totalCount={account.applications.length} />
         {signedIn && (
           <p style={{ margin: 0, fontSize: 13 }}>
             <Link href="/dashboard" style={{ color: "var(--ff-accent-dark)", fontWeight: 600, display: "inline-flex", alignItems: "center", minHeight: 44 }}>
@@ -418,6 +482,11 @@ export default function CreditsPage() {
           </p>
         )}
       </section>
+
+      {/* Above the packs, so that it is read before a price or a greyed button. */}
+      <p role="status" style={{ minHeight: 20, margin: 0, fontSize: 14, color: "var(--ff-warn)" }} data-testid="credits-error">
+        {info?.paused ? "Sales are paused for now. Credits you already have still work." : info && providers.length === 0 ? "Payments are not switched on yet. Nothing can be bought on this page today." : info && !signedIn && providers.length > 0 ? "Sign in above to use the pay buttons." : ""}
+      </p>
 
       <section id="packs" aria-label="Credit packs" className="kc-packs" style={{ scrollMarginTop: 16 }}>
         {[...PACKS].sort((a, b) => Number(b.id === HERO_PACK) - Number(a.id === HERO_PACK)).map((pack) => {
@@ -507,15 +576,17 @@ export default function CreditsPage() {
                     {busy === `${pack.id}:paypal` ? "Opening…" : `Pay with PayPal (USD ${usdFor(q.amountMinor)})`}
                   </button>
                 )}
+                {error?.pack === pack.id && (
+                  <p role="alert" style={{ margin: 0, fontSize: 13.5, lineHeight: 1.5, color: hero ? GOLD : "var(--ff-warn)" }} data-testid="credits-pay-error">
+                    {error.text}
+                  </p>
+                )}
               </div>
             </div>
           );
         })}
       </section>
 
-      <p role="status" style={{ minHeight: 20, margin: 0, fontSize: 13, color: "var(--ff-warn)" }} data-testid="credits-error">
-        {error || (info?.paused ? "Sales are paused for now. Credits you already have still work." : info && providers.length === 0 ? "Payments are not switched on yet. Nothing can be bought on this page today." : !signedIn && providers.length > 0 ? "Sign in above to use the pay buttons." : "")}
-      </p>
       {providers.includes("ziina") && (
         <p style={{ margin: 0, fontSize: 12.5, lineHeight: 1.5, color: "var(--ff-muted)" }} data-testid="credits-pay-note">
           You pay by card on our payment provider&apos;s page. We never see or store your card details. One payment, no subscription.
@@ -538,7 +609,8 @@ export default function CreditsPage() {
           ))}
         </ul>
         <p style={{ margin: "10px 0 0", fontSize: 13, lineHeight: 1.55, color: "var(--ff-muted)" }}>
-          The full job pack costs {n(SPEND.job_pack)} credits; its three parts bought one by one cost {n(JOB_PACK_SEPARATE)}. Credits are valid for {months} months from
+          The full job pack is a tailored CV with a cover letter and a recruiter message that do not count against your free daily ones. A letter and a message
+          are free each day within a limit, so choose the job pack when those are used up. Credits are valid for {months} months from
           the day you buy them. If something you paid for fails to generate, its credits go back to your balance by themselves.
         </p>
         <p style={{ margin: "8px 0 0", fontSize: 13, lineHeight: 1.55, color: "var(--ff-muted)" }} data-testid="credits-refund">

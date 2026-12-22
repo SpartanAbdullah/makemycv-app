@@ -1,5 +1,4 @@
 import { PRO_ACCOUNTS_ON } from "@/lib/config/proAccounts";
-import { KARAK_CREDITS_ON } from "@/lib/config/karakCredits";
 import { closeOut } from "@/lib/server/creditsHttp";
 import {
   accounts,
@@ -50,11 +49,12 @@ export async function DELETE(request: Request) {
     if (!supabaseConfigured()) return json({ error: "unavailable" }, 503);
     const user = await currentUser(request);
     if (!user) return clearSessionCookie(json({ error: "signed_out" }, 401));
-    // Karak Credits (held, off): payment records are kept for accounting
-    // without the person, and the refund owed for unused credits is noted,
-    // BEFORE the ledger goes. If this fails the account is not deleted: a
+    // Payment records are kept for accounting without the person, and the
+    // refund owed for unused credits is noted, BEFORE the ledger goes. Always,
+    // not only while Karak Credits is on: with the switch off, or after a
+    // rollback to a build that has it off, somebody may still have paid. If this fails the account is not deleted: a
     // deletion that silently dropped a refund would be worse than a retry.
-    if (KARAK_CREDITS_ON) await closeOut(user.id);
+    await closeOut(user.id);
     await accounts.deleteAccount(user);
     return clearSessionCookie(json({ ok: true }));
   } catch (err) {

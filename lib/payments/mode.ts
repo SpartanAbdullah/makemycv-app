@@ -46,10 +46,13 @@ export const settlesTest = (mode: PaymentsMode): boolean | null => (mode === "of
 
 /**
  * On the production deployment, test mode is the owner's own check: only an
- * address on ADMIN_EMAILS may start a checkout there. Anywhere else test
- * mode is open to whoever can open the deployment.
+ * address on ADMIN_EMAILS may start a checkout there. On Preview and on a
+ * developer's machine it is open. Anything else, a missing VERCEL_ENV
+ * included, counts as production: free credits for the public is the worse
+ * mistake.
  */
-export const testIsOwnerOnly = (mode: PaymentsMode, env: Env = process.env): boolean => mode === "test" && onProduction(env);
+export const testIsOwnerOnly = (mode: PaymentsMode, env: Env = process.env): boolean =>
+  mode === "test" && env.VERCEL_ENV !== "preview" && env.VERCEL_ENV !== "development";
 
 /** PayPal has two hosts and two sets of keys. Which one is used follows the mode and nothing else. */
 export const PAYPAL_SANDBOX = "https://api-m.sandbox.paypal.com";

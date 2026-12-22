@@ -81,6 +81,9 @@ describe("MakeMyCV Pro: the page quotes what the shop charges", () => {
     // The last day in Dubai, then the day after.
     assert.equal(launchOffer("2027-01-10", new Date("2027-02-06T19:59:00Z")), live);
     assert.equal(launchOffer("2027-01-10", new Date("2027-02-06T20:01:00Z")), null);
+    // On sale before the first day: a full price is shown, so nobody is told a better one is coming.
+    assert.equal(launchOffer("2027-01-10", new Date("2027-01-09T19:59:00Z"), true), null);
+    assert.equal(launchOffer("2027-01-10", new Date("2027-01-09T19:59:00Z")), live);
   });
 });
 

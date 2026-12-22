@@ -8,7 +8,6 @@ import { AppNav } from "../nav/AppNav";
 import { useCredits } from "../../hooks/useCredits";
 import { CREDITS_CHANGED } from "../../lib/credits/client";
 import { EXPIRY_REMINDER_DAYS } from "../../lib/credits/ledger";
-import { deletionCreditsWarning } from "../../lib/credits/policy";
 import { SPEND } from "../../lib/credits/pricing";
 import { activityLine, fetchActivity, fetchTracking, saveTracking, type ActivityItem } from "../../lib/dashboard/client";
 import { APPLICATION_STATUSES, COMPANY_MAX, STATUS_LABEL, type ApplicationStatus, type Tracking } from "../../lib/dashboard/tracking";
@@ -194,7 +193,7 @@ const QuickAction = ({ href, label, note, onClick }: { href: string; label: stri
 );
 
 export default function Dashboard() {
-  const { info, account, signedIn, balance, refundableCredits } = useCredits();
+  const { info, account, signedIn, balance } = useCredits();
   const [tracking, setTracking] = useState<Record<string, Omit<Tracking, "id">>>({});
   const [activity, setActivity] = useState<ActivityItem[] | null>(null);
   // Read once in the browser, so "this week" means the same thing all the way down the page.
@@ -323,7 +322,7 @@ export default function Dashboard() {
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 8 }}>
           <QuickAction href="/resume-checker" label="Check my CV" note="Free ATS check" onClick={() => trackDashboard("check_cv")} />
           <QuickAction href="/builder" label="Build my CV" note="Free, as always" onClick={() => trackDashboard("build_cv")} />
-          {signedIn && <QuickAction href="/credits" label="Top up" note="Add credits" onClick={() => trackDashboard("top_up")} />}
+          {signedIn && info && info.providers.length > 0 && <QuickAction href="/credits" label="Top up" note="Add credits" onClick={() => trackDashboard("top_up")} />}
         </div>
       </nav>
 
@@ -378,7 +377,7 @@ export default function Dashboard() {
       )}
 
       <section style={{ ...card, display: "flex", flexDirection: "column", gap: 8 }} data-testid="dashboard-account">
-        <AccountEntry deviceCount={0} totalCount={applications.length} deleteWarning={deletionCreditsWarning(balance ?? 0, refundableCredits)} />
+        <AccountEntry deviceCount={0} totalCount={applications.length} />
       </section>
 
       <p style={quiet} data-testid="dashboard-master-note">

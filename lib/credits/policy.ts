@@ -70,7 +70,7 @@ export function refundDue(p: RefundInput, now: Date): number {
 }
 
 export const refundSentence = (): string =>
-  `Refunds are possible for ${REFUND_POLICY.lastDay} days after you buy a pack: in full in the first ${REFUND_POLICY.fullWindowDays} days if you have not used any of its credits; otherwise for the credits you have not used, in proportion to what you paid. After ${REFUND_POLICY.lastDay} days there is no refund, and your credits stay yours to use until they expire. Email us and we do it by hand, to the card or account you paid with.`;
+  `If you change your mind, refunds are possible for ${REFUND_POLICY.lastDay} days after you buy a pack: in full in the first ${REFUND_POLICY.fullWindowDays} days if you have not used any of its credits; otherwise for the credits you have not used, in proportion to what you paid. After ${REFUND_POLICY.lastDay} days there is no refund, and your credits stay yours to use until they expire. Email us and we do it by hand, to the card or account you paid with. If something does not work or is not as described, write to us at any time.`;
 
 const n = (v: number) => v.toLocaleString("en-US");
 

@@ -1,7 +1,7 @@
 # MakeMyCV Pro: switch-on runbook
 
-Written 22 Dec 2026 for Abdullah. Every step here is yours: nothing in it is
-done by Claude Code. Values are typed by you into Vercel, Supabase, Ziina,
+Written 22 Dec 2026 for Abdullah. Every step here is yours, except the merge in
+C0, which Claude Code does after Yes 1. Values are typed by you into Vercel, Supabase, Ziina,
 PayPal or GTM, and never into a chat, a document, a screenshot or a commit.
 
 ## The two yeses
@@ -130,7 +130,26 @@ end $$;
 and saved applications are not touched.
 
 **Never run B2 after the first real sale.** It would refuse, and that is
-the reason it checks.
+the reason it checks. After that, use B4.
+
+**B4. Only once you are selling, and only if the daily email says test payments
+are in the table.** It removes test purchases and the credits they gave, and
+touches no real payment.
+
+```sql
+begin;
+delete from public.pro_credit_ledger l
+  using public.pro_payments p
+  where p.test is true
+    and l.ref in ('pay:' || p.id, 'rev:pay:' || p.id);
+delete from public.pro_payments where test is true;
+commit;
+```
+
+Then run B1: `payment_rows` must equal `live_payments`. Test credits that were
+already spent stay in the list as spends of the account that made them. That
+account should be yours; if it also holds a real purchase, tell Claude Code
+before you run this.
 
 ---
 
@@ -138,6 +157,13 @@ the reason it checks.
 
 Two projects: the **app** project `makemycv-app-kqie` (app.makemycv.ae) and
 the **site** project (www.makemycv.ae).
+
+### C0. The merge
+
+After Yes 1, Claude Code merges both PRs and tells you when both Production
+deployments are **Ready** and live. Nothing changes for visitors:
+`https://www.makemycv.ae/pro` still says "launching soon" and
+`https://app.makemycv.ae/credits` is still "not found". Check both, then go on.
 
 ### C1. Stop new builds from going live by themselves. Do this FIRST.
 
@@ -197,13 +223,13 @@ Production only, type Config (they are printed on a public page).
 
 ### C4. Build both, promote nothing
 
-In each project: Deployments, the newest **Production** row, the three dots,
-**Redeploy**, Redeploy. When it is Ready, press **Visit** on the new row: its
+In each project: Deployments, the newest **Production** row (it must show the
+merge from C0), the three dots, **Redeploy**, Redeploy. When it is Ready, press **Visit** on the new row: its
 address ends in `vercel.app`. Visitors still see the old version.
 
 Check that visitors do: `https://app.makemycv.ae/credits` must still answer
 "not found", and `https://www.makemycv.ae/pro` must still say "launching
-soon". If not, use Instant Rollback (part F) at once.
+soon". If not, nobody has paid yet: use Instant Rollback (part F) at once.
 
 **From here until Part E do not merge or deploy anything else** in the two
 projects. A new build would be another waiting one, and would be made with the
@@ -217,18 +243,22 @@ Use the waiting app address (`…vercel.app`), not app.makemycv.ae. No real
 money moves: the page carries a "test mode" line, and only an address in
 `ADMIN_EMAILS` can start a payment there.
 
+A `vercel.app` address may ask for your **Vercel** login first, on the phone too.
+Sign in there, then sign in to MakeMyCV: each address has its own sign-in. Do
+not turn that protection off.
+
 | # | Do | Expect |
 |---|---|---|
 | 1 | Open `/credits`, not signed in | Prices, the test line, no way to pay |
 | 2 | Sign in with your admin email | Balance 0, pay buttons on |
-| 3 | Buy Starter with card. On Ziina's page use a test card from docs.ziina.com | "+3,000 credits", balance 3,000 |
-| 4 | Go back and reload the return page | Still 3,000: a payment counts once |
-| 5 | Start Job Hunter, and close Ziina's page | "Nothing was charged"; still 3,000 |
-| 6 | Tailor a CV for a job | First one free, still 3,000; the second takes 1,000 |
+| 3 | Buy Starter with card. On Ziina's page use a test card from docs.ziina.com | "+3,000 credits", balance 3,000. Or "Almost there": wait ten seconds, press **Check again**, do not pay again |
+| 4 | Reload `/credits` twice | Still 3,000: a payment counts once |
+| 5 | Start Job Hunter, and press cancel or back on Ziina's page | "You left the payment page"; still 3,000 |
+| 6 | Tailor a CV for a job | First one free, still 3,000; the second takes 1,000. On a second run of this table from the same connection the first one is not free either |
 | 7 | Open `/dashboard` | The balance, your applications, the history |
 | 8 | Open `/admin/refunds`, find your own email | The payment, credits unused, refund due |
 | 9 | Press **Check payments now** | "All fine", and an email arrives |
-| 10 | Press **Refund it**, confirm | Credits gone; a refund on the list. Press "mark paid". (Test money: nothing to send) |
+| 10 | Press **Refund it**, then **Take the credits back** | Credits gone; a refund on the list. Press **Mark as paid**, then "Yes, I refunded AED …". (Test money: nothing to send) |
 | 11 | Open the waiting **site** address: `/pro`, `/terms`, `/refunds`, `/privacy`, `/llms.txt` | No "launching soon"; your seller details are right; the offer dates are right, or no offer at all |
 | 12 | On a phone, repeat 1 to 3 and look at 11 | Same |
 
@@ -247,7 +277,8 @@ gone before anything is sold, and the daily email will say so if they are not.
 ### E1. PayPal, live side (skip it to open with Ziina only)
 
 Without the three PayPal variables no PayPal button is drawn, and PayPal can
-be added later in the same way.
+be added later in the same way. The terms and the privacy page name PayPal
+from the first day, also while only Ziina is on.
 
 1. A verified PayPal **Business** account. Account Settings, Payment
    preferences, "Block payments": accept payments in a currency you do not
@@ -271,13 +302,22 @@ be added later in the same way.
 A wrong word in row 1 or 2 means "off", never "on".
 
 If the launch day has moved, change `NEXT_PUBLIC_KARAK_LAUNCH_START` in
-**both** projects now, and redeploy the site too.
+**both** projects now, and redeploy the site too. Until that day comes both
+pages show the full prices and no offer.
+
+**Switch the test shop off.** Preview uses the same database, so a test purchase
+there would give credits that work on the real site. In the app project delete
+the **Preview** entries of `PAYMENTS_MODE` and `ZIINA_API_TOKEN`. Leave the
+Production ones.
 
 ### E3. Open
 
 1. App project: Redeploy as in C4. Wait for Ready. Open its `vercel.app`
-   address, `/credits`: the test line is gone. A payment cannot be started
-   from this address; that is right.
+   address, `/credits`, signed in. All three must be true: the test line is
+   gone; each pack has its pay buttons (PayPal too, if you did E1); the page
+   does **not** say "Payments are not switched on yet". If one is not, a value
+   in E2 is wrong: fix it, Redeploy, and do not promote. Do not press pay
+   here: a real payment cannot be started from this address, and that is right.
 2. **Site first:** site project, Deployments, the waiting build, three dots,
    **Promote to Production**. Open `https://www.makemycv.ae/terms`.
 3. **App within a minute:** app project, the build from step 1, **Promote to
@@ -287,13 +327,16 @@ If the launch day has moved, change `NEXT_PUBLIC_KARAK_LAUNCH_START` in
 ### E4. The first real purchase is yours
 
 1. On app.makemycv.ae sign in, buy **Starter** with your own card (AED 29, or
-   AED 14.50 inside the offer). Expect "+3,000 credits".
+   AED 14.50 inside the offer). Expect "+3,000 credits". Or "Almost there":
+   wait ten seconds, press **Check again**, and do not pay again.
 2. `/admin/refunds`: press **Connect Ziina events**. Expect "Connected". Never
    press it on a Preview address (it refuses): Ziina keeps one address only.
-3. Same page: find the payment, **Refund it**, send that amount in the Ziina
-   app, then "mark paid". Ziina keeps its fee. Keep some money in the Ziina
+3. Same page: find the payment, **Refund it**, **Take the credits back**, send
+   that amount in the Ziina app, then **Mark as paid**. Ziina keeps its fee. Keep some money in the Ziina
    account: a refund is paid out of it.
 4. With PayPal on: buy Starter with PayPal, refund it the same way in PayPal.
+   Use a different PayPal account, or pay by card as a guest: PayPal refuses a
+   payment from the account that receives it.
 5. Press **Check payments now**. Expect all fine and an email.
 
 Only after this tell anyone that Pro is open.
@@ -306,6 +349,13 @@ Only after this tell anyone that Pro is open.
   about a dispute, or about a refund made in the app. If there is one, find
   the payment at `/admin/refunds` and press "It is disputed". Never refund a
   payment that is under dispute.
+- **A dispute that closed and you kept the money:** the same payment, "Dispute
+  closed, I kept the money". The credits the dispute took come back.
+- **"I paid and have no credits":** find the person's email at `/admin/refunds`
+  (payments without an answer are listed too) and press "Check payments now". If
+  Ziina or PayPal says it was paid, the credits are added.
+- If a refund button ends with "not finished", press it again. It goes on from
+  where it stopped and never counts anything twice.
 - Send every refund on the list. After day 60 Ziina refuses it.
 
 ---
@@ -314,11 +364,12 @@ Only after this tell anyone that Pro is open.
 
 | What is wrong | Do |
 |---|---|
-| Stop selling now, people keep their credits (**the normal rollback**) | App project: `PAYMENTS_MODE` = `live-paused`, Redeploy, Promote. No new payment can start; credits still work; open payments are still credited; refunds and the daily check go on. Tailoring is free within the daily limit for people without credits, because nothing is on sale to them. |
-| The new version itself is broken | Deployments, the version before it, **Instant Rollback**. On Hobby it goes back one version only. After a rollback new builds wait for Promote. |
-| Nobody has paid yet and you want the old state | Instant Rollback in both projects, delete the variables of C2 and C3, Redeploy. |
-| Somebody has paid | Never set `PAYMENTS_MODE` to `off` or `test`, never remove `NEXT_PUBLIC_KARAK_CREDITS`, and keep `/terms`, `/refunds` and the privacy section up. Their credits would vanish from the screen and their refunds could not be handled. |
-| A key may have leaked | Ziina: disconnect it at ziina.com/business/connect and make a new one. PayPal: new secret in the live app. Replace it in Vercel, Redeploy, Promote. |
+| Stop selling now, people keep their credits (**the normal rollback**) | App project: `PAYMENTS_MODE` = `live-paused`, Redeploy, Promote. No new payment can start; credits still work; open payments are still credited; refunds and the daily check go on. Tailoring is free within the daily limit for people without credits, because nothing is on sale to them. **www and the app's `/pro` go on showing the packs;** the credits page says sales are paused. If the pause will last, or is about the 50% offer, also delete `NEXT_PUBLIC_KARAK_LAUNCH_START` in both projects, Redeploy and Promote both. |
+| The new version is broken and **somebody has paid**, or the version before was also selling | **Not Instant Rollback.** It brings back an old build with that build's own variables: it could start selling again after you paused, or hide credits people paid for. Set `live-paused`, Redeploy, Promote, and ask for a fix. |
+| The new version is broken and **nobody has paid**, and the version before was not selling | Deployments, the version before it, **Instant Rollback**, in both projects. Then delete the variables of E2 (`PAYMENTS_LIVE_APPROVAL` first), C2 and C3, Redeploy, Promote, and put Auto-assign back on. |
+| Part D failed and nothing was promoted | Visitors never left the old version, so no Instant Rollback. Delete the variables of C2 and C3 in both projects, Redeploy, Promote, and put Auto-assign back on. |
+| Somebody has paid | Never set `PAYMENTS_MODE` to `off` or `test`, never remove `NEXT_PUBLIC_KARAK_CREDITS` or `NEXT_PUBLIC_PRO_OPEN`, and keep `/terms`, `/refunds` and the privacy section up. Their credits would vanish from the screen and their refunds could not be handled. |
+| A key may have leaked | Ziina: disconnect it at ziina.com/business/connect and make a new one. PayPal: new secret in the live app. `ZIINA_WEBHOOK_SECRET` and `CRON_SECRET`: a new random string (C2). Replace it in Vercel, Redeploy, Promote. If the Ziina key or `ZIINA_WEBHOOK_SECRET` changed, then open `/admin/refunds` and press **Connect Ziina events**: until you do, Ziina's messages are refused and credits can arrive late. |
 
 A changed variable does nothing until there is a new build **and** it is
 promoted (or Auto-assign is on).
@@ -336,7 +387,15 @@ promoted (or Auto-assign is on).
 4. **Discount permit** for the 50% offer (table at the top, row 2).
 5. **Seller details, Arabic text and a proper invoice** (rows 3 to 5).
    Receipts are sent by hand when someone asks.
-6. **One free tailoring per internet address** for people without an account:
-   two people on the same Wi-Fi share it. The page says so.
+6. **One free tailoring per internet connection**, with or without an account:
+   two people on the same Wi-Fi share it. The pages say so.
 7. **The daily check is one run a day with no second try**, at a time Vercel
    can move by up to an hour on Hobby.
+8. **The headline is your own line:** "One CV gets you seen. Pro gets you
+   shortlisted for each job." The second half reads as a result Pro cannot
+   promise, on a page that takes money. It stays until you say otherwise. A line
+   that promises only what Pro does: "One CV gets you seen. Pro fits it to each
+   job."
+9. **A refund for a fault after day 60** cannot go back through Ziina or PayPal.
+   The refund page says you would agree another way, such as a bank transfer.
+   Tell Claude Code if you want that said differently.

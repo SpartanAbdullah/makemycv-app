@@ -1,8 +1,8 @@
 "use client";
 
-import Link from "next/link";
 import { useCredits } from "../../hooks/useCredits";
 import { SPEND } from "../../lib/credits/pricing";
+import { CreditsLink } from "./CreditsLink";
 
 /**
  * Under the "free allowance used" message of the cover letter and message
@@ -23,12 +23,10 @@ export function UseCredits({ action, busy, onUse }: { action: "cover_letter" | "
         <button type="button" className="cv-btn-secondary cv-btn--sm" style={{ minHeight: 44, width: "auto" }} disabled={busy} onClick={onUse}>
           Write this {what} now for {cost.toLocaleString("en-US")} credits
         </button>
-      ) : (
+      ) : info.providers.length === 0 ? null : ( // Nothing on sale: no price for what cannot be bought.
         <span>
           Or write one now for {cost.toLocaleString("en-US")} credits.{" "}
-          <Link href="/credits" style={{ color: "var(--ff-accent-dark)", fontWeight: 600, textDecoration: "underline" }}>
-            {signedIn ? "Top up" : "See credits"}
-          </Link>
+          <CreditsLink>{signedIn ? "Top up" : "See credits"}</CreditsLink>
         </span>
       )}
       <span style={{ color: "var(--ff-muted)" }}>Your free ones come back by themselves.</span>

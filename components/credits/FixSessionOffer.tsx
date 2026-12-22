@@ -1,10 +1,10 @@
 "use client";
 
-import Link from "next/link";
 import { useCredits } from "../../hooks/useCredits";
 import { newSpendRef } from "../../lib/credits/client";
 import { BULLET_FIX_SESSION, SPEND } from "../../lib/credits/pricing";
 import { beginFixSession } from "../../lib/fixRewrite/session";
+import { CreditsLink } from "./CreditsLink";
 
 /**
  * Under "you've used your AI rewrites for now" in the builder's fix queue and
@@ -39,12 +39,10 @@ export function FixSessionOffer({ busy, onStarted }: { busy: boolean; onStarted:
         >
           Carry on: {n} more rewrites for {cost.toLocaleString("en-US")} credits
         </button>
-      ) : (
+      ) : info.providers.length === 0 ? null : (
         <span>
           Or carry on now: {n} more rewrites for {cost.toLocaleString("en-US")} credits.{" "}
-          <Link href="/credits" style={{ color: "var(--ff-accent-dark)", fontWeight: 600, textDecoration: "underline" }}>
-            {signedIn ? "Top up" : "See credits"}
-          </Link>
+          <CreditsLink>{signedIn ? "Top up" : "See credits"}</CreditsLink>
         </span>
       )}
       <span style={{ color: "var(--ff-muted)" }}>Your free rewrites come back by themselves, and you can always edit the line yourself.</span>

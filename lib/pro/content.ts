@@ -88,14 +88,15 @@ const longDay = (day: string): string =>
  * The one sentence about the offer. `start` is NEXT_PUBLIC_KARAK_LAUNCH_START
  * ("YYYY-MM-DD", Dubai time). A date: both dates. After the last day:
  * nothing at all (null). No date: it is coming, but only while packs are not
- * on sale. Once they are, nobody is told that a better price may follow.
+ * on sale. Once they are, nobody is told that a better price may follow:
+ * not by "coming", and not by a first day that is still ahead.
  */
 export function launchOffer(start: string | undefined, now: Date, open = false): string | null {
   if (!isDay(start)) return open ? null : PRO_OFFER_COMING;
   const end = new Date(Date.parse(`${start}T00:00:00Z`) + (PRO_OFFER.days - 1) * 86_400_000).toISOString().slice(0, 10);
   // Dubai is UTC+4 all year.
   const today = new Date(now.getTime() + 4 * 3_600_000).toISOString().slice(0, 10);
-  if (today > end) return null;
+  if (today > end || (open && today < start)) return null;
   return `Launch offer: ${PRO_OFFER.percentOff}% off every pack from ${longDay(start)} to ${longDay(end)}. After that, the prices are the ones shown here.`;
 }
 
@@ -202,7 +203,7 @@ export const proFaqs = (open: boolean): ProFaq[] => [
   },
   {
     q: "Can I get a refund?",
-    a: `Yes, for ${PRO_REFUND.lastDay} days after you buy a pack. In the first ${PRO_REFUND.fullDays} days you get the full price back if you have not used any of its credits. Otherwise you are refunded for the credits you have not used, in proportion to what you paid. After ${PRO_REFUND.lastDay} days there is no refund, and your credits stay yours to use until they expire.`,
+    a: `${open ? "If you change your mind, yes," : "Yes,"} for ${PRO_REFUND.lastDay} days after you buy a pack. In the first ${PRO_REFUND.fullDays} days you get the full price back if you have not used any of its credits. Otherwise you are refunded for the credits you have not used, in proportion to what you paid. After ${PRO_REFUND.lastDay} days there is no refund, and your credits stay yours to use until they expire.${open ? " If something does not work or is not as described, write to us at any time." : ""}`,
   },
   ...(open
     ? [
@@ -214,7 +215,9 @@ export const proFaqs = (open: boolean): ProFaq[] => [
     : []),
   {
     q: "Will Pro add things to my CV that are not true?",
-    a: "No. It works from what your CV already says. It never adds a figure, tool, licence or employer, and you see each change before and after, and keep or skip each one.",
+    a: open
+      ? "It works from what your CV already says and is built not to add a figure, tool, licence or employer. AI can make mistakes, so you see each change before and after, and keep or skip each one."
+      : "No. It works from what your CV already says. It never adds a figure, tool, licence or employer, and you see each change before and after, and keep or skip each one.",
   },
   {
     q: "What is sent when I tailor my CV?",

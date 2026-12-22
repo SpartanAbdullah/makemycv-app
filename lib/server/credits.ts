@@ -21,6 +21,7 @@ import { PAY_PREFIX, REFUND_PREFIX, REVERSAL_PREFIX, SPEND_PREFIX, balanceAt, ty
 
 const TABLE = "pro_credit_ledger";
 const DAY_MS = 86_400_000;
+const LINES_PAGE = 500;
 const enc = encodeURIComponent;
 
 /** A generation id from the browser: letters, digits, dash, underscore. Nothing else reaches a filter string. */
@@ -41,8 +42,23 @@ export type SpendResult =
   | { ok: false; reason: "insufficient"; balance: number; needed: number };
 
 export function makeCredits(db: Db, now: () => Date = () => new Date()) {
-  const lines = (userId: string) =>
-    db.select<LedgerLine>(TABLE, `user_id=eq.${userId}&select=delta,reason,ref,created_at,expires_at&order=created_at.asc`);
+  /**
+   * Every line of one person, read in pages: the database answers with at
+   * most 1,000 rows and says nothing about the rest, and a balance worked out
+   * from part of the lines is wrong. A page is half that, so the database's
+   * own limit can never be what ends one.
+   */
+  async function lines(userId: string): Promise<LedgerLine[]> {
+    const all: LedgerLine[] = [];
+    for (;;) {
+      const page = await db.select<LedgerLine>(
+        TABLE,
+        `user_id=eq.${userId}&select=delta,reason,ref,created_at,expires_at&order=created_at.asc,id.asc&limit=${LINES_PAGE}&offset=${all.length}`,
+      );
+      all.push(...page);
+      if (page.length < LINES_PAGE) return all;
+    }
+  }
 
   async function balance(userId: string): Promise<Balance> {
     return balanceAt(await lines(userId), now());
@@ -124,6 +140,11 @@ export function makeCredits(db: Db, now: () => Date = () => new Date()) {
     return made.length > 0;
   }
 
+  /** Take a reversal back: the dispute ended in our favour, or was marked by mistake. The credits return with their old expiry. */
+  async function undoReversal(userId: string, paymentId: string): Promise<boolean> {
+    return (await db.remove(TABLE, `user_id=eq.${userId}&ref=eq.${enc(`${REVERSAL_PREFIX}${PAY_PREFIX}${paymentId}`)}`)) > 0;
+  }
+
   /**
    * The last few things that happened to this person's credits, newest
    * first, for the dashboard. What kind, how many, what for and when: never
@@ -141,7 +162,7 @@ export function makeCredits(db: Db, now: () => Date = () => new Date()) {
       .map((r) => ({ kind: r.reason as CreditActivity["kind"], credits: r.delta, action: isSpendAction(r.action) ? r.action : null, at: r.created_at }));
   }
 
-  return { balance, grantPurchase, spend, refundSpend, reversePurchase, lines, activity };
+  return { balance, grantPurchase, spend, refundSpend, reversePurchase, undoReversal, lines, activity };
 }
 
 export type Credits = ReturnType<typeof makeCredits>;

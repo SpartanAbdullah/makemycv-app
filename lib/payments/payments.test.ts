@@ -7,7 +7,7 @@ import { makeZiina, ZIINA_WEBHOOK_IPS } from "./ziina";
 import { makePayPal } from "./paypal";
 import { LIVE_APPROVAL, paymentsMode, selling, settlesTest, testIsOwnerOnly, type PaymentsMode } from "./mode";
 import { PROVIDER_ORDER, type CheckoutRequest, type Fetch, type PaymentProvider, type PaymentStatus } from "./provider";
-import { makeCheckout } from "../server/checkout";
+import { makeCheckout, RECENT_DAYS } from "../server/checkout";
 import { makeCredits } from "../server/credits";
 import { makeTestDb } from "../server/accountTestDb";
 
@@ -35,6 +35,8 @@ describe("whose money: off, test, live, paused", () => {
     assert.deepEqual(table, [["off", false, null], ["test", true, true], ["live", true, false], ["live-paused", false, false]]);
     assert.equal(testIsOwnerOnly("test", { VERCEL_ENV: "production" }), true);
     assert.equal(testIsOwnerOnly("test", { VERCEL_ENV: "preview" }), false);
+    assert.equal(testIsOwnerOnly("test", { VERCEL_ENV: "development" }), false);
+    assert.equal(testIsOwnerOnly("test", {}), true, "a deployment that cannot say what it is gives nobody free credits");
     assert.equal(testIsOwnerOnly("live", { VERCEL_ENV: "production" }), false);
   });
   test("the approval phrase is written in one code file, and no example file fills it in", () => {
@@ -305,7 +307,7 @@ describe("checkout: paid means the provider said so, for the amount we asked", (
       const asked = ziina.state.asked;
       assert.equal((await checkout.settle(s.ok ? s.paymentId : "", user.id)).outcome, "off", `${from} → ${to}`);
       await checkout.webhook("ziina", { rawBody: JSON.stringify({ ref: "ziina_ref_1" }), headers: new Headers(), ip: null });
-      assert.equal(await checkout.settleRecentCredits(user.id), 0);
+      assert.equal((await checkout.recent(user.id)).granted, 0);
       assert.equal((await credits.balance(user.id)).balance, 0);
       assert.equal(ziina.state.asked, asked, "the provider is not even asked");
     }
@@ -325,7 +327,7 @@ describe("checkout: paid means the provider said so, for the amount we asked", (
     assert.deepEqual(checkout.about(), { test: false, paused: true });
     assert.deepEqual(await checkout.start(user, "starter", "ziina", ORIGIN), { ok: false, reason: "off" });
     ziina.state.status = PAID;
-    assert.equal(await checkout.settleRecentCredits(user.id), 3000);
+    assert.equal((await checkout.recent(user.id)).granted, 3000);
     ziina.state.status = { ...PAID, state: "refunded" };
     assert.equal((await checkout.settle(s.ok ? s.paymentId : "", user.id)).outcome, "refunded");
     assert.equal((await credits.balance(user.id)).balance, 0);
@@ -384,9 +386,9 @@ describe("checkout: paid means the provider said so, for the amount we asked", (
     paypal.state.status = { state: "paid", amountMinor: 790, currency: "USD" };
     await checkout.settle(id, user.id);
     paypal.provider.openDisputes = async () => [{ paymentId: id }, { paymentId: null }, { paymentId: "99999999-9999-4999-8999-999999999999" }];
-    assert.deepEqual(await checkout.settleDisputes(), { marked: 1, unmatched: 2, failed: false });
+    assert.deepEqual(await checkout.settleDisputes(), { marked: 1, unmatched: 2, left: 0, failed: false });
     assert.equal((await credits.balance(user.id)).balance, 0);
-    assert.deepEqual(await checkout.settleDisputes(), { marked: 0, unmatched: 2, failed: false }, "a second run marks nothing again");
+    assert.deepEqual(await checkout.settleDisputes(), { marked: 0, unmatched: 2, left: 0, failed: false }, "a second run marks nothing again");
     // A dispute event carries no order: it makes us ask for the list.
     paypal.provider.verifyWebhook = async () => ({ providerRef: null, hint: "disputed" });
     assert.equal((await checkout.webhook("paypal", { rawBody: "{}", headers: new Headers(), ip: null })).accepted, true);
@@ -394,7 +396,7 @@ describe("checkout: paid means the provider said so, for the amount we asked", (
     // Paid still reads "paid" at PayPal while disputed: the credits do not come back.
     assert.equal((await checkout.settle(id, user.id)).outcome, "refunded");
     at.mode = "off";
-    assert.deepEqual(await checkout.settleDisputes(), { marked: 0, unmatched: 0, failed: false });
+    assert.deepEqual(await checkout.settleDisputes(), { marked: 0, unmatched: 0, left: 0, failed: false });
   });
 });
 
@@ -426,6 +428,8 @@ describe("switched off, nothing exists", () => {
         "hooks/useCoverLetter.ts",
         "hooks/useLinkedinMessage.ts",
         "hooks/useCredits.ts",
+        // Since 22 Dec 2026: the delete question says what happens to unused credits, on every page that has it.
+        "components/account/AccountEntry.tsx",
       ].map((f) => path.join(process.cwd(), ...f.split("/"))),
     );
     // Since 21 Dec 2026 (the bullet-fix session): two builder components may
@@ -549,28 +553,57 @@ describe("Ziina, end to end against a stand-in for its API", () => {
     const started = await buy();
     api.intents.get("pi_1")!.status = "pending";
     assert.equal((await checkout.settle(started.paymentId, user.id)).outcome, "pending");
-    assert.equal(await checkout.settleRecent(user.id), false);
+    assert.equal((await checkout.recent(user.id)).granted, 0);
     assert.equal(await balance(), 0);
     tick(60_000);
     api.intents.get("pi_1")!.status = "completed";
-    assert.equal(await checkout.settleRecentCredits(user.id), 12000, "and it says how many credits it added, for the thank-you screen");
+    assert.equal((await checkout.recent(user.id)).granted, 12000, "and it says how many credits it added, for the thank-you screen");
     assert.equal(await balance(), 12000);
-    assert.equal(await checkout.settleRecent(user.id), false, "a settled payment is not asked about again");
-    assert.equal(await checkout.settleRecentCredits(user.id), 0);
+    assert.equal((await checkout.recent(user.id)).granted, 0, "a settled payment is not asked about again");
+    assert.equal((await checkout.recent(user.id)).granted, 0);
   });
   test("the re-check looks only at this person's payments, of the last day, three at most", async () => {
     const { api, checkout, user, db, buy, tick } = await setup();
     for (let i = 0; i < 5; i++) await buy();
     const other = (await db.insert<{ id: string }>("pro_users", { email: "other.person@example.com", disclosure_version: "1" })).id;
     let before = api.calls.length;
-    await checkout.settleRecent(other);
+    await checkout.recent(other);
     assert.equal(api.calls.length, before, "another person's payments are not theirs to ask about");
-    await checkout.settleRecent(user.id);
+    await checkout.recent(user.id);
     assert.equal(api.calls.length - before, 3);
     tick(25 * 3600_000);
     before = api.calls.length;
-    await checkout.settleRecent(user.id);
+    await checkout.recent(user.id);
     assert.equal(api.calls.length, before, "a day-old open payment is left alone");
+    await checkout.recent(user.id, RECENT_DAYS);
+    assert.equal(api.calls.length - before, 3, "the credits page itself looks two weeks back, like the daily check");
+  });
+  test("THE PERSON'S OWN PAGE CAN ALWAYS SAY WHAT BECAME OF THE NEWEST PAYMENT, also when another read granted it", async () => {
+    const { api, checkout, user, buy, tick } = await setup();
+    assert.deepEqual(await checkout.recent(user.id), { granted: 0, last: null });
+    await buy();
+    assert.equal((await checkout.recent(user.id)).last?.state, "pending");
+    api.setDown(true);
+    assert.equal((await checkout.recent(user.id)).last?.state, "pending", "no answer is not a failure");
+    api.setDown(false);
+    tick(3 * 86_400_000);
+    api.intents.get("pi_1")!.status = "completed";
+    assert.equal((await checkout.recent(user.id)).granted, 0, "a page that only shows the balance does not ask that far back");
+    const first = await checkout.recent(user.id, RECENT_DAYS);
+    assert.deepEqual(first, { granted: 12000, last: { state: "paid", packId: "job_hunter", credits: 12000, fresh: true } });
+    const second = await checkout.recent(user.id, RECENT_DAYS);
+    assert.deepEqual(second, { granted: 0, last: first.last }, "the second read says the same");
+    tick(2 * 3_600_000);
+    assert.equal((await checkout.recent(user.id)).last?.fresh, false, "no thank-you screen hours later");
+    await buy("starter");
+    api.intents.get("pi_2")!.status = "canceled";
+    assert.equal((await checkout.recent(user.id)).last?.state, "cancelled");
+  });
+  test("THE PRICE THE PERSON SAW IS THE PRICE THEY PAY: another figure starts nothing", async () => {
+    const { api, checkout, user, db } = await setup();
+    for (const shown of [2899, 1450, null, "2900", NaN]) assert.deepEqual(await checkout.start(user, "starter", "ziina", ORIGIN, shown), { ok: false, reason: "price_changed" }, String(shown));
+    assert.equal(api.calls.length + db.tables.pro_payments.length, 0);
+    assert.equal((await checkout.start(user, "starter", "ziina", ORIGIN, 2900)).ok, true);
   });
   test("CANCEL and FAILURE: no credits, the payment is closed, and the person can start another", async () => {
     for (const [status, outcome] of [["canceled", "cancelled"], ["failed", "failed"]] as const) {
@@ -599,7 +632,7 @@ describe("Ziina, end to end against a stand-in for its API", () => {
       checkout.settle(started.paymentId, user.id),
       checkout.settle(started.paymentId),
     ]);
-    await checkout.settleRecent(user.id);
+    await checkout.recent(user.id);
     for (let i = 0; i < 10; i++) await checkout.settle(started.paymentId, user.id);
     assert.equal(outcomes.filter((o) => o.outcome === "paid").length, 1);
     assert.equal(await balance(), 12000);
@@ -623,7 +656,7 @@ describe("Ziina, end to end against a stand-in for its API", () => {
       const started = await buy();
       Object.assign(api.intents.get("pi_1")!, { status: "completed", ...change });
       for (let i = 0; i < 3; i++) assert.equal((await checkout.settle(started.paymentId, user.id)).outcome, "mismatch", JSON.stringify(change));
-      assert.equal(await checkout.settleRecent(user.id), false);
+      assert.equal((await checkout.recent(user.id)).granted, 0);
       assert.equal(await balance(), 0);
     }
   });
@@ -636,7 +669,7 @@ describe("Ziina, end to end against a stand-in for its API", () => {
     assert.deepEqual(await checkout.start(user, "starter", "ziina", ORIGIN), { ok: false, reason: "provider_error" });
     assert.equal(await balance(), 0);
     api.setDown(false);
-    assert.equal(await checkout.settleRecent(user.id), true);
+    assert.equal((await checkout.recent(user.id)).granted, 12000);
     assert.equal(await balance(), 12000);
   });
   test("with no key set, Ziina is not offered and nothing is sent", async () => {

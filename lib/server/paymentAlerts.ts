@@ -7,9 +7,11 @@
  * email address, a name, an amount, a provider reference or anything from a
  * CV, and it never reaches the customer.
  *
- * At most one email an hour for each kind of problem: a provider that is
- * down fails every checkout, and forty copies of one sentence help nobody.
- * The daily report (lib/server/paymentCheck.ts) counts them all.
+ * At most one email an hour for each payment and kind of problem, so a
+ * second mismatch on another payment is heard too. Two kinds are limited as a
+ * whole: a provider that is down fails every checkout, and forty copies of
+ * one sentence help nobody. The daily report (lib/server/paymentCheck.ts)
+ * counts them all.
  */
 import type { PaymentProblem } from "./checkout";
 import type { ProviderId } from "../payments/provider";
@@ -47,14 +49,23 @@ export const PROBLEM_TEXT: Record<PaymentProblem, { subject: string; what: strin
     what: "The provider lists an open dispute that we could not tie to one of our payments.",
     todo: "Open the provider's dashboard, find the payment, and mark it as disputed at /admin/refunds.",
   },
+  unmatched_payment: {
+    subject: "a payment we have no record of",
+    what: "The provider told us about a completed payment that is not in our table. No credits were given.",
+    todo: "If it is a sale you made outside the website, nothing. If not, find it in the provider's dashboard and refund it there.",
+  },
 };
+
+/** Limited as a whole, not per payment: many at once have one cause. */
+const ONE_CAUSE: readonly PaymentProblem[] = ["checkout_failed", "unmatched_dispute", "unmatched_payment"];
+export const alertKey = (problem: PaymentProblem, payment: { id: string } | null): string => (payment && !ONE_CAUSE.includes(problem) ? `${problem}:${payment.id}` : problem);
 
 export type AlertDeps = {
   /** The owner's addresses. */
   to: () => string[];
   send: (mail: Mail) => Promise<void>;
-  /** True when this kind of alert may be sent now (one an hour). */
-  allow: (problem: PaymentProblem) => Promise<boolean>;
+  /** True when this alert may be sent now. The key is `alertKey()`: one an hour each. */
+  allow: (key: string) => Promise<boolean>;
   origin: string;
   /** A closed-list word for the log when an alert could not be sent. */
   log: (kind: string) => void;
@@ -75,7 +86,7 @@ export function makePaymentAlerts({ to, send, allow, origin, log }: AlertDeps) {
     try {
       log(problem);
       const people = to();
-      if (people.length === 0 || !(await allow(problem))) return;
+      if (people.length === 0 || !(await allow(alertKey(problem, payment)))) return;
       const p = PROBLEM_TEXT[problem];
       const lines = [p.what, `What to do: ${p.todo.replace("/admin/refunds", `${origin}/admin/refunds`)}`];
       if (payment) lines.push(`Our payment id: ${payment.id}\nProvider: ${payment.provider === "ziina" ? "Ziina" : "PayPal"}`);

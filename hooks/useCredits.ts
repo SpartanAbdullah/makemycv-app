@@ -7,7 +7,9 @@ import { CREDITS_CHANGED, fetchCredits, type CreditsInfo } from "../lib/credits/
 /**
  * The balance, the free trial and the payment providers, as /api/credits
  * gives them (Karak Credits, held). Read again whenever the person signs in
- * or out and whenever something on the page says credits changed. Only
+ * or out, whenever something on the page says credits changed, and when the
+ * tab comes back to the front (a pack may have been bought in the other
+ * one). Only
  * mounted by screens that exist while the switch is on.
  */
 export function useCredits() {
@@ -24,10 +26,15 @@ export function useCredits() {
       void fetchCredits().then((next) => {
         if (alive && next) setInfo(next);
       });
+    const onShow = () => {
+      if (document.visibilityState === "visible") read();
+    };
     read();
+    document.addEventListener("visibilitychange", onShow);
     window.addEventListener(CREDITS_CHANGED, read);
     return () => {
       alive = false;
+      document.removeEventListener("visibilitychange", onShow);
       window.removeEventListener(CREDITS_CHANGED, read);
     };
   }, [account.status]);

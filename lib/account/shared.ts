@@ -35,9 +35,9 @@ export const ACCOUNT_LIMITS = {
 /**
  * The sentence above the "Email me a code" button. It is the notice the
  * person agrees to by signing in, so `ACCOUNT_DISCLOSURE_VERSION` is stored
- * with the account and MUST be bumped whenever this wording changes. Three
- * places say the same thing and change together: this sentence, the privacy
- * policy on www, and the privacy section of CLAUDE.md.
+ * with the account and MUST be bumped whenever this wording changes. Four
+ * places say the same thing and change together: this sentence, its longer
+ * version below, the privacy policy on www, and the privacy section of CLAUDE.md.
  */
 export const ACCOUNT_DISCLOSURE =
   "Signing in stores your email address and your saved applications on our server in the EU, " +
@@ -46,6 +46,20 @@ export const ACCOUNT_DISCLOSURE =
   "You can delete your account and everything in it at any time.";
 
 export const ACCOUNT_DISCLOSURE_VERSION = "2026-12-07";
+
+/** The same notice once credits can be bought: the account then holds more, and a payment record outlives it. */
+export const ACCOUNT_DISCLOSURE_CREDITS =
+  ACCOUNT_DISCLOSURE.replace(" You can delete", " If you buy credits, your account also keeps your credits, your purchases and the notes you make on each application. You can delete") +
+  " We then keep a record of each payment for 5 years, without your email address.";
+export const ACCOUNT_DISCLOSURE_CREDITS_VERSION = "2026-12-22";
+
+/**
+ * Which of the two is shown and stored. The caller passes the switch
+ * (KARAK_CREDITS_ON): this file is read by the builder, which imports no
+ * credits code.
+ */
+export const accountDisclosure = (credits: boolean): { text: string; version: string } =>
+  credits ? { text: ACCOUNT_DISCLOSURE_CREDITS, version: ACCOUNT_DISCLOSURE_CREDITS_VERSION } : { text: ACCOUNT_DISCLOSURE, version: ACCOUNT_DISCLOSURE_VERSION };
 
 /** The session cookie. HttpOnly: no script on the page can read it. */
 export const SESSION_COOKIE = "mmcv_session";

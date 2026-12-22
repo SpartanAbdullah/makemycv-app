@@ -13,6 +13,7 @@ import { ProviderError } from "@/lib/payments/provider";
  *   POST { action: "find", query }     look a customer's payments up
  *   POST { action: "refund", id }      take the unused credits back and list the refund as owed
  *   POST { action: "dispute", id }     the provider's app shows a dispute: take the credits back
+ *   POST { action: "dispute_closed", id }  the dispute ended and the money stayed: put the credits back
  *   POST { action: "check" }           run the daily check now
  *   POST { action: "webhook" }         tell Ziina where to send its events (real-money mode only)
  *
@@ -44,6 +45,8 @@ export async function POST(request: Request) {
       }
       case "dispute":
         return (await adminPayments.markDisputed(body.id)) ? json({ ok: true }) : json({ error: "not_paid" }, 409);
+      case "dispute_closed":
+        return (await adminPayments.disputeClosed(body.id)) ? json({ ok: true }) : json({ error: "not_disputed" }, 409);
       case "check": {
         const { ran, mailed, problems } = await runPaymentCheck();
         return json({ ran, mailed, problems });

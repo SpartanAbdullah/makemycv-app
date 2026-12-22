@@ -11,10 +11,11 @@
  *    reference, and stamps `refund_done_at`. No refund is sent from code.
  *  - A checkout that never became a payment (started, failed, cancelled) is
  *    not an accounting record and is deleted with the account. One exception:
- *    a checkout opened in the last day may still be paid on the provider's
- *    page, so it is kept without the person. If the money comes in, all of it
- *    is owed back (lib/server/checkout.ts, "no_account"); if not, the row is
- *    removed after 30 days.
+ *    a checkout that reached the provider and has no answer may still be
+ *    paid, or have been paid without our knowing, so it is kept without the
+ *    person. If the money comes in, all of it is owed back
+ *    (lib/server/checkout.ts, "no_account"); if not, the row is removed
+ *    after 30 days.
  *  - A refund the owner has already started (lib/server/adminPayments.ts) and
  *    not yet sent keeps its amount.
  *  - Kept rows are removed 5 years after the deletion. There is no job for
@@ -31,8 +32,7 @@ const YEAR_MS = 365.25 * 86_400_000;
 const enc = encodeURIComponent;
 /** An account nobody signs in to is deleted after 24 months (lib/account/shared.ts); its payments then lose their user with no close-out. */
 const UNUSED_ACCOUNT_YEARS = 2;
-/** How long an open checkout may still turn into a payment, and how long its row is kept to find out. */
-const OPEN_CHECKOUT_MS = 86_400_000;
+/** How long an open checkout's row is kept to find out whether it was paid. */
 const OPEN_ROW_DAYS = 30;
 
 export function makeCloseOut(db: Db, credits: Credits, now: () => Date = () => new Date()) {
@@ -45,8 +45,17 @@ export function makeCloseOut(db: Db, credits: Credits, now: () => Date = () => n
     let refundsOwed = 0;
     for (const row of rows) {
       const record = row.status === "paid" || row.status === "refunded" || row.status === "disputed";
-      if (!record && row.status === "created" && row.provider_ref && at.getTime() - Date.parse(row.created_at) < OPEN_CHECKOUT_MS) {
-        await db.patch(TABLE, `id=eq.${row.id}`, { user_id: null, account_deleted_at: at.toISOString() }, "id");
+      if (!record && row.status === "created" && row.provider_ref) {
+        const open = await db.patch(TABLE, `id=eq.${row.id}&status=eq.created`, { user_id: null, account_deleted_at: at.toISOString() }, "id");
+        if (open.length > 0) continue;
+        // It got its answer while the account was being deleted. Paid a moment ago means nothing of it was used.
+        const [fresh] = await db.select<Row>(TABLE, `id=eq.${row.id}&select=status,amount_minor&limit=1`);
+        const paidNow = fresh?.status === "paid";
+        await db.patch(TABLE, `id=eq.${row.id}`, { user_id: null, account_deleted_at: at.toISOString(), refund_due_minor: paidNow ? row.amount_minor : 0 }, "id");
+        if (paidNow) {
+          kept += 1;
+          refundsOwed += 1;
+        }
         continue;
       }
       if (!record) {
@@ -55,7 +64,8 @@ export function makeCloseOut(db: Db, credits: Credits, now: () => Date = () => n
       }
       const due =
         row.status === "paid"
-          ? refundDue({ amountMinor: row.amount_minor, credits: row.credits, paidAt: row.paid_at ?? row.created_at, remaining: lots.get(`${PAY_PREFIX}${row.id}`) ?? 0 }, at)
+          ? // The larger of the two: a refund that was started and cut off has its amount on the row and its credits already gone.
+            Math.max(row.refund_due_minor, refundDue({ amountMinor: row.amount_minor, credits: row.credits, paidAt: row.paid_at ?? row.created_at, remaining: lots.get(`${PAY_PREFIX}${row.id}`) ?? 0 }, at))
           : row.refund_due_minor;
       await db.patch(TABLE, `id=eq.${row.id}`, { user_id: null, account_deleted_at: at.toISOString(), refund_due_minor: due }, "id");
       kept += 1;

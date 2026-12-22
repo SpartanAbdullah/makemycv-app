@@ -116,6 +116,18 @@ describe("the ledger's arithmetic", () => {
 });
 
 describe("the ledger on the server: idempotent, and never overdrawn", () => {
+  test("EVERY LINE COUNTS: a person with more lines than one database page still has the right balance", async () => {
+    const db = makeTestDb();
+    const user = (await db.insert<{ id: string }>("pro_users", { email: "many.lines@example.com", disclosure_version: "1" })).id;
+    const at = "2027-03-01T08:00:00.000Z";
+    const line = (delta: number, reason: string, ref: string) => ({ user_id: user, delta, reason, ref, created_at: at, expires_at: reason === "purchase" ? "2028-03-01T08:00:00.000Z" : null });
+    for (let i = 0; i < 1201; i += 1) await db.insert("pro_credit_ledger", line(-10, "spend", `spend:${i}`));
+    // Bought in the same millisecond and read last: it still comes first in the sum.
+    await db.insert("pro_credit_ledger", line(30000, "purchase", "pay:x"));
+    const credits = makeCredits(db, () => new Date("2027-03-02T08:00:00.000Z"));
+    assert.equal((await credits.lines(user)).length, 1202);
+    assert.equal((await credits.balance(user)).balance, 30000 - 12010);
+  });
   const setup = async () => {
     const db = makeTestDb();
     let clock = T0;

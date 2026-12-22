@@ -3,11 +3,14 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { useAccount } from "../../hooks/useAccount";
 import { track } from "../../lib/analytics";
+import { KARAK_CREDITS_ON } from "../../lib/config/karakCredits";
 import { PRO_ACCOUNTS_ON } from "../../lib/config/proAccounts";
+import { fetchCredits } from "../../lib/credits/client";
+import { deletionCreditsWarning } from "../../lib/credits/policy";
 import {
-  ACCOUNT_DISCLOSURE,
   ACCOUNT_LIMITS,
   SIGN_OUT_PENDING_MESSAGE,
+  accountDisclosure,
   accountErrorMessage,
   deleteAccountQuestion,
   parseCode,
@@ -27,10 +30,15 @@ import { deleteAccount, requestCode, signOut, verifyCode } from "../../lib/accou
  *
  * Signing in is an email address and the code we send to it. There is no
  * password. The sentence above the send button is the notice the person
- * agrees to (ACCOUNT_DISCLOSURE); it is shown before anything is sent.
+ * agrees to (accountDisclosure); it is shown before anything is sent.
  *
  * Nothing moves under a pointer that is still down: the form opens after the
  * click that asked for it, and an error line has its room kept for it.
+ *
+ * With Karak Credits on, the delete question reads the balance itself, on
+ * every page that shows it, and says what happens to unused credits before
+ * the button can be pressed. It used to be handed in by the page, and the
+ * page that did not hand it in deleted paid credits without a word.
  *
  * Analytics carry no address and no code: an id on the click that opens the
  * form, and four plain events (code sent, signed in, signed out, deleted).
@@ -41,8 +49,6 @@ type Props = {
   deviceCount: number;
   /** Applications in view (browser and account), for the delete question. */
   totalCount: number;
-  /** Karak Credits (held): added to the delete question when the account holds credits. */
-  deleteWarning?: string;
 };
 
 type Step = "closed" | "email" | "code";
@@ -61,7 +67,7 @@ const link: React.CSSProperties = {
 };
 const alertLine: React.CSSProperties = { ...quiet, minHeight: 20, color: "var(--severity-error-text)" };
 
-export const AccountEntry = ({ deviceCount, totalCount, deleteWarning = "" }: Props) => {
+export const AccountEntry = ({ deviceCount, totalCount }: Props) => {
   const account = useAccount();
   const [step, setStep] = useState<Step>("closed");
   const [email, setEmail] = useState("");
@@ -69,6 +75,8 @@ export const AccountEntry = ({ deviceCount, totalCount, deleteWarning = "" }: Pr
   const [error, setError] = useState<AccountError | null>(null);
   const [resent, setResent] = useState(false);
   const [confirming, setConfirming] = useState(false);
+  /** What the delete question says about credits. Null while it is being read; "unread" when it could not be. */
+  const [creditsNote, setCreditsNote] = useState<string | null>("");
   const emailId = useId();
   const codeId = useId();
   const emailRef = useRef<HTMLInputElement | null>(null);
@@ -107,6 +115,13 @@ export const AccountEntry = ({ deviceCount, totalCount, deleteWarning = "" }: Pr
   if (account.status === "unknown" || account.status === "unavailable") return null;
 
   const busy = account.busy !== null;
+
+  const readCreditsNote = async () => {
+    if (!KARAK_CREDITS_ON) return;
+    setCreditsNote(null);
+    const info = await fetchCredits();
+    setCreditsNote(info?.signedIn ? deletionCreditsWarning(info.balance ?? 0, info.refundableCredits ?? 0) : "unread");
+  };
 
   const sendCode = async (again: boolean) => {
     const address = parseEmail(email);
@@ -174,8 +189,21 @@ export const AccountEntry = ({ deviceCount, totalCount, deleteWarning = "" }: Pr
           >
             <p style={body}>
               {deleteAccountQuestion(totalCount)}
-              {deleteWarning}
+              {creditsNote !== null && creditsNote !== "unread" && creditsNote}
             </p>
+            {creditsNote === null && (
+              <p style={quiet} role="status">
+                Checking your credits…
+              </p>
+            )}
+            {creditsNote === "unread" && (
+              <p style={body} role="status" data-credits-unread>
+                We could not read your credits. Any unused credits are deleted with the account; a refund that is due under our refund rules is still made.{" "}
+                <button type="button" style={{ ...link, background: "none", border: 0, padding: 0, minHeight: 44, cursor: "pointer", font: "inherit" }} onClick={() => void readCreditsNote()}>
+                  Try again
+                </button>
+              </p>
+            )}
             <div style={row}>
               <button
                 ref={keepRef}
@@ -198,7 +226,7 @@ export const AccountEntry = ({ deviceCount, totalCount, deleteWarning = "" }: Pr
                   color: "var(--severity-error-text)",
                   borderColor: "var(--severity-error-border)",
                 }}
-                disabled={busy}
+                disabled={busy || creditsNote === null}
                 onClick={async () => {
                   setError(null);
                   focusNext.current = "open";
@@ -241,6 +269,7 @@ export const AccountEntry = ({ deviceCount, totalCount, deleteWarning = "" }: Pr
               onClick={() => {
                 setError(null);
                 setConfirming(true);
+                void readCreditsNote();
                 focusNext.current = "keep";
               }}
             >
@@ -331,7 +360,7 @@ export const AccountEntry = ({ deviceCount, totalCount, deleteWarning = "" }: Pr
           style={{ minHeight: 44 }}
         />
         <p data-account-disclosure style={quiet}>
-          We email you a {ACCOUNT_LIMITS.codeLength}-digit code; there is no password. {ACCOUNT_DISCLOSURE}{" "}
+          We email you a {ACCOUNT_LIMITS.codeLength}-digit code; there is no password. {accountDisclosure(KARAK_CREDITS_ON).text}{" "}
           <a href="https://www.makemycv.ae/privacy" target="_blank" rel="noopener noreferrer" style={link}>
             Privacy page
           </a>

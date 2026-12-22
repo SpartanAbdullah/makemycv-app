@@ -1,10 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
 import { useCredits } from "../../hooks/useCredits";
 import { setTailorPay, type TailorPay } from "../../lib/credits/client";
-import { JOB_PACK_SEPARATE, SPEND } from "../../lib/credits/pricing";
+import { SPEND } from "../../lib/credits/pricing";
+import { CreditsLink } from "./CreditsLink";
 
 /**
  * What tailoring will cost, shown above "Tailor my CV" (Karak Credits, held;
@@ -16,7 +16,6 @@ import { JOB_PACK_SEPARATE, SPEND } from "../../lib/credits/pricing";
  */
 const n = (v: number) => v.toLocaleString("en-US");
 const quiet: React.CSSProperties = { fontSize: 12.5, lineHeight: 1.5, color: "var(--ff-muted)", margin: 0 };
-const link: React.CSSProperties = { color: "var(--ff-accent-dark)", fontWeight: 600, textDecoration: "underline" };
 
 export function TailorCost() {
   const { info, signedIn, balance } = useCredits();
@@ -54,9 +53,7 @@ export function TailorCost() {
     return (
       <p style={quiet} data-tailor-cost="signed-out">
         Tailoring costs {n(SPEND.tailor)} credits (your free one is used).{" "}
-        <Link href="/credits" style={link}>
-          See credits and sign in
-        </Link>
+        <CreditsLink>See credits and sign in</CreditsLink>
         . Building and downloading your CV is always free.
       </p>
     );
@@ -65,7 +62,7 @@ export function TailorCost() {
   const have = balance ?? 0;
   const options: Array<{ id: Exclude<TailorPay, "auto">; label: string; note: string; cost: number }> = [
     { id: "tailor", label: "Tailored CV", note: "", cost: SPEND.tailor },
-    { id: "job_pack", label: "Full job pack", note: `adds a cover letter and a recruiter message (${n(JOB_PACK_SEPARATE)} if bought one by one)`, cost: SPEND.job_pack },
+    { id: "job_pack", label: "Full job pack", note: "adds a cover letter and a recruiter message that do not count against your free daily ones", cost: SPEND.job_pack },
   ];
   const short = have < SPEND[pay];
   return (
@@ -74,8 +71,8 @@ export function TailorCost() {
         You have <strong style={{ color: "var(--ff-ink)" }}>{n(have)}</strong> credits.
       </legend>
       {options.map((o) => (
-        <label key={o.id} style={{ display: "flex", gap: 8, alignItems: "flex-start", fontSize: 13, color: "var(--ff-ink-2)", minHeight: 32, cursor: "pointer" }}>
-          <input type="radio" name="tailor-pay" value={o.id} checked={pay === o.id} onChange={() => setPay(o.id)} style={{ marginTop: 3 }} />
+        <label key={o.id} style={{ display: "flex", gap: 10, alignItems: "flex-start", fontSize: 13, lineHeight: 1.5, color: "var(--ff-ink-2)", minHeight: 44, padding: "10px 0", boxSizing: "border-box", cursor: "pointer" }}>
+          <input type="radio" name="tailor-pay" value={o.id} checked={pay === o.id} onChange={() => setPay(o.id)} style={{ width: 20, height: 20, margin: 0, flexShrink: 0 }} />
           <span>
             <strong style={{ color: "var(--ff-ink)" }}>
               {o.label}: {n(o.cost)} credits
@@ -87,9 +84,7 @@ export function TailorCost() {
       {short && (
         <p style={{ ...quiet, color: "var(--ff-ink-2)" }} data-tailor-short>
           That is {n(SPEND[pay] - have)} more than you have.{" "}
-          <Link href="/credits" style={link}>
-            Top up
-          </Link>
+          <CreditsLink>Top up</CreditsLink>
           . Your CV and its downloads stay free either way.
         </p>
       )}

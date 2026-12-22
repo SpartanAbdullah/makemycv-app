@@ -26,14 +26,14 @@ const closing = makeCloseOut(db, credits);
 /** Run before an account is deleted: keeps its payment records without the person and notes the refund owed. */
 export const closeOut = closing.closeOut;
 
-/** One alert an hour of each kind. If the store cannot answer, the alert is sent: silence is the worse error. */
+/** One alert an hour for each payment and kind (lib/server/paymentAlerts.ts, alertKey). If the store cannot answer, the alert is sent: silence is the worse error. */
 const alertLimiter = makeLimiter({ limiter: Ratelimit.fixedWindow(1, "1 h"), prefix: "mmcv_pay_alert" });
 const alertOwner = makePaymentAlerts({
   to: () => (emailConfigured() ? [...adminEmails()] : []),
   send: sendEmail,
-  allow: async (problem) => {
+  allow: async (key) => {
     try {
-      return (await alertLimiter.limit(problem)).success;
+      return (await alertLimiter.limit(key)).success;
     } catch {
       return true;
     }

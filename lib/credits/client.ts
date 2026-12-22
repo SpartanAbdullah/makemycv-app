@@ -12,11 +12,17 @@
  */
 import { SPEND, type SpendAction } from "./pricing";
 import type { ProviderId } from "../payments/provider";
+import type { LastPayment } from "../server/checkout";
 
 export type CreditsInfo = {
   signedIn: boolean;
   /** True when this very read found a payment that had been pending and granted its credits. */
   justPaid?: boolean;
+  justPaidCredits?: number;
+  /** What became of the newest payment of the last 14 days. */
+  lastPayment?: LastPayment | null;
+  /** The server's clock: today's price is drawn by it, not by the phone's. */
+  serverTime?: string;
   balance?: number;
   /** Of the balance, the credits bought in the last 60 days (still refundable). */
   refundableCredits?: number;
@@ -36,9 +42,10 @@ export function creditsChanged(): void {
   if (typeof window !== "undefined") window.dispatchEvent(new Event(CREDITS_CHANGED));
 }
 
-export async function fetchCredits(): Promise<CreditsInfo | null> {
+/** `full` is the credits page itself: the server then also asks about payments of the last 14 days, not only of today. */
+export async function fetchCredits(full = false): Promise<CreditsInfo | null> {
   try {
-    const res = await fetch("/api/credits", { cache: "no-store" });
+    const res = await fetch(full ? "/api/credits?full=1" : "/api/credits", { cache: "no-store" });
     return res.ok ? ((await res.json()) as CreditsInfo) : null;
   } catch {
     return null;

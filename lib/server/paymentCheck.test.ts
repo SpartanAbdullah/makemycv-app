@@ -4,10 +4,10 @@ import fs from "node:fs";
 import path from "node:path";
 import { makeTestDb } from "./accountTestDb";
 import { makeAdminPayments } from "./adminPayments";
-import { makeCheckout, PAYMENT_PROBLEMS } from "./checkout";
+import { makeCheckout, PAYMENT_PROBLEMS, type PaymentProblem } from "./checkout";
 import { makeCloseOut } from "./closeOut";
 import { makeCredits } from "./credits";
-import { makePaymentAlerts, PROBLEM_TEXT } from "./paymentAlerts";
+import { alertKey, makePaymentAlerts, PROBLEM_TEXT } from "./paymentAlerts";
 import { CHECK_LIMITS, makePaymentCheck, reportMail, reportProblems } from "./paymentCheck";
 import type { PaymentsMode } from "../payments/mode";
 import type { OpenDispute, PaymentProvider, PaymentStatus } from "../payments/provider";
@@ -20,6 +20,7 @@ const EMAIL = "sample.person@example.com";
 
 async function setup(mode: PaymentsMode = "live") {
   const db = makeTestDb();
+  const told: PaymentProblem[] = [];
   const at = { mode, now: T0, disputes: [] as OpenDispute[], says: new Map<string, PaymentStatus | "down">() };
   const now = () => at.now;
   const credits = makeCredits(db, now);
@@ -29,8 +30,8 @@ async function setup(mode: PaymentsMode = "live") {
     currency,
     configured: () => true,
     create: async () => ({ providerRef: "unused", redirectUrl: "https://pay.example" }),
-    status: async (ref) => {
-      asked.push(ref);
+    status: async (ref, opts) => {
+      asked.push(opts?.capture === false ? `${ref} (look only)` : ref);
       const s = at.says.get(ref);
       if (s === "down") {
         const { ProviderError } = await import("../payments/provider");
@@ -41,7 +42,7 @@ async function setup(mode: PaymentsMode = "live") {
     verifyWebhook: async () => null,
     ...(id === "paypal" ? { openDisputes: async () => at.disputes } : {}),
   });
-  const checkout = makeCheckout({ db, credits, providers: { ziina: provider("ziina", "AED"), paypal: provider("paypal", "USD") }, now, mode: () => at.mode, liveOrigin: "https://app.example" });
+  const checkout = makeCheckout({ db, credits, providers: { ziina: provider("ziina", "AED"), paypal: provider("paypal", "USD") }, now, mode: () => at.mode, liveOrigin: "https://app.example", onProblem: async (problem) => void told.push(problem) });
   const closing = makeCloseOut(db, credits, now);
   const check = makePaymentCheck({ db, checkout, sweep: closing.sweep, mode: () => at.mode, now, clock: () => 0 });
   const user = (await db.insert<{ id: string }>("pro_users", { email: EMAIL, disclosure_version: "1" })).id;
@@ -52,7 +53,7 @@ async function setup(mode: PaymentsMode = "live") {
     await db.insert("pro_credit_ledger", { user_id: user, delta: 3000, reason: "purchase", ref: `pay:${id}`, created_at: ago(days), expires_at: ago(days - 365) });
     return id;
   };
-  return { db, at, credits, checkout, closing, check, user, row, bought, asked, admin: makeAdminPayments({ db, credits, checkout, now }) };
+  return { db, at, told, credits, checkout, closing, check, user, row, bought, asked, admin: makeAdminPayments({ db, credits, checkout, now }) };
 }
 const PAID: PaymentStatus = { state: "paid", amountMinor: 2900, currency: "AED" };
 
@@ -117,7 +118,7 @@ describe("the daily payment check", () => {
     const r = await s.check();
     assert.equal(r?.open.asked, CHECK_LIMITS.rows);
     assert.equal(r?.notChecked, 1);
-    assert.match(reportProblems(r!).join(" "), /1 payment was not looked at/);
+    assert.match(reportProblems(r!).join(" "), /At least 1 payment or dispute was not looked at/);
   });
   test("a refund owed and close to its last day is the thing to look at", async () => {
     const s = await setup();
@@ -163,6 +164,11 @@ describe("alerts to the owner", () => {
     await alert("mismatch", null);
     assert.equal(sent.length, 1);
     await makePaymentAlerts({ to: () => ["o@example.com"], send: async () => Promise.reject(new Error("x")), allow: async () => true, origin: "", log: (k) => void logged.push(k) })("no_account", null);
+    // One limit for each payment and problem, so a second mismatch is heard; one for a whole outage.
+    const [a, b] = [{ id: "a" }, { id: "b" }];
+    assert.notEqual(alertKey("mismatch", a), alertKey("mismatch", b));
+    assert.notEqual(alertKey("mismatch", a), alertKey("refund_or_dispute", a));
+    assert.equal(alertKey("checkout_failed", a), alertKey("checkout_failed", b));
     assert.deepEqual(logged, ["mismatch", "mismatch", "no_account", "alert_not_sent"]);
   });
 });
@@ -171,13 +177,20 @@ describe("the owner refunds one payment, or says it is disputed", () => {
   test("found by the sign-in address, our id or the provider's reference; the address and the user never come back", async () => {
     const s = await setup();
     const id = await s.bought("8f0c1111-1111-4111-8111-111111111111", 10);
-    await s.row("open_one");
     for (const q of [EMAIL, ` ${EMAIL.toUpperCase()} `, id, "8f0c1111-1111-4111-8111-111111111111"]) {
       const found = await s.admin.find(q);
       assert.equal(found?.length, 1, q);
       assert.ok(!JSON.stringify(found).includes(s.user) && !JSON.stringify(found).includes(EMAIL));
-      assert.deepEqual(Object.keys(found![0]).sort(), ["currency", "dueMinor", "id", "packId", "paidAt", "paidMinor", "provider", "reference", "refundBy", "status", "test", "unused"]);
+      assert.deepEqual(Object.keys(found![0]).sort(), ["accountDeleted", "createdAt", "currency", "dueMinor", "id", "listedMinor", "packId", "paidAt", "paidMinor", "provider", "reference", "refundBy", "refundSent", "status", "test", "unused"]);
     }
+    // A customer who says "I paid" and whose payment has no answer has to be findable.
+    await s.row("open_one", { created_at: ago(1) });
+    assert.deepEqual((await s.admin.find("open_one"))?.map((p) => [p.status, p.dueMinor, p.accountDeleted]), [["created", 0, false]]);
+    assert.deepEqual((await s.admin.find(EMAIL))?.map((p) => p.status), ["created", "paid"], "newest first");
+    // After the account is deleted the reference still finds it, and says what is on the list.
+    await s.closing.closeOut(s.user);
+    const gone = (await s.admin.find(id))![0];
+    assert.deepEqual([gone.accountDeleted, gone.listedMinor, gone.refundSent, gone.dueMinor], [true, 2900, false, 0]);
     assert.deepEqual(await s.admin.find("nobody@example.com"), []);
     for (const bad of ["", "x", "a b", "id=eq.1&select=*", null, 5, "(1,2)"]) assert.equal(await s.admin.find(bad), null, String(bad));
   });
@@ -203,6 +216,62 @@ describe("the owner refunds one payment, or says it is disputed", () => {
     assert.equal(s.db.tables.pro_payments.find((p) => p.id === late)?.status, "paid");
     for (const bad of [null, "", "x", "99999999-9999-4999-8999-999999999999"]) assert.equal(await s.admin.startRefund(bad), null);
   });
+  test("A REFUND CUT OFF HALF WAY is on the list, and pressing again finishes it with the same amount", async () => {
+    const s = await setup();
+    const id = await s.bought("r", 10);
+    const patch = s.db.patch;
+    let calls = 0;
+    s.db.patch = (async (...args: Parameters<typeof patch>) => {
+      calls += 1;
+      if (calls === 2) throw new Error("connection lost");
+      return patch(...args);
+    }) as typeof patch;
+    await assert.rejects(s.admin.startRefund(id));
+    const row = s.db.tables.pro_payments[0];
+    assert.deepEqual([row.status, row.refund_due_minor, (await s.credits.balance(s.user)).balance], ["paid", 2900, 0], "the credits are gone, so what is owed must be on record");
+    // Deleting the account now would keep the amount too (closeOut.ts takes the larger figure).
+    assert.deepEqual(await s.admin.startRefund(id), { dueMinor: 2900 });
+    assert.deepEqual([row.status, row.refund_due_minor], ["refunded", 2900]);
+  });
+  test("…and an amount left behind by a refund that took nothing back is not owed once the credits are spent", async () => {
+    const s = await setup();
+    const id = await s.bought("r", 10, { refund_due_minor: 2900 });
+    for (let i = 0; i < 3; i += 1) await s.credits.spend(s.user, "tailor", `generation-${i}`);
+    assert.equal(await s.admin.startRefund(id), null);
+    assert.equal(s.db.tables.pro_payments[0].refund_due_minor, 0);
+  });
+  test("DISPUTED WHILE A REFUND IS OWED: it leaves the owed list, or the money would go back twice", async () => {
+    const byHand = await setup();
+    const a = await byHand.bought("a", 5);
+    await byHand.admin.startRefund(a);
+    assert.equal(await byHand.admin.markDisputed(a), true);
+    const paypal = await setup();
+    const b = await paypal.bought("b", 5, { provider: "paypal", currency: "USD", amount_minor: 790 });
+    await paypal.admin.startRefund(b);
+    paypal.at.disputes = [{ paymentId: b }];
+    await paypal.check();
+    assert.ok(paypal.told.includes("refund_or_dispute"), "and the owner hears about it");
+    for (const s of [byHand, paypal]) assert.deepEqual([s.db.tables.pro_payments[0].status, s.db.tables.pro_payments[0].refund_due_minor], ["disputed", 0]);
+    // A refund already sent stays on record.
+    const sent = await setup();
+    const c = await sent.bought("c", 5, { status: "refunded", refund_due_minor: 2900, refund_done_at: ago(1) });
+    assert.equal(await sent.admin.markDisputed(c), true);
+    assert.equal(sent.db.tables.pro_payments[0].refund_due_minor, 2900);
+    assert.equal(await sent.admin.disputeClosed(c), false, "refunded and kept is not the same as kept");
+  });
+  test("a dispute that closes in our favour gives the unused credits back with their old expiry; nothing else can", async () => {
+    const s = await setup();
+    const id = await s.bought("d", 5);
+    await s.credits.spend(s.user, "tailor", "generation-1");
+    for (const bad of [id, null, "x", "99999999-9999-4999-8999-999999999999"]) assert.equal(await s.admin.disputeClosed(bad), false, String(bad));
+    const before = await s.credits.balance(s.user);
+    await s.admin.markDisputed(id);
+    assert.equal((await s.credits.balance(s.user)).balance, 0);
+    assert.equal(await s.admin.disputeClosed(id), true);
+    assert.deepEqual(await s.credits.balance(s.user), before);
+    assert.equal(s.db.tables.pro_payments[0].status, "paid");
+    assert.equal(await s.admin.disputeClosed(id), false);
+  });
   test("a dispute takes the credits back and owes no refund; a later 'paid' from the provider does not give them again", async () => {
     const s = await setup();
     const id = await s.bought("d", 5);
@@ -215,14 +284,48 @@ describe("the owner refunds one payment, or says it is disputed", () => {
 });
 
 describe("an account deleted while a payment is open", () => {
+  test("PAID AFTER THE ACCOUNT WENT, days later or in the same second: all of it is owed back, and the owner hears", async () => {
+    const s = await setup();
+    const id = await s.row("late", { created_at: ago(9) });
+    await s.closing.closeOut(s.user);
+    s.at.says.set("late", PAID);
+    await s.check();
+    assert.deepEqual(s.asked, ["late (look only)"], "with nobody to give credits to, the money is not taken if it can still be left");
+    const row = s.db.tables.pro_payments.find((p) => p.id === id)!;
+    assert.deepEqual([row.status, row.refund_due_minor, s.told], ["paid", 2900, ["no_account"]]);
+    // The same second: the account goes between reading the payment and writing "paid" on it.
+    const r = await setup();
+    const same = await r.row("same");
+    r.at.says.set("same", PAID);
+    const patch = r.db.patch;
+    let first = true;
+    r.db.patch = (async (...args: Parameters<typeof patch>) => {
+      if (first) {
+        first = false;
+        Object.assign(r.db.tables.pro_payments[0], { user_id: null });
+      }
+      return patch(...args);
+    }) as typeof patch;
+    assert.equal((await r.checkout.settle(same)).outcome, "no_account");
+    assert.deepEqual([r.db.tables.pro_payments[0].status, r.db.tables.pro_payments[0].refund_due_minor], ["paid", 2900]);
+  });
+  test("money for a payment that is not in our table is said, never passed over in silence", async () => {
+    const s = await setup();
+    const { makeCheckout: make } = await import("./checkout");
+    const told: string[] = [];
+    const provider = { id: "ziina", currency: "AED", configured: () => true, create: async () => ({ providerRef: "x", redirectUrl: "x" }), status: async () => PAID, verifyWebhook: async () => ({ providerRef: "stranger", hint: "paid" }) } as unknown as PaymentProvider;
+    const checkout = make({ db: s.db, credits: s.credits, providers: { ziina: provider }, now: () => T0, mode: () => "live", liveOrigin: "https://app.example", onProblem: async (p) => void told.push(p) });
+    assert.deepEqual(await checkout.webhook("ziina", { rawBody: "{}", headers: new Headers(), ip: null }), { accepted: true });
+    assert.deepEqual(told, ["unmatched_payment"]);
+  });
   test("the row stays a while without the person, and is removed if the money never comes", async () => {
     const s = await setup();
     await s.row("open", { created_at: new Date(T0.getTime() - 60_000).toISOString() });
     await s.row("stale", { created_at: ago(3) });
     await s.closing.closeOut(s.user);
-    assert.deepEqual(s.db.tables.pro_payments.map((p) => [p.provider_ref, p.user_id, p.status]), [["open", null, "created"]]);
+    assert.deepEqual(s.db.tables.pro_payments.map((p) => [p.provider_ref, p.user_id, p.status]), [["open", null, "created"], ["stale", null, "created"]]);
     s.at.now = new Date(T0.getTime() + 31 * DAY);
-    assert.equal(await s.closing.sweep(), 1);
+    assert.equal(await s.closing.sweep(), 2);
     assert.equal(s.db.tables.pro_payments.length, 0);
   });
 });

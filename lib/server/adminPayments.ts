@@ -11,21 +11,24 @@
  *
  * HOW A REFUND GOES. No code sends money.
  *   1. find()         the customer's address, or a payment reference
- *   2. startRefund()  works out what is due from the refund rules, TAKES THE
- *                     UNUSED CREDITS BACK, and puts the amount on the
- *                     "Refunds owed" list. Credits first: otherwise they can
- *                     be spent between the sum and the refund.
+ *   2. startRefund()  works out what is due from the refund rules, puts the
+ *                     amount on the "Refunds owed" list and TAKES THE UNUSED
+ *                     CREDITS BACK. The amount first: if the connection drops
+ *                     between the two, the refund is on the list and pressing
+ *                     again finishes it. The other way round the credits
+ *                     would be gone with nothing owed on record.
  *   3. the owner refunds that amount in the provider's dashboard and presses
  *      "Mark as paid", as for a deleted account.
  *
- * WHAT IT SHOWS. The eight columns below and the two sums worked out from
- * them. The address that was typed is used to find the account and is not
+ * WHAT IT SHOWS. The columns below and the two sums worked out from them,
+ * for a payment in any state: a customer who says "I paid" and whose payment
+ * never got an answer has to be findable too. The address that was typed is used to find the account and is not
  * returned, stored or logged; no user id, CV or application is read.
  */
 import type { Db } from "./account";
 import type { Checkout } from "./checkout";
 import type { Credits } from "./credits";
-import { PAY_PREFIX } from "../credits/ledger";
+import { PAY_PREFIX, REVERSAL_PREFIX } from "../credits/ledger";
 import { REFUND_POLICY, refundDue } from "../credits/policy";
 
 const TABLE = "pro_payments";
@@ -50,13 +53,19 @@ export type PaymentView = {
   /** What the refund rules say is due today. 0 = no refund. */
   dueMinor: number;
   refundBy: string | null;
+  createdAt: string;
+  /** The account is gone: what is owed was worked out when it was deleted. */
+  accountDeleted: boolean;
+  /** The refund already on the "Refunds owed" list for this payment, and whether it was sent. */
+  listedMinor: number;
+  refundSent: boolean;
 };
 
 // user_id is read to find the ledger and never leaves this file.
-type Raw = { id: string; user_id: string | null; provider: "ziina" | "paypal"; provider_ref: string | null; pack_id: string; credits: number; amount_minor: number; currency: "AED" | "USD"; status: string; paid_at: string | null; test: boolean };
-const COLUMNS = "id,user_id,provider,provider_ref,pack_id,credits,amount_minor,currency,status,paid_at,test";
+type Raw = { id: string; user_id: string | null; provider: "ziina" | "paypal"; provider_ref: string | null; pack_id: string; credits: number; amount_minor: number; currency: "AED" | "USD"; status: string; paid_at: string | null; created_at: string; test: boolean; refund_due_minor: number; refund_done_at: string | null; account_deleted_at: string | null };
+const COLUMNS = "id,user_id,provider,provider_ref,pack_id,credits,amount_minor,currency,status,paid_at,created_at,test,refund_due_minor,refund_done_at,account_deleted_at";
 
-export function makeAdminPayments({ db, credits, checkout, now = () => new Date() }: { db: Db; credits: Credits; checkout: Pick<Checkout, "markDisputed">; now?: () => Date }) {
+export function makeAdminPayments({ db, credits, checkout, now = () => new Date() }: { db: Db; credits: Credits; checkout: Pick<Checkout, "markDisputed" | "disputeClosed">; now?: () => Date }) {
   const view = async (r: Raw): Promise<PaymentView> => {
     const lots = r.user_id ? (await credits.balance(r.user_id)).lots : [];
     const unused = r.status === "paid" ? (lots.find((lot) => lot.ref === `${PAY_PREFIX}${r.id}`)?.remaining ?? 0) : 0;
@@ -73,6 +82,10 @@ export function makeAdminPayments({ db, credits, checkout, now = () => new Date(
       unused,
       dueMinor: r.status === "paid" && r.paid_at ? refundDue({ amountMinor: r.amount_minor, credits: r.credits, paidAt: r.paid_at, remaining: unused }, now()) : 0,
       refundBy: r.paid_at ? new Date(Date.parse(r.paid_at) + REFUND_POLICY.lastDay * DAY_MS).toISOString() : null,
+      createdAt: r.created_at,
+      accountDeleted: r.account_deleted_at !== null || r.user_id === null,
+      listedMinor: r.refund_due_minor,
+      refundSent: r.refund_done_at !== null,
     };
   };
 
@@ -92,22 +105,28 @@ export function makeAdminPayments({ db, credits, checkout, now = () => new Date(
     } else if (REFERENCE.test(q)) {
       filter = `provider_ref=eq.${enc(q)}`;
     } else return null;
-    const rows = await db.select<Raw>(TABLE, `${filter}&status=in.(paid,refunded,disputed)&order=paid_at.desc&limit=20&select=${COLUMNS}`);
+    const rows = await db.select<Raw>(TABLE, `${filter}&order=created_at.desc&limit=20&select=${COLUMNS}`);
     return Promise.all(rows.map(view));
   }
 
-  /** Take the unused credits back and put the refund on the owed list. Returns the amount, or null when nothing is due. */
+  /** Put the refund on the owed list and take the unused credits back. Returns the amount, or null when nothing is due. Safe to press again. */
   async function startRefund(id: unknown): Promise<{ dueMinor: number } | null> {
     if (typeof id !== "string" || !UUID.test(id)) return null;
     const row = (await db.select<Raw>(TABLE, `id=eq.${id}&status=eq.paid&select=${COLUMNS}&limit=1`))[0];
     // A deleted account's refund was worked out when it was deleted.
     if (!row?.user_id) return null;
-    const due = (await view(row)).dueMinor;
-    // Credits first, then the list. A second press finds the reversal there and does nothing.
-    if (due === 0 || !(await credits.reversePurchase(row.user_id, row.id, row.credits))) return null;
-    await db.patch(TABLE, `id=eq.${row.id}`, { status: "refunded", refund_due_minor: due }, "id");
+    let due = (await view(row)).dueMinor;
+    if (due === 0 && row.refund_due_minor > 0) {
+      // Pressed before and cut off. The credits are gone; the amount from then stands only if it was this refund that took them.
+      const taken = (await credits.lines(row.user_id)).some((line) => line.ref === `${REVERSAL_PREFIX}${PAY_PREFIX}${row.id}`);
+      due = taken ? row.refund_due_minor : 0;
+    }
+    if (due !== row.refund_due_minor && (await db.patch(TABLE, `id=eq.${row.id}&status=eq.paid`, { refund_due_minor: due }, "id")).length === 0) return null;
+    if (due === 0) return null;
+    await credits.reversePurchase(row.user_id, row.id, row.credits);
+    await db.patch(TABLE, `id=eq.${row.id}&status=eq.paid`, { status: "refunded" }, "id");
     return { dueMinor: due };
   }
 
-  return { find, startRefund, markDisputed: checkout.markDisputed };
+  return { find, startRefund, markDisputed: checkout.markDisputed, disputeClosed: checkout.disputeClosed };
 }
