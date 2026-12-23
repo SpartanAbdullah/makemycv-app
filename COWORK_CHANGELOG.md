@@ -6,6 +6,19 @@ considered done. This is the shared handoff record between Cowork, Claude Code a
 Format:
 
 ```
+## [2026-12-23 13:00] Pro switch-on, released with the switch off: new headline, no word of an offer, runbook with the owner's decisions
+
+**Goal:** the owner's switch-on yes of 23 Dec (Yes 1): merge the held work, start the owner-only test, sell nothing. The real-money yes (Yes 2) is NOT given.
+**Files:**
+- `lib/pro/content.ts` (both repos): the headline's second half is "Pro fits it to each job."; the line "Launch offer coming" is gone, and without a start date no page says anything about an offer.
+- `docs/pro-switch-on-runbook.md`: his decisions (no licence yet, full prices only, Vercel trial at launch, a friend's licence only when all six conditions there are met) and the validation cap (20 sales, AED 1,000 or 30 days) with a count to run.
+- `CLAUDE.md`, `.env.example`, `lib/pro/content.test.ts`, `scripts/pro-smoke.mjs`.
+**Notes / risks / follow-up:**
+- Rollback points before this release: app main `8fe7595`, site main `136b2d5`.
+- Production had none of `NEXT_PUBLIC_KARAK_CREDITS`, `PAYMENTS_MODE`, `PAYMENTS_LIVE_APPROVAL`, `NEXT_PUBLIC_KARAK_LAUNCH_START` or the site's `NEXT_PUBLIC_PRO_OPEN` when this was merged: the pages say "launching soon" and the payment routes answer 404.
+- `NEXT_PUBLIC_KARAK_LAUNCH_START` must not be set before the UAE promotion permit is confirmed.
+- The cap is a daily habit, not code: nothing stops sales by itself.
+**Suggested commit:** feat(pro): headline, no offer wording, runbook decisions
 ## [2026-12-22 13:50] Pro switch-on, held: guarded real-money mode, daily payment check, refund page, runbook
 
 **Goal:** owner's brief of 22 Dec: have the switch-on ready, soonest possible, with checkout still OFF in production and no live charge. HELD: no merge before his switch-on yes; real money needs a second, separate yes.

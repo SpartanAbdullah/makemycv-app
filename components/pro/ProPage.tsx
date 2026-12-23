@@ -169,7 +169,7 @@ export function ProPage({ now }: { now: Date }) {
           </h2>
           <p className={s.sub}>
             No subscription and nothing renews. Credits are valid for {PRO_VALID_MONTHS} months.
-            {!PRO_OPEN && " Packs are not on sale yet: these are the prices without any offer."}
+            {!PRO_OPEN && " Packs are not on sale yet."}
           </p>
           <ProOffer start={PRO_LAUNCH_START} made={offer} open={PRO_OPEN} className={s.offer} />
           <ul className={s.packs}>

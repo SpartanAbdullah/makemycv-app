@@ -15,7 +15,9 @@
  *    match against a job ad are free and stay free.
  *  - Until packs are on sale (`open` false) it says so, plainly.
  *  - No "was" price. The launch offer is named only when its first day is
- *    set, with both dates (`launchOffer`); otherwise it is "coming".
+ *    set, with both dates (`launchOffer`); otherwise nothing is said, not even
+ *    that one may come. The owner sets no date before the UAE promotion
+ *    permit is confirmed (his decision, 23 Dec 2026).
  *  - No promise of an interview or a job, no hurry, no claim about what
  *    other people buy ("Recommended", never "Most popular").
  *  - Every example is made up and says so.
@@ -27,8 +29,8 @@ export const PRO_NAME = "MakeMyCV Pro";
 export const PRO_POWERED_BY = "Powered by Karak Credits";
 export const PRO_SOON_LABEL = "Launching soon";
 
-/** The owner's line, word for word. */
-export const PRO_HEADLINE = { first: "One CV gets you seen.", second: "Pro gets you shortlisted for each job." } as const;
+/** The owner's line (23 Dec 2026): it says what Pro does, never what comes of it. */
+export const PRO_HEADLINE = { first: "One CV gets you seen.", second: "Pro fits it to each job." } as const;
 export const PRO_SUB =
   "Paste a job ad. Pro rewords your CV for that one job, using only what your CV already says, then writes the cover letter and the recruiter message to match.";
 export const PRO_NO_PROMISE = "No tool can promise an interview. Pro makes the match between your CV and the ad easy to see.";
@@ -78,7 +80,6 @@ export const perTailor = (pack: ProPack): string => `AED ${(pack.aed / tailorsIn
 // ── The launch offer: named only when it has a date ─────────────────────
 
 export const PRO_OFFER = { percentOff: 50, days: 28 } as const;
-export const PRO_OFFER_COMING = "Launch offer coming. It will be shown here with its dates.";
 
 const isDay = (v: string | undefined): v is string => typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v));
 const longDay = (day: string): string =>
@@ -87,12 +88,12 @@ const longDay = (day: string): string =>
 /**
  * The one sentence about the offer. `start` is NEXT_PUBLIC_KARAK_LAUNCH_START
  * ("YYYY-MM-DD", Dubai time). A date: both dates. After the last day:
- * nothing at all (null). No date: it is coming, but only while packs are not
- * on sale. Once they are, nobody is told that a better price may follow:
- * not by "coming", and not by a first day that is still ahead.
+ * nothing at all (null). No date: nothing at all either. Once packs are on
+ * sale, a first day that is still ahead is not announced: nobody is told
+ * that a better price may follow.
  */
 export function launchOffer(start: string | undefined, now: Date, open = false): string | null {
-  if (!isDay(start)) return open ? null : PRO_OFFER_COMING;
+  if (!isDay(start)) return null;
   const end = new Date(Date.parse(`${start}T00:00:00Z`) + (PRO_OFFER.days - 1) * 86_400_000).toISOString().slice(0, 10);
   // Dubai is UTC+4 all year.
   const today = new Date(now.getTime() + 4 * 3_600_000).toISOString().slice(0, 10);

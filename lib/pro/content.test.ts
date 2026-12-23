@@ -18,7 +18,6 @@ import {
   PRO_EXAMPLE,
   PRO_HEADLINE,
   PRO_OFFER,
-  PRO_OFFER_COMING,
   PRO_PACKS,
   PRO_REFUND,
   PRO_RETENTION,
@@ -71,11 +70,9 @@ describe("MakeMyCV Pro: the page quotes what the shop charges", () => {
   test("the offer is named only with its dates", () => {
     const now = new Date("2027-01-10T08:00:00Z");
     for (const none of [undefined, "", "soon", "2027-13-45"]) {
-      assert.equal(launchOffer(none, now), PRO_OFFER_COMING);
-      assert.equal(launchOffer(none, now, true), null, "on sale with no offer: nobody is told that one may come");
+      for (const open of [false, true]) assert.equal(launchOffer(none, now, open), null, "no date: nobody is told that an offer may come");
     }
     assert.equal(launchOffer("2027-01-10", now, true), launchOffer("2027-01-10", now));
-    assert.doesNotMatch(PRO_OFFER_COMING, /\d|%/);
     const live = launchOffer("2027-01-10", now)!;
     assert.match(live, /50% off every pack from 10 January 2027 to 6 February 2027/);
     // The last day in Dubai, then the day after.
@@ -94,9 +91,9 @@ describe("MakeMyCV Pro: honest copy", () => {
   ]) + components.map((f) => noComments(read("components", "pro", f))).join("\n");
 
   test("no promise, no hurry, no claim about other buyers", () => {
-    assert.doesNotMatch(all, /get hired|land (the|a|your) job|guarantee|dream job|hurry|limited time|last chance|ends soon|act now|most popular|best value|thousands of|trusted by|\bresumes?\b/i);
+    assert.doesNotMatch(all, /get hired|shortlisted|offer coming|land (the|a|your) job|guarantee|dream job|hurry|limited time|last chance|ends soon|act now|most popular|best value|thousands of|trusted by|\bresumes?\b/i);
     assert.doesNotMatch(all, /\bwas AED|<s>|<del>|line-through/i);
-    assert.deepEqual({ ...PRO_HEADLINE }, { first: "One CV gets you seen.", second: "Pro gets you shortlisted for each job." });
+    assert.deepEqual({ ...PRO_HEADLINE }, { first: "One CV gets you seen.", second: "Pro fits it to each job." });
   });
 
   test("while it is closed, every place says so", () => {

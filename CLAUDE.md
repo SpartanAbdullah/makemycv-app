@@ -554,7 +554,11 @@ per project. *Off means "launching soon".* While `NEXT_PUBLIC_KARAK_CREDITS`
 is off the prices are shown, nothing can be bought, no button leads to
 `/credits` and the page says packs are not on sale. The site cannot see that
 switch: `NEXT_PUBLIC_PRO_OPEN=1` goes on the site in the same release, with
-the same `NEXT_PUBLIC_KARAK_LAUNCH_START`. No was-price is ever drawn there.
+the same `NEXT_PUBLIC_KARAK_LAUNCH_START` if there is an offer. No was-price is
+ever drawn there. *No offer is named or hinted at without its date* (owner,
+23 Dec 2026): no date is set until the UAE promotion permit is confirmed, and
+no page says that an offer "is coming". The headline is "One CV gets you seen.
+Pro fits it to each job.": what Pro does, never a result.
 *Quiet.* A card is part of the page: never a dialog, never before a download,
 no price on it. Placed on: the checker's report, JD Match (introduction and
 result), under the share actions after a download, the end of the letter and

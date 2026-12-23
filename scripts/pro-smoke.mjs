@@ -86,14 +86,15 @@ async function proPage(base, where, w, h) {
   const res = await page.goto(`${base}/pro`, { waitUntil: "networkidle" });
   check(res.status() === 200, `${name}: answers 200`);
   const text = (await page.locator("[data-pro-page]").innerText()).replace(/\s+/g, " ");
-  check((await page.locator("h1").count()) === 1 && /One CV gets you seen\. Pro gets you shortlisted for each job\./.test(text), `${name}: the headline`);
+  check((await page.locator("h1").count()) === 1 && /One CV gets you seen\. Pro fits it to each job\./.test(text), `${name}: the headline`);
   check(["AED 29", "AED 59", "AED 99", "3,000 credits", "12,000 credits", "30,000 credits"].every((t) => text.includes(t)), `${name}: the three packs`);
   check((await page.locator("[data-pro-pack='job_hunter']").innerText()).includes("Recommended"), `${name}: Job Hunter is the recommended one`);
   check(!/open at/.test(text) && /Your latest 30 are kept/.test(text), `${name}: no opening price is promised, and the limit of the list is said`);
   check(/Made-up example/.test(text) && /Preview with made-up data/.test(text), `${name}: the example and the dashboard are labelled as made up`);
   check((await page.locator("[data-pro-page] s, [data-pro-page] del").count()) === 0, `${name}: no crossed-out price`);
+  check(!/shortlisted|launch offer|any offer|\d+% off|half price/i.test(text) && (await page.locator("[data-pro-offer]").count()) === 0, `${name}: no discount is named and no result is promised`);
   if (!OPEN) {
-    check((await page.locator("[data-pro-open='no']").count()) === 1 && /Packs are not on sale yet/.test(text) && /Launch offer coming/.test(text), `${name}: says packs are not on sale yet and the offer is coming`);
+    check((await page.locator("[data-pro-open='no']").count()) === 1 && /Packs are not on sale yet/.test(text), `${name}: says packs are not on sale yet`);
     check((await page.locator("[data-pro-page] a[href*='credits'], [data-pro-page] button, [data-pro-page] form").count()) === 0, `${name}: nothing on it buys anything`);
   }
   const box = await page.locator("[data-pro-link='pro_hero']").first().boundingBox();
