@@ -45,7 +45,9 @@ import { ShareRow } from "./ShareRow";
  * the ask and the tip. Ko-fi cannot be pre-filled with an amount, so the
  * copy names none.
  *
- * It does NOT write `mmcv_tipped_at`: clicking through is not proof of a tip.
+ * It does NOT write `mmcv_tipped_at`. Clicking through to /support is not
+ * proof of a tip, and that key also suppresses TipJarModal for 90 days
+ * (nothing opens it since 23 Dec 2026).
  *
  * Tokens are the ff-accent trio, matching the Banner in
  * ImportFromReportBanner.tsx: info and success share one green, not two.

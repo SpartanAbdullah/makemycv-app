@@ -205,8 +205,9 @@ export default async function ReportPage({
       <HumanReviewLine />
 
       {/* One-tap rating + optional email, after the report has been read
-          (2026-10-24). Renders nothing when switched off or already answered. */}
-      <section aria-label="Rate this report" className="mx-auto max-w-6xl px-6 pt-8">
+          (2026-10-24). Renders nothing when switched off or already answered.
+          No pop-up opens on a report (23 Dec 2026): these asks are part of the page. */}
+      <section aria-label="Rate this report" className="mx-auto max-w-6xl px-6 pt-8 empty:hidden">
         <RatingStrip surface="post_checker" source="post_checker" variant="card" />
       </section>
       {/* The same ask for every score: it is not given the report. */}
@@ -214,8 +215,7 @@ export default async function ReportPage({
         <FeedbackCard surface="checker_report" />
       </div>
 
-      {/* Footer — subtle support link, NOT a CTA. It is the only mention of
-          support here: nothing opens over a report (2026-12-23). */}
+      {/* Footer — subtle support link, NOT a CTA */}
       <footer className="mx-auto max-w-6xl px-6 pt-10 pb-12 text-center text-xs text-slate-500">
         <a
           href={SUPPORT_URL}

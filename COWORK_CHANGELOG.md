@@ -6,17 +6,26 @@ considered done. This is the shared handoff record between Cowork, Claude Code a
 Format:
 
 ```
-## [2026-12-23 21:00] Checker report: no tip pop-up; the end is rating, email, feedback
+## [2026-12-23 18:00] The Pro check also reads the site on the narrowest phones
 
-**Goal:** owner's brief of 23 Dec: remove the tip pop-up that opened on checker reports, and keep the end of the report in a clean order on a laptop and a phone, clear of the cookie banner.
-**Files:** `app/resume-checker/report/[reportId]/page.tsx`; removed `components/{TipJar,TipJarModal,KofiIcon}.tsx` and `components/resume-checker/PostReportTipJar.tsx` (nothing else used them) with their rules in `app/globals.css`; comments in `FeedbackSeen.tsx` (byte-identical with the site's), `DownloadSupportCard.tsx`, `MappingReview.tsx`, `lib/config/support.ts`; `scripts/{feedback,pro}-smoke.mjs`; `CLAUDE.md`.
+**Goal:** the site's home page scrolled sideways on phones of 344px and narrower (fixed in the site repo's PR of the same name). The check that should have caught it now does.
+**Files:** `scripts/pro-smoke.mjs` (seven pages of www at 320, 344 and 360px: nothing scrolls sideways, the page is not cut off to fit, no button is wider than its place or the screen), a comment in `components/feedback/FeedbackSeen.tsx` (byte-identical with the site's).
+**Notes / risks / follow-up:** nothing a visitor sees changes in this app. The tip pop-up went in the entry below.
+**Suggested commit:** test(pro): read www on the narrowest phones
+
+## [2026-12-23 17:17] Checker reports: the tip pop-up is gone for good
+
+**Goal:** the owner's decision of 23 Dec: no tip pop-up on checker reports; the faces, the email field and the feedback card stay, in that order.
+**Files:**
+- removed: `components/resume-checker/PostReportTipJar.tsx` and the marker it watched on the report page.
+- edited: the report page, `feedback.module.css` (on a wide card the words line up with the card above), `scripts/feedback-smoke.mjs`, `lib/feedback/ask.test.ts`, `docs/analytics-events.md`, `CLAUDE.md`, a comment in `TipJarModal.tsx`.
 **Notes / risks / follow-up:**
-- In production the pop-up was already held back, because `NEXT_PUBLIC_HUMAN_REVIEW` is on and the two were never shown together. It would have come back the day that switch went off. Now it cannot.
-- The order was already right under the pop-up and is now checked: rating with the email field, feedback card, support link. Feedback words, how often it asks and the review setting are unchanged.
-- The support card after a download and the "Built by a solo developer in Dubai" link stay. `tip_click` is no longer sent by the app; the site still sends it.
-- `smoke:feedback` fails if anything opens over a report, at its end or after a minute. `smoke:pro` reads seven pages of www at 320, 344 and 360px.
-- Rollback point: main `2058784`.
-**Suggested commit:** fix(checker): no tip pop-up over a report
+- On production the pop-up was already held back by `HUMAN_REVIEW_ON` (one ask at a time). It would have come back with that switch off; now it cannot.
+- `TipJarModal` and `TipJar` have no user left in this app. Kept: removing them is a separate decision. The support line after a download and the footer links are untouched.
+- `smoke:feedback` waits a minute on a report and reads its end: no dialog. `SMOKE_FULL_REPORT` checks the end as production draws it.
+- Not touched: the feedback words, how often it asks, the review link, prices, titles, meta, the rubric.
+- Rollback point: app main `d79555d`.
+**Suggested commit:** fix(checker): no tip pop-up on reports
 
 ## [2026-12-23 19:30] MakeMyCV PRO: a name in type and a gold badge, no icon
 

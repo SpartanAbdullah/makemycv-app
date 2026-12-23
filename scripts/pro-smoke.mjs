@@ -554,7 +554,10 @@ if (SITE) {
       check(cut.length === 0, `${name}: the page is not cut off to fit`, cut);
       const wide = await page.locator("main [data-event='cta_click']").evaluateAll((els) => els.filter((e) => {
         const r = e.getBoundingClientRect(), box = e.parentElement.getBoundingClientRect();
-        return r.width > 0 && r.right > box.right + 0.5;
+        // In a row that scrolls sideways by itself (the template cards) the next card may stand outside the screen.
+        let row = e.parentElement;
+        while (row && !(row.scrollWidth > row.clientWidth && /auto|scroll/.test(getComputedStyle(row).overflowX))) row = row.parentElement;
+        return r.width > 0 && (r.right > box.right + 0.5 || (!row && (r.left < -0.5 || r.right > innerWidth + 0.5)));
       }).map((e) => e.textContent));
       check(wide.length === 0, `${name}: no button is wider than the place it stands in`, wide);
     }

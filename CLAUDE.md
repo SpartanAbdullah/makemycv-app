@@ -1591,9 +1591,9 @@ npm run build
   `ask.ts`, `FeedbackLine.tsx` and `FeedbackSeen.tsx` are byte-identical copies of the site's:
   edit both. It is not in the strip after a download, which has a height limit on a phone
   (`smoke:share`) and its own one-row rotation. A new place hides it while an error of its own
-  screen is up. **Nothing opens over a checker report**: its tip dialog was removed on 2026-12-23 (owner). The
-  end of the report is the rating with the email field, then this card, then the quiet support
-  link in the footer; do not bring back a dialog there. `npm run smoke:feedback` is the browser check.
+  screen is up. **No pop-up opens on a checker report** (owner, 23 Dec 2026: the tip dialog was
+  removed): its end is the review line, the faces with the email field, then this card, all
+  part of the page. `npm run smoke:feedback` is the browser check.
 - **Job Hunt Pass interest question (2026-12-05)**: `NEXT_PUBLIC_PASS_INTEREST=1` shows
   two questions under the JD Match results (`components/jdmatch/PassInterestPrompt.tsx`,
   `lib/passInterest.ts`). It measures interest in an idea that is not built: it must keep
