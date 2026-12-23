@@ -192,6 +192,36 @@ describe("the member state in the menu: the server's word or nothing", () => {
     assert.equal(getMember().state, "none");
   });
 
+  test("back on the tab and the server cannot be asked: the crown goes, and one more question brings it back", async (t) => {
+    t.mock.timers.enable({ apis: ["setTimeout", "Date"], now: 1_000_000 });
+    answers = [ACTIVE, "offline", ACTIVE];
+    memberFor("www", "/x");
+    await settleNow();
+    askMemberAgain("/x", "return");
+    assert.equal(getMember().state, "active", "no blink while it asks");
+    await settleNow();
+    assert.deepEqual([getMember().state, getMember().credits, getMember().known], ["none", 0, true]);
+    t.mock.timers.tick(ASK_AGAIN_MS);
+    await settleNow();
+    assert.equal(getMember().state, "active");
+    assert.equal(asked.length, 3);
+  });
+
+  test("still no connection a minute later: it stays 'none' and stops asking", async (t) => {
+    t.mock.timers.enable({ apis: ["setTimeout", "Date"], now: 1_000_000 });
+    answers = [ACTIVE];
+    memberFor("www", "/x");
+    await settleNow();
+    askMemberAgain("/x", "return");
+    await settleNow();
+    for (let i = 0; i < 4; i++) {
+      t.mock.timers.tick(ASK_AGAIN_MS);
+      await settleNow();
+    }
+    assert.equal(asked.length, 3);
+    assert.equal(getMember().state, "none");
+  });
+
   test("a page the Back button brought back does not keep an old crown when the server cannot be asked", async () => {
     answers = [ACTIVE, "offline"];
     memberFor("www", "/x");

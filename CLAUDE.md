@@ -584,7 +584,8 @@ the score chip ran over the logo at 768 and 1280px. In the checker's headers
 three tools' headers `<UnlessMember>` does the same. While a crown is drawn,
 coming back to the tab asks the server again every time (www cannot see a
 sign-out), a pill that mounts after a page without one asks again too
-(`stale` in `member.ts`), and a page restored by Back does not keep a crown it cannot check. A member's press sends no event. The crown after a purchase
+(`stale` in `member.ts`), and after either, a crown the server cannot confirm goes (one more question
+follows a minute later). A member's press sends no event. The crown after a purchase
 is drawn on the server's word, never on `?back=paid`, and moves once, inside
 `prefers-reduced-motion: no-preference`. `npm run smoke:member` is the browser
 check (both projects built OPEN, the stand-in database; steps in its header).

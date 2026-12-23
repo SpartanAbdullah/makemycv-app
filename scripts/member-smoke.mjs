@@ -395,6 +395,19 @@ async function still() {
     check(before === (await left()), "the checker's header @1280: the logo does not move when the crown arrives", [before, await left()]);
     await s.ctx.close();
   }
+  // Back on www after a sign-out elsewhere, and the server cannot be asked: nobody's crown stays.
+  {
+    const st = { ...STATES.active };
+    const s = await open(1280, st);
+    await s.page.goto(SITE, { waitUntil: "networkidle" });
+    check((await pillOf(s.page)).crown === "full", "www, before the connection is lost: the crown");
+    st.down = true;
+    await s.page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+    await s.page.locator("[data-member]").first().waitFor({ state: "detached", timeout: 8000 }).catch(() => {});
+    const p = await pillOf(s.page);
+    check(p.crown === null && p.href === "/pro" && !/11,000/.test(p.title ?? ""), "www, back on the tab with no answer: no crown and no balance", p);
+    await s.ctx.close();
+  }
   // Bought on the credits page, which has no pill: the next page knows.
   {
     const st = { ...STATES.signedin };

@@ -82,6 +82,13 @@ export const subscribeMember = (cb: () => void) => {
 export const getMember = (whose: string | null = who): Member => (whose !== who || (stale && current.state === "none") ? NO_MEMBER : current);
 export const getServerMember = (): Member => NO_MEMBER;
 
+function askLater(url: string, wait: number): void {
+  later ??= setTimeout(() => {
+    later = null;
+    if (who !== null) void ask(url, Date.now());
+  }, wait);
+}
+
 async function ask(url: string, now: number, strict = false): Promise<void> {
   askedAt = now;
   dropLater();
@@ -98,8 +105,11 @@ async function ask(url: string, now: number, strict = false): Promise<void> {
   } finally {
     clearTimeout(timer);
   }
-  // Failed: what the server said last still stands. With nothing said yet, or on a page brought back from the past, it is "none".
-  if (mine === turn) set(next ?? (strict ? NOT_A_MEMBER : { ...current, known: true }));
+  if (mine !== turn) return;
+  // Failed. While the person stayed on the page, what the server said last still stands. After they were away it may be
+  // somebody else's (www cannot see a sign-out), so a crown goes, and is asked for once more in a minute.
+  if (next === null && strict && current.state !== "none") askLater(url, ASK_AGAIN_MS);
+  set(next ?? (strict ? NOT_A_MEMBER : { ...current, known: true }));
 }
 
 /**
@@ -113,7 +123,7 @@ export function memberFor(next: string | null, url: string, now: number = Date.n
     stale = false;
     // A crown stays while it is asked about; "none" goes back to "not known yet".
     if (current.state === "none") set(NO_MEMBER);
-    void ask(url, now);
+    void ask(url, now, true);
     return;
   }
   who = next;
@@ -133,19 +143,17 @@ export function memberFor(next: string | null, url: string, now: number = Date.n
  *               (they may have signed out in another tab, and www cannot see
  *               that), otherwise at most once a minute; one that comes too
  *               soon is asked when the minute is up
- *   "restored"  the Back button brought the page as it was left: at once, and
- *               an old crown is not kept when the server cannot be asked
+ *   "restored"  the Back button brought the page as it was left: at once
+ * After "return" and "restored" an old crown is not kept when the server
+ * cannot be asked.
  */
 export function askMemberAgain(url: string, why: "now" | "return" | "restored", now: number = Date.now()): void {
   if (who === null) return;
   if (why === "return" && current.state === "none" && now - askedAt < ASK_AGAIN_MS) {
-    later ??= setTimeout(() => {
-      later = null;
-      if (who !== null) void ask(url, Date.now());
-    }, ASK_AGAIN_MS - (now - askedAt));
+    askLater(url, ASK_AGAIN_MS - (now - askedAt));
     return;
   }
-  void ask(url, now, why === "restored");
+  void ask(url, now, why !== "now");
 }
 
 /** Tests only. */
