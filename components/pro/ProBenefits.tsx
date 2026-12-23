@@ -3,15 +3,15 @@ import { PRO_OPEN } from "@/lib/config/proState";
 import s from "./pro.module.css";
 
 /**
- * What one job gives you, in four small pictures with one thread running
- * through them (23 Dec 2026, byte-identical in both repos). The pictures are
- * decoration: each says what the words under it say.
+ * What one job gives you, in four small pictures (23 Dec 2026, byte-identical
+ * in both repos), each on the left edge of its words. The pictures are
+ * decoration: each says what the words under it say. No gold line joins them:
+ * the thread is kept for the before and after pictures.
  */
 const paper = { fill: "#fff", rx: 3 } as const;
 const PICTURES = {
   fit: (
-    <>
-      <path className={s.pThread} d="M0 48 H22 C52 48 40 30 70 30" />
+    <g transform="translate(-70)">
       <rect x="70" y="8" width="108" height="80" {...paper} />
       <rect x="82" y="18" width="44" height="4" fill="#b9bfcc" rx="2" />
       <rect x="82" y="27" width="50" height="7" fill="#e2bd74" rx="2" />
@@ -20,12 +20,10 @@ const PICTURES = {
       <rect x="82" y="52" width="30" height="7" fill="#e2bd74" rx="2" />
       <rect x="115" y="53.5" width="46" height="4" fill="#b9bfcc" rx="2" />
       <rect x="82" y="68" width="70" height="4" fill="#d9dce4" rx="2" />
-      <path className={s.pThread} d="M178 48 H240" />
-    </>
+    </g>
   ),
   pack: (
-    <>
-      <path className={s.pThread} d="M0 48 H240" />
+    <g transform="translate(-18)">
       {[
         [18, "CV"],
         [88, "Letter"],
@@ -41,11 +39,10 @@ const PICTURES = {
           </text>
         </g>
       ))}
-    </>
+    </g>
   ),
   dashboard: (
-    <>
-      <path className={s.pThread} d="M0 48 H34 M206 48 H240" />
+    <g transform="translate(-34)">
       <rect x="34" y="8" width="172" height="80" {...paper} />
       {[22, 48, 74].map((y, i) => (
         <g key={y}>
@@ -55,11 +52,10 @@ const PICTURES = {
           <rect x="156" y={y - 6} width="38" height="12" rx="6" fill={i === 2 ? "#fff" : "#1b2a4a"} stroke="#1b2a4a" />
         </g>
       ))}
-    </>
+    </g>
   ),
   honest: (
-    <>
-      <path className={s.pThread} d="M0 48 H48" />
+    <g transform="translate(-21)">
       <rect x="22" y="34" width="62" height="28" rx="14" fill="#131f38" stroke="#8d97ad" strokeDasharray="4 4" />
       <text x="53" y="52" textAnchor="middle" className={s.pLight}>
         Oracle
@@ -70,7 +66,7 @@ const PICTURES = {
       {[20, 32, 44, 56, 68].map((y, i) => (
         <rect key={y} x="156" y={y} width={[34, 54, 48, 54, 40][i]} height="4" fill={i === 0 ? "#b9bfcc" : "#d9dce4"} rx="2" />
       ))}
-    </>
+    </g>
   ),
 } as const;
 

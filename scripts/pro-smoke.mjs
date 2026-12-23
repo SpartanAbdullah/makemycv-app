@@ -210,13 +210,13 @@ async function home(w, h) {
     await shot(page, `www-nav-${w}`);
     await page.getByRole("button", { name: "Toggle menu" }).click();
   } else {
-    check(/Pro\s*:?\s*Fit your CV to each job/.test(await page.locator("nav [data-pro-link='nav']").locator("visible=true").innerText()), `${name}: the pill says what Pro does`);
+    check(/Pro\s*:?\s*Fit your CV to each job/i.test(await page.locator("nav [data-pro-link='nav']").locator("visible=true").innerText()), `${name}: the pill says what Pro does`);
   }
   await page.locator("[data-pro-hero-card]").scrollIntoViewIfNeeded();
   await page.waitForTimeout(2200);
   if (w < 640) check(!(await page.locator("[data-pro-hero-card] [data-pro-loom]").isVisible()) && (await page.locator("[data-pro-hero-card] [data-pro-thread]").isVisible()) && (await page.locator("[data-pro-hero-card]").boundingBox()).height <= 440, `${name}: on a phone the card is one word and one line`, await page.locator("[data-pro-hero-card]").boundingBox());
   else await loomLit(page, name);
-  check(/MakeMyCV Pro/.test(await page.locator("[data-pro-hero-card]").innerText()), `${name}: the card says whose it is`);
+  check(/MakeMyCV\s*Pro/i.test(await page.locator("[data-pro-hero-card]").innerText()), `${name}: the card says whose it is`);
   await shot(page, `www-home-${w}-strip`);
   await page.locator("[data-pro-home]").scrollIntoViewIfNeeded();
   await page.waitForTimeout(700);
@@ -224,6 +224,11 @@ async function home(w, h) {
   check((await page.getByText("Is there a paid plan?").count()) >= 1, `${name}: "Is there a paid plan?" is answered`);
   check(await page.evaluate(() => [...document.querySelectorAll('script[type="application/ld+json"]')].some((s) => s.textContent.includes("Is there a paid plan?"))), `${name}: and is in the FAQ schema`);
   await axe(page, `${name}, card`, "[data-pro-hero-card]");
+  check(await page.locator("footer [data-pro-link]").evaluate((a) => a.textContent.replace(/\s+/g, " ").trim()) === "MakeMyCV Pro: a CV for each job", `${name}: the footer link reads as one sentence`);
+  // The identity is type (owner, 23 Dec 2026): a gold PRO badge, and no icon in a link or a brand line.
+  check(await page.evaluate(() => document.querySelectorAll("[data-pro-link] svg, [data-pro-card] svg").length) === 0, `${name}: no icon in the Pro links and cards`);
+  check(await page.evaluate(() => [...document.querySelectorAll("[data-pro-hero-card], [data-pro-home], footer [data-pro-link]")].every((e) => [...e.querySelectorAll("span")].some((x) => x.childElementCount === 0 && x.textContent === "Pro" && getComputedStyle(x).textTransform === "uppercase" && parseFloat(getComputedStyle(x).fontSize) >= 11))), `${name}: the PRO badge on the card, the section and the footer link, 11px or more`);
+  await axe(page, `${name}, footer link`, "footer [data-pro-link]");
   await axe(page, `${name}, menu pill`, "nav [data-pro-link='nav']");
   await axe(page, `${name}, section`, "[data-pro-home]");
   const foot = page.locator("footer a[href='/pro']");

@@ -560,6 +560,10 @@ ever drawn there. *No offer is named or hinted at without its date* (owner,
 no page says that an offer "is coming". The line of /pro and the home card is
 "One CV. Every job, fitted." (`PRO_LINE`); the home section keeps "One CV gets
 you seen. Pro fits it to each job." Both say what Pro does, never a result.
+*The identity is type (23 Dec 2026, owner).* "MakeMyCV" and a gold PRO badge
+(`ProName`; the menu pill is the same word in gold on navy). There is no icon,
+and the thread, its dots and its lines appear in before and after pictures
+only: do not bring back a small mark, in a link, a card or the benefits row.
 *The gold thread (23 Dec 2026, owner's brief: visible everywhere, free
 untouched).* One picture carries Pro: a word from a job ad, a gold line, and
 the CV line it lights up, before and after (`ProLoom` on /pro and the home
