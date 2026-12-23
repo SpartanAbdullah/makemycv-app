@@ -88,6 +88,9 @@ export function makeLimiter(config: { limiter: Limiter; prefix: string }): Ratel
 /** The burst (anti-hammer) + daily (slow drip) pair every AI route runs. */
 export type RateLimitWindows = { burst: Ratelimit; daily: Ratelimit };
 
+/** `window` says which of the two refused: seconds apart, or the day's allowance. Absent on the fallback. */
+export type RateLimitVerdict = SpendVerdict & { window?: "burst" | "daily" };
+
 type WindowOutcome =
   | { kind: "allowed" }
   | { kind: "limited"; resetAtMs: number }
@@ -125,7 +128,7 @@ async function runWindow(limiter: Ratelimit, ip: string): Promise<WindowOutcome>
 export async function checkRateLimit(
   ip: string,
   windows: RateLimitWindows,
-): Promise<SpendVerdict> {
+): Promise<RateLimitVerdict> {
   // Burst first — cheaper to reject, smaller window.
   for (const limiter of [windows.burst, windows.daily]) {
     const outcome = await runWindow(limiter, ip);
@@ -133,6 +136,7 @@ export async function checkRateLimit(
     if (outcome.kind === "limited") {
       return {
         allowed: false,
+        window: limiter === windows.burst ? "burst" : "daily",
         retryAfterSeconds: Math.max(
           1,
           Math.ceil((outcome.resetAtMs - Date.now()) / 1000),

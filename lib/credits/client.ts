@@ -12,16 +12,26 @@
  */
 import { SPEND, type SpendAction } from "./pricing";
 import type { ProviderId } from "../payments/provider";
+import type { LastPayment } from "../server/checkout";
 
 export type CreditsInfo = {
   signedIn: boolean;
   /** True when this very read found a payment that had been pending and granted its credits. */
   justPaid?: boolean;
+  justPaidCredits?: number;
+  /** What became of the newest payment of the last 14 days. */
+  lastPayment?: LastPayment | null;
+  /** The server's clock: today's price is drawn by it, not by the phone's. */
+  serverTime?: string;
   balance?: number;
   /** Of the balance, the credits bought in the last 60 days (still refundable). */
   refundableCredits?: number;
   nextExpiry?: { credits: number; days: number | null } | null;
   providers: ProviderId[];
+  /** Payments here are test payments. */
+  test?: boolean;
+  /** Sales are paused; credits already bought still work. */
+  paused?: boolean;
   /** True while this person can still use the one free tailoring. */
   tailorTrial?: boolean;
 };
@@ -32,9 +42,10 @@ export function creditsChanged(): void {
   if (typeof window !== "undefined") window.dispatchEvent(new Event(CREDITS_CHANGED));
 }
 
-export async function fetchCredits(): Promise<CreditsInfo | null> {
+/** `full` is the credits page itself: the server then also asks about payments of the last 14 days, not only of today. */
+export async function fetchCredits(full = false): Promise<CreditsInfo | null> {
   try {
-    const res = await fetch("/api/credits", { cache: "no-store" });
+    const res = await fetch(full ? "/api/credits?full=1" : "/api/credits", { cache: "no-store" });
     return res.ok ? ((await res.json()) as CreditsInfo) : null;
   } catch {
     return null;
@@ -112,7 +123,7 @@ export function readCreditsRefusal(status: number, data: unknown): CreditsRefusa
     };
   }
   if (status === 503 && d.error === "credits_unavailable") {
-    return { kind: "unavailable", needed: null, message: "We could not check your credits just now. Nothing was charged. Please try again." };
+    return { kind: "unavailable", needed: null, message: "We could not reach your credits just now. Please try again. Your CV and its downloads stay free." };
   }
   if (status === 400 && d.error === "bad_credits_request") {
     return { kind: "unavailable", needed: null, message: "That did not go through and nothing was charged. Please try again." };

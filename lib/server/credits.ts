@@ -15,12 +15,14 @@
  * last credits can both be refused; they can never both succeed. A refused
  * spend leaves no line behind.
  */
+import { insist, NotGivenBackError } from "./insist";
 import type { Db } from "./account";
 import { CREDIT_VALIDITY_DAYS, SPEND, isSpendAction, type SpendAction } from "../credits/pricing";
 import { PAY_PREFIX, REFUND_PREFIX, REVERSAL_PREFIX, SPEND_PREFIX, balanceAt, type Balance, type LedgerLine } from "../credits/ledger";
 
 const TABLE = "pro_credit_ledger";
 const DAY_MS = 86_400_000;
+const LINES_PAGE = 500;
 const enc = encodeURIComponent;
 
 /** A generation id from the browser: letters, digits, dash, underscore. Nothing else reaches a filter string. */
@@ -41,8 +43,23 @@ export type SpendResult =
   | { ok: false; reason: "insufficient"; balance: number; needed: number };
 
 export function makeCredits(db: Db, now: () => Date = () => new Date()) {
-  const lines = (userId: string) =>
-    db.select<LedgerLine>(TABLE, `user_id=eq.${userId}&select=delta,reason,ref,created_at,expires_at&order=created_at.asc`);
+  /**
+   * Every line of one person, read in pages: the database answers with at
+   * most 1,000 rows and says nothing about the rest, and a balance worked out
+   * from part of the lines is wrong. A page is half that, so the database's
+   * own limit can never be what ends one.
+   */
+  async function lines(userId: string): Promise<LedgerLine[]> {
+    const all: LedgerLine[] = [];
+    for (;;) {
+      const page = await db.select<LedgerLine>(
+        TABLE,
+        `user_id=eq.${userId}&select=delta,reason,ref,created_at,expires_at&order=created_at.asc,id.asc&limit=${LINES_PAGE}&offset=${all.length}`,
+      );
+      all.push(...page);
+      if (page.length < LINES_PAGE) return all;
+    }
+  }
 
   async function balance(userId: string): Promise<Balance> {
     return balanceAt(await lines(userId), now());
@@ -82,17 +99,30 @@ export function makeCredits(db: Db, now: () => Date = () => new Date()) {
     // Checked before writing, so the ordinary "not enough" case writes nothing at all.
     if (before.balance < cost) return { ok: false, reason: "insufficient", balance: before.balance, needed: cost };
 
+    /** Take the spend out again. It never ran, so it must not stay charged. */
+    const undo = () =>
+      insist(() => db.remove(TABLE, `user_id=eq.${userId}&ref=eq.${enc(fullRef)}`)).catch(() => {
+        throw new NotGivenBackError();
+      });
     const made = await db.insertNew(
       TABLE,
       [{ user_id: userId, delta: -cost, reason: "spend", ref: fullRef, action, created_at: now().toISOString() }],
       "user_id,ref",
       "id",
     );
-    const after = await balance(userId);
+    let after;
+    try {
+      after = await balance(userId);
+    } catch (err) {
+      // Written, but the check of it could not be read: the caller answers "could not be reached", so nothing may stay charged.
+      if (made.length > 0) await undo();
+      throw err;
+    }
     if (made.length === 0) return { ok: true, balance: after.balance, charged: 0, already: true };
-    if (after.shortfall > 0) {
+    // More than before: an old shortfall (an account that spent credits which were later removed by hand) is not this spend's doing.
+    if (after.shortfall > before.shortfall) {
       // Another spend took the credits between the check and the write.
-      await db.remove(TABLE, `user_id=eq.${userId}&ref=eq.${enc(fullRef)}`);
+      await undo();
       const settled = await balance(userId);
       return { ok: false, reason: "insufficient", balance: settled.balance, needed: cost };
     }
@@ -113,15 +143,27 @@ export function makeCredits(db: Db, now: () => Date = () => new Date()) {
     return made.length > 0;
   }
 
-  /** The payment was refunded or charged back: take back what is left of its credits. */
+  /**
+   * The payment was refunded or charged back: take back what is left of its
+   * credits. The line holds the number really taken, not the size of the
+   * pack: a request that is running right now and then fails gets its credits
+   * back, and the person's own history reads right. Nothing left, no line.
+   */
   async function reversePurchase(userId: string, paymentId: string, credits: number): Promise<boolean> {
+    const left = (await balance(userId)).lots.find((lot) => lot.ref === `${PAY_PREFIX}${paymentId}`)?.remaining ?? 0;
+    if (left <= 0) return false;
     const made = await db.insertNew(
       TABLE,
-      [{ user_id: userId, delta: -credits, reason: "reversal", ref: `${REVERSAL_PREFIX}${PAY_PREFIX}${paymentId}`, created_at: now().toISOString() }],
+      [{ user_id: userId, delta: -Math.min(left, credits), reason: "reversal", ref: `${REVERSAL_PREFIX}${PAY_PREFIX}${paymentId}`, created_at: now().toISOString() }],
       "user_id,ref",
       "id",
     );
     return made.length > 0;
+  }
+
+  /** Take a reversal back: the dispute ended in our favour, or was marked by mistake. The credits return with their old expiry. */
+  async function undoReversal(userId: string, paymentId: string): Promise<boolean> {
+    return (await db.remove(TABLE, `user_id=eq.${userId}&ref=eq.${enc(`${REVERSAL_PREFIX}${PAY_PREFIX}${paymentId}`)}`)) > 0;
   }
 
   /**
@@ -141,7 +183,7 @@ export function makeCredits(db: Db, now: () => Date = () => new Date()) {
       .map((r) => ({ kind: r.reason as CreditActivity["kind"], credits: r.delta, action: isSpendAction(r.action) ? r.action : null, at: r.created_at }));
   }
 
-  return { balance, grantPurchase, spend, refundSpend, reversePurchase, lines, activity };
+  return { balance, grantPurchase, spend, refundSpend, reversePurchase, undoReversal, lines, activity };
 }
 
 export type Credits = ReturnType<typeof makeCredits>;

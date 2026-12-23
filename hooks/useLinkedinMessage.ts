@@ -54,7 +54,7 @@ export function useLinkedinMessage() {
         body: JSON.stringify(req),
       }));
       const data = (await res.json().catch(() => null)) as
-        | { message?: string; outcome?: string; error?: string; supportUrl?: string; retryAfter?: number }
+        | { message?: string; outcome?: string; error?: string; supportUrl?: string; retryAfter?: number; wait?: boolean }
         | null;
 
       if (KARAK_CREDITS_ON) {
@@ -67,6 +67,11 @@ export function useLinkedinMessage() {
         const used = res.ok ? res.headers.get("x-credits-used") : null;
         if (used === "paid") void fetchCredits().then((info) => trackCreditsSpent("linkedin_message", balanceBand(info?.balance)));
         if (used) creditsChanged();
+      }
+      // Seconds apart, not the day's allowance: wait, with no offer to pay.
+      if (res.status === 429 && data?.wait && data.message) {
+        setError({ code: "OTHER", message: data.message });
+        return { ok: false, code: "OTHER" };
       }
       if (res.status === 429) {
         setError({

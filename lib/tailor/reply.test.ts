@@ -6,7 +6,7 @@ import { test, describe } from "node:test";
 import { strict as assert } from "node:assert";
 
 import { planChangesCv, readTailorReply, type TailorReply } from "./reply";
-import { TAILOR_LIMITS, type TailorRequest } from "./payload";
+import { TAILOR_LIMITS, clipText, type TailorRequest } from "./payload";
 
 const request: TailorRequest = {
   jobText: "Senior Accountant for a Dubai trading group. IFRS reporting, VAT returns, SAP, ACCA preferred.",
@@ -210,6 +210,26 @@ describe("numbers guard", () => {
     assert.equal(out.plan.bullets.length, 0);
     assert.equal(out.dropped.bullets.lostNumbers, 1);
     assert.equal(out.dropped.bullets.numbers, 0);
+  });
+
+  test("a summary at the sent limit is left alone: the page could not put a rewrite in, so nobody may pay for one", () => {
+    const long = { ...request, cv: { ...request.cv, summary: request.cv.summary.padEnd(TAILOR_LIMITS.summaryChars, " Month-end close and VAT.") } };
+    assert.equal(long.cv.summary.length, TAILOR_LIMITS.summaryChars);
+    const out = plan({ summary: "Accountant with 6 years in UAE trading companies, covering VAT returns and month-end close.", bullets: [], skillOrder: [], missing: ["ACCA"] }, long);
+    assert.equal(out.plan.summary, null);
+    assert.deepEqual(out.dropped.summary, ["invalid"]);
+    assert.equal(planChangesCv(out.plan, long), false);
+  });
+
+  test("…also when the cut fell on a space, for a summary and for a bullet, through both clips", () => {
+    const long = "Accountant with VAT. ".repeat(80);
+    for (const pad of [0, 1, 2, 3, 4]) {
+      const text = "x".repeat(pad) + long;
+      const twice = (max: number) => clipText(clipText(text, max), max);
+      const req = { ...request, cv: { ...request.cv, summary: twice(TAILOR_LIMITS.summaryChars), roles: [{ ...request.cv.roles[0], bullets: [twice(TAILOR_LIMITS.bulletChars)] }] } };
+      const out = plan({ summary: "Accountant who covers VAT and month-end close.", bullets: [bullet("r1", 0, "Prepared VAT returns.")], skillOrder: [], missing: ["ACCA"] }, req);
+      assert.deepEqual([out.plan.summary, out.plan.bullets, planChangesCv(out.plan, req)], [null, [], false]);
+    }
   });
 
   test("a summary that loses the years of experience is dropped", () => {

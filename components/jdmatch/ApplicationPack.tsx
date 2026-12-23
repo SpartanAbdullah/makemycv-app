@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import Link from "next/link";
+import { CreditsLink } from "../credits/CreditsLink";
 import { Icon } from "../builder/Icon";
 import { TAILOR_DISCLOSURE } from "../../lib/tailor/disclosure";
 import { NOTHING_TO_CHANGE_MESSAGE } from "../../lib/tailor/outcome";
@@ -84,6 +85,8 @@ type Props = {
   onAcceptAll: () => void;
   onDiscardAll: () => void;
   missing: PackMissingTerm[];
+  /** Something was taken for the last answer (Karak Credits). */
+  charged: boolean;
   onToggleMissing: (term: PackMissingTerm, next: boolean) => void;
   acceptedCount: number;
   onDownload: () => void;
@@ -428,7 +431,13 @@ export const ApplicationPack = (props: Props) => {
         <p data-pack-nothing-note style={body}>
           {NOTHING_TO_CHANGE_MESSAGE}
         </p>
+        {KARAK_CREDITS_ON && !props.charged && (
+          <p data-pack-not-charged style={body}>
+            This check used no credits. If you had a free tailoring left, you still have it.
+          </p>
+        )}
         <MissingList missing={props.missing} onToggle={props.onToggleMissing} />
+        {KARAK_CREDITS_ON && <TailorCost />}
         <div>
           <button
             type="button"
@@ -593,9 +602,9 @@ const PackError = ({ error }: { error: TailorPlanError }) => (
   >
     <p style={{ fontSize: 12.5, color: "var(--ff-red)", fontWeight: 500, margin: 0 }}>{error.message}</p>
     {error.code === "CREDITS" && (
-      <Link href="/credits" data-pack-credits-link style={{ fontSize: 12, fontWeight: 600, color: "var(--ff-accent-dark)", textDecoration: "underline" }}>
-        See credits
-      </Link>
+      <span style={{ fontSize: 12 }}>
+        <CreditsLink data-pack-credits-link>See credits</CreditsLink>
+      </span>
     )}
     {error.code === "RATE_LIMITED" && error.supportUrl && (
       <a

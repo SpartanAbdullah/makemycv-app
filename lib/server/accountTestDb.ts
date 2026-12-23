@@ -8,7 +8,7 @@
  * It knows what the migration knows and nothing more: the unique columns
  * (for `on_conflict`), the defaults, and that deleting a user deletes the
  * rows that point at it. Filters: eq, gt, lt, is.null, in.(a,b). Modifiers:
- * order=col.desc|asc, limit, offset, select=a,b.
+ * order=a.desc,b.asc, limit, offset, select=a,b.
  */
 import { randomUUID } from "node:crypto";
 import type { Db } from "./account";
@@ -37,6 +37,9 @@ function matches(row: Row, params: URLSearchParams): boolean {
     const cell = row[key];
     if (value === "is.null") {
       if (cell !== null && cell !== undefined) return false;
+    } else if ((cell === null || cell === undefined) && /^[gl]t\./.test(value)) {
+      // As in SQL: nothing is before or after a null.
+      return false;
     } else if (value.startsWith("eq.")) {
       if (String(cell ?? "") !== value.slice(3)) return false;
     } else if (value.startsWith("gt.")) {
@@ -136,11 +139,14 @@ export function makeTestDb(): TestDb {
       let rows = table(name).filter((r) => matches(r, params));
       const order = params.get("order");
       if (order) {
-        const [column, direction] = order.split(".");
+        const keys = order.split(",").map((k) => k.split("."));
         rows = [...rows].sort((a, b) => {
-          const x = String(a[column] ?? "");
-          const y = String(b[column] ?? "");
-          return (x < y ? -1 : x > y ? 1 : 0) * (direction === "desc" ? -1 : 1);
+          for (const [column, direction] of keys) {
+            const x = String(a[column] ?? "");
+            const y = String(b[column] ?? "");
+            if (x !== y) return (x < y ? -1 : 1) * (direction === "desc" ? -1 : 1);
+          }
+          return 0;
         });
       }
       const offset = Number(params.get("offset") ?? 0);

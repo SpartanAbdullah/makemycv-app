@@ -6,6 +6,37 @@ considered done. This is the shared handoff record between Cowork, Claude Code a
 Format:
 
 ```
+## [2026-12-23 13:00] Pro switch-on, released with the switch off: new headline, no word of an offer, runbook with the owner's decisions
+
+**Goal:** the owner's switch-on yes of 23 Dec (Yes 1): merge the held work, start the owner-only test, sell nothing. The real-money yes (Yes 2) is NOT given.
+**Files:**
+- `lib/pro/content.ts` (both repos): the headline's second half is "Pro fits it to each job."; the line "Launch offer coming" is gone, and without a start date no page says anything about an offer.
+- `docs/pro-switch-on-runbook.md`: his decisions (no licence yet, full prices only, Vercel trial at launch, a friend's licence only when all six conditions there are met) and the validation cap (20 sales, AED 1,000 or 30 days) with a count to run.
+- `CLAUDE.md`, `.env.example`, `lib/pro/content.test.ts`, `scripts/pro-smoke.mjs`.
+**Notes / risks / follow-up:**
+- Rollback points before this release: app main `8fe7595`, site main `136b2d5`.
+- Production had none of `NEXT_PUBLIC_KARAK_CREDITS`, `PAYMENTS_MODE`, `PAYMENTS_LIVE_APPROVAL`, `NEXT_PUBLIC_KARAK_LAUNCH_START` or the site's `NEXT_PUBLIC_PRO_OPEN` when this was merged: the pages say "launching soon" and the payment routes answer 404.
+- `NEXT_PUBLIC_KARAK_LAUNCH_START` must not be set before the UAE promotion permit is confirmed.
+- The cap is a daily habit, not code: nothing stops sales by itself.
+**Suggested commit:** feat(pro): headline, no offer wording, runbook decisions
+## [2026-12-22 13:50] Pro switch-on, held: guarded real-money mode, daily payment check, refund page, runbook
+
+**Goal:** owner's brief of 22 Dec: have the switch-on ready, soonest possible, with checkout still OFF in production and no live charge. HELD: no merge before his switch-on yes; real money needs a second, separate yes.
+**Files:**
+- new: `components/admin/AdminPayments.tsx`, `lib/server/{adminPayments,paymentAlerts,paymentCheck}.ts` (+ test), `app/api/admin/payments`, `app/api/cron/payments`, `vercel.json` (one daily cron), `docs/pro-switch-on-runbook.md`.
+- edited: `lib/payments/{mode,provider,ziina,paypal}.ts` (test, live, live-paused; two locks), `lib/server/{checkout,closeOut,creditsHttp,gateHttp}.ts`, `/api/credits`, `/api/credits/return`, `CreditsPage`, `TailorCost`, `lib/pro/content.ts` and `components/pro/*` (terms and refund links, "not cash", no offer sentence when on sale without a date), the credits, dashboard and admin pages keep clear of the cookie banner, `docs/analytics-events.md`, `CLAUDE.md`, `.env.example`, tests and browser checks.
+**Notes / risks / follow-up:**
+- Merging changes nothing for visitors: with the variables as they are today `/credits`, `/dashboard`, `/admin/refunds` and every payment route answer 404. The daily cron answers 404 too.
+- Real money needs `PAYMENTS_MODE=live`, `PAYMENTS_LIVE_APPROVAL` with the exact phrase, and Vercel Production. Rollback is `live-paused`.
+- Not proven with real money: Ziina's and PayPal's live answers. The first purchase is the owner's own (runbook, E4).
+- Ziina reports no dispute and no refund to us: a daily look at "On hold" in its app is part of the runbook.
+- Needs the site's PR `pro-switch-on` in the same release: `/terms`, `/refunds` and the payment part of `/privacy` live there.
+- An independent review before the PR confirmed 47 findings, all fixed or written down for the owner. The ones that matter: a price that changed while the page was open is refused, never charged (`price_changed`); a payment is found again after a reload or a closed tab (`lastPayment`); pressing Back on the payment page no longer says "nothing was charged"; every page that deletes an account says what happens to unused credits first; the ledger is read in full, 500 lines at a time; a dispute that closes in our favour gives the credits back; links to the credits page open a new tab, so staged changes are not lost.
+- A second review found faults in refunds, disputes, the credits page and charging, all fixed: a dispute keeps the amount owed and takes it off the lists; a refund cut off half-way cannot be marked as sent; a tailoring that finds nothing to change is not charged; "too many at once" is a wait, never an offer to pay; paid tailorings have a daily ceiling of their own (`AI_PACK_PAID_DAILY_CAP`); a sign-in in another tab is noticed; a balance that cannot be read says so.
+- A third review found 14 more, fixed: a refund sent before a dispute began can be marked; a paid bullet-fix session survives a wait or a busy model; a very long summary is never the only thing a buyer pays for; somebody else signing in in another tab is noticed; a give-back that fails is said and mailed. Left as known: a job pack's letter written while its tailoring is still running stays free if that tailoring then fails.
+- A check of those fixes found 10 faults, fixed with tests: closing a dispute on a payment whose credits were never given (or given with the row left behind, or for a deleted account) asks the provider first and can be repeated; a charge that could not be taken out again is said and mailed; a summary or bullet cut on a space counts as cut; the dashboard clears the first person's history when somebody else signs in.
+- The sign-in notice has a second text for when credits can be bought, with a version of its own.
+**Suggested commit:** feat(payments): guarded real-money mode, daily check and refund page (held)
 ## [2026-12-22 21:30] MakeMyCV Pro: the /pro page, a Pro link in the tools, one quiet card at each moment
 
 **Goal:** owner's brief of 22 Dec: Pro was invisible. Give it a name, a page and a place at the right moments, with the checkout switch still OFF and nothing for sale.

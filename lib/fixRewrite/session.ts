@@ -19,19 +19,19 @@
  */
 const KEY = "makemycv:fixSession";
 
-type Stored = { ref: string; paid: boolean };
+export type FixSession = { ref: string; paid: boolean };
 
-const read = (): Stored | null => {
+const read = (): FixSession | null => {
   try {
     const raw = window.sessionStorage.getItem(KEY);
     if (!raw) return null;
-    const v = JSON.parse(raw) as Partial<Stored>;
+    const v = JSON.parse(raw) as Partial<FixSession>;
     return typeof v.ref === "string" && /^[A-Za-z0-9_-]{8,64}$/.test(v.ref) && typeof v.paid === "boolean" ? { ref: v.ref, paid: v.paid } : null;
   } catch {
     return null;
   }
 };
-const write = (v: Stored | null): void => {
+const write = (v: FixSession | null): void => {
   try {
     if (v) window.sessionStorage.setItem(KEY, JSON.stringify(v));
     else window.sessionStorage.removeItem(KEY);
@@ -51,32 +51,59 @@ export function endFixSession(): void {
 
 export const hasFixSession = (): boolean => read() !== null;
 
-/** What the next rewrite request carries. Nothing at all when there is no session. */
-export function fixSessionHeaders(): Record<string, string> {
-  const s = read();
+/** The session a request is sent under, or null. Read ONCE, before the request: another one may change it meanwhile. */
+export const currentFixSession = (): FixSession | null => read();
+
+/** What a rewrite request carries. Nothing at all when there is no session. */
+export function fixSessionHeaders(s: FixSession | null = read()): Record<string, string> {
   if (!s) return {};
   return s.paid ? { "x-credits-pack": s.ref } : { "x-credits-ref": s.ref, "x-credits-action": "bullet_fix_session" };
 }
 
 /**
- * After an answer. `used` is the server's word for how the request was paid
- * for ("paid", "included", "free", or none).
- *   paid       the session is open: later requests name it
- *   included   one of its places was used: nothing to change
- *   anything else, with a session in hand: the charge was refused, or every
- *              place is used. The session is over.
+ * After an answer to a request that was sent under `sent`. `used` is the
+ * server's word for how it was paid for, `error` its error word.
+ *
+ * A PAID SESSION IS FORGOTTEN FOR ONE REASON ONLY: the server answered "free",
+ * which is what it says when every place is used. A wait of a minute, a busy
+ * model or a lost connection leaves the paid places where they are.
+ *
+ * The request that pays: a refusal (no sign-in, not enough credits) means
+ * nothing was charged, so there is no session; nor is there one when it was
+ * charged and did not end in a rewrite, because the charge was given back.
+ * Credits out of reach says
+ * nothing either way: the id is kept as it is, and sending it again can
+ * never charge twice. After any
+ * other answer the id is used by name from now on. If the charge stands it is
+ * covered; if it was given back the server says "free" and it is forgotten.
+ *
+ * Returns true when the same request should be sent once more, by name: two
+ * rewrites were pressed at the start of a session and the other one paid.
  */
-export function noteFixSessionAnswer(used: string | null): void {
-  const s = read();
-  if (!s) return;
-  if (used === "paid") write({ ref: s.ref, paid: true });
-  else if (used !== "included") write(null);
+export function noteFixSessionAnswer(sent: FixSession | null, answer: { status: number; used: string | null; error?: string }): boolean {
+  if (!sent) return false;
+  const now = read();
+  const forget = () => {
+    if (now?.ref === sent.ref) write(null);
+  };
+  if (sent.paid) {
+    if (answer.used === "free") forget();
+    return false;
+  }
+  if (answer.used === null && answer.status === 503) return false;
+  const givenBack = answer.used === "paid" && answer.status !== 200;
+  if (givenBack || (answer.used === null && (answer.status === 401 || answer.status === 402))) {
+    forget();
+    return false;
+  }
+  if (now === null || now.ref === sent.ref) write({ ref: sent.ref, paid: true });
+  return answer.status === 400 && answer.error === "bad_credits_request";
 }
 
 /** A refusal about credits, in plain words. The CV is never touched by one. */
 export function fixSessionRefusal(status: number): string | null {
   if (status === 401) return "Sign in to use credits for more rewrites. Your CV is unchanged.";
   if (status === 402) return "There are not enough credits for a rewrite session. Nothing was charged and your CV is unchanged.";
-  if (status === 503) return "Credits could not be reached just now. Nothing was charged and your CV is unchanged.";
+  if (status === 503) return "Credits could not be reached just now. Try again: a session is never charged twice. Your CV is unchanged.";
   return null;
 }

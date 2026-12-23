@@ -116,6 +116,18 @@ describe("the ledger's arithmetic", () => {
 });
 
 describe("the ledger on the server: idempotent, and never overdrawn", () => {
+  test("EVERY LINE COUNTS: a person with more lines than one database page still has the right balance", async () => {
+    const db = makeTestDb();
+    const user = (await db.insert<{ id: string }>("pro_users", { email: "many.lines@example.com", disclosure_version: "1" })).id;
+    const at = "2027-03-01T08:00:00.000Z";
+    const line = (delta: number, reason: string, ref: string) => ({ user_id: user, delta, reason, ref, created_at: at, expires_at: reason === "purchase" ? "2028-03-01T08:00:00.000Z" : null });
+    for (let i = 0; i < 1201; i += 1) await db.insert("pro_credit_ledger", line(-10, "spend", `spend:${i}`));
+    // Bought in the same millisecond and read last: it still comes first in the sum.
+    await db.insert("pro_credit_ledger", line(30000, "purchase", "pay:x"));
+    const credits = makeCredits(db, () => new Date("2027-03-02T08:00:00.000Z"));
+    assert.equal((await credits.lines(user)).length, 1202);
+    assert.equal((await credits.balance(user)).balance, 30000 - 12010);
+  });
   const setup = async () => {
     const db = makeTestDb();
     let clock = T0;
@@ -167,6 +179,21 @@ describe("the ledger on the server: idempotent, and never overdrawn", () => {
     assert.ok(end.balance >= 0);
     assert.equal(db.tables.pro_credit_ledger.filter((l) => l.reason === "spend").length, wins);
   });
+  test("an old hole in the account (credits removed by hand after they were spent) does not refuse a spend that is covered", async () => {
+    const { db, credits, user, tick } = await setup();
+    await credits.grantPurchase(user, "pay-test", 3000);
+    tick();
+    await credits.spend(user, "tailor", "gen-0000000a");
+    await db.remove("pro_credit_ledger", `user_id=eq.${user}&ref=eq.pay:pay-test`);
+    tick();
+    await credits.grantPurchase(user, "pay-real", 3000);
+    tick();
+    const before = await credits.balance(user);
+    assert.deepEqual([before.shortfall, before.balance], [1000, 3000], "and it takes nothing from what was bought later");
+    const spent = await credits.spend(user, "tailor", "gen-0000000b");
+    assert.equal(spent.ok, true);
+    assert.equal((await credits.balance(user)).balance, before.balance - 1000);
+  });
   test("a failed generation gives its credits back, once", async () => {
     const { credits, user, tick } = await setup();
     await credits.grantPurchase(user, "pay-1", 3000);
@@ -187,6 +214,41 @@ describe("the ledger on the server: idempotent, and never overdrawn", () => {
     assert.equal(await credits.reversePurchase(user, "pay-1", 3000), true);
     assert.equal(await credits.reversePurchase(user, "pay-1", 3000), false);
     assert.equal((await credits.balance(user)).balance, 0);
+  });
+  test("the line says what was really taken, and a request that fails after it gets its credits back", async () => {
+    const { db, credits, user, tick } = await setup();
+    await credits.grantPurchase(user, "pay-1", 3000);
+    tick();
+    await credits.spend(user, "tailor", "gen-00000004");
+    tick();
+    await credits.reversePurchase(user, "pay-1", 3000);
+    assert.equal(db.tables.pro_credit_ledger.find((l) => l.reason === "reversal")?.delta, -2000);
+    tick();
+    await credits.refundSpend(user, "gen-00000004");
+    assert.equal((await credits.balance(user)).balance, 1000);
+  });
+  test("the check after a charge cannot be read: the charge is taken out again, with more than one try; if it cannot be, that is its own error", async () => {
+    for (const failures of [2, 9]) {
+      const { db, credits, user } = await setup();
+      await credits.grantPurchase(user, "pay-1", 3000);
+      const { select, remove, insertNew } = db;
+      let written = false;
+      db.insertNew = (async (...a: Parameters<typeof insertNew>) => { const r = await insertNew(...a); written = true; return r; }) as typeof insertNew;
+      db.select = (async (...a: Parameters<typeof select>) => { if (written) throw new Error("down"); return select(...a); }) as typeof select;
+      let left = failures;
+      db.remove = (async (...a: Parameters<typeof remove>) => { if (left-- > 0) throw new Error("down"); return remove(...a); }) as typeof remove;
+      await assert.rejects(credits.spend(user, "tailor", "gen-00000009"), failures === 2 ? /down/ : /credits_not_given_back/);
+      assert.equal(db.tables.pro_credit_ledger.filter((l) => l.reason === "spend").length, failures === 2 ? 0 : 1);
+    }
+  });
+  test("nothing left to take: no line, and no refused write", async () => {
+    const { db, credits, user, tick } = await setup();
+    await credits.grantPurchase(user, "pay-1", 1000);
+    tick();
+    await credits.spend(user, "tailor", "gen-00000005");
+    tick();
+    assert.equal(await credits.reversePurchase(user, "pay-1", 1000), false);
+    assert.equal(db.tables.pro_credit_ledger.filter((l) => l.reason === "reversal").length, 0);
   });
   test("deleting the account removes its ledger", async () => {
     const { db, credits, user } = await setup();

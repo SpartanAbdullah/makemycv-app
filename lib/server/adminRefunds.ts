@@ -70,9 +70,10 @@ type Raw = {
   account_deleted_at: string | null;
   refund_done_at: string | null;
   test: boolean;
+  status: string;
 };
 // Named one by one: this list is the whole of what can leave the table here.
-const COLUMNS = "id,provider,provider_ref,pack_id,amount_minor,refund_due_minor,currency,paid_at,account_deleted_at,refund_done_at,test";
+const COLUMNS = "id,provider,provider_ref,pack_id,amount_minor,refund_due_minor,currency,paid_at,account_deleted_at,refund_done_at,test,status";
 const TABLE = "pro_payments";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const DAY_MS = 86_400_000;
@@ -95,7 +96,9 @@ const toRow = (r: Raw): RefundRow => ({
 export function makeAdminRefunds(db: Db, now: () => Date = () => new Date()) {
   /** Owed and not yet paid, the nearest deadline first; then the last few that were marked paid. */
   async function list(): Promise<{ open: RefundRow[]; done: RefundRow[] }> {
-    const rows = (await db.select<Raw>(TABLE, `refund_due_minor=gt.0&select=${COLUMNS}&order=paid_at.asc&limit=500`)).map(toRow);
+    const raw = await db.select<Raw>(TABLE, `refund_due_minor=gt.0&select=${COLUMNS}&order=paid_at.asc&limit=500`);
+    // Under dispute the bank decides: that money must not be sent as well, so it is not asked for here.
+    const rows = raw.filter((r) => r.status !== "disputed" || r.refund_done_at).map(toRow);
     const byDeadline = (a: RefundRow, b: RefundRow) => (a.refundBy ?? "9999") < (b.refundBy ?? "9999") ? -1 : 1;
     return {
       open: rows.filter((r) => !r.doneAt).sort(byDeadline),
@@ -106,16 +109,26 @@ export function makeAdminRefunds(db: Db, now: () => Date = () => new Date()) {
     };
   }
 
-  /** Mark one refund as paid, or take the mark back. False when there is no such refund owed. Changes nothing else on the row. */
-  async function setPaid(id: unknown, paid: boolean): Promise<boolean> {
-    if (typeof id !== "string" || !UUID.test(id)) return false;
+  /**
+   * Mark one refund as paid, or take the mark back. Changes nothing else on
+   * the row. "unfinished": the refund was cut off before the credits were
+   * settled, so it has to be started again first. A payment under dispute is
+   * not on the list, but money sent for it BEFORE the dispute can still be
+   * marked: without the mark, a dispute that is won would give the credits
+   * back on top of it.
+   */
+  async function setPaid(id: unknown, paid: boolean): Promise<"ok" | "not_found" | "unfinished"> {
+    if (typeof id !== "string" || !UUID.test(id)) return "not_found";
+    const [row] = await db.select<{ status: string; user_id: string | null; refund_due_minor: number }>(TABLE, `id=eq.${id}&select=status,user_id,refund_due_minor&limit=1`);
+    if (!row || row.refund_due_minor <= 0) return "not_found";
+    if (paid && row.status === "paid" && row.user_id) return "unfinished";
     const changed = await db.patch(
       TABLE,
-      `id=eq.${id}&refund_due_minor=gt.0&refund_done_at=${paid ? "is.null" : "gt.1970-01-01"}`,
+      `id=eq.${id}&status=eq.${row.status}&refund_due_minor=gt.0&refund_done_at=${paid ? "is.null" : "gt.1970-01-01"}`,
       { refund_done_at: paid ? now().toISOString() : null },
       "id",
     );
-    return changed.length > 0;
+    return changed.length > 0 ? "ok" : "not_found";
   }
 
   return { list, setPaid };

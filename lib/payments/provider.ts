@@ -10,7 +10,9 @@
  * asked for. A webhook body or a return address is only ever a reason to
  * ask. Nothing a browser or an unsigned request says is believed.
  *
- * TEST MODE ONLY in this build (lib/payments/mode.ts).
+ * Test or real money is lib/payments/mode.ts's decision, and it is said twice:
+ * the request carries it (`test`) and the adapter compares it with its own
+ * mode. If the two ever disagree nothing is sent.
  */
 
 export const PROVIDER_IDS = ["ziina", "paypal"] as const;
@@ -31,6 +33,8 @@ export type CheckoutRequest = {
   description: string;
   returnUrl: string;
   cancelUrl: string;
+  /** True for a test payment. The adapter refuses a request that does not match its own mode. */
+  test: boolean;
 };
 
 export type CheckoutSession = { providerRef: string; redirectUrl: string };
@@ -51,6 +55,9 @@ export type WebhookEvent = {
   hint: PaymentState | "other";
 };
 
+/** A dispute the provider says is open. `paymentId` is our own id when the provider repeats it, else null. */
+export type OpenDispute = { paymentId: string | null; /** There was no time to read this one. */ notRead?: true };
+
 export type WebhookInput = { rawBody: string; headers: Headers; ip: string | null };
 
 export interface PaymentProvider {
@@ -62,10 +69,14 @@ export interface PaymentProvider {
   /**
    * Ask the provider. For a provider that needs a "capture" call after the
    * payer approves (PayPal), this is where it is made: it is idempotent.
+   * `capture: false` only looks. It is used when the account is gone: money
+   * nobody can use must not be taken in the first place.
    */
-  status(providerRef: string): Promise<PaymentStatus>;
+  status(providerRef: string, opts?: { capture?: boolean }): Promise<PaymentStatus>;
   /** Is this delivery really from the provider? Then what is it about. Null = reject it. */
   verifyWebhook(input: WebhookInput): Promise<WebhookEvent | null>;
+  /** Open disputes, asked from the provider. Absent when the provider has no way to ask (Ziina). */
+  openDisputes?(stop?: () => boolean): Promise<OpenDispute[]>;
 }
 
 export class ProviderError extends Error {

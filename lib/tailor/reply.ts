@@ -92,6 +92,9 @@ export type TailorReply =
   | { kind: "declined" }
   | { kind: "unusable" };
 
+/** At its limit, or one short of it: a text cut just after a space loses that space on its way here. (A whole text of exactly that length is left alone too: rare, and nothing is lost.) */
+const maybeCut = (text: string, limit: number) => text.length >= limit - 1;
+
 const PLAN_KEYS = ["summary", "bullets", "skillOrder", "missing"] as const;
 
 /** Most entries read from one reply's `bullets`: every bullet of every role, twice over. */
@@ -221,7 +224,7 @@ export function readTailorReply(data: unknown, request: TailorRequest): TailorRe
       taken.has(slot) ||
       // The bullet was cut at the limit, so the model never saw its end, and
       // replacing the whole bullet would lose what it did not see.
-      original.length >= TAILOR_LIMITS.bulletChars
+      maybeCut(original, TAILOR_LIMITS.bulletChars)
     ) {
       dropBullet("invalid");
       continue;
@@ -257,6 +260,10 @@ export function readTailorReply(data: unknown, request: TailorRequest): TailorRe
     proposed += 1;
     if (!cv.summary) {
       // Nothing to rewrite. Writing one from nothing is authoring, not editing.
+      dropped.summary = ["invalid"];
+    } else if (maybeCut(cv.summary, TAILOR_LIMITS.summaryChars)) {
+      // It may have been cut to fit, like a bullet at its limit. The page cannot put a rewrite of half a summary in, so it is not
+      // offered, and a plan with nothing else in it is "nothing to change", which nobody pays for.
       dropped.summary = ["invalid"];
     } else if (rawSummary === cv.summary) {
       dropped.summary = ["unchanged"];

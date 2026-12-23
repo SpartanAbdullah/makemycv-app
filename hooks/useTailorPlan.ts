@@ -26,7 +26,8 @@ export type TailorPlanError = {
  * why.
  */
 export type TailorOutcome =
-  | { kind: "plan"; plan: TailorPlan; dropped: TailorDropped | null }
+  /** `charged`: credits or the free trial were used for it (never while Karak Credits are off). */
+  | { kind: "plan"; plan: TailorPlan; dropped: TailorDropped | null; charged: boolean }
   | { kind: "nothing" }
   | null;
 
@@ -123,7 +124,7 @@ export function useTailorPlan() {
         setError({ code: "OTHER", message: (!res.ok && data?.error) || failed, retryAfter: data?.retryAfter });
         return null;
       }
-      return { kind: "plan", plan, dropped: data?.dropped ?? null };
+      return { kind: "plan", plan, dropped: data?.dropped ?? null, charged: KARAK_CREDITS_ON && ["paid", "trial", "included"].includes(res.headers.get("x-credits-used") ?? "") };
     } catch {
       setError({ code: "OTHER", message: failed });
       return null;

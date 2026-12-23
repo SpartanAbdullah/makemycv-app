@@ -8,6 +8,7 @@ import {
   perTailor,
   PRO_APPLICATIONS_KEPT,
   PRO_COMPARE_SOON,
+  PRO_CREDITS_ARE,
   PRO_CTA,
   PRO_DASHBOARD,
   PRO_EXAMPLE,
@@ -66,7 +67,7 @@ const Cell = ({ value }: { value: ProCell }) => {
 };
 
 export function ProPage({ now }: { now: Date }) {
-  const offer = launchOffer(PRO_LAUNCH_START, now);
+  const offer = launchOffer(PRO_LAUNCH_START, now, PRO_OPEN);
   return (
     <div className={s.page} data-pro-page data-pro-open={PRO_OPEN ? "yes" : "no"}>
       <section className={s.hero}>
@@ -168,9 +169,9 @@ export function ProPage({ now }: { now: Date }) {
           </h2>
           <p className={s.sub}>
             No subscription and nothing renews. Credits are valid for {PRO_VALID_MONTHS} months.
-            {!PRO_OPEN && " Packs are not on sale yet: these are the prices without any offer."}
+            {!PRO_OPEN && " Packs are not on sale yet."}
           </p>
-          <ProOffer start={PRO_LAUNCH_START} made={offer} className={s.offer} />
+          <ProOffer start={PRO_LAUNCH_START} made={offer} open={PRO_OPEN} className={s.offer} />
           <ul className={s.packs}>
             {PRO_PACKS.map((pack) => (
               <li key={pack.id} className={pack.recommended ? `${s.pack} ${s.packHero}` : s.pack} data-pro-pack={pack.id}>
@@ -198,6 +199,11 @@ export function ProPage({ now }: { now: Date }) {
               </li>
             ))}
           </ul>
+          {PRO_OPEN && (
+            <p className={s.legal} data-pro-legal>
+              {PRO_CREDITS_ARE} Buying a pack means you accept the <a href={PRO_LINKS.terms}>terms</a> and the <a href={PRO_LINKS.refunds}>refund rules</a>.
+            </p>
+          )}
 
           <h3 className={s.h3}>What credits buy</h3>
           <dl className={s.spends} data-pro-spends>

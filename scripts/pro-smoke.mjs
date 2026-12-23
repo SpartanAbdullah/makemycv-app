@@ -86,14 +86,15 @@ async function proPage(base, where, w, h) {
   const res = await page.goto(`${base}/pro`, { waitUntil: "networkidle" });
   check(res.status() === 200, `${name}: answers 200`);
   const text = (await page.locator("[data-pro-page]").innerText()).replace(/\s+/g, " ");
-  check((await page.locator("h1").count()) === 1 && /One CV gets you seen\. Pro gets you shortlisted for each job\./.test(text), `${name}: the headline`);
+  check((await page.locator("h1").count()) === 1 && /One CV gets you seen\. Pro fits it to each job\./.test(text), `${name}: the headline`);
   check(["AED 29", "AED 59", "AED 99", "3,000 credits", "12,000 credits", "30,000 credits"].every((t) => text.includes(t)), `${name}: the three packs`);
   check((await page.locator("[data-pro-pack='job_hunter']").innerText()).includes("Recommended"), `${name}: Job Hunter is the recommended one`);
   check(!/open at/.test(text) && /Your latest 30 are kept/.test(text), `${name}: no opening price is promised, and the limit of the list is said`);
   check(/Made-up example/.test(text) && /Preview with made-up data/.test(text), `${name}: the example and the dashboard are labelled as made up`);
   check((await page.locator("[data-pro-page] s, [data-pro-page] del").count()) === 0, `${name}: no crossed-out price`);
+  check(!/shortlisted|launch offer|any offer|\d+% off|half price/i.test(text) && (await page.locator("[data-pro-offer]").count()) === 0, `${name}: no discount is named and no result is promised`);
   if (!OPEN) {
-    check((await page.locator("[data-pro-open='no']").count()) === 1 && /Packs are not on sale yet/.test(text) && /Launch offer coming/.test(text), `${name}: says packs are not on sale yet and the offer is coming`);
+    check((await page.locator("[data-pro-open='no']").count()) === 1 && /Packs are not on sale yet/.test(text), `${name}: says packs are not on sale yet`);
     check((await page.locator("[data-pro-page] a[href*='credits'], [data-pro-page] button, [data-pro-page] form").count()) === 0, `${name}: nothing on it buys anything`);
   }
   const box = await page.locator("[data-pro-link='pro_hero']").first().boundingBox();
@@ -344,8 +345,43 @@ if (SITE) {
   check(out.length === 3 && out.every((d) => d >= 0), "www home @390, text at 150%: every price is inside the box", out);
   await ctx.close();
 }
+// The pages a buyer reads before paying: there only once packs are on sale.
+if (SITE) {
+  for (const [route, words] of [
+    ["/terms", ["AED 29", "AED 59", "AED 99", "12 months", "cannot be exchanged for cash", "cannot promise an interview", "UAE law applies"]],
+    ["/refunds", ["first 30 days", "Up to day 60", "After day 60", "AED 44.25", "do not limit the rights", "5 years"]],
+    ["/privacy", ["Ziina and PayPal (payments for Pro packs)", "5 years after that", "90 days", "never receive or store your card number"]],
+  ]) {
+    for (const [w, h] of [[1280, 900], [390, 844]]) {
+      const name = `www ${route} @${w}`;
+      const { ctx, page, errors } = await open(w, h, { cv: false });
+      const res = await page.goto(`${SITE}${route}`, { waitUntil: "networkidle" });
+      const text = (await page.locator("body").innerText()).replace(/\s+/g, " ");
+      if (!OPEN) {
+        check(route === "/privacy" ? res.status() === 200 && !/Ziina|Pro pack/.test(text) : res.status() === 404, `${name}: closed, it says nothing about paying`, String(res.status()));
+        await ctx.close();
+        continue;
+      }
+      check(res.status() === 200 && words.every((x) => text.includes(x)), `${name}: the rules are on it`, words.filter((x) => !text.includes(x)));
+      check(!/launching soon|not on sale yet/i.test(text), `${name}: nothing says "launching soon"`);
+      const links = await page.locator("main a[href^='/'], a[href='/terms'], a[href='/refunds']").evaluateAll((els) => [...new Set(els.map((e) => e.getAttribute("href").split("#")[0]))]);
+      const dead = [];
+      for (const l of links) if ((await fetch(`${SITE}${l}`)).status !== 200) dead.push(l);
+      check(dead.length === 0, `${name}: every link on it opens`, dead);
+      await noSideScroll(page, name);
+      await axe(page, name);
+      if (route === "/privacy") await page.locator("#pro").scrollIntoViewIfNeeded();
+      await shot(page, `www${route.replace("/", "-")}-${w}`, route !== "/privacy");
+      check(errors.length === 0, `${name}: no page error`, errors);
+      await ctx.close();
+    }
+  }
+  const llms = await (await fetch(`${SITE}/llms.txt`)).text();
+  check(OPEN ? /AED 29, AED 59 or AED 99/.test(llms) && !/not on sale/.test(llms) : /not on sale yet/.test(llms), "www /llms.txt says whether packs are on sale");
+}
+
 // The checkout route takes a POST. Switched off it answers 404 before it reads anything.
-for (const [url, method] of [["/credits", "GET"], ["/dashboard", "GET"], ["/api/credits", "GET"], ["/api/credits/activity", "GET"], ["/api/credits/checkout", "POST"]]) {
+for (const [url, method] of [["/credits", "GET"], ["/dashboard", "GET"], ["/api/credits", "GET"], ["/api/credits/activity", "GET"], ["/api/credits/checkout", "POST"], ["/api/cron/payments", "GET"], ["/api/admin/payments", "POST"]]) {
   if (OPEN) break;
   const res = await fetch(`${APP}${url}`, { method, redirect: "manual" });
   check(res.status === 404, `${method} ${url} answers 404`, String(res.status));

@@ -164,6 +164,8 @@ type PackState = {
   applicationId: string | null;
   /** The browser refused to store it; the pack card says so. */
   saveFailed: boolean;
+  /** Only read for "nothing to change": whether anything was taken for it. */
+  charged: boolean;
 };
 const PACK_IDLE: PackState = {
   phase: "idle",
@@ -172,6 +174,7 @@ const PACK_IDLE: PackState = {
   accepted: 0,
   applicationId: null,
   saveFailed: false,
+  charged: false,
 };
 
 /** Which buttons started the last download: the post-download card goes under them. */
@@ -467,9 +470,9 @@ export const JdMatchPanel = () => {
     // included, so every "before" is what the user is looking at.
     const base = workingCv;
     const request = buildTailorRequest(base, analyzedText);
-    const nothing = (missing: string[]) => {
+    const nothing = (missing: string[], charged = false) => {
       track("pack_nothing_to_change");
-      setPack({ ...PACK_IDLE, phase: "nothing", missing });
+      setPack({ ...PACK_IDLE, phase: "nothing", missing, charged });
     };
     if (!excerptIsTailorable(request.cv)) {
       // No summary, no bullet and fewer than two skills: nothing to re-word.
@@ -487,7 +490,7 @@ export const JdMatchPanel = () => {
     }
     const items = planToPackItems(outcome.plan, base, createId);
     if (items.length === 0) {
-      nothing(outcome.plan.missing.length > 0 ? outcome.plan.missing : jdGaps());
+      nothing(outcome.plan.missing.length > 0 ? outcome.plan.missing : jdGaps(), outcome.charged);
       return;
     }
     setSavedCount(null);
@@ -1451,6 +1454,7 @@ export const JdMatchPanel = () => {
                       onAcceptAll={acceptAll}
                       onDiscardAll={discardAll}
                       missing={packMissing}
+                      charged={pack.charged}
                       onToggleMissing={togglePackMissing}
                       acceptedCount={pack.accepted}
                       onDownload={() => downloadTailored("pdf", "pack")}

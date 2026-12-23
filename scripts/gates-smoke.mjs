@@ -5,6 +5,8 @@
 //
 //   NEXT_PUBLIC_APPLICATION_PACK=1 NEXT_PUBLIC_PRO_ACCOUNTS=1 NEXT_PUBLIC_KARAK_CREDITS=1 npm run build
 //   next start, then SMOKE_BASE=http://localhost:3273 npm run smoke:gates
+// The build must have no launch date in the last four weeks: it checks full
+// prices (the offer is checked by smoke:credits with SMOKE_OFFER=on).
 // With a build that has the pack and accounts on but NOT credits:
 //   SMOKE_CREDITS=off npm run smoke:gates
 
@@ -122,6 +124,8 @@ async function dashboard(viewport, name) {
   check(dash.every((e) => Object.keys(e).every((k) => ["event", "action", "outcome"].includes(k))), `${name} dashboard: the events carry an action and an outcome only`, dash[0]);
 
   await page.getByRole("button", { name: "Delete account" }).click();
+  // The delete button waits for the balance, and so does this check.
+  await page.waitForFunction(() => /unused credits/.test(document.querySelector("[data-account-confirm]")?.textContent ?? ""), null, { timeout: 8000 }).catch(() => {});
   const question = (await page.locator("[data-account-confirm] p").first().innerText()).replace(/\s+/g, " ");
   check(/Delete your account and the 2 applications saved in it\?/.test(question) && /Your 1,300 unused credits are refunded in proportion to what you paid, to the card or account you paid with\./.test(question) && !/cannot be refunded/.test(question), `${name} dashboard: deleting the account says what happens to unused credits`, question);
   await ctx.close();
@@ -147,6 +151,19 @@ async function dashboard(viewport, name) {
   }
 }
 
+// ── Sales paused: nobody is shown a price they cannot pay ──────────────
+async function paused(viewport, name) {
+  const s = await open(viewport, { balance: 0, refundable: 0, trial: false, providers: [] });
+  await s.page.goto(`${BASE}/dashboard`, { waitUntil: "networkidle" });
+  await s.page.locator("[data-quick]").first().waitFor({ timeout: 20000 });
+  check((await s.page.getByRole("link", { name: "Top up" }).count()) === 0, `${name} paused: the dashboard offers no top-up`);
+  await s.page.evaluate(() => localStorage.clear());
+  await s.page.goto(`${BASE}/jd-match`, { waitUntil: "networkidle" });
+  const body = (await s.page.locator("main").innerText()).replace(/\s+/g, " ");
+  check(!/1,000 Karak Credits/.test(body), `${name} paused: JD Match names no price for tailoring`, body.slice(0, 300));
+  await s.ctx.close();
+}
+
 // ── Deleting an account: what the question says about credits ─────────
 async function deleteQuestion(viewport, name) {
   for (const [label, init, want, notWant] of [
@@ -159,6 +176,8 @@ async function deleteQuestion(viewport, name) {
     await s.page.locator("[data-balance]").waitFor({ timeout: 20000 });
     await s.page.waitForFunction((b) => document.querySelector("[data-balance]")?.textContent === b, init.balance.toLocaleString("en-US"), { timeout: 8000 }).catch(() => {});
     await s.page.getByRole("button", { name: "Delete account" }).click();
+    // The question reads the balance itself, and Delete waits for it: read the words once it has.
+    await s.page.waitForFunction(() => !/Checking your credits/.test(document.querySelector("[data-account-confirm]")?.textContent ?? "Checking your credits"), null, { timeout: 8000 }).catch(() => {});
     const q = (await s.page.locator("[data-account-confirm] p").first().innerText()).replace(/\s+/g, " ").trim();
     check(want.test(q) && !(notWant && notWant.test(q)), `${name} delete question, ${label}: says exactly what happens to the credits`, q);
     if (label === "all older than 60 days") {
@@ -259,6 +278,37 @@ async function adminList(viewport, name) {
   }
 }
 
+/** Find a payment (22 Dec 2026): the refund that was sent before the dispute began can still be marked. */
+async function adminFind(viewport, name) {
+  const s = await open(viewport, { mockAdmin: true, refunds: { open: [], done: [] } });
+  const id = "33333333-3333-4333-8333-333333333333";
+  let sent = false;
+  await s.page.route("**/api/admin/payments", (r) =>
+    r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ payments: [{ id, provider: "ziina", reference: "pi_synthetic_disputed", packId: "starter", paidMinor: 2900, currency: "AED", status: "disputed", paidAt: "2026-12-10T08:00:00.000Z", test: false, unused: 0, dueMinor: 0, refundBy: "2027-02-08T08:00:00.000Z", createdAt: "2026-12-10T08:00:00.000Z", accountDeleted: false, listedMinor: 2900, refundSent: sent }] }) }));
+  const posts = [];
+  await s.page.route("**/api/admin/refunds", (r) => {
+    if (r.request().method() !== "POST") return r.fallback();
+    posts.push(r.request().postDataJSON());
+    sent = true;
+    return r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ok: true, open: [], done: [] }) });
+  });
+  await s.page.goto(`${BASE}/admin/refunds`, { waitUntil: "domcontentloaded" });
+  await s.page.locator("#payment-query").fill("pi_synthetic_disputed");
+  await s.page.getByRole("button", { name: "Find", exact: true }).click();
+  const row = s.page.locator("[data-payment]");
+  await row.waitFor({ timeout: 15000 });
+  check((await row.locator("[data-dispute-closed]").count()) === 1 && (await row.locator("[data-start-refund], [data-start-dispute]").count()) === 0, `${name} admin find: a disputed payment offers no refund`);
+  await row.locator("[data-refund-was-sent]").click();
+  check(/Only if you sent AED 29\.00 in Ziina before the dispute began/.test(await row.innerText()) && posts.length === 0, `${name} admin find: "I had already sent the refund" asks first`, await row.innerText());
+  await axe(s.page, `${name} admin find`, '[data-testid="admin-payments"]');
+  await noSideScroll(s.page, `${name} admin find`);
+  await shot(s.page, `admin-find-${name}`);
+  await row.locator("[data-confirm-action]").click();
+  await s.page.waitForFunction(() => /already refunded/.test(document.querySelector("[data-admin-say]")?.textContent ?? ""), null, { timeout: 8000 }).catch(() => {});
+  check(JSON.stringify(posts) === JSON.stringify([{ id, paid: true }]) && (await row.locator("button").count()) === 0, `${name} admin find: it is marked once, and nothing is left to press`, posts);
+  await s.ctx.close();
+}
+
 // ── The pricing page ───────────────────────────────────────────────────
 async function pricing(viewport, name) {
   const { ctx, page } = await open(viewport, { balance: 0 });
@@ -335,7 +385,7 @@ async function payStates(viewport, name) {
       const text = (await state.innerText()).replace(/\s+/g, " ");
       check((await s.page.getByTestId("credits-page").getAttribute("data-view")) === "success" && (await s.page.locator("[data-pack]").count()) === 0, `${tag}: a whole screen of its own, with no packs under it`);
       check(/Congratulations, you're all set/.test(text) && /Payment received\. Thank you for backing MakeMyCV/.test(text), `${tag}: congratulations and thanks`, text.slice(0, 160));
-      check((await s.page.getByTestId("credits-added").innerText()).replace(/\s+/g, " ") === "Just added +12,000 credits", `${tag}: what was just added, big`, await s.page.getByTestId("credits-added").innerText());
+      check((await s.page.getByTestId("credits-added").innerText()).replace(/\s+/g, " ") === "Just added +12,000 credits, valid for 12 months", `${tag}: what was just added, big`, await s.page.getByTestId("credits-added").innerText());
       check((await s.page.locator("[data-balance]").innerText()) === "12,000" && parseFloat(await s.page.locator("[data-balance]").evaluate((e) => getComputedStyle(e).fontSize)) >= 28, `${tag}: the new balance, big`);
       const next = await state.locator("[data-next]").evaluateAll((els) => els.map((e) => `${e.textContent.trim()}→${e.getAttribute("href")}:${e.className}`));
       check(JSON.stringify(next) === JSON.stringify(["Tailor my CV for a job→/jd-match:kc-gold", "Go to my dashboard→/dashboard:kc-ghost", "Build my CV→/builder:kc-ghost"]), `${tag}: three next steps, tailoring first and primary`, next);
@@ -348,6 +398,8 @@ async function payStates(viewport, name) {
       const confetti = await s.page.locator("[data-confetti]").evaluate((el) => ({ shown: getComputedStyle(el).display !== "none", pieces: el.children.length, anim: getComputedStyle(el.children[0]).animationName, loops: getComputedStyle(el.children[0]).animationIterationCount, hidden: el.getAttribute("aria-hidden") }));
       check(confetti.shown && confetti.pieces === 14 && confetti.anim === "kc-fall" && confetti.loops === "1" && confetti.hidden === "true", `${tag}: confetti, once, and hidden from screen readers`, confetti);
       await noSideScroll(s.page, tag);
+      // The text fades in once (0.45 s): the contrast that counts is the one that stays.
+      await s.page.evaluate(() => Promise.all(document.getAnimations().filter((a) => a.animationName === "kc-rise").map((a) => a.finished.catch(() => {}))));
       await axe(s.page, tag, '[data-testid="credits-page"]');
       await s.page.waitForTimeout(700);
       await shot(s.page, `success-${name}`);
@@ -403,13 +455,13 @@ async function payStates(viewport, name) {
   // 3. Failed and cancelled.
   for (const [word, title, body] of [
     ["failed", "That payment did not go through", /The payment did not go through and you were not charged\. Nothing was added to your balance\./],
-    ["cancelled", "No payment was made", /You left the payment page\. Nothing was charged and nothing was added\./],
+    ["cancelled", "You left the payment page", /If you did pay, your credits appear here by themselves; do not pay again\./],
   ]) {
     const s = await open(viewport, { balance: 0 });
     await s.page.goto(`${BASE}/credits?back=${word}`, { waitUntil: "domcontentloaded" });
     const state = s.page.getByTestId("credits-back");
     await state.waitFor({ timeout: 20000 });
-    check((await state.locator("h1").innerText()) === title && body.test((await state.innerText()).replace(/\s+/g, " ")), `${name} ${word}: a clear state that says nothing was charged`, await state.innerText());
+    check((await state.locator("h1").innerText()) === title && body.test((await state.innerText()).replace(/\s+/g, " ")), `${name} ${word}: a clear state that says what is known about the money`, await state.innerText());
     check((await state.locator("[data-karak-badge], [data-confetti]").count()) === 0, `${name} ${word}: no celebration`);
     const retry = s.page.getByTestId("credits-try-again");
     check((await retry.getAttribute("href")) === "#packs" && (await s.page.locator("#packs [data-pack]").count()) === 3, `${name} ${word}: "Choose a pack" leads to the packs on the same page`);
@@ -568,7 +620,7 @@ async function navigation(viewport, name) {
     await back.waitFor({ timeout: 15000 });
     await back.click();
     await s.page.waitForURL(/\/dashboard/, { timeout: 20000 });
-    await s.page.locator("[data-balance]").waitFor({ timeout: 15000 });
+    await s.page.locator("[data-balance]").filter({ hasText: /\d/ }).waitFor({ timeout: 15000 }).catch(() => {});
     check((await s.page.getByTestId("dashboard-welcome").innerText()).startsWith("Welcome back") && (await s.page.locator("[data-balance]").innerText()) === "24,000", `${name} round trip: builder → dashboard, still signed in, balance there`);
     check((await storedCv(s.page)) === draft, `${name} round trip: the dashboard did not touch the CV draft`);
     // dashboard → builder again
@@ -701,7 +753,7 @@ async function afterDownload(viewport, name) {
     const line = s.page.getByTestId("tailor-price-line");
     await line.waitFor({ timeout: 30000 });
     const t = (await line.innerText()).replace(/\s+/g, " ");
-    check(t === "Matching your CV to the ad is free. Your first AI-tailored CV is free; after that, tailoring uses 1,000 Karak Credits a time (see credits). Building your CV and downloading it stay free, with or without credits.", `${name} JD Match intro: the price of tailoring, the free first one, and what stays free`, t);
+    check(t === "Matching your CV to the ad is free. Your first AI-tailored CV is free; after that, tailoring uses 1,000 Karak Credits a time (see credits (opens in a new tab) ). Building your CV and downloading it stay free, with or without credits.", `${name} JD Match intro: the price of tailoring, the free first one, and what stays free`, t);
     check((await line.locator("a").getAttribute("href")) === "/credits" && !/AED|%|was |get hired|guarantee|hurry/i.test(t), `${name} JD Match intro: a link to the credits page; no offer, no promise, no urgency`);
     await noSideScroll(s.page, `${name} JD Match intro`);
     if (process.env.SMOKE_SHOTS) await line.evaluate((e) => e.parentElement.scrollIntoView()).then(() => s.page.screenshot({ path: `${process.env.SMOKE_SHOTS.replace(/\\/g, "/")}/jd-intro-price-${name}.png`, clip: { x: 0, y: 0, width: Math.min(viewport.width, 760), height: 420 } }));
@@ -730,6 +782,40 @@ async function tailorCard(viewport, name) {
     await ctx.close();
   }
 
+  // 1b. Nothing to re-word: nothing is taken, and the page says so.
+  {
+    const { ctx, page, state } = await open(viewport, { signedIn: true, balance: 3000, tailorNothing: true });
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await analyse(page);
+    await page.locator('[data-tailor-cost="choice"]').waitFor({ timeout: 8000 }).catch(() => {});
+    await tailorButton(page).click();
+    const card = page.locator('[data-application-pack="nothing"]');
+    await card.waitFor({ timeout: 10000 });
+    check(/This check used no credits\./.test(await card.innerText()) && state.balance === 3000, `${name} nothing to change: it says that no credits were used`, await card.innerText());
+    check(!(await events(page)).some((e) => e.event === "credits_spent"), `${name} nothing to change: no credits_spent event`);
+    await shot(page, `nothing-to-change-${name}`);
+    await ctx.close();
+  }
+
+  // 1c. Signed in and bought in the other tab; this one still thinks nobody is there.
+  {
+    const { ctx, page, state } = await open(viewport, { signedIn: false, trial: false });
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await analyse(page);
+    await page.locator('[data-tailor-cost="signed-out"]').waitFor({ timeout: 8000 });
+    state.signedIn = true;
+    state.balance = 3000;
+    await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+    const choice = page.locator('[data-tailor-cost="choice"]');
+    await choice.waitFor({ timeout: 8000 }).catch(() => {});
+    check((await choice.count()) === 1 && /You have 3,000 credits/.test(await choice.innerText()), `${name} other tab: back on this page, the credits are here with no reload`);
+    await tailorButton(page).click();
+    await page.locator('[data-application-pack="plan"]').waitFor({ timeout: 10000 }).catch(() => {});
+    check(state.tailor[0]?.action === "tailor" && state.balance === 2000, `${name} other tab: and the tailoring is paid with them`, state.tailor);
+    check((await page.getByTestId("credits-pill").count()) === 1, `${name} other tab: the header shows the signed-in balance too`);
+    await ctx.close();
+  }
+
   // 2. Not enough credits.
   {
     const { ctx, page, state } = await open(viewport, { balance: 300 });
@@ -739,11 +825,11 @@ async function tailorCard(viewport, name) {
     const cost = page.locator("[data-tailor-cost]");
     const costText = (await cost.innerText()).replace(/\s+/g, " ");
     check(
-      /You have 300 credits\./.test(costText) && /Tailored CV: 1,000 credits/.test(costText) && /Full job pack: 1,200 credits, adds a cover letter and a recruiter message \(1,500 if bought one by one\)/.test(costText),
+      /You have 300 credits\./.test(costText) && /Tailored CV: 1,000 credits/.test(costText) && /Full job pack: 1,200 credits, adds a cover letter and a recruiter message that do not count against your free daily ones/.test(costText),
       `${name} short: the balance and both prices are shown before the button`,
       costText,
     );
-    check(/That is 700 more than you have\. Top up\. Your CV and its downloads stay free either way\./.test(costText), `${name} short: it says how many are missing, and that the CV stays free`, costText);
+    check(/That is 700 more than you have\. Top up \(opens in a new tab\) ?\. Your CV and its downloads stay free either way\./.test(costText), `${name} short: it says how many are missing, and that the CV stays free`, costText);
     check((await cost.getByRole("link", { name: "Top up" }).getAttribute("href")) === "/credits", `${name} short: Top up leads to the credits page`);
     check(await tailorButton(page).isEnabled(), `${name} short: the button is not disabled; the server decides`);
     await tailorButton(page).click();
@@ -782,7 +868,7 @@ async function tailorCard(viewport, name) {
     await analyse(page);
     await page.locator('[data-tailor-cost="signed-out"]').waitFor({ timeout: 8000 }).catch(() => {});
     const t = (await page.locator("[data-tailor-cost]").innerText()).replace(/\s+/g, " ");
-    check(/Tailoring costs 1,000 credits \(your free one is used\)\. See credits and sign in\. Building and downloading your CV is always free\./.test(t), `${name} signed out: the price and the way on are said before the button`, t);
+    check(/Tailoring costs 1,000 credits \(your free one is used\)\. See credits and sign in \(opens in a new tab\) ?\. Building and downloading your CV is always free\./.test(t), `${name} signed out: the price and the way on are said before the button`, t);
     await tailorButton(page).click();
     const alert = page.locator("[data-application-pack] [role=alert] p");
     await alert.waitFor({ timeout: 8000 });
@@ -837,6 +923,15 @@ async function tailorCard(viewport, name) {
     await write.click();
     const use = page.locator('[data-use-credits="cover_letter"]');
     await use.waitFor({ timeout: 8000 });
+    state.letterFreeUsed = false;
+    state.letterBurst = true;
+    await write.click();
+    await page.getByText("That was too many at once. Wait a minute, then try again.").waitFor({ timeout: 8000 }).catch(() => {});
+    check((await page.getByText("That was too many at once.").count()) === 1 && (await page.locator("[data-use-credits]").count()) === 0, `${name} letter: too many at once is a wait, and credits are not offered for it`);
+    state.letterBurst = false;
+    state.letterFreeUsed = true;
+    await write.click();
+    await page.locator("[data-use-credits]").waitFor({ timeout: 8000 });
     check((await page.getByText("You've used your cover letters for now.").count()) === 1, `${name} letter: the allowance message is the one it always was`);
     const offer = use.getByRole("button", { name: "Write this letter now for 300 credits" });
     await offer.waitFor({ timeout: 8000 }).catch(() => {});
@@ -967,7 +1062,7 @@ async function off(viewport, name) {
 }
 
 for (const [viewport, size] of [[{ width: 1280, height: 900 }, "laptop"], [{ width: 390, height: 844 }, "phone"]]) {
-  for (const part of OFF ? [off] : [dashboard, deleteQuestion, adminList, pricing, payStates, headerPill, navigation, afterDownload, tailorCard, masterCv]) {
+  for (const part of OFF ? [off] : [dashboard, paused, deleteQuestion, adminList, adminFind, pricing, payStates, headerPill, navigation, afterDownload, tailorCard, masterCv]) {
     try {
       await part(viewport, size);
     } catch (err) {

@@ -1,5 +1,8 @@
-import Link from "next/link";
+"use client";
+
+import { useCredits } from "../../hooks/useCredits";
 import { SPEND } from "../../lib/credits/pricing";
+import { CreditsLink } from "./CreditsLink";
 
 /**
  * The price of tailoring, said once in JD Match's own introduction (Karak
@@ -10,18 +13,22 @@ import { SPEND } from "../../lib/credits/pricing";
  * the first one, and the place that describes the feature has to say so
  * before anyone pastes an ad. The number comes from the price list; what
  * stays free is said in the same breath. No offer, no "was", no promise of
- * a job.
+ * a job. While nothing is on sale (a pause) and the person has no credits to
+ * use, no price is named: the server then tailors free inside the daily
+ * allowance (lib/server/gateHttp.ts).
  */
 export function TailorPriceLine() {
+  const { info, balance } = useCredits();
+  if (info && info.providers.length === 0 && (balance ?? 0) < SPEND.tailor) {
+    return <span data-testid="tailor-price-line"> Matching your CV to the ad is free, and right now so is tailoring, inside a daily limit.</span>;
+  }
   return (
     <>
       {" "}
       <span data-testid="tailor-price-line">
         Matching your CV to the ad is free. <strong style={{ color: "var(--ff-ink-2)" }}>Your first AI-tailored CV is free</strong>; after that, tailoring uses{" "}
         {SPEND.tailor.toLocaleString("en-US")} Karak Credits a time (
-        <Link href="/credits" style={{ color: "var(--ff-accent-dark)", fontWeight: 600, textDecoration: "underline" }}>
-          see credits
-        </Link>
+        <CreditsLink>see credits</CreditsLink>
         ). Building your CV and downloading it stay free, with or without credits.
       </span>
     </>

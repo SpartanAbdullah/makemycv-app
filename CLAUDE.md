@@ -196,7 +196,9 @@ implementation detail.
   the period, so the two change together). Places that
   say this and change together: `ACCOUNT_DISCLOSURE` in
   `lib/account/shared.ts` (the notice above the send button; bump
-  `ACCOUNT_DISCLOSURE_VERSION` when its meaning changes), the privacy policy
+  `ACCOUNT_DISCLOSURE_VERSION` when its meaning changes; with Karak Credits on
+  the notice is `ACCOUNT_DISCLOSURE_CREDITS`, with its own version, both read
+  through `accountDisclosure()`), the privacy policy
   on www (accounts, the `mmcv_session` cookie, Supabase and Resend in the
   provider list, the "no accounts" sentences), the builder footer and Review
   step lines ("…in this browser only, not in any account" when the switch is
@@ -358,11 +360,9 @@ delivered. Providers sit behind `lib/payments/provider.ts`: Ziina first,
 PayPal second (PayPal cannot charge in AED: US dollars at the peg). Credits
 are granted in one place, `settle()` in `lib/server/checkout.ts`, and only
 after this server has asked the provider and the amount and currency match;
-a webhook or a return address is only a reason to ask. **Test mode only:**
-`PAYMENTS_MODE` must be `test`, Ziina requests carry `test: true` from one
-line, PayPal has only the sandbox host, and `payments.test.ts` fails if any
-of that changes. Going live is a reviewed code change, never a setting. No
-provider key is ever committed. Nothing about a card or a payer is stored
+a webhook or a return address is only a reason to ask. Which money a server
+handles is `lib/payments/mode.ts` and nothing else: see "Real money" below.
+No provider key is ever committed. Nothing about a card or a payer is stored
 or logged.
 
 **Karak Credits, part 2 (built 2026-12-21, held, same switch;
@@ -394,7 +394,8 @@ server-side `ADMIN_EMAILS` list, a 404 to everyone else, eleven named
 columns of `pro_payments` and no other table. It is not an admin system:
 anything else an owner needs to see gets the same treatment, column list
 and test included, or it is not built. The privacy wording about payments
-is NOT published until an accountant confirms the 5 years. Both Karak migrations
+is on www behind `NEXT_PUBLIC_PRO_OPEN` and is drawn only once packs are on
+sale; the 5 years are the owner's decision, not confirmed by an accountant. Both Karak migrations
 were applied to the production Supabase project on 22 Dec 2026 (Preview
 shares it); production still has the switch off. A new environment needs
 both, in date order.
@@ -482,6 +483,64 @@ typed-summary letter's* credits option sends the request the free button
 would (`currentRequest()` in `CoverLetterPanel.tsx`), never a letter from an
 empty CV.
 
+**Real money (built 2026-12-22, held on branch `pro-switch-on`;
+`docs/pro-switch-on-runbook.md` is the owner's step list).** Rules that hold,
+each with a test. *Two locks and a place* (`lib/payments/mode.ts`):
+`PAYMENTS_MODE=live` counts only with `PAYMENTS_LIVE_APPROVAL` holding the
+exact phrase and on Vercel's Production; anything half-made is OFF, never
+test. The rollback is `live-paused` (nothing new is sold, everything paid is
+still looked after), never `off`, once a customer has paid. *Test and real
+rows never mix*: a server settles only rows of its own kind. In test mode on
+Production only an address on `ADMIN_EMAILS` can start a payment; in live
+mode only `APP_ORIGIN` can. *A mismatch is never "not charged"*: the person is
+told not to pay again and the owner is mailed. *The owner's page*
+(`/admin/refunds`, `lib/server/adminPayments.ts`) finds a payment by email or
+reference, takes back unused credits for a refund or a dispute, and shows a
+named column list; it never sends money and never repeats the address. *A
+dispute keeps what is owed on the row* and only hides it: the refund list, the
+daily mail leave a disputed payment out, and a dispute that
+is won puts it back (credits for an account that exists, money owed for a
+deleted one). A refund cut off half-way cannot be marked as sent; one sent
+before the dispute began can be ("I had already sent the refund"), or a won
+dispute would give the credits back on top of it. A reversal line holds the
+number really taken, and there is none when nothing was left. *A give-back
+that fails is said* (`giveBack()` in `gateHttp.ts`: three tries, then the
+person is told and the owner mailed), never "nothing was charged". *A paid
+bullet-fix session ends only on the server's "free"*
+(`noteFixSessionAnswer()`), never on a wait or a busy model, and no second
+session is offered while one is held. *A dispute on a payment that never got
+its credits* is closed by asking the provider first; the row stays disputed
+until there is an answer. *Nobody pays
+for "nothing to change"*: a tailoring that re-words nothing answers 200 with
+`NOT_CHARGED_HEADER` and `gated()` gives everything back. *Too many at once is
+not "used up"*: with credits on, a burst refusal is `burstWait()` (`wait`), and
+no page offers credits for it. *Paid tailorings have their own daily ceiling*
+(`takePackCall(paid)`), so free ones cannot use up a buyer's. *Signed in in
+another tab counts*, as somebody else too: `useCredits` believes the newer
+answer and calls `recheckAccount()` whenever anybody is signed in, except
+while a sign-out waits. *The
+daily check* (`lib/server/paymentCheck.ts`, `/api/cron/payments`,
+`vercel.json`, 08:00 Dubai) asks again about unfinished payments and paid
+PayPal ones, and mails the owner every day, also when all is well: no mail
+means it did not run. Ziina reports no refund and no dispute, so the mail says
+to look at "On hold" by hand; do not write anywhere that the site watches Ziina
+disputes. The mails and the alerts hold our own payment id and counts, never a
+person. *The price shown is the price charged*: the page sends the amount it
+drew (`amountMinor`) and the server refuses with `price_changed` when its own
+differs; the browser's number is only compared, never charged. *What became of
+a payment comes from the server's list* (`lastPayment`, 14 days back with
+`?full=1`), not only from the word in the address; "you were not charged" is
+said only when the provider said so, never after Back. *The balance reads every
+line* (`lines()` pages 500 at a time) and does not depend on the order of lines
+of one millisecond. *Deleting an account asks about credits itself*
+(`AccountEntry` reads the balance; the button waits for it). *A link to
+`/credits` from a screen that holds work in memory is `CreditsLink`* (a new
+tab). *Nothing on sale means free*: when no provider can sell to a person,
+tailoring falls back to the free daily allowance instead of a price they
+cannot pay. *The legal pages are on www* (`/terms`, `/refunds`, the payments
+section of `/privacy`) and are built from `lib/pro/content.ts`, so a rule
+changes there and in `policy.ts` together, never in a page.
+
 **MakeMyCV Pro, the public name (2026-12-22, owner's brief).** Customers read
 "MakeMyCV Pro"; "Powered by Karak Credits" is the second line. The page is
 `/pro` here (noindex) and on www (the one Google sees). Rules that hold:
@@ -495,7 +554,11 @@ per project. *Off means "launching soon".* While `NEXT_PUBLIC_KARAK_CREDITS`
 is off the prices are shown, nothing can be bought, no button leads to
 `/credits` and the page says packs are not on sale. The site cannot see that
 switch: `NEXT_PUBLIC_PRO_OPEN=1` goes on the site in the same release, with
-the same `NEXT_PUBLIC_KARAK_LAUNCH_START`. No was-price is ever drawn there.
+the same `NEXT_PUBLIC_KARAK_LAUNCH_START` if there is an offer. No was-price is
+ever drawn there. *No offer is named or hinted at without its date* (owner,
+23 Dec 2026): no date is set until the UAE promotion permit is confirmed, and
+no page says that an offer "is coming". The headline is "One CV gets you seen.
+Pro fits it to each job.": what Pro does, never a result.
 *Quiet.* A card is part of the page: never a dialog, never before a download,
 no price on it. Placed on: the checker's report, JD Match (introduction and
 result), under the share actions after a download, the end of the letter and

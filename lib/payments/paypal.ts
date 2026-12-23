@@ -1,6 +1,8 @@
 /**
- * PayPal, the secondary provider (2026-12-21). Orders v2, intent CAPTURE,
- * SANDBOX host only.
+ * PayPal, the secondary provider (2026-12-21). Orders v2, intent CAPTURE.
+ * The sandbox host in test mode, the live host in real-money mode
+ * (lib/payments/mode.ts `paypalHost`), and no variable that names a host.
+ * The two have different keys: sandbox keys are refused by the live host.
  *
  * PAYPAL CANNOT CHARGE IN AED: AED is not on PayPal's list of supported
  * currencies (developer.paypal.com/reference/currency-codes, read 21 Dec
@@ -17,12 +19,16 @@
  * (POST /v1/notifications/verify-webhook-signature) with the delivery's five
  * PAYPAL-* headers, our webhook id and the event.
  *
- * NOT VERIFIED AGAINST A REAL SANDBOX ACCOUNT (none was created). The
- * request and response shapes are PayPal's documented ones; the first real
- * sandbox run is on the switch-on checklist.
+ * REFUNDS show on the order's capture (REFUNDED, PARTIALLY_REFUNDED).
+ * DISPUTES do not reliably: they are asked for on their own
+ * (`openDisputes`, GET /v1/customer/disputes, which needs "Customer
+ * disputes" ticked on the PayPal app). A dispute's `custom` field should be
+ * our payment id (we send it as `custom_id`); PayPal's docs do not say so in
+ * words, so a dispute without one is still reported, as one to look at by
+ * hand. Neither has been seen on a real account.
  */
-import { PAYPAL_SANDBOX } from "./mode";
-import { ProviderError, type CheckoutRequest, type CheckoutSession, type Fetch, type PaymentProvider, type PaymentState, type PaymentStatus, type WebhookEvent, type WebhookInput } from "./provider";
+import { paymentsMode, paypalHost, selling, type PaymentsMode } from "./mode";
+import { ProviderError, type CheckoutRequest, type CheckoutSession, type Fetch, type OpenDispute, type PaymentProvider, type PaymentState, type PaymentStatus, type WebhookEvent, type WebhookInput } from "./provider";
 
 type Env = Record<string, string | undefined>;
 
@@ -41,15 +47,21 @@ const toMinor = (value: unknown): number | null => {
   return Number.isFinite(n) ? Math.round(n * 100) : null;
 };
 
-export function makePayPal(env: Env = process.env, fetcher: Fetch = fetch): PaymentProvider {
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/** Every state of a dispute that is not over (Disputes API v1, `dispute_state`). */
+const OPEN_DISPUTES = "REQUIRED_ACTION,REQUIRED_OTHER_PARTY_ACTION,UNDER_PAYPAL_REVIEW,OPEN_INQUIRIES";
+/** PayPal answers with ten unless asked for more; 50 is its most. */
+const DISPUTE_PAGE = 50;
+const DISPUTE_PAGES = 4;
+
+export function makePayPal(env: Env = process.env, fetcher: Fetch = fetch, mode: () => PaymentsMode = () => paymentsMode(env)): PaymentProvider {
   const id = () => env.PAYPAL_CLIENT_ID ?? "";
   const secret = () => env.PAYPAL_CLIENT_SECRET ?? "";
-  // The sandbox host is the only host. There is no variable that changes it.
-  const base = PAYPAL_SANDBOX;
+  const base = () => paypalHost(mode());
 
   const token = async (): Promise<string> => {
     if (!id() || !secret()) throw new ProviderError("paypal", "not_configured");
-    const res = await fetcher(`${base}/v1/oauth2/token`, {
+    const res = await fetcher(`${base()}/v1/oauth2/token`, {
       method: "POST",
       headers: { authorization: `Basic ${Buffer.from(`${id()}:${secret()}`).toString("base64")}`, "content-type": "application/x-www-form-urlencoded" },
       body: "grant_type=client_credentials",
@@ -63,7 +75,7 @@ export function makePayPal(env: Env = process.env, fetcher: Fetch = fetch): Paym
 
   const call = async (path: string, init: RequestInit, okAlso: number[] = []): Promise<Record<string, unknown>> => {
     const bearer = await token();
-    const res = await fetcher(`${base}${path}`, {
+    const res = await fetcher(`${base()}${path}`, {
       ...init,
       headers: { authorization: `Bearer ${bearer}`, "content-type": "application/json", ...(init.headers ?? {}) },
       signal: AbortSignal.timeout(15_000),
@@ -93,6 +105,8 @@ export function makePayPal(env: Env = process.env, fetcher: Fetch = fetch): Paym
     configured: () => Boolean(id() && secret()),
 
     async create(req: CheckoutRequest): Promise<CheckoutSession> {
+      const m = mode();
+      if (!selling(m) || req.test !== (m === "test")) throw new ProviderError("paypal", "live_refused");
       const data = await call("/v2/checkout/orders", {
         method: "POST",
         // The same payment never makes two orders.
@@ -120,16 +134,40 @@ export function makePayPal(env: Env = process.env, fetcher: Fetch = fetch): Paym
       return { providerRef: data.id, redirectUrl: approve };
     },
 
-    async status(providerRef: string): Promise<PaymentStatus> {
+    async status(providerRef: string, { capture = true }: { capture?: boolean } = {}): Promise<PaymentStatus> {
       const ref = encodeURIComponent(providerRef);
       const order = await call(`/v2/checkout/orders/${ref}`, { method: "GET" });
-      if (order.status === "APPROVED") {
+      if (order.status === "APPROVED" && capture) {
         // 422 = already captured (ORDER_ALREADY_CAPTURED): read it again below.
         const captured = await call(`/v2/checkout/orders/${ref}/capture`, { method: "POST", headers: { "PayPal-Request-Id": `mmcv-cap-${providerRef}`, Prefer: "return=representation" }, body: "{}" }, [422]);
         if (captured.status) return read(captured);
         return read(await call(`/v2/checkout/orders/${ref}`, { method: "GET" }));
       }
       return read(order);
+    },
+
+    async openDisputes(stop: () => boolean = () => false): Promise<OpenDispute[]> {
+      const items: Array<{ dispute_id?: unknown }> = [];
+      for (let page = 1; page <= DISPUTE_PAGES; page += 1) {
+        const list = await call(`/v1/customer/disputes?dispute_state=${encodeURIComponent(OPEN_DISPUTES)}&page_size=${DISPUTE_PAGE}&page=${page}`, { method: "GET" });
+        const got = Array.isArray(list.items) ? (list.items as Array<{ dispute_id?: unknown }>) : [];
+        items.push(...got);
+        if (got.length < DISPUTE_PAGE) break;
+      }
+      const out: OpenDispute[] = [];
+      for (const item of items) {
+        if (typeof item.dispute_id !== "string") continue;
+        if (stop()) {
+          out.push({ paymentId: null, notRead: true });
+          continue;
+        }
+        // The list names no payment; the dispute's own page does.
+        const detail = await call(`/v1/customer/disputes/${encodeURIComponent(item.dispute_id)}`, { method: "GET" });
+        const about = Array.isArray(detail.disputed_transactions) ? (detail.disputed_transactions as Array<{ custom?: unknown }>) : [];
+        const ours = about.map((t) => t.custom).find((c): c is string => typeof c === "string" && UUID.test(c));
+        out.push({ paymentId: ours ?? null });
+      }
+      return out;
     },
 
     async verifyWebhook({ rawBody, headers }: WebhookInput): Promise<WebhookEvent | null> {

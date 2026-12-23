@@ -78,6 +78,6 @@ export function activityLine(item: Pick<ActivityItem, "kind" | "action">): strin
     case "refund":
       return "Returned to you: that one did not finish";
     case "reversal":
-      return "Taken back after a refund of the payment";
+      return "Taken back: the payment was refunded or is disputed";
   }
 }

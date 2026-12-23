@@ -31,7 +31,8 @@ import {
   snapshotCv,
   type SavedApplication,
 } from "../applications";
-import { ACCOUNT_DISCLOSURE_VERSION, ACCOUNT_LIMITS } from "../account/shared";
+import { KARAK_CREDITS_ON } from "../config/karakCredits";
+import { ACCOUNT_LIMITS, accountDisclosure } from "../account/shared";
 import { CURRENT_VERSION } from "../store/migrate";
 import { hashToken, tokenMatches } from "./tokens";
 
@@ -170,7 +171,7 @@ export function makeAccounts(db: Db, now: () => Date = () => new Date()) {
   async function signIn(email: string): Promise<{ token: string; user: AccountUser; maxAgeSeconds: number }> {
     const user = await db.upsert<AccountUser>(
       "pro_users",
-      { email, last_sign_in_at: now().toISOString(), disclosure_version: ACCOUNT_DISCLOSURE_VERSION },
+      { email, last_sign_in_at: now().toISOString(), disclosure_version: accountDisclosure(KARAK_CREDITS_ON).version },
       "email",
       "id,email",
     );

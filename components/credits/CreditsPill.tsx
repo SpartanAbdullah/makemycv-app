@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
+import { signOutPending } from "../../lib/account/pendingSignOut";
 import { getAccountView, getServerAccountView, subscribeAccount } from "../../lib/account/store";
 import { CREDITS_CHANGED, fetchCredits } from "../../lib/credits/client";
 
@@ -25,7 +26,7 @@ export function CreditsPill({ href = "/dashboard", pushRight = false }: { href?:
     let alive = true;
     const read = () =>
       void fetchCredits().then((info) => {
-        if (alive) setBalance(info?.signedIn ? (info.balance ?? 0) : null);
+        if (alive) setBalance(info?.signedIn && !signOutPending() ? (info.balance ?? 0) : null);
       });
     const onShow = () => {
       if (document.visibilityState === "visible") read();

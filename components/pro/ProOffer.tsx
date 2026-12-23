@@ -11,8 +11,8 @@ const never = () => () => {};
  * copy can be served after that, so without this a visitor could still read
  * about an offer the day after it ended.
  */
-export function ProOffer({ start, made, className }: { start: string | undefined; made: string | null; className?: string }) {
-  const text = useSyncExternalStore(never, () => launchOffer(start, new Date()), () => made);
+export function ProOffer({ start, made, open, className }: { start: string | undefined; made: string | null; open: boolean; className?: string }) {
+  const text = useSyncExternalStore(never, () => launchOffer(start, new Date(), open), () => made);
   return text ? (
     <p className={className} data-pro-offer>
       {text}

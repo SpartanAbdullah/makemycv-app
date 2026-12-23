@@ -13,6 +13,7 @@ import {
 } from "@/lib/server/anthropic";
 import { callAnthropic } from "@/lib/server/anthropicCall";
 import { checkRateLimit, getClientIp, makeLimiter } from "@/lib/server/rateLimit";
+import { burstWait } from "@/lib/server/burstWait";
 import {
   MESSAGE_WORDS,
   parseLinkedinMessageRequest,
@@ -128,6 +129,7 @@ async function handle(request: Request, opts: { paid: boolean }): Promise<NextRe
 
     const ip = getClientIp(request);
     const throttle = await checkRateLimit(ip, opts.paid ? paidLimits : limits);
+    if (!throttle.allowed && KARAK_CREDITS_ON && throttle.window === "burst") return burstWait(throttle.retryAfterSeconds);
     if (!throttle.allowed) return rateLimitedResponse(throttle.retryAfterSeconds);
 
     const body = await request.json().catch(() => null);
@@ -143,7 +145,7 @@ async function handle(request: Request, opts: { paid: boolean }): Promise<NextRe
     }
 
     const spend = await takeSpendUnits(1);
-    if (!spend.allowed) return spendCapResponse(spend.retryAfterSeconds);
+    if (!spend.allowed) return spendCapResponse(spend.retryAfterSeconds, opts.paid);
 
     let outcome: LinkedinModelOutcome | null = null;
     let apiFailed = false;

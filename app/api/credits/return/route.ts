@@ -18,8 +18,10 @@ const WORD: Record<string, string> = {
   pending: "pending",
   failed: "failed",
   cancelled: "cancelled",
-  refunded: "failed",
-  mismatch: "failed",
+  // Never "you were not charged" for these three: money did move.
+  refunded: "refunded",
+  mismatch: "checking",
+  no_account: "checking",
   not_found: "unknown",
   off: "unknown",
   provider_error: "pending",

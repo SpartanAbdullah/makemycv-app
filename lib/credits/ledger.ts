@@ -65,7 +65,8 @@ export const REVERSAL_PREFIX = "rev:";
 
 /** The balance at `now`, from the lines alone. */
 export function balanceAt(lines: readonly LedgerLine[], now: Date): Balance {
-  const ordered = [...lines].sort((a, b) => (a.created_at < b.created_at ? -1 : a.created_at > b.created_at ? 1 : 0));
+  // Two lines of the same millisecond: what comes in counts before what goes out, whatever order the database read them in.
+  const ordered = [...lines].sort((a, b) => (a.created_at < b.created_at ? -1 : a.created_at > b.created_at ? 1 : Number(isGrant(b)) - Number(isGrant(a))));
   // Rule 3: a spend with a refund line is as if it never happened.
   const refunded = new Set(
     ordered.filter((l) => l.reason === "refund" && l.ref?.startsWith(REFUND_PREFIX)).map((l) => l.ref!.slice(REFUND_PREFIX.length)),

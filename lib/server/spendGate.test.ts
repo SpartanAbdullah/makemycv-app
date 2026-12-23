@@ -475,7 +475,9 @@ describe("deleting an account (owner's decisions 2 and 3)", () => {
   });
   test("a checkout that never became a payment is not a record: it goes with the account", async () => {
     const { db, pay, close, user } = await withPayments();
-    for (const status of ["created", "failed", "cancelled"]) await pay(status, 5900, 12000, 1, false);
+    for (const status of ["failed", "cancelled"]) await pay(status, 5900, 12000, 1, false);
+    // Never reached the provider, so nobody can have paid it. One that did reach it is kept a while (paymentCheck.test.ts).
+    await db.insert("pro_payments", { user_id: user, provider: "ziina", pack_id: "job_hunter", credits: 12000, amount_minor: 5900, currency: "AED", status: "created", provider_ref: null, test: true });
     const kept = await pay("refunded", 5900, 12000, 40, false);
     assert.deepEqual(await close.closeOut(user), { kept: 1, refundsOwed: 0 });
     assert.deepEqual(db.tables.pro_payments.map((r) => [r.id, r.refund_due_minor]), [[kept, 0]]);
@@ -510,10 +512,10 @@ describe("deleting an account (owner's decisions 2 and 3)", () => {
     assert.equal(await makeCloseOut(db, makeCredits(db), at(5, 1)).sweep(), 1);
     assert.equal(db.tables.pro_payments.length, 0);
   });
-  test("the delete route closes out before it deletes, and only while the switch is on", () => {
+  test("the delete route closes out before it deletes, also with the switch off: somebody may have paid before a rollback", () => {
     const route = read("app", "api", "account", "route.ts");
     const del = route.slice(route.indexOf("export async function DELETE"));
-    assert.ok(del.indexOf("if (KARAK_CREDITS_ON) await closeOut(user.id);") > 0);
+    assert.ok(/^    await closeOut\(user\.id\);$/m.test(del) && !route.includes("KARAK_CREDITS_ON"), "never behind the switch");
     assert.ok(del.indexOf("await closeOut(user.id)") < del.indexOf("await accounts.deleteAccount(user)"));
     const sql = read("supabase", "migrations", "20261222_karak_gates.sql");
     assert.ok(/on delete set null/.test(sql) && /refund_due_minor/.test(sql) && /account_deleted_at/.test(sql));
@@ -586,7 +588,7 @@ describe("the owner's refunds list: what it shows and does", () => {
     assert.ok(!out.includes("sample.person") && !out.includes(user) && !out.includes("Sample") && !out.includes("user_id"));
     const src = read("lib", "server", "adminRefunds.ts");
     const columns = /const COLUMNS = "([^"]+)"/.exec(src)?.[1].split(",") ?? [];
-    assert.deepEqual(columns, ["id", "provider", "provider_ref", "pack_id", "amount_minor", "refund_due_minor", "currency", "paid_at", "account_deleted_at", "refund_done_at", "test"]);
+    assert.deepEqual(columns, ["id", "provider", "provider_ref", "pack_id", "amount_minor", "refund_due_minor", "currency", "paid_at", "account_deleted_at", "refund_done_at", "test", "status"]);
     assert.ok(!/select=\*/.test(src));
     assert.deepEqual([...src.matchAll(/"pro_[a-z_]+"/g)].map((m) => m[0]), ['"pro_payments"'], "it reads one table");
     const page = read("components", "admin", "AdminRefunds.tsx");
@@ -595,24 +597,24 @@ describe("the owner's refunds list: what it shows and does", () => {
   test("mark as paid moves it to the paid list and changes nothing else; undo brings it back", async () => {
     const { admin, db, soon } = await seeded();
     const before = { ...db.tables.pro_payments.find((r) => r.id === soon) };
-    assert.equal(await admin.setPaid(soon, true), true);
+    assert.equal(await admin.setPaid(soon, true), "ok");
     const after = db.tables.pro_payments.find((r) => r.id === soon)!;
     assert.deepEqual({ ...after, refund_done_at: null }, before);
     assert.equal(after.refund_done_at, T0.toISOString());
     let lists = await admin.list();
     assert.ok(!lists.open.some((r) => r.id === soon) && lists.done[0].id === soon);
-    assert.equal(await admin.setPaid(soon, true), false, "marking it twice does nothing");
-    assert.equal(await admin.setPaid(soon, false), true);
+    assert.equal(await admin.setPaid(soon, true), "not_found", "marking it twice does nothing");
+    assert.equal(await admin.setPaid(soon, false), "ok");
     lists = await admin.list();
     assert.ok(lists.open.some((r) => r.id === soon) && lists.done.length === 0);
-    assert.equal(await admin.setPaid(soon, false), false);
+    assert.equal(await admin.setPaid(soon, false), "not_found");
   });
   test("it cannot mark a payment with nothing owed, one that does not exist, or anything that is not an id", async () => {
     const { admin, db } = await seeded();
     const nothingOwed = db.tables.pro_payments.find((r) => r.provider_ref === "pi_nothing_owed")!.id as string;
     const live = db.tables.pro_payments.find((r) => r.provider_ref === "pi_live_account")!.id as string;
     for (const id of [nothingOwed, live, "00000000-0000-4000-8000-000000000000", "", "x", "pi_soon", `${nothingOwed}&refund_due_minor=gte.0`, null, 5, {}]) {
-      assert.equal(await admin.setPaid(id, true), false, String(id));
+      assert.equal(await admin.setPaid(id, true), "not_found", String(id));
     }
     assert.ok(db.tables.pro_payments.every((r) => r.refund_done_at === null));
   });
@@ -791,10 +793,27 @@ describe("the redesign (22 Dec 2026): pricing compare, the thank-you screen, the
     assert.ok(!/amount|provider_ref|paymentId|\$\{user/.test(strip(route.slice(route.indexOf("export async function GET")))));
   });
 
+  test("the page sends the price it showed, and shows the one the server names when they differ", () => {
+    const src = read("components", "credits", "CreditsPage.tsx");
+    assert.match(src, /JSON\.stringify\(\{ packId, provider, amountMinor: quote\(packId, now\)\.amountMinor \}\)/);
+    assert.match(src, /if \(d\.serverTime\) setNow\(new Date\(d\.serverTime\)\)/);
+    assert.match(read("app", "api", "credits", "checkout", "route.ts"), /price_changed/);
+  });
+  test("every place that deletes an account says first what happens to paid credits", () => {
+    const entry = read("components", "account", "AccountEntry.tsx");
+    assert.match(entry, /setConfirming\(true\);\s+void readCreditsNote\(\);/);
+    assert.match(entry, /disabled=\{busy \|\| creditsNote === null\}/);
+    assert.match(entry, /if \(!KARAK_CREDITS_ON\) return;/);
+  });
+  test("a link to the credits page from a screen that holds unsaved work opens a new tab", () => {
+    assert.match(read("components", "credits", "CreditsLink.tsx"), /href="\/credits" target="_blank"/);
+    for (const f of ["TailorCost", "TailorPriceLine", "UseCredits", "FixSessionOffer"]) assert.doesNotMatch(read("components", "credits", `${f}.tsx`), /href="\/credits"/, f);
+    assert.doesNotMatch(read("components", "jdmatch", "ApplicationPack.tsx"), /href="\/credits"/);
+  });
   test("pending and failed are states of their own, and say what did NOT happen", () => {
     const src = page();
     assert.ok(src.includes("No credits have been added yet.") && src.includes('data-testid="credits-check-again"') && src.includes("You do not need to pay again."));
-    assert.ok(src.includes("The payment did not go through and you were not charged.") && src.includes("You left the payment page. Nothing was charged"));
+    assert.ok(src.includes("The payment did not go through and you were not charged.") && src.includes("If you did pay, your credits appear here by themselves; do not pay again."));
     assert.ok(src.includes('data-testid="credits-try-again"'));
   });
 
@@ -812,7 +831,7 @@ describe("the redesign (22 Dec 2026): pricing compare, the thank-you screen, the
   test("the header balance is drawn for a signed-in person only, behind the switch, and on no free screen", () => {
     const pill = read("components", "credits", "CreditsPill.tsx");
     assert.ok(pill.includes("if (balance === null) return null;"));
-    assert.ok(pill.includes("setBalance(info?.signedIn ? (info.balance ?? 0) : null)"));
+    assert.ok(pill.includes("setBalance(info?.signedIn && !signOutPending() ? (info.balance ?? 0) : null)"));
     assert.ok(pill.includes("window.addEventListener(CREDITS_CHANGED, read)") && pill.includes('document.addEventListener("visibilitychange", onShow)'), "it updates without a reload");
     assert.ok(!/localStorage|sessionStorage|startAccount|track\(/.test(strip(pill)));
     const walk = (dir: string): string[] =>
@@ -1168,15 +1187,41 @@ describe("the bullet-fix session and the remaining gates (21 Dec 2026)", () => {
       assert.deepEqual(s.fixSessionHeaders(), {});
       s.beginFixSession("fix-00000001");
       assert.deepEqual(s.fixSessionHeaders(), { "x-credits-ref": "fix-00000001", "x-credits-action": "bullet_fix_session" });
-      s.noteFixSessionAnswer("paid");
+      const paying = s.currentFixSession();
+      assert.equal(s.noteFixSessionAnswer(paying, { status: 200, used: "paid" }), false);
       assert.deepEqual(s.fixSessionHeaders(), { "x-credits-pack": "fix-00000001" });
-      s.noteFixSessionAnswer("included");
-      assert.deepEqual(s.fixSessionHeaders(), { "x-credits-pack": "fix-00000001" });
-      s.noteFixSessionAnswer("free"); // every place used: the server answered as it does for anyone
+      const named = s.currentFixSession();
+      // A PAID SESSION SURVIVES a wait of a minute, a busy model, an honest "nothing to rewrite" and a server that does not answer.
+      for (const [status, used] of [[200, "included"], [429, "included"], [422, "included"], [502, "included"], [504, null], [503, null], [500, null]] as Array<[number, string | null]>) {
+        assert.equal(s.noteFixSessionAnswer(named, { status, used }), false);
+        assert.deepEqual(s.fixSessionHeaders(), { "x-credits-pack": "fix-00000001" }, `${status} ${used}`);
+      }
+      s.noteFixSessionAnswer(named, { status: 429, used: "free" }); // every place used: the server answered as it does for anyone
       assert.deepEqual(s.fixSessionHeaders(), {});
       s.beginFixSession("fix-00000002");
-      s.noteFixSessionAnswer(null); // refused, or it failed before anything was charged
+      s.noteFixSessionAnswer(s.currentFixSession(), { status: 402, used: null, error: "credits_needed" }); // refused: nothing was charged
       assert.equal(s.hasFixSession(), false);
+      // The answer to the paying request was lost, then credits were out of reach: the same id is sent again, which cannot charge twice.
+      s.beginFixSession("fix-00000005");
+      s.noteFixSessionAnswer(s.currentFixSession(), { status: 503, used: null, error: "credits_unavailable" });
+      assert.deepEqual(s.fixSessionHeaders(), { "x-credits-ref": "fix-00000005", "x-credits-action": "bullet_fix_session" });
+      // TWO REWRITES PRESSED AT THE START: one charge, and neither press loses the session the other one paid for.
+      s.beginFixSession("fix-00000003");
+      const [a, b] = [s.currentFixSession(), s.currentFixSession()];
+      assert.equal(s.noteFixSessionAnswer(b, { status: 400, used: null, error: "bad_credits_request" }), true, "send it again, by name");
+      assert.deepEqual(s.fixSessionHeaders(), { "x-credits-pack": "fix-00000003" });
+      assert.equal(s.noteFixSessionAnswer(a, { status: 200, used: "paid" }), false);
+      assert.deepEqual(s.fixSessionHeaders(), { "x-credits-pack": "fix-00000003" });
+      // An answer to a request sent with no session, or under an older one, changes nothing.
+      s.noteFixSessionAnswer(null, { status: 429, used: "free" });
+      s.noteFixSessionAnswer(named, { status: 429, used: "free" });
+      assert.deepEqual(s.fixSessionHeaders(), { "x-credits-pack": "fix-00000003" });
+      // The paying request did not end in a rewrite, so the charge was given back: there is no session, and none is said to be kept.
+      for (const status of [429, 502, 422]) {
+        s.beginFixSession("fix-00000004");
+        s.noteFixSessionAnswer(s.currentFixSession(), { status, used: "paid" });
+        assert.equal(s.hasFixSession(), false, String(status));
+      }
       store.set("makemycv:fixSession", '{"ref":"<script>","paid":true}');
       assert.deepEqual(s.fixSessionHeaders(), {}, "a stored value that is not an id is not sent");
       assert.ok(s.fixSessionRefusal(402)?.includes("Nothing was charged") && s.fixSessionRefusal(401)?.includes("Sign in"));

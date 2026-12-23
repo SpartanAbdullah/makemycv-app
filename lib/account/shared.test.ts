@@ -4,13 +4,16 @@
  */
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
+import { RETENTION } from "../credits/policy";
 import fs from "node:fs";
 import path from "node:path";
 import { createApplication, type SavedApplication } from "../applications";
 import type { CvData } from "../types/cv";
 import {
   ACCOUNT_DISCLOSURE,
+  ACCOUNT_DISCLOSURE_CREDITS,
   ACCOUNT_DISCLOSURE_VERSION,
+  accountDisclosure,
   ACCOUNT_LIMITS,
   SESSION_COOKIE,
   accountErrorMessage,
@@ -118,9 +121,14 @@ describe("what the person is told", () => {
     assert.match(ACCOUNT_DISCLOSURE_VERSION, /^\d{4}-\d{2}-\d{2}$/);
     // It is shown before anything is sent, and stored with the account.
     const entry = read("components", "account", "AccountEntry.tsx");
-    assert.match(entry, /\{ACCOUNT_DISCLOSURE\}/);
-    assert.ok(entry.indexOf("{ACCOUNT_DISCLOSURE}") < entry.indexOf("Email me a code"));
-    assert.match(read("lib", "server", "account.ts"), /disclosure_version: ACCOUNT_DISCLOSURE_VERSION/);
+    const shown = "{accountDisclosure(KARAK_CREDITS_ON).text}";
+    assert.ok(entry.includes(shown) && entry.indexOf(shown) < entry.indexOf("Email me a code"));
+    assert.match(read("lib", "server", "account.ts"), /disclosure_version: accountDisclosure\(KARAK_CREDITS_ON\)\.version/);
+    // Once credits can be bought the account holds more, and the notice says so under a version of its own.
+    assert.deepEqual(accountDisclosure(false), { text: ACCOUNT_DISCLOSURE, version: ACCOUNT_DISCLOSURE_VERSION });
+    assert.notEqual(accountDisclosure(true).version, ACCOUNT_DISCLOSURE_VERSION);
+    assert.match(ACCOUNT_DISCLOSURE_CREDITS, /your credits, your purchases and the notes you make on each application\. You can delete your account and everything in it at any time\. We then keep a record of each payment for 5 years, without your email address\.$/);
+    assert.ok(ACCOUNT_DISCLOSURE_CREDITS.includes(`${RETENTION.paymentRecordYears} years`));
   });
 
   test("the limits the screens quote are the ones the server enforces", () => {

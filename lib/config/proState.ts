@@ -22,4 +22,10 @@ export const PRO_FIXES_OPEN = PRO_OPEN && AI_FIXES_ON;
 /** The offer's first day, "YYYY-MM-DD" in Dubai, or undefined while it has none. */
 export const PRO_LAUNCH_START = process.env.NEXT_PUBLIC_KARAK_LAUNCH_START;
 
-export const PRO_LINKS = { pro: "/pro", tailor: "/jd-match", buy: "/credits" } as const;
+export const PRO_LINKS = {
+  pro: "/pro",
+  tailor: "/jd-match",
+  buy: "/credits",
+  terms: "https://www.makemycv.ae/terms",
+  refunds: "https://www.makemycv.ae/refunds",
+} as const;

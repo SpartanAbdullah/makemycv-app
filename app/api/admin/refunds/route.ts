@@ -48,7 +48,8 @@ export async function POST(request: Request) {
     const body = (await request.json().catch(() => null)) as { id?: unknown; paid?: unknown } | null;
     if (!body || typeof body.paid !== "boolean") return json({ error: "bad_request" }, 400);
     const changed = await refunds.setPaid(body.id, body.paid);
-    return changed ? json({ ok: true, ...(await refunds.list()) }) : json({ error: "not_found" }, 404);
+    if (changed === "not_found") return json({ error: changed }, 404);
+    return changed === "ok" ? json({ ok: true, ...(await refunds.list()) }) : json({ error: changed }, 409);
   } catch {
     logCreditsError("api/admin/refunds", "server_error");
     return json({ error: "server_error" }, 500);

@@ -91,12 +91,12 @@ export async function open(viewport, init) {
     Object.assign(row, patch);
     return json(r, { tracking: row });
   });
-  await ctx.route("**/api/credits", (r) =>
+  await ctx.route(/\/api\/credits(\?full=1)?$/, (r) =>
     json(
       r,
       state.signedIn
-        ? { signedIn: true, justPaid: state.justPaidCredits > 0, justPaidCredits: state.justPaidCredits, balance: state.balance, refundableCredits: state.refundable ?? state.balance, nextExpiry: state.nextExpiry, providers: ["ziina", "paypal"], tailorTrial: state.trial }
-        : { signedIn: false, providers: ["ziina", "paypal"], tailorTrial: state.trial },
+        ? { signedIn: true, justPaid: state.justPaidCredits > 0, justPaidCredits: state.justPaidCredits, balance: state.balance, refundableCredits: state.refundable ?? state.balance, nextExpiry: state.nextExpiry, providers: state.providers ?? ["ziina", "paypal"], tailorTrial: state.trial }
+        : { signedIn: false, providers: state.providers ?? ["ziina", "paypal"], tailorTrial: state.trial },
     ),
   );
   if (init?.mockAdmin) {
@@ -122,6 +122,7 @@ export async function open(viewport, init) {
     const action = h["x-credits-action"] ?? null;
     const ref = h["x-credits-ref"] ?? null;
     state.tailor.push({ action, ref });
+    if (state.tailorNothing) return json(r, { plan: { summary: null, bullets: [], skillOrder: [], missing: ["Oracle Fusion"] }, dropped: null }, 200, { "x-credits-used": "none" });
     if (!action && !ref) {
       if (state.trial) {
         state.trial = false;
@@ -144,6 +145,7 @@ export async function open(viewport, init) {
       return json(r, { letter: LETTER }, 200, { "x-credits-used": "paid" });
     }
     if (entry.pack) return json(r, { letter: LETTER }, 200, { "x-credits-used": "included" });
+    if (state.letterBurst) return json(r, { error: "rate_limited", wait: true, message: "That was too many at once. Wait a minute, then try again.", retryAfter: 30 }, 429);
     if (state.letterFreeUsed) {
       return json(r, { error: "rate_limited", message: "You've used your cover letters for now. They reset gradually.", supportUrl: "https://www.makemycv.ae/support", retryAfter: 3600 }, 429);
     }

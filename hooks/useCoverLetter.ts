@@ -42,7 +42,7 @@ export function useCoverLetter() {
         body: JSON.stringify(req),
       }));
       const data = (await res.json().catch(() => null)) as
-        | { letter?: string; error?: string; message?: string; supportUrl?: string; retryAfter?: number }
+        | { letter?: string; error?: string; message?: string; supportUrl?: string; retryAfter?: number; wait?: boolean }
         | null;
 
       if (KARAK_CREDITS_ON) {
@@ -55,6 +55,11 @@ export function useCoverLetter() {
         const used = res.ok ? res.headers.get("x-credits-used") : null;
         if (used === "paid") void fetchCredits().then((info) => trackCreditsSpent("cover_letter", balanceBand(info?.balance)));
         if (used) creditsChanged();
+      }
+      // Seconds apart, not the day's allowance: wait, with no offer to pay.
+      if (res.status === 429 && data?.wait && data.message) {
+        setError({ code: "OTHER", message: data.message });
+        return null;
       }
       if (res.status === 429) {
         setError({

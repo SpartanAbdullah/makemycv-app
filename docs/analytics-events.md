@@ -73,6 +73,38 @@ already has.
 `surface` is already an event-scoped custom dimension in GA4. Neither event is
 a key event: `cv_export` stays the number the product is judged on.
 
+## Karak Credits (held: sent only once packs are on sale)
+
+Through `trackCredits`, `trackCreditsSpent`, `trackCreditsRefused` and
+`trackDashboard` in `lib/analyticsEvents.ts` only. The GTM steps are in
+`docs/pro-switch-on-runbook.md`, Part A.
+
+| Event | When | Parameters |
+|---|---|---|
+| `pricing_view` | the credits page is opened | none |
+| `checkout_started` | a pay button is pressed | `variant`, `rail` |
+| `checkout_completed`, `checkout_pending`, `checkout_failed` | the person is back from the payment page | `rail`, `outcome` |
+| `credits_spent` | an action was paid for, or the free tailoring was used | `action`, `context` |
+| `credits_refused` | the person has no credits or no account | `action`, `outcome` |
+| `dashboard_action` | a tap on the dashboard | `action`, `outcome` |
+
+- `variant`: `starter`, `job_hunter`, `pro`. `rail`: `ziina`, `paypal`.
+- `outcome` of a checkout: `paid`, `pending`, `failed`, `cancelled`,
+  `signed_out`, `unknown`, and since 22 Dec 2026 `refunded` (the provider says
+  it was refunded or is disputed) and `checking` (the provider's answer does
+  not match what we asked for). Of `credits_refused`: `sign_in`, `top_up`. Of
+  `dashboard_action` with `action=status`: `applied`, `interview`, `offer`,
+  `rejected`, `cleared`.
+- `action` of a spend: `trial`, `tailor`, `job_pack`, `cover_letter`,
+  `linkedin_message`, `bullet_fix_session`. Of the dashboard: `view`,
+  `tailor_new`, `top_up`, `status`, `company`, `open_application`,
+  `open_master`, `check_cv`, `build_cv`.
+- `context`: the balance as a band: `none`, `under_1000`, `1000_to_4999`,
+  `5000_plus`.
+
+Never a price, an amount, a payment id, an email address or a company name.
+The owner's page (`/admin/refunds`) sends no event at all.
+
 ## New on 11 Dec 2026
 
 ### ATS checker

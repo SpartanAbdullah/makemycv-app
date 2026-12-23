@@ -8,11 +8,13 @@
 import { NextResponse } from "next/server";
 import { Ratelimit } from "@upstash/ratelimit";
 import { currentUser } from "./accountHttp";
-import { credits, logCreditsError } from "./creditsHttp";
+import { alertOwner, checkout, credits, logCreditsError } from "./creditsHttp";
 import { getClientIp, makeLimiter } from "./rateLimit";
+import { insist, NotGivenBackError } from "./insist";
 import { trialKey } from "./trialKey";
 import { RETENTION } from "../credits/policy";
-import { makeSpendGate, readGateHeaders, skipsFreeAllowance, type GateRefusal, type GateRoute, type Trial } from "./spendGate";
+import { PROVIDER_ORDER } from "../payments/provider";
+import { makeSpendGate, readGateHeaders, skipsFreeAllowance, type GateRefusal, type GateRoute, type Ticket, type Trial } from "./spendGate";
 import { sbDelete, sbInsert, sbInsertNew, sbPatch, sbSelect, sbUpsert, supabaseConfigured } from "./supabase";
 
 /**
@@ -60,17 +62,42 @@ export const gate = makeSpendGate({
   trial,
 });
 
+/** A 200 that is not worth paying for: whatever was taken for it goes back. Set by the route, removed here. */
+export const NOT_CHARGED_HEADER = "x-credits-not-charged";
+
 const noStore = { "Cache-Control": "no-store" };
 const refuse = (r: GateRefusal) => {
   const { status, ...body } = r;
   return NextResponse.json(body, { status, headers: noStore });
 };
 
+/** Give back what was taken. Safe to repeat: each give-back is one line or mark. False when it still failed; the owner then hears of a paid one. */
+async function giveBack(route: GateRoute, ticket: Ticket): Promise<boolean> {
+  try {
+    await insist(() => gate.close(ticket, false));
+    return true;
+  } catch {
+    logCreditsError(`gate/${route}`, "refund_failed");
+    if (ticket.kind === "paid") await alertOwner("not_given_back", null);
+    return false;
+  }
+}
+
+const notGivenBack = () => NextResponse.json({ error: NOT_GIVEN_BACK, message: NOT_GIVEN_BACK }, { status: 500, headers: noStore });
+/** Said in place of the route's own answer when paid credits could not be given back: that answer may say nothing was charged. */
+const NOT_GIVEN_BACK = "This did not finish, and we could not give your credits back just now. Please write to us and we will put them back.";
+
 /**
  * Run one AI route behind the gate. `run` is the route as it was, told only
  * whether this request is outside the free daily allowance. Whatever it
- * answers is passed on; anything but a 200 gives the credits (or the trial,
- * or the pack's part) back before the answer leaves.
+ * answers is passed on; anything but a 200, or a 200 the route marked as not
+ * worth paying for, gives the credits (or the trial, or the pack's part) back
+ * before the answer leaves.
+ *
+ * NOBODY IS TOLD TO BUY WHAT IS NOT ON SALE. When the gate asks for a
+ * sign-in or for credits and this person cannot buy any here (payments off,
+ * paused, or the owner's own test on production), tailoring runs as it did
+ * before credits: free, inside its daily allowance.
  */
 export async function gated(
   request: Request,
@@ -84,25 +111,42 @@ export async function gated(
   if (!wantsCredits && route !== "tailor") return run({ paid: false });
 
   let opened;
+  let canBuy = false;
   try {
-    const userId = supabaseConfigured() ? ((await currentUser(request))?.id ?? null) : null;
-    opened = await gate.open({ route, userId, ip: trialKey(getClientIp(request)) ?? "", ...headers });
-  } catch {
+    const user = supabaseConfigured() ? await currentUser(request) : null;
+    canBuy = checkout.available(PROVIDER_ORDER, user?.email ?? null).length > 0;
+    opened = await gate.open({ route, userId: user?.id ?? null, ip: trialKey(getClientIp(request)) ?? "", ...headers });
+  } catch (err) {
+    if (err instanceof NotGivenBackError) {
+      logCreditsError(`gate/${route}`, "refund_failed");
+      await alertOwner("not_given_back", null);
+      return notGivenBack();
+    }
     logCreditsError(`gate/${route}`, "open_failed");
     return NextResponse.json({ error: "credits_unavailable" }, { status: 503, headers: noStore });
   }
-  if (!opened.ok) return refuse(opened.refusal);
+  if (!opened.ok) {
+    const asksToPay = opened.refusal.status === 401 || opened.refusal.status === 402;
+    if (route === "tailor" && asksToPay && !canBuy) return run({ paid: false });
+    return refuse(opened.refusal);
+  }
 
   const { ticket } = opened;
   let res: NextResponse;
   try {
     res = await run({ paid: skipsFreeAllowance(ticket) });
   } catch (err) {
-    await gate.close(ticket, false).catch(() => logCreditsError(`gate/${route}`, "refund_failed"));
+    if (!(await giveBack(route, ticket)) && ticket.kind === "paid") return notGivenBack();
     throw err;
   }
-  if (res.status !== 200) {
-    await gate.close(ticket, false).catch(() => logCreditsError(`gate/${route}`, "refund_failed"));
+  const notCharged = res.headers.has(NOT_CHARGED_HEADER);
+  res.headers.delete(NOT_CHARGED_HEADER);
+  if (res.status !== 200 || notCharged) {
+    const back = await giveBack(route, ticket);
+    if (!back && ticket.kind === "paid" && res.status !== 200) return notGivenBack();
+    // "none" is what the page turns into "this used no credits", so it is said only when it is so.
+    res.headers.set("x-credits-used", notCharged && back ? "none" : ticket.kind);
+    return res;
   }
   res.headers.set("x-credits-used", ticket.kind);
   return res;

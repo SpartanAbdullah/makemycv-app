@@ -3,7 +3,7 @@
 import { useCallback } from "react";
 import { countAiCall } from "../lib/aiFetch";
 import { NOTHING_TO_REWRITE, NOTHING_TO_REWRITE_MESSAGE, type FixRequest } from "../lib/fixRewrite/shared";
-import { fixSessionHeaders, fixSessionRefusal, hasFixSession, noteFixSessionAnswer } from "../lib/fixRewrite/session";
+import { currentFixSession, fixSessionHeaders, fixSessionRefusal, noteFixSessionAnswer } from "../lib/fixRewrite/session";
 
 /** What one request came back as. `nothing` is an honest "no", shown in plain ink. */
 export type FixRewriteOutcome =
@@ -21,26 +21,35 @@ const FAILED = "The rewrite did not come back. Your CV is unchanged. Try again, 
  */
 export function useFixRewrite() {
   return useCallback(async (request: FixRequest): Promise<FixRewriteOutcome> => {
-    try {
+    const ask = async (again: boolean): Promise<FixRewriteOutcome> => {
+      const session = currentFixSession();
       const res = await countAiCall(
         "fix_rewrite",
         fetch("/api/fix-rewrite", {
           method: "POST",
           // A paid session, when the person started one after the free
           // rewrites ran out (lib/fixRewrite/session.ts). Otherwise nothing.
-          headers: { "content-type": "application/json", ...fixSessionHeaders() },
+          headers: { "content-type": "application/json", ...fixSessionHeaders(session) },
           body: JSON.stringify(request),
         }),
       );
       const data = (await res.json().catch(() => null)) as
-        | { rewrite?: unknown; error?: string; message?: string; retryAfter?: number; supportUrl?: string }
+        | { rewrite?: unknown; error?: string; message?: string; retryAfter?: number; supportUrl?: string; wait?: boolean }
         | null;
       // A session in hand: what the server says about it, before anything else.
-      if (hasFixSession()) {
-        const refused = res.status === 400 ? null : fixSessionRefusal(res.status);
-        noteFixSessionAnswer(res.ok || res.status === 422 ? res.headers.get("x-credits-used") : null);
+      if (session) {
+        const used = res.headers.get("x-credits-used");
+        if (noteFixSessionAnswer(session, { status: res.status, used, error: data?.error }) && again) return ask(false);
+        // With `used`, it is the route that answered, and what was taken is back.
+        const refused = used === null ? fixSessionRefusal(res.status) : null;
         if (refused) return { kind: "error", message: refused };
       }
+      // A place of a paid session was refused for now and is still there: no offer to buy another one.
+      if (session && res.status === 429 && res.headers.get("x-credits-used") === "included") {
+        return { kind: "error", message: "Too many at once. Wait a little and try again. Your rewrite session is kept and your CV is unchanged." };
+      }
+      // Seconds apart, not the day's allowance: wait, with no offer to pay.
+      if (res.status === 429 && data?.wait && data.message) return { kind: "error", message: `${data.message} Your CV is unchanged.` };
       if (res.status === 429) {
         return {
           kind: "rate_limited",
@@ -56,6 +65,9 @@ export function useFixRewrite() {
         return { kind: "rewrite", text: data.rewrite.trim() };
       }
       return { kind: "error", message: FAILED };
+    };
+    try {
+      return await ask(true);
     } catch {
       return { kind: "error", message: FAILED };
     }

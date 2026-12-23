@@ -89,6 +89,8 @@
 /* Packs */
 .offer { margin-top: 18px; padding-left: 14px; border-left: 4px solid var(--gold); font-size: 15px; font-weight: 600; color: var(--navy); }
 .packs { display: grid; gap: 16px; margin-top: 28px; }
+.legal { margin-top: 20px; max-width: 640px; font-size: 14px; color: var(--ink-2); }
+.legal a { color: var(--navy); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; padding: 6px 0; }
 .pack { display: flex; flex-direction: column; background: #fff; border: 1px solid var(--line); border-radius: 18px; padding: 24px; }
 .packHero { background: var(--navy); color: #fff; border: 2px solid var(--gold); }
 .badge { align-self: flex-start; margin-bottom: 12px; font-size: 13px; font-weight: 700; color: var(--navy-deep); background: var(--gold-lt); border-radius: 999px; padding: 4px 12px; }
