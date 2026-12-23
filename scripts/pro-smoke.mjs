@@ -529,7 +529,7 @@ if (SITE) {
       for (const l of links) if ((await fetch(`${SITE}${l}`)).status !== 200) dead.push(l);
       check(dead.length === 0, `${name}: every link on it opens`, dead);
       await noSideScroll(page, name);
-      await inType(page, name, "[data-pro-page]");
+      await inType(page, name, "footer");
       await axe(page, name);
       if (route === "/privacy") await page.locator("#pro").scrollIntoViewIfNeeded();
       await shot(page, `www${route.replace("/", "-")}-${w}`, route !== "/privacy");

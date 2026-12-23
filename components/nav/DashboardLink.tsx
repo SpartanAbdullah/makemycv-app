@@ -24,6 +24,7 @@ import { DASHBOARD_ON } from "../../lib/config/dashboardNav";
  * there and coming back loses neither.
  */
 type Variant = "topbar" | "plain" | "onDark" | "row";
+/** `short`: the house alone on a phone, for the checker's headers, where the words ran over the logo (and nothing below 380px, where there is no room for it beside "Share report"). */
 
 // A house, on purpose: the builder's "All templates" button beside it is a
 // grid of four squares, and two grids side by side could not be told apart.
@@ -33,7 +34,7 @@ const HomeIcon = () => (
   </svg>
 );
 
-function Inner({ variant }: { variant: Variant }) {
+function Inner({ variant, short }: { variant: Variant; short: boolean }) {
   const account = useAccount();
   if (account.status !== "in") return null;
 
@@ -69,12 +70,11 @@ function Inner({ variant }: { variant: Variant }) {
     <Link
       href="/dashboard"
       data-testid="dashboard-link"
+      className={short ? "hidden min-[380px]:inline-flex px-3.5 sm:px-4" : "inline-flex px-4"}
       style={{
-        display: "inline-flex",
         alignItems: "center",
         gap: 8,
         minHeight: 44,
-        padding: "0 16px",
         borderRadius: 999,
         fontSize: 14,
         fontWeight: 600,
@@ -87,12 +87,12 @@ function Inner({ variant }: { variant: Variant }) {
       }}
     >
       <HomeIcon />
-      My dashboard
+      <span className={short ? "sr-only sm:not-sr-only" : undefined}>My dashboard</span>
     </Link>
   );
 }
 
-export function DashboardLink({ variant = "plain" }: { variant?: Variant }) {
+export function DashboardLink({ variant = "plain", short = false }: { variant?: Variant; short?: boolean }) {
   if (!DASHBOARD_ON) return null;
-  return <Inner variant={variant} />;
+  return <Inner variant={variant} short={short} />;
 }

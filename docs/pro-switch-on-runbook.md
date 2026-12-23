@@ -331,12 +331,13 @@ not turn that protection off.
 | 2 | Sign in with your admin email | Balance 0, pay buttons on |
 | 3 | Buy Starter with card. On Ziina's page use the test card 4242 4242 4242 4242, any later date, any three digits. **Never your real card here** | "+3,000 credits", balance 3,000. Or "Almost there": wait ten seconds, press **Check again**, do not pay again |
 | 4 | Reload `/credits` twice | Still 3,000: a payment counts once |
+| 4a | Open `/jd-match` and `/builder` | The PRO pill is gold with a crown and leads to your dashboard; in the builder there is a crown and no number |
 | 5 | Start Job Hunter, and press cancel or back on Ziina's page | "You left the payment page"; still 3,000 |
 | 6 | Tailor a CV for a job | First one free, still 3,000; the second takes 1,000. On a second run of this table from the same connection the first one is not free either |
 | 7 | Open `/dashboard` | The balance, your applications, the history |
 | 8 | Open `/admin/refunds`, find your own email | The payment, credits unused, refund due |
 | 9 | Press **Check payments now** | "All fine", and an email arrives |
-| 10 | Press **Refund it**, then **Take the credits back** | Credits gone; a refund on the list. Press **Mark as paid**, then "Yes, I refunded AED …". (Test money: nothing to send) |
+| 10 | Press **Refund it**, then **Take the credits back** | Credits gone, and the crown with them: a refunded pack does not make a member; a refund on the list. Press **Mark as paid**, then "Yes, I refunded AED …". (Test money: nothing to send) |
 | 11 | Open the waiting **site** address: `/pro`, `/terms`, `/refunds`, `/privacy`, `/llms.txt` | No "launching soon"; the prices are 29, 59 and 99 with no offer and no crossed-out price; only seller details you typed are shown |
 | 12 | On a phone, repeat 1 to 3 and look at 11 | Same |
 
@@ -443,6 +444,10 @@ now (it touches test rows only), so that E4 step 5 can say all is fine.
 3. **App within a minute:** app project, the build from step 1, **Promote to
    Production**. Open `https://app.makemycv.ae/credits`.
 4. In both projects switch **Auto-assign Custom Production Domains** back on.
+
+The crown on www can only be seen from here on: www asks app.makemycv.ae who
+is signed in, never a waiting `vercel.app` address. Look at it after your
+first real purchase (E4): the pill on `https://www.makemycv.ae` turns gold.
 
 ### E4. The first real purchase is yours
 

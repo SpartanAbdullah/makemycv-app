@@ -6,6 +6,7 @@ import { KARAK_CREDITS_ON } from "../../lib/config/karakCredits";
 import { UseCredits } from "../credits/UseCredits";
 import { CreditsPill } from "../credits/CreditsPill";
 import { DashboardLink } from "../nav/DashboardLink";
+import { UnlessMember } from "../nav/UnlessMember";
 import { FeedbackCard } from "../feedback/FeedbackCard";
 import { ProCard } from "../pro/ProCard";
 import { ProNavLink } from "../pro/ProNavLink";
@@ -141,7 +142,9 @@ const PanelHeader = () => {
       {/* Karak Credits (held, off): the signed-in balance, at the far end. Nothing is drawn for a visitor. */}
       {KARAK_CREDITS_ON && (
           <span style={{ display: "inline-flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-            <DashboardLink />
+            <UnlessMember>
+              <DashboardLink />
+            </UnlessMember>
             <CreditsPill />
           </span>
         )}

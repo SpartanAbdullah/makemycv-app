@@ -564,6 +564,31 @@ you seen. Pro fits it to each job." Both say what Pro does, never a result.
 (`ProName`; the menu pill is the same word in gold on navy). There is no icon,
 and the thread, its dots and its lines appear in before and after pictures
 only: do not bring back a small mark, in a link, a card or the benefits row.
+*A member is known (23 Dec 2026, owner).* The PRO pill has three looks: navy
+with gold PRO (everybody who has not bought: leads to /pro), gold with a full
+crown (a pack was paid for and credits are left: the dashboard), navy with an
+outlined crown (none left: `/credits#balance`, "Top up"). So a GOLD pill means "member"
+and nothing else may be one. Only the server says who is one
+(`lib/server/member.ts`: a purchase line AND its payment still `paid`, of this
+server's kind; goodwill credits do not count), through `/api/member` (404 while
+Karak is off; a word and a number, nothing stored) and `/api/credits`. In the
+browser it is held in memory (`lib/pro/member.ts`), never in storage or an
+address; until the answer, and when it fails, everybody is a visitor, so a
+crown never appears and goes away. `ProCrown` is the one icon Pro has, for
+members only. **No balance in the builder or the checker still holds**: there
+the pill says PRO or Member, never credits or "Top up" (`crownOnly`), its
+tooltip included. In the builder it takes the place of the dashboard button,
+for members only, and is the crown ALONE at every width: with a word beside it
+the score chip ran over the logo at 768 and 1280px. In the checker's headers
+`<ProNavLink>` holds the dashboard link and the crown takes its place; in the
+three tools' headers `<UnlessMember>` does the same. While a crown is drawn,
+coming back to the tab asks the server again every time (www cannot see a
+sign-out), a pill that mounts after a page without one asks again too
+(`stale` in `member.ts`), and after either, a crown the server cannot confirm goes (one more question
+follows a minute later). A member's press sends no event. The crown after a purchase
+is drawn on the server's word, never on `?back=paid`, and moves once, inside
+`prefers-reduced-motion: no-preference`. `npm run smoke:member` is the browser
+check (both projects built OPEN, the stand-in database; steps in its header).
 *The gold thread (23 Dec 2026, owner's brief: before and after pictures
 only, free untouched).* One picture shows what Pro does: a word from a job ad, a gold line, and
 the CV line it lights up, before and after (`ProLoom` on /pro and the home

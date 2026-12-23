@@ -9,6 +9,7 @@ import { makeCheckout } from "./checkout";
 import { makeCloseOut } from "./closeOut";
 import { makeCredits } from "./credits";
 import { emailConfigured, sendEmail } from "./email";
+import { makeMember } from "./member";
 import { APP_ORIGIN } from "./origins";
 import { makePaymentAlerts } from "./paymentAlerts";
 import { makePaymentCheck, reportMail, reportProblems, type PaymentReport } from "./paymentCheck";
@@ -22,6 +23,8 @@ import { Ratelimit } from "@upstash/ratelimit";
 const db = { insert: sbInsert, upsert: sbUpsert, insertNew: sbInsertNew, patch: sbPatch, select: sbSelect, remove: sbDelete };
 
 export const credits = makeCredits(db);
+/** Has this person bought a pack that still stands, and is anything left of it? (lib/server/member.ts) */
+export const memberOf = makeMember(db, credits.lines, () => paymentsMode());
 const closing = makeCloseOut(db, credits);
 /** Run before an account is deleted: keeps its payment records without the person and notes the refund owed. */
 export const closeOut = closing.closeOut;

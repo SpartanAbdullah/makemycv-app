@@ -9,7 +9,7 @@
 // state. Two extra guards below that the server config does not need.
 
 import * as Sentry from "@sentry/nextjs";
-import { scrubIds } from "@/lib/pageLocation";
+import { scrubIds, scrubLabels } from "@/lib/pageLocation";
 
 const dsn = process.env.NEXT_PUBLIC_SENTRY_DSN;
 
@@ -50,6 +50,7 @@ if (dsn) {
       // Drop console breadcrumbs: the app console.warns parser and storage
       // failures, and those messages can quote CV text.
       if (breadcrumb.category === "console") return null;
+      if (breadcrumb.category?.startsWith("ui.") && breadcrumb.message) breadcrumb.message = scrubLabels(breadcrumb.message);
       // Keep fetch/xhr breadcrumbs (URL + status are genuinely useful for
       // debugging the AI routes) but never their bodies.
       if (breadcrumb.data) {

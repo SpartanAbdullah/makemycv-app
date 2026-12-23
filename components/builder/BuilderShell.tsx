@@ -83,7 +83,7 @@ import type { ScoreReport } from "../../lib/resumeChecker/types";
 import { ScoreChip } from "./ScoreChip";
 import { scoreReadiness, type ScoreReadiness } from "../../lib/scoreReadiness";
 import { Logo } from "../Logo";
-import { DashboardLink } from "../nav/DashboardLink";
+import { BuilderMemberLink } from "../nav/BuilderMemberLink";
 import { DownloadSupportCard } from "./DownloadSupportCard";
 import { canAskAfterExport } from "../feedback/RatingStrip";
 import type { ExportAsk, ExportSentence } from "../../lib/exportAsks";
@@ -346,9 +346,10 @@ const TopBar = ({
         <ScoreChip report={scoreReport} delta={scoreDelta} readiness={readiness} />
         {/* The way to the dashboard, for a signed-in person, when there is a
             dashboard (2026-12-22). A plain link: no balance, no credits
-            wording, and no credits code behind it. Nothing is drawn for a
-            visitor or while the dashboard is switched off. */}
-        <DashboardLink variant="topbar" />
+            wording, and no credits code behind it. A MakeMyCV Pro member has
+            their crown in its place. Nothing is drawn for a visitor or while
+            the dashboard is switched off. */}
+        <BuilderMemberLink />
         {/* Free CV-vs-job diagnosis. Icon-only on phones from 400px
             (2026-11-21): it used to be hidden below lg, so a phone user met
             it only on the last step. Below 400px there is no room beside the

@@ -11,6 +11,7 @@
  * decides (lib/server/spendGate.ts).
  */
 import { SPEND, type SpendAction } from "./pricing";
+import type { MemberState } from "../pro/member";
 import type { ProviderId } from "../payments/provider";
 import type { LastPayment } from "../server/checkout";
 
@@ -24,6 +25,8 @@ export type CreditsInfo = {
   /** The server's clock: today's price is drawn by it, not by the phone's. */
   serverTime?: string;
   balance?: number;
+  /** A MakeMyCV Pro member: bought a pack, with credits left ("active") or used up ("empty"). */
+  member?: MemberState;
   /** Of the balance, the credits bought in the last 60 days (still refundable). */
   refundableCredits?: number;
   nextExpiry?: { credits: number; days: number | null } | null;

@@ -25,6 +25,7 @@ import {
   cleanPath,
   cleanReferrer,
   scrubIds,
+  scrubLabels,
 } from "./pageLocation";
 
 const ID = "8f2c1d7e-52aa-4c1b-9d0e-3b7f6a1c2e44";
@@ -116,6 +117,14 @@ describe("cleanReferrer", () => {
       assert.equal(cleanReferrer(input), expected);
     });
   }
+});
+
+describe("scrubLabels (the note of a press in an error report)", () => {
+  it("takes a control's title and label out, which can hold a balance", () => {
+    assert.equal(scrubLabels('div > a.pill[title="Pro member: 11,000 credits"]'), "div > a.pill");
+    assert.equal(scrubLabels('a[aria-label="Karak Credits: 11,000. Open"][type="button"]'), 'a[type="button"]');
+    assert.equal(scrubLabels("body > main > button.cv-btn"), "body > main > button.cv-btn");
+  });
 });
 
 describe("scrubIds (error reports)", () => {

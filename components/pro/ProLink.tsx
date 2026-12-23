@@ -22,6 +22,8 @@ export function ProLink({
   children,
   onClick,
   newTab = false,
+  counted = true,
+  member,
   ...rest
 }: {
   href: string;
@@ -30,29 +32,31 @@ export function ProLink({
   children: ReactNode;
   onClick?: () => void;
   newTab?: boolean;
+  /** False for a member's own way in: that is not a press on the campaign. */
+  counted?: boolean;
+  /** Set on a member's pill, for the browser check. */
+  member?: string;
+  title?: string;
   "aria-label"?: string;
   "aria-current"?: "page";
 }) {
   const press = () => {
-    trackProCta(surface);
+    if (counted) trackProCta(surface);
     onClick?.();
   };
   const own = href.startsWith("/");
   const tab = newTab ? { target: "_blank", rel: own ? "opener" : "noopener" } : {};
-  const attrs = { ...rest, ...tab, className, onClick: press, "data-pro-link": surface };
+  const attrs = { ...rest, ...tab, className, onClick: press, "data-pro-link": surface, "data-member": member };
   const text = (
     <>
       {children}
       {newTab && <span className={s.srOnly}> (opens in a new tab)</span>}
     </>
   );
-  return own ? (
+  // `Link` for another address too: a menu pill that turns into a member's keeps its element, and the keyboard with it.
+  return (
     <Link href={href} {...attrs}>
       {text}
     </Link>
-  ) : (
-    <a href={href} {...attrs}>
-      {text}
-    </a>
   );
 }

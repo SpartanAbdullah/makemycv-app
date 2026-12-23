@@ -6,6 +6,24 @@ considered done. This is the shared handoff record between Cowork, Claude Code a
 Format:
 
 ```
+## [2026-12-23 18:15] Pro members are known: a gold pill with a crown, and a welcome after a purchase
+
+**Goal:** owner's brief of 23 Dec: somebody who bought MakeMyCV Pro is recognised, and the PRO pill takes them where they need to go: the dashboard, or a top-up when the credits are used.
+**Files:**
+- new, shared with the site: `lib/pro/member.ts` (+ test here), `components/pro/{useProMember.ts,ProCrown.tsx}`.
+- new: `lib/server/member.ts` (+ test), `app/api/member/route.ts`, `hooks/useMember.ts`, `components/nav/BuilderMemberLink.tsx`, `components/nav/UnlessMember.tsx`, `components/credits/MemberMark.tsx`, `scripts/member-smoke.mjs`.
+- edited: `components/pro/{ProPill,ProLink,ProNavLink}.tsx`, `pro.module.css`, `DashboardLink.tsx`, the checker's two pages, `BuilderShell.tsx`, `CreditsPage.tsx`, `Dashboard.tsx`, `app/api/credits/route.ts`, `creditsHttp.ts`, `lib/credits/client.ts`, `lib/config/proState.ts`, `spendGate.test.ts`, the three tools' headers, `lib/pageLocation.ts` (+ test), `instrumentation-client.ts`, `scripts/pro-smoke.mjs`, `CLAUDE.md`, the runbook.
+**Notes / risks / follow-up:**
+- Nothing is on sale and nothing was switched on. With the switch off nobody is asked about and `/api/member` answers 404. The one change a visitor sees now: the pill on the checker's dark header is navy like everywhere else; gold is for members.
+- No balance and no word about credits in the builder or the checker: there only the crown is drawn.
+- When Pro opens, each page of www makes one small request to the app. Without a sign-in it reads no database.
+- An independent review found that the pill pushed the score chip over the logo in the builder at 768 and 1280px (now the crown alone there), that the paid screen could show one badge and then the other, and that the credits page jumped when a member with none left was recognised. All fixed, each with a check. A second review found six smaller ones: "Top up" was missing on 360 and 375px phones, and a purchase made on a page with no pill was not noticed by the next page. Fixed the same way.
+- Error reports no longer carry a control's title or label (`scrubLabels()`): the tooltip of a member's pill holds their balance.
+- `smoke:pro` with sales open looked for the PRO badge in a place the legal pages do not have; it reads the footer now.
+- Prices, sale switches, titles, meta, the rubric and the events are unchanged. No table or column is new.
+- Rollback point: app main `875923a`, site main `da2224c`. The shared Pro files are byte-identical in both repos: release both together.
+**Suggested commit:** feat(pro): members are known by a crown
+
 ## [2026-12-23 18:00] The Pro check also reads the site on the narrowest phones
 
 **Goal:** the site's home page scrolled sideways on phones of 344px and narrower (fixed in the site repo's PR of the same name). The check that should have caught it now does.
