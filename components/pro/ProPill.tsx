@@ -2,12 +2,11 @@ import { PRO_LINKS } from "@/lib/config/proState";
 import { PRO_NAV_LINE } from "@/lib/pro/words";
 import type { ProSurface } from "@/lib/pro/track";
 import { ProLink } from "./ProLink";
-import { ProMark } from "./ProMark";
 import s from "./pro.module.css";
 
 /**
  * The way to MakeMyCV Pro in a menu or a header (23 Dec 2026, byte-identical
- * in both repos): navy, gold, and the thread. A plain link to /pro. It holds
+ * in both repos): navy, with PRO in gold letters. A plain link to /pro. It holds
  * no balance, no price and no credits code, and it is not in the builder's
  * top bar: the builder says one thing about Pro, on the Review step.
  *
@@ -33,7 +32,6 @@ export function ProPill({
   return (
     <ProLink href={PRO_LINKS.pro} surface={surface} newTab={newTab} onClick={onClick} className={onDark ? `${s.pillHit} ${s.pillHitDark}` : s.pillHit} aria-current={current ? "page" : undefined}>
       <span className={`${s.pill} ${onDark ? s.pillGold : ""}`}>
-        <ProMark />
         <span className={s.srOnly}>MakeMyCV </span>
         <b>Pro</b>
         <span className={line === "always" ? s.pillLine : line ? `${s.pillLine} ${line === "wide" ? s.pillWide : s.pillRoomy}` : s.srOnly}>
