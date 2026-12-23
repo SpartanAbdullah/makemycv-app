@@ -564,10 +564,10 @@ you seen. Pro fits it to each job." Both say what Pro does, never a result.
 (`ProName`; the menu pill is the same word in gold on navy). There is no icon,
 and the thread, its dots and its lines appear in before and after pictures
 only: do not bring back a small mark, in a link, a card or the benefits row.
-*The gold thread (23 Dec 2026, owner's brief: visible everywhere, free
-untouched).* One picture carries Pro: a word from a job ad, a gold line, and
+*The gold thread (23 Dec 2026, owner's brief: before and after pictures
+only, free untouched).* One picture shows what Pro does: a word from a job ad, a gold line, and
 the CV line it lights up, before and after (`ProLoom` on /pro and the home
-page, `ProThreadLine` in a card, `ProPill` in a menu). Every example is made
+page, `ProThreadLine` in a card; the menu's `ProPill` is type only). Every example is made
 up, says so, holds no figure and passes the real tailoring guards
 (`content.test.ts`): the first draft's "Lead generation" failed as a stronger
 claim. A new card picks its example from `PRO_THREADS` or adds one there. The
