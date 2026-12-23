@@ -19,6 +19,7 @@ import ReportViewed from "@/components/resume-checker/ReportViewed";
 import { RatingStrip } from "@/components/feedback/RatingStrip";
 import { Logo } from "@/components/Logo";
 import { DashboardLink } from "@/components/nav/DashboardLink";
+import { FeedbackCard } from "@/components/feedback/FeedbackCard";
 import { ProCard } from "@/components/pro/ProCard";
 import { ProNavLink } from "@/components/pro/ProNavLink";
 import { APPLICATION_PACK_ON } from "@/lib/config/applicationPack";
@@ -106,7 +107,7 @@ export default async function ReportPage({
   const firstName = getFirstName(cv.personal.firstName, cv.personal.lastName, "your");
 
   return (
-    <main className="min-h-screen bg-paper-2 pb-24 lg:pb-16">
+    <main className="min-h-screen bg-paper-2 pb-[calc(6rem+var(--mmcv-consent-clear,0px))] lg:pb-[calc(4rem+var(--mmcv-consent-clear,0px))]">
       {/* ats_report_viewed, with the score as a band. Only for a report
           that exists: the "not found or expired" page above returns first. */}
       <ReportViewed reportId={reportId} total={report.total} />
@@ -212,6 +213,10 @@ export default async function ReportPage({
       <section aria-label="Rate this report" className="mx-auto max-w-6xl px-6 pt-8">
         <RatingStrip surface="post_checker" source="post_checker" variant="card" />
       </section>
+      {/* The same ask for every score: it is not given the report. */}
+      <div className="mx-auto max-w-6xl px-6 pt-4 empty:hidden">
+        <FeedbackCard surface="checker_report" />
+      </div>
 
       {/* Footer — subtle support link, NOT a CTA */}
       <footer className="mx-auto max-w-6xl px-6 pt-10 pb-12 text-center text-xs text-slate-500">

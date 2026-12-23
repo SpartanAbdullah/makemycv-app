@@ -371,8 +371,9 @@ for (const name of [
   else fail(`dataLayer has ${name}`, `events seen: ${[...new Set(dl)].join(", ")}`);
 }
 
-// At most two toasts visible at once
-const toasts = await page.locator('[role="status"]').count();
+// At most two toasts visible at once. The feedback card's own region is not a
+// toast: it is empty until its email button is pressed.
+const toasts = await page.locator('[role="status"]:not([data-feedback] *)').count();
 if (toasts <= 3) ok(`toast cap (${toasts} status regions incl. support card)`);
 else fail("toast cap", `${toasts} visible`);
 

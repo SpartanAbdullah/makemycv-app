@@ -6,6 +6,20 @@ considered done. This is the shared handoff record between Cowork, Claude Code a
 Format:
 
 ```
+## [2026-12-23 16:00] Feedback and review ask: "Did MakeMyCV help?" after something useful, by email
+
+**Goal:** the owner's brief of 23 Dec: people who got something out of MakeMyCV can easily email us or leave a review; warm, never in the way.
+**Files:**
+- new: `lib/feedback/ask.ts` (+ test), `components/feedback/{FeedbackCard,FeedbackLine,FeedbackSeen}.tsx`, `feedback.module.css`, `scripts/feedback-smoke.mjs`.
+- edited: `ReviewStep.tsx`, the checker report page, `JdMatchPanel.tsx`, `CoverLetterPanel.tsx`, `LinkedinMessagePanel.tsx`, `Dashboard.tsx`, `app/pro/page.tsx`, `docs/analytics-events.md`, `CLAUDE.md`, `.env.example`, `package.json`.
+**Notes / risks / follow-up:**
+- `NEXT_PUBLIC_REVIEW_URL` is empty: no review button is drawn. No public review page was found in either repo. The owner gives the address; it goes in both Vercel projects, then a redeploy.
+- The three events are not in GTM: steps in `docs/analytics-events.md`.
+- The card after a download shows after the first one too. It stands under the download buttons, not in the strip above the form, whose one-row rotation ("the first export is never an ask") is untouched.
+- Not touched: prices, the sale switches, titles, meta, the rubric.
+- Rollback point: app main `bd2407e`, site main `62760fb`.
+**Suggested commit:** feat(feedback): email and review ask after something useful
+
 ## [2026-12-23 18:00] MakeMyCV Pro, the gold thread: one picture everywhere, /pro rebuilt, still not on sale
 
 **Goal:** owner's brief of 23 Dec: Pro is impossible to miss and easy to want on both sites, while the free builder stays free and nothing is sold.

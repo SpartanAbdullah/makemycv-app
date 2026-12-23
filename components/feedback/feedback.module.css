@@ -1,0 +1,111 @@
+/* The feedback card (23 Dec 2026): a letter. White paper, the app's floating
+   shadow, and the edge of an airmail envelope in the brand's green and gold.
+   A container query, not a media query: the same card stands in the builder's
+   narrow Review column and across the wide end of a checker report. */
+.card {
+  container-type: inline-size;
+  position: relative;
+  overflow: hidden;
+  box-sizing: border-box;
+  width: 100%;
+  padding: 22px 18px 18px;
+  border-radius: 16px;
+  background: var(--ff-card);
+  box-shadow: var(--shadow-float);
+  color: var(--ff-ink);
+  font-family: var(--font-body);
+  text-align: left;
+}
+.card::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 5px;
+  background: repeating-linear-gradient(
+    115deg,
+    var(--ff-accent) 0 14px,
+    var(--ff-card) 14px 22px,
+    var(--brand-gold) 22px 36px,
+    var(--ff-card) 36px 44px
+  );
+}
+.title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+  color: var(--ff-ink);
+  /* Room for the x; the line under it has the full width. */
+  padding-right: 40px;
+}
+.body { margin: 4px 0 0; font-size: 14px; line-height: 1.5; color: var(--ff-ink-2); text-wrap: pretty; }
+.actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+.primary,
+.secondary {
+  display: inline-flex;
+  /* As wide as its words: under "Download my CV" it must not look like a second one. */
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 999px;
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+}
+.primary { background: var(--ff-accent); color: #fff; }
+.primary:hover { background: var(--ff-accent-dark); }
+.secondary { background: transparent; color: var(--ff-accent-dark); border: 1px solid var(--ff-line-strong); }
+.secondary:hover { border-color: var(--ff-accent); }
+.noApp { margin: 8px 0 0; font-size: 13px; line-height: 1.5; color: var(--ff-muted); }
+.address { font-weight: 600; color: var(--ff-ink); user-select: all; }
+.copy {
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-weight: 600;
+  color: var(--ff-accent-dark);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+.close {
+  position: absolute;
+  top: 9px;
+  right: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--ff-muted);
+  cursor: pointer;
+}
+.close:hover { color: var(--ff-ink); background: var(--ff-sunken); }
+.primary:focus-visible,
+.secondary:focus-visible,
+.copy:focus-visible,
+.close:focus-visible { outline: 2px solid var(--ff-accent-dark); outline-offset: 2px; }
+.closed { margin: 0; padding: 4px 2px; font-family: var(--font-body); font-size: 13px; line-height: 1.5; color: var(--ff-muted); outline: none; }
+
+/* Wide (the end of a checker report): the words left, the buttons right. */
+@container (min-width: 620px) {
+  .inner { display: flex; align-items: center; justify-content: space-between; gap: 28px; padding: 2px 40px 2px 8px; }
+  .title { padding-right: 0; }
+  .inner .actions { flex: none; margin-top: 0; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .card { animation: feedback-in 260ms ease-out both; }
+  .primary, .secondary, .close { transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease; }
+  @keyframes feedback-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+}

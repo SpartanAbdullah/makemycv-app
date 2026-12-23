@@ -15,6 +15,7 @@ import { KARAK_CREDITS_ON } from "../../lib/config/karakCredits";
 import { UseCredits } from "../credits/UseCredits";
 import { CreditsPill } from "../credits/CreditsPill";
 import { DashboardLink } from "../nav/DashboardLink";
+import { FeedbackCard } from "../feedback/FeedbackCard";
 import { ProCard } from "../pro/ProCard";
 import { ProNavLink } from "../pro/ProNavLink";
 import { lendJdCarry } from "../../lib/jdMatch/carry";
@@ -481,6 +482,7 @@ export const CoverLetterPanel = () => {
               note={standalone ? "Letter done. A CV in the UAE format goes with it: build one, or check the one you have." : "Letter done. Open your CV, or check it before you send both."}
             />
             {APPLICATION_PACK_ON && <ProCard id="cover_letter_end" newTab onClick={() => lendJdCarry(jobText)} />}
+            {!error && !isLoading && <FeedbackCard surface="cover_letter_end" />}
           </section>
         )}
       </div>

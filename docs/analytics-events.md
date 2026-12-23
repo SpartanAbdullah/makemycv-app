@@ -36,6 +36,55 @@ A page view is sent when the **path** changes (`mmcv_route_change`, pushed by
 `components/analytics/RouteTracker.tsx`). A change of `?step=` in the builder
 is no longer a page view: `builder_step` is the step measure.
 
+## New on 23 Dec 2026: feedback and review ask
+
+Sent by both sites, through `lib/feedback/ask.ts` only (the same file in both
+repos). NOT in GTM yet: the steps are below.
+
+| Event | When | Parameters |
+|---|---|---|
+| `feedback_view` | the ask came into view, once per place and page load | `surface`, `context`, `action` |
+| `feedback_click` | "Email your experience" or "Leave a review" was pressed | `surface`, `context`, `action` |
+| `feedback_dismiss` | the card was closed with its x and neither button pressed | `surface`, `context` |
+
+- `surface` (where the ask stands). Cards in the app: `post_download`,
+  `checker_report`, `jd_match_result`, `cover_letter_end`,
+  `linkedin_message_end`, `dashboard`. One line of text: `about`, `footer`
+  (www), `pro_page` (both).
+- `context` (the kind of page): `home`, `about`, `pro`, `blog`,
+  `cv_examples`, `free_tool`, `builder`, `checker`, `checker_report`,
+  `jd_match`, `cover_letter`, `linkedin_message`, `dashboard`, `other`.
+- `action`. On a view, which buttons were there: `email`, or `email_review`
+  when `NEXT_PUBLIC_REVIEW_URL` is set. On a click, which one: `email` or
+  `review`.
+
+`footer` sends `feedback_click` only: it is on every page. A click on the
+email button means that the draft was asked for, not that an email was sent:
+count the emails in the inbox. Never the address, a report id, a rating, a
+score or a word of the email. A card stays away for 7 days after it was seen,
+60 after a dismiss and 180 after a press, so views are not visits.
+
+**GTM steps (owner publishes; container GTM-5H2LMVJT).**
+
+1. Variables: check that `DLV - surface`, `DLV - context` and `DLV - action`
+   exist (Data Layer Variable, version 2, names `surface`, `context`,
+   `action`). Make the missing one.
+2. Triggers, New, Custom Event. Event name
+   `^(feedback_view|feedback_click|feedback_dismiss)$`, tick "Use regex
+   matching", fires on All Custom Events. Name it `CE - feedback ask events`.
+3. Tags, New, Google Analytics: GA4 Event. Same measurement id as the other
+   event tags. Event name `{{Event}}`. Parameters `surface`, `context` and
+   `action`, each with its variable from step 1. Trigger: `CE - feedback ask
+   events`. Name it `GA4 - feedback ask events`.
+4. GA4, Admin, Custom definitions: check that `context` is an event-scoped
+   custom dimension (`surface` and `action` are). Without it the kind of page
+   is collected but cannot be used in a report.
+5. Preview on www.makemycv.ae/about: scroll to the line, press the link; both
+   events show the three parameters and nothing else. Publish.
+
+None of them is a key event: `cv_export` stays the number the product is
+judged on.
+
 ## New on 22 Dec 2026: MakeMyCV Pro
 
 Sent by both sites, through `lib/pro/track.ts` only (the same file in both

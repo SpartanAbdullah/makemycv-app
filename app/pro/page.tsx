@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import type { CSSProperties } from "react";
 import Link from "next/link";
 import { Logo } from "../../components/Logo";
+import { FeedbackLine } from "../../components/feedback/FeedbackLine";
 import { ProPage } from "../../components/pro/ProPage";
 import { PRO_NAME } from "../../lib/pro/content";
 
@@ -39,6 +40,11 @@ export default function Page() {
         </div>
       </header>
       <ProPage now={new Date()} />
+      <FeedbackLine
+        surface="pro_page"
+        className="mx-auto max-w-2xl px-5 pt-8 pb-[calc(2rem+var(--mmcv-consent-clear,0px))] text-center text-sm leading-relaxed text-ink-2"
+        linkClassName="inline-flex min-h-11 items-center font-semibold text-ff-accent-dark underline underline-offset-2 hover:decoration-2"
+      />
     </main>
   );
 }

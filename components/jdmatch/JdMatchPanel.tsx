@@ -73,6 +73,7 @@ import { noteScores } from "../../lib/dashboard/client";
 import { CreditsPill } from "../credits/CreditsPill";
 import { TailorPriceLine } from "../credits/TailorPriceLine";
 import { DashboardLink } from "../nav/DashboardLink";
+import { FeedbackCard } from "../feedback/FeedbackCard";
 import { ProCard } from "../pro/ProCard";
 import { ProNavLink } from "../pro/ProNavLink";
 import { useTailorPlan } from "../../hooks/useTailorPlan";
@@ -1733,6 +1734,7 @@ export const JdMatchPanel = () => {
                     </button>
                     <BuildCheckPair tool="jd_match" hasCv note="Done here? Open your CV in the builder, or run the full ATS check on it." />
                     {APPLICATION_PACK_ON && <ProCard id="jd_match_result" newTab />}
+                    {!tailorError && !tailorPlan.error && <FeedbackCard surface="jd_match_result" />}
                   </div>
                 </div>
               )}
