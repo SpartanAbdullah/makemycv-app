@@ -171,14 +171,25 @@ async function builder(w, h) {
   check(errors.length === 0, `${name}: no page error`, errors);
   await ctx.close();
 }
+/** The end of the report, top to bottom. The rating is drawn only where NEXT_PUBLIC_FEEDBACK is on. */
+const inOrder = (page) =>
+  page.evaluate(() => {
+    const parts = ["section[aria-label='Rate this report']", "section[data-feedback]", "main > footer"].map((s) => document.querySelector(s)?.getBoundingClientRect());
+    return parts.every(Boolean) && parts.every((r, i) => i === 0 || r.top >= parts[i - 1].bottom - 0.5);
+  });
 async function report(w, h) {
   const { ctx, page, errors } = await open(w, h, { cv: false });
+  await page.clock.install();
   await page.goto(`${APP}/resume-checker/report/corpus-weak_bullets`, { waitUntil: "networkidle" });
-  // The report's own tip dialog opens at its end. The card waits under it and is not "seen" yet.
+  // Nothing opens over a report, at its end or after a while (the tip dialog came at the end or after 45 seconds).
+  const dialogs = () => page.locator("[aria-modal='true'], [role='dialog'], dialog[open]").count();
   await center(card(page));
   await page.waitForTimeout(1500);
-  check((await page.locator("[aria-modal='true']").count()) === 1 && (await events(page)).length === 0, `report @${w}: under the tip dialog the card is not counted`);
-  await page.keyboard.press("Escape");
+  check((await dialogs()) === 0, `report @${w}: nothing opens at the end of the report`);
+  check(await inOrder(page), `report @${w}: the rating comes first, then the feedback card, then the footer, and none lies on another`);
+  await page.clock.fastForward(60_000);
+  await page.waitForTimeout(300);
+  check((await dialogs()) === 0, `report @${w}: nothing opens after a minute on the page`);
   await readCard(page, `report @${w}`, "checker_report", "checker_report", false);
   check(!JSON.stringify(await events(page)).includes("corpus"), `report @${w}: the report's id is in no event`);
   check(errors.length === 0, `report @${w}: no page error`, errors);
@@ -251,13 +262,23 @@ async function banner(base, url, sel, w, h, act) {
   const box = page.locator(sel);
   await box.waitFor({ timeout: 20000 });
   await center(box);
-  if (url.includes("/report/")) {
-    await page.locator("[aria-modal='true']").waitFor();
-    await page.keyboard.press("Escape");
-    await page.locator("[aria-modal='true']").waitFor({ state: "hidden" });
-    await center(box);
-  }
   await page.waitForTimeout(900);
+  if (url.includes("/report/")) {
+    // The last line of the page (the support link) and every face can be brought clear of the banner and the Fix bar too.
+    const covered = [];
+    for (const el of await page.locator("section[aria-label='Rate this report'] :is(a,button,input), main > footer a").all()) {
+      await center(el);
+      await page.waitForTimeout(120);
+      const hit = await el.evaluate((e) => {
+        const r = e.getBoundingClientRect();
+        return e.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+      });
+      if (!hit) covered.push(await el.evaluate((e) => e.textContent || e.ariaLabel));
+    }
+    check(covered.length === 0 && (await page.locator("[aria-modal='true']").count()) === 0, `${name}: the end of the report is clear, and nothing opened over it`, covered);
+    await center(box);
+    await page.waitForTimeout(300);
+  }
   const hidden = await box.locator("a,button").evaluateAll((els) =>
     els.filter((e) => {
       const r = e.getClientRects()[0];

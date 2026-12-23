@@ -182,7 +182,7 @@ export const MappingReview = ({ source, parsed, onConfirm, onCancel }: Props) =>
   // edits. Only dismiss when the mousedown ALSO landed on the backdrop.
   const backdropMouseDown = useRef(false);
 
-  // Escape closes — document-level listener (TipJarModal pattern) rather
+  // Escape closes — document-level listener rather
   // than a container onKeyDown, so Escape works even before focus has
   // moved into the dialog. MappingReview only mounts while visible, so no
   // `open` gate is needed.

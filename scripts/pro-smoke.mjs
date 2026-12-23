@@ -541,6 +541,27 @@ if (SITE) {
   check(OPEN ? /AED 29, AED 59 or AED 99/.test(llms) && !/not on sale/.test(llms) : /not on sale yet/.test(llms), "www /llms.txt says whether packs are on sale");
 }
 
+// The narrowest phones (2026-12-23): a button held to one line pushed the home page sideways at 344px and below.
+// The page has to fit by itself: cutting it off with overflow on the page does not count.
+if (SITE) {
+  await Promise.all([320, 344, 360].map(async (w) => {
+    const { ctx, page } = await open(w, 800, { cv: false });
+    for (const url of ["/", "/pro", "/templates", "/resume-checker", "/jd-match", "/free-cv-maker-dubai", "/about"]) {
+      const name = `www ${url} @${w}`;
+      await page.goto(`${SITE}${url}`, { waitUntil: "networkidle" });
+      await noSideScroll(page, name);
+      const cut = await page.evaluate(() => [document.documentElement, document.body].map((e) => getComputedStyle(e).overflowX).filter((o) => o !== "visible"));
+      check(cut.length === 0, `${name}: the page is not cut off to fit`, cut);
+      const wide = await page.locator("main [data-event='cta_click']").evaluateAll((els) => els.filter((e) => {
+        const r = e.getBoundingClientRect(), box = e.parentElement.getBoundingClientRect();
+        return r.width > 0 && r.right > box.right + 0.5;
+      }).map((e) => e.textContent));
+      check(wide.length === 0, `${name}: no button is wider than the place it stands in`, wide);
+    }
+    await ctx.close();
+  }));
+}
+
 // The checkout route takes a POST. Switched off it answers 404 before it reads anything.
 for (const [url, method] of [["/credits", "GET"], ["/dashboard", "GET"], ["/api/credits", "GET"], ["/api/credits/activity", "GET"], ["/api/credits/checkout", "POST"], ["/api/cron/payments", "GET"], ["/api/admin/payments", "POST"]]) {
   if (OPEN) break;

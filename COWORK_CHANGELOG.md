@@ -6,6 +6,18 @@ considered done. This is the shared handoff record between Cowork, Claude Code a
 Format:
 
 ```
+## [2026-12-23 21:00] Checker report: no tip pop-up; the end is rating, email, feedback
+
+**Goal:** owner's brief of 23 Dec: remove the tip pop-up that opened on checker reports, and keep the end of the report in a clean order on a laptop and a phone, clear of the cookie banner.
+**Files:** `app/resume-checker/report/[reportId]/page.tsx`; removed `components/{TipJar,TipJarModal,KofiIcon}.tsx` and `components/resume-checker/PostReportTipJar.tsx` (nothing else used them) with their rules in `app/globals.css`; comments in `FeedbackSeen.tsx` (byte-identical with the site's), `DownloadSupportCard.tsx`, `MappingReview.tsx`, `lib/config/support.ts`; `scripts/{feedback,pro}-smoke.mjs`; `CLAUDE.md`.
+**Notes / risks / follow-up:**
+- In production the pop-up was already held back, because `NEXT_PUBLIC_HUMAN_REVIEW` is on and the two were never shown together. It would have come back the day that switch went off. Now it cannot.
+- The order was already right under the pop-up and is now checked: rating with the email field, feedback card, support link. Feedback words, how often it asks and the review setting are unchanged.
+- The support card after a download and the "Built by a solo developer in Dubai" link stay. `tip_click` is no longer sent by the app; the site still sends it.
+- `smoke:feedback` fails if anything opens over a report, at its end or after a minute. `smoke:pro` reads seven pages of www at 320, 344 and 360px.
+- Rollback point: main `2058784`.
+**Suggested commit:** fix(checker): no tip pop-up over a report
+
 ## [2026-12-23 19:30] MakeMyCV PRO: a name in type and a gold badge, no icon
 
 **Goal:** owner's brief of 23 Dec: the small gold thread icon looked cheap and said nothing. Replace it everywhere with "MakeMyCV" and a gold PRO badge.

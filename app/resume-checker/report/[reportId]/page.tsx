@@ -13,7 +13,6 @@ import { GRADE_CHIP_LABELS } from "@/lib/scoreEngine";
 import ShareButton from "@/components/resume-checker/ShareButton";
 import FixInBuilderButton from "@/components/resume-checker/FixInBuilderButton";
 import HumanReviewLine from "@/components/resume-checker/HumanReviewLine";
-import PostReportTipJar from "@/components/resume-checker/PostReportTipJar";
 import ReportAtsTextPreview from "@/components/resume-checker/ReportAtsTextPreview";
 import ReportViewed from "@/components/resume-checker/ReportViewed";
 import { RatingStrip } from "@/components/feedback/RatingStrip";
@@ -199,9 +198,6 @@ export default async function ReportPage({
                 faqs={faqsFor(g)}
               />
             ))}
-            {/* Sentinel for PostReportTipJar — the tip prompt waits until
-                the reader actually reaches the end of the report. */}
-            <div data-report-end aria-hidden />
           </div>
         </div>
       </section>
@@ -218,7 +214,8 @@ export default async function ReportPage({
         <FeedbackCard surface="checker_report" />
       </div>
 
-      {/* Footer — subtle support link, NOT a CTA */}
+      {/* Footer — subtle support link, NOT a CTA. It is the only mention of
+          support here: nothing opens over a report (2026-12-23). */}
       <footer className="mx-auto max-w-6xl px-6 pt-10 pb-12 text-center text-xs text-slate-500">
         <a
           href={SUPPORT_URL}
@@ -239,11 +236,6 @@ export default async function ReportPage({
       >
         <FixInBuilderButton reportId={reportId} total={report.total} />
       </div>
-
-      {/* Tip jar — opens when the reader reaches the end of the report (or
-          after 45s dwell). Suppressed for 90 days after a tip or dismissal,
-          and once per session. NOT a blocker. */}
-      <PostReportTipJar />
     </main>
   );
 }
