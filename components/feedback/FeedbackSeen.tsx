@@ -4,8 +4,8 @@ import { useEffect, useRef } from "react";
 
 /**
  * Calls `onSeen` once, when half of the element it sits in has been on screen
- * for a moment and no dialog lies over it (the checker report opens its tip
- * dialog at the same place). Draws nothing. Byte-identical in makemycv-app and makemycv-site.
+ * for a moment and no dialog lies over it. Draws nothing. Byte-identical in
+ * makemycv-app and makemycv-site.
  */
 export function FeedbackSeen({ onSeen }: { onSeen: () => void }) {
   const ref = useRef<HTMLSpanElement>(null);

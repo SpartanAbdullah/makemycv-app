@@ -6,6 +6,13 @@ considered done. This is the shared handoff record between Cowork, Claude Code a
 Format:
 
 ```
+## [2026-12-23 18:00] The Pro check also reads the site on the narrowest phones
+
+**Goal:** the site's home page scrolled sideways on phones of 344px and narrower (fixed in the site repo's PR of the same name). The check that should have caught it now does.
+**Files:** `scripts/pro-smoke.mjs` (seven pages of www at 320, 344 and 360px: nothing scrolls sideways, the page is not cut off to fit, no button is wider than its place or the screen), a comment in `components/feedback/FeedbackSeen.tsx` (byte-identical with the site's).
+**Notes / risks / follow-up:** nothing a visitor sees changes in this app. The tip pop-up went in the entry below.
+**Suggested commit:** test(pro): read www on the narrowest phones
+
 ## [2026-12-23 17:17] Checker reports: the tip pop-up is gone for good
 
 **Goal:** the owner's decision of 23 Dec: no tip pop-up on checker reports; the faces, the email field and the feedback card stay, in that order.
