@@ -13,7 +13,6 @@ import { GRADE_CHIP_LABELS } from "@/lib/scoreEngine";
 import ShareButton from "@/components/resume-checker/ShareButton";
 import FixInBuilderButton from "@/components/resume-checker/FixInBuilderButton";
 import HumanReviewLine from "@/components/resume-checker/HumanReviewLine";
-import PostReportTipJar from "@/components/resume-checker/PostReportTipJar";
 import ReportAtsTextPreview from "@/components/resume-checker/ReportAtsTextPreview";
 import ReportViewed from "@/components/resume-checker/ReportViewed";
 import { RatingStrip } from "@/components/feedback/RatingStrip";
@@ -199,9 +198,6 @@ export default async function ReportPage({
                 faqs={faqsFor(g)}
               />
             ))}
-            {/* Sentinel for PostReportTipJar — the tip prompt waits until
-                the reader actually reaches the end of the report. */}
-            <div data-report-end aria-hidden />
           </div>
         </div>
       </section>
@@ -209,8 +205,9 @@ export default async function ReportPage({
       <HumanReviewLine />
 
       {/* One-tap rating + optional email, after the report has been read
-          (2026-10-24). Renders nothing when switched off or already answered. */}
-      <section aria-label="Rate this report" className="mx-auto max-w-6xl px-6 pt-8">
+          (2026-10-24). Renders nothing when switched off or already answered.
+          No pop-up opens on a report (23 Dec 2026): these asks are part of the page. */}
+      <section aria-label="Rate this report" className="mx-auto max-w-6xl px-6 pt-8 empty:hidden">
         <RatingStrip surface="post_checker" source="post_checker" variant="card" />
       </section>
       {/* The same ask for every score: it is not given the report. */}
@@ -239,11 +236,6 @@ export default async function ReportPage({
       >
         <FixInBuilderButton reportId={reportId} total={report.total} />
       </div>
-
-      {/* Tip jar — opens when the reader reaches the end of the report (or
-          after 45s dwell). Suppressed for 90 days after a tip or dismissal,
-          and once per session. NOT a blocker. */}
-      <PostReportTipJar />
     </main>
   );
 }

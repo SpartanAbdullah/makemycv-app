@@ -8,6 +8,10 @@
 //   SMOKE_REVIEW  this app with NEXT_PUBLIC_REVIEW_URL=https://example.test/review,
 //                 NEXT_PUBLIC_KARAK_CREDITS=1 and NEXT_PUBLIC_PRO_ACCOUNTS=1:
 //                 the review button and the dashboard (optional)
+//   SMOKE_FULL_REPORT  the address of one checker report on an app with
+//                 NEXT_PUBLIC_FEEDBACK, NEXT_PUBLIC_EMAIL_SIGNUP and
+//                 NEXT_PUBLIC_HUMAN_REVIEW at 1, as in production: the end of
+//                 the report. No face is tapped (optional)
 //   SMOKE_SHOTS=<folder> keeps pictures.
 // AI routes and accounts are mocked and analytics hosts blocked. No email is
 // sent and no review page is opened.
@@ -17,7 +21,7 @@ import { createRequire } from "node:module";
 import { chromium } from "playwright";
 
 const APP = process.env.SMOKE_BASE ?? "http://localhost:3000";
-const { SMOKE_SITE: SITE, SMOKE_REVIEW: REVIEW, SMOKE_SHOTS: SHOTS } = process.env;
+const { SMOKE_SITE: SITE, SMOKE_REVIEW: REVIEW, SMOKE_FULL_REPORT: FULL, SMOKE_SHOTS: SHOTS } = process.env;
 const AXE = fs.readFileSync(createRequire(import.meta.url).resolve("axe-core/axe.min.js"), "utf8");
 let passed = 0;
 let failed = 0;
@@ -52,7 +56,7 @@ const APPS = [1, 2, 3].map((n) => ({ id: `app-0000000${n}`, createdAt: `2026-12-
 /** banner: true leaves the consent question open, as on a first visit. */
 async function open(w, h, { cv = true, banner = false, still = false, aiFails = false, apps = APPS, tracking = [] } = {}) {
   const ctx = await browser.newContext({ viewport: { width: w, height: h }, acceptDownloads: true, reducedMotion: still ? "reduce" : "no-preference" });
-  if (!banner) await ctx.addCookies([APP, SITE, REVIEW].filter(Boolean).map((url) => ({ name: "mmcv_consent", value: "denied", url })));
+  if (!banner) await ctx.addCookies([APP, SITE, REVIEW, FULL && new URL(FULL).origin].filter(Boolean).map((url) => ({ name: "mmcv_consent", value: "denied", url })));
   const json = (r, body, status = 200) => r.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) });
   await ctx.route(/googletagmanager|google-analytics|clarity\.ms|sentry|vercel-insights|vercel-scripts|_vercel/, (r) => r.abort());
   await ctx.route("**/api/jd-match", (r) => json(r, { requirements: REQUIREMENTS }));
@@ -174,14 +178,54 @@ async function builder(w, h) {
 async function report(w, h) {
   const { ctx, page, errors } = await open(w, h, { cv: false });
   await page.goto(`${APP}/resume-checker/report/corpus-weak_bullets`, { waitUntil: "networkidle" });
-  // The report's own tip dialog opens at its end. The card waits under it and is not "seen" yet.
-  await center(card(page));
-  await page.waitForTimeout(1500);
-  check((await page.locator("[aria-modal='true']").count()) === 1 && (await events(page)).length === 0, `report @${w}: under the tip dialog the card is not counted`);
-  await page.keyboard.press("Escape");
   await readCard(page, `report @${w}`, "checker_report", "checker_report", false);
   check(!JSON.stringify(await events(page)).includes("corpus"), `report @${w}: the report's id is in no event`);
   check(errors.length === 0, `report @${w}: no page error`, errors);
+  await ctx.close();
+}
+/** The tip pop-up is gone from reports (23 Dec 2026): not at the end, and not after the 45 seconds it also waited for. */
+async function noPopUp(w, h) {
+  const { ctx, page } = await open(w, h, { cv: false });
+  await page.clock.install();
+  await page.goto(`${APP}/resume-checker/report/corpus-weak_bullets`, { waitUntil: "load" });
+  await card(page).waitFor();
+  const dialogs = () => page.locator("[aria-modal='true'], [role='dialog']").count();
+  await page.clock.runFor(60000);
+  check((await dialogs()) === 0, `report @${w}: a minute on the report opens nothing over it`);
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  await page.clock.runFor(5000);
+  check((await dialogs()) === 0, `report @${w}: the end of the report opens nothing over it`);
+  await ctx.close();
+}
+/** The end of a report as production draws it: review line, faces with the email field, the card, the support link. */
+async function reportEnd(w, h, withBanner) {
+  const name = `report end @${w}${withBanner ? " with the cookie banner" : ""}`;
+  const { ctx, page, errors } = await open(w, h, { cv: false, banner: withBanner });
+  await page.goto(FULL, { waitUntil: "networkidle" });
+  if (withBanner) await page.waitForFunction(() => parseFloat(document.documentElement.style.getPropertyValue("--mmcv-consent-clear")) > 0);
+  await card(page).waitFor();
+  const parts = [
+    ["review line", page.locator("section[aria-label='Human CV review']")],
+    ["faces", page.locator("section[aria-label='Rate this report'] [data-rating-phase]")],
+    ["email field", page.locator("section[aria-label='Rate this report'] input[type='email']")],
+    ["card", card(page)],
+    ["support link", page.getByRole("link", { name: "Built by a solo developer in Dubai" })],
+  ];
+  for (const [what, part] of parts) check((await part.count()) === 1 && (await part.isVisible()), `${name}: ${what} is there`);
+  const y = [];
+  for (const [, part] of parts) y.push(await part.boundingBox());
+  check(y[0].y + y[0].height <= y[1].y && y[1].y < y[2].y && y[2].y + y[2].height <= y[3].y && y[3].y + y[3].height <= y[4].y, `${name}: in that order, none on another`, y);
+  const rating = await page.locator("section[aria-label='Rate this report'] > *").boundingBox();
+  check(Math.round(y[3].y - rating.y - rating.height) === 16 && Math.abs(rating.x - y[3].x) < 1 && Math.abs(rating.width - y[3].width) < 1, `${name}: the two cards line up, 16px apart`, { rating, card: y[3] });
+  check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${name}: nothing wider than the window`);
+  // Scrolled to the very end, every control stands clear of what is pinned to the bottom.
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  await page.waitForTimeout(400);
+  const top = await page.evaluate(() => Math.min(innerHeight, ...[...document.querySelectorAll("body *")].filter((e) => getComputedStyle(e).position === "fixed" && e.getBoundingClientRect().height > 30 && e.getBoundingClientRect().bottom >= innerHeight - 30).map((e) => e.getBoundingClientRect().top)));
+  const last = await parts[4][1].boundingBox();
+  check(last.y + last.height <= top, `${name}: the last line ends above the pinned bar`, { last, top });
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/report-end-${w}${withBanner ? "-banner" : ""}.png` });
+  check(errors.length === 0, `${name}: no page error`, errors);
   await ctx.close();
 }
 async function match(w, h) {
@@ -251,12 +295,6 @@ async function banner(base, url, sel, w, h, act) {
   const box = page.locator(sel);
   await box.waitFor({ timeout: 20000 });
   await center(box);
-  if (url.includes("/report/")) {
-    await page.locator("[aria-modal='true']").waitFor();
-    await page.keyboard.press("Escape");
-    await page.locator("[aria-modal='true']").waitFor({ state: "hidden" });
-    await center(box);
-  }
   await page.waitForTimeout(900);
   const hidden = await box.locator("a,button").evaluateAll((els) =>
     els.filter((e) => {
@@ -316,6 +354,7 @@ for (const [w, h] of [[1280, 900], [390, 844]]) {
   jobs.push(
     () => builder(w, h),
     () => report(w, h),
+    () => noPopUp(w, h),
     () => match(w, h),
     () => writing("/cover-letter", "cover_letter_end", w, h),
     () => writing("/linkedin-message", "linkedin_message_end", w, h),
@@ -327,6 +366,7 @@ for (const [w, h] of [[1280, 900], [390, 844]]) {
     () => banner(APP, "/pro", "p[data-feedback]", w, h),
   );
   if (REVIEW) jobs.push(() => reviewOn(w, h));
+  if (FULL) jobs.push(() => reportEnd(w, h, false), () => reportEnd(w, h, true));
   if (SITE)
     jobs.push(
       () => line(SITE, "/about", "about", "about", w, h),

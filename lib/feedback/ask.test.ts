@@ -138,6 +138,7 @@ describe("the feedback ask", () => {
       ["post_download", "checker_report", "jd_match_result", "cover_letter_end", "linkedin_message_end", "dashboard"],
     );
     assert.match(uses[0], /\{hasDownloaded && !guarded\?\.failed && \(\s*<div[^>]*>\s*<FeedbackCard/, "only after a download");
+    assert.doesNotMatch(code(read("app", "resume-checker", "report", "[reportId]", "page.tsx")), /TipJar/, "no tip pop-up on a report (owner, 23 Dec 2026)");
     assert.match(uses[2], /\{!tailorError && !tailorPlan\.error && <FeedbackCard/, "not beside an error");
     assert.match(uses[3], /\{!error && !isLoading && <FeedbackCard/, "not beside an error");
     assert.match(uses[4], /\{!error && !isLoading && <FeedbackCard/, "not beside an error");

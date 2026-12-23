@@ -8,6 +8,9 @@ import { ModalCloseButton } from "./ui/ModalCloseButton";
 /**
  * TipJarModal — non-blocking, dismissible wrapper around <TipJar />.
  *
+ * Nothing opens it since 23 Dec 2026: checker reports were its only user, and
+ * the owner took it off them. Support links stay as links in the page.
+ *
  * Rules (see DECISION_LOG.md 2026-05-31 and the implementation spec):
  *   - Only shows when the caller flips `open` to true AFTER a deliberate
  *     user success moment. NEVER popped open at app load.
