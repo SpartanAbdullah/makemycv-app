@@ -6,6 +6,7 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
   type ReactNode,
 } from "react";
 import Link from "next/link";
@@ -18,7 +19,7 @@ import { useCvStore } from "../../../lib/store/cvStore";
 import { exportToDocx } from "../../../lib/utils/docxExport";
 import { downloadCV, renderCvPdf } from "../../../hooks/useDownloadCV";
 import { useRouter } from "next/navigation";
-import { handToChecker } from "../../../lib/lastExport";
+import { handToChecker, lastExport, subscribeExport } from "../../../lib/lastExport";
 import { buildCvFilename } from "../../../lib/utils/download";
 import { downloadCvBackup } from "../../../lib/utils/download";
 import { containsArabic, unjoinedArabicLetters } from "../../../lib/pdf/arabicText";
@@ -40,6 +41,7 @@ import { useUiStore } from "../../../lib/store/uiStore";
 import { TemplatePreviewModal } from "../../preview/TemplatePreviewModal";
 import { ShareScoreCard } from "../../ShareScoreCard";
 import { ProCard } from "../../pro/ProCard";
+import { FeedbackCard } from "../../feedback/FeedbackCard";
 import { APPLICATION_PACK_ON } from "../../../lib/config/applicationPack";
 import { ScoreBasics } from "../ScoreBasics";
 import { formatBasics, scoreReadiness } from "../../../lib/scoreReadiness";
@@ -131,6 +133,8 @@ export const ReviewStep = ({
     .filter((n): n is string => Boolean(n));
 
   const [shareCopied, setShareCopied] = useState(false);
+  // A CV file was made since this page was opened (memory only, lib/lastExport.ts).
+  const hasDownloaded = useSyncExternalStore(subscribeExport, () => lastExport() !== null, () => false);
   const [startOverOpen, setStartOverOpen] = useState(false);
   const pushToast = useUiStore((s) => s.pushToast);
   const [previewTemplateId, setPreviewTemplateId] = useState<string | null>(null);
@@ -658,6 +662,15 @@ export const ReviewStep = ({
               PDF is best for applications. The Word file is a plain,
               editable layout: it does not follow the template.
             </p>
+            {/* "Did MakeMyCV help?" (23 Dec 2026): only once a CV has really
+                been downloaded, and under the buttons, so the one just pressed
+                does not move. Not in the strip at the top: that one is as tall
+                as a phone allows (smoke:share). */}
+            {hasDownloaded && (
+              <div className="pt-2 empty:hidden">
+                <FeedbackCard surface="post_download" />
+              </div>
+            )}
             {/* Arabic disclosure (session 4, 2026-10-31): the PDF path shapes
                 Arabic itself and sets it in Vazirmatn as one run per line —
                 docs/arabic-pdf.md lists what that costs. Say so where the

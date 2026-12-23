@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { AccountEntry } from "../account/AccountEntry";
 import { Logo } from "../Logo";
+import { FeedbackCard } from "../feedback/FeedbackCard";
 import { AppNav } from "../nav/AppNav";
 import { useCredits } from "../../hooks/useCredits";
 import { CREDITS_CHANGED } from "../../lib/credits/client";
@@ -22,9 +23,10 @@ import type { SavedApplication } from "../../lib/applications";
  *
  * THE MAIN CV IS NEVER WRITTEN FROM HERE. This file imports nothing that can
  * write the CV in the builder (no CV store, no export, no builder code) and
- * touches no browser storage; the browser check compares the stored CV
- * before and after every tap. The first name in the welcome comes from the
- * newest saved application in the account, not from the builder.
+ * touches no browser storage (the feedback card at the end keeps its own
+ * "asked already" mark, which says nothing about the person or the CV); the
+ * browser check compares the stored CV before and after every tap. The first
+ * name in the welcome comes from the newest saved application in the account, not from the builder.
  *
  * EVERY NUMBER IS A REAL ONE. The line of encouragement counts this
  * account's own applications and statuses and is not drawn when there is
@@ -39,6 +41,8 @@ const card: React.CSSProperties = { background: "var(--ff-card)", borderRadius: 
 const quiet: React.CSSProperties = { fontSize: 13, lineHeight: 1.5, color: "var(--ff-muted)", margin: 0 };
 const display: React.CSSProperties = { fontFamily: "var(--font-display)", fontWeight: 700, margin: 0 };
 const day = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+/** How many saved applications before the dashboard asks how it is going. */
+const FEEDBACK_AFTER = 3;
 const EMPTY: Omit<Tracking, "id"> = { status: null, company: "", scoreBefore: null, scoreAfter: null };
 
 /** A colour per status: ink on a tint, each at reading contrast. Rejected is grey on purpose, never red. */
@@ -359,6 +363,12 @@ export default function Dashboard() {
               <ApplicationCard key={`${a.id}:${(tracking[a.id] ?? EMPTY).company}`} application={a} tracking={tracking[a.id] ?? EMPTY} onChange={(patch) => change(a.id, patch)} />
             ))}
           </ul>
+          {/* After three applications, whatever became of them: never tied to an interview or an offer. */}
+          {applications.length >= FEEDBACK_AFTER && (
+            <div style={{ marginTop: 8 }}>
+              <FeedbackCard surface="dashboard" />
+            </div>
+          )}
         </section>
       )}
 

@@ -6,6 +6,7 @@ import { KARAK_CREDITS_ON } from "../../lib/config/karakCredits";
 import { UseCredits } from "../credits/UseCredits";
 import { CreditsPill } from "../credits/CreditsPill";
 import { DashboardLink } from "../nav/DashboardLink";
+import { FeedbackCard } from "../feedback/FeedbackCard";
 import { ProCard } from "../pro/ProCard";
 import { ProNavLink } from "../pro/ProNavLink";
 import { lendJdCarry } from "../../lib/jdMatch/carry";
@@ -385,6 +386,7 @@ const LinkedinMessageForm = () => {
           {/* 6C: every tool ends with the same two next steps. */}
           <BuildCheckPair tool="linkedin_message" hasCv={cvUsable} note="Message done. Open your CV, or check it before the recruiter does." />
           {APPLICATION_PACK_ON && <ProCard id="linkedin_message_end" newTab onClick={() => lendJdCarry(jobText)} />}
+          {!error && !isLoading && <FeedbackCard surface="linkedin_message_end" />}
         </section>
       )}
     </div>

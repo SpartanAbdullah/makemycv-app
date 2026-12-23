@@ -19,6 +19,7 @@ import ReportViewed from "@/components/resume-checker/ReportViewed";
 import { RatingStrip } from "@/components/feedback/RatingStrip";
 import { Logo } from "@/components/Logo";
 import { DashboardLink } from "@/components/nav/DashboardLink";
+import { FeedbackCard } from "@/components/feedback/FeedbackCard";
 import { ProCard } from "@/components/pro/ProCard";
 import { ProNavLink } from "@/components/pro/ProNavLink";
 import { APPLICATION_PACK_ON } from "@/lib/config/applicationPack";
@@ -212,6 +213,10 @@ export default async function ReportPage({
       <section aria-label="Rate this report" className="mx-auto max-w-6xl px-6 pt-8">
         <RatingStrip surface="post_checker" source="post_checker" variant="card" />
       </section>
+      {/* The same ask for every score: it is not given the report. */}
+      <div className="mx-auto max-w-6xl px-6 pt-4 empty:hidden">
+        <FeedbackCard surface="checker_report" />
+      </div>
 
       {/* Footer — subtle support link, NOT a CTA */}
       <footer className="mx-auto max-w-6xl px-6 pt-10 pb-12 text-center text-xs text-slate-500">
