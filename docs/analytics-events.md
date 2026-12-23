@@ -45,7 +45,7 @@ repos). NOT in GTM yet: the steps are below.
 |---|---|---|
 | `feedback_view` | the ask came into view, once per place and page load | `surface`, `context`, `action` |
 | `feedback_click` | "Email your experience" or "Leave a review" was pressed | `surface`, `context`, `action` |
-| `feedback_dismiss` | the card was closed with its x | `surface`, `context` |
+| `feedback_dismiss` | the card was closed with its x and neither button pressed | `surface`, `context` |
 
 - `surface` (where the ask stands). Cards in the app: `post_download`,
   `checker_report`, `jd_match_result`, `cover_letter_end`,
@@ -76,7 +76,10 @@ score or a word of the email. A card stays away for 7 days after it was seen,
    event tags. Event name `{{Event}}`. Parameters `surface`, `context` and
    `action`, each with its variable from step 1. Trigger: `CE - feedback ask
    events`. Name it `GA4 - feedback ask events`.
-4. Preview on www.makemycv.ae/about: scroll to the line, press the link; both
+4. GA4, Admin, Custom definitions: check that `context` is an event-scoped
+   custom dimension (`surface` and `action` are). Without it the kind of page
+   is collected but cannot be used in a report.
+5. Preview on www.makemycv.ae/about: scroll to the line, press the link; both
    events show the three parameters and nothing else. Publish.
 
 None of them is a key event: `cv_export` stays the number the product is

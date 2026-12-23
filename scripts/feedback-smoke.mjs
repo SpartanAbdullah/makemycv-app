@@ -157,9 +157,10 @@ async function builder(w, h) {
     await close.click();
     const said = page.locator("[data-feedback-closed]");
     check(await said.evaluate((e) => e === document.activeElement), `${name}: dismissed, the line that replaced it has the keyboard`);
-    await shotOf(page, `builder-${w}-dismissed`);
+    check(/^Thank you\./.test(await said.innerText()), `${name}: closed after writing, it says thank you`);
+    await shotOf(page, `builder-${w}-closed`);
     const ev = await events(page);
-    check(ev.length === 3 && ev[1].action === "email" && ev[2].event === "feedback_dismiss" && ev.every((e) => Object.keys(e).every((k) => ["event", "surface", "context", "action"].includes(k))), `${name}: a click and a dismiss, closed words only`, ev);
+    check(ev.length === 2 && ev[1].event === "feedback_click" && ev[1].action === "email" && ev.every((e) => Object.keys(e).every((k) => ["event", "surface", "context", "action"].includes(k))), `${name}: a view and a click, closed words only; closing after an answer is not a "no"`, ev);
     const kept = JSON.parse(await page.evaluate(() => localStorage.getItem("mmcv_feedback_ask")));
     check(kept.state === "answered" && Object.keys(kept).length === 3, `${name}: only a state and a time are kept`, kept);
     await page.reload({ waitUntil: "networkidle" });
@@ -189,7 +190,13 @@ async function match(w, h) {
   check((await card(page).count()) === 0, `JD Match @${w}: no card before a result`);
   await page.getByLabel("Job description").fill(AD);
   await page.getByRole("button", { name: "Find my gaps" }).click();
-  await readCard(page, `JD Match @${w}`, "jd_match_result", "jd_match", false);
+  if (await readCard(page, `JD Match @${w}`, "jd_match_result", "jd_match", false)) {
+    await card(page).getByRole("button", { name: "Dismiss" }).click();
+    check(/^No problem\. .*hello@makemycv\.ae\.$/.test(await page.locator("[data-feedback-closed]").innerText()), `JD Match @${w}: closed without an answer, it says where we are`);
+    const ev = await events(page);
+    check(ev.length === 2 && JSON.stringify(ev[1]) === JSON.stringify({ event: "feedback_dismiss", surface: "jd_match_result", context: "jd_match" }), `JD Match @${w}: one dismiss, closed words only`, ev);
+    await shotOf(page, `JD-Match-${w}-dismissed`);
+  }
   check(errors.length === 0, `JD Match @${w}: no page error`, errors);
   await ctx.close();
 }
@@ -210,6 +217,28 @@ async function failing(url, w, h) {
   check((await card(page).count()) === 0, `${url} @${w}: no card beside an error`);
   await ctx.close();
 }
+/** The application pack fails while the result is up; and a browser that refuses storage. */
+async function packFails(w, h) {
+  const { ctx, page } = await open(w, h);
+  await ctx.route("**/api/tailor", (r) => r.fulfill({ status: 500, contentType: "application/json", body: "{}" }));
+  await page.goto(`${APP}/jd-match`, { waitUntil: "networkidle" });
+  await page.getByLabel("Job description").fill(AD);
+  await page.getByRole("button", { name: "Find my gaps" }).click();
+  await card(page).waitFor();
+  await page.locator("[data-application-pack='idle'] .cv-btn-primary").first().click();
+  await card(page).waitFor({ state: "detached", timeout: 15000 }).catch(() => {});
+  check((await card(page).count()) === 0, `JD Match @${w}: the tailoring failed: no card beside the error`);
+  await ctx.close();
+}
+async function noStorage() {
+  const { ctx, page, errors } = await open(390, 844, { cv: false });
+  await ctx.addInitScript(() => {
+    for (const m of ["getItem", "setItem"]) Storage.prototype[m] = () => { throw new Error("refused"); };
+  });
+  await page.goto(`${APP}/resume-checker/report/corpus-weak_bullets`, { waitUntil: "networkidle" });
+  check((await card(page).count()) === 1 && !errors.some((e) => /feedback/i.test(e)), "storage refused: the card is there and nothing breaks", errors);
+  await ctx.close();
+}
 /** First visit: the cookie banner is open. Every button can be scrolled clear of it. */
 async function banner(base, url, sel, w, h, act) {
   const name = `${url} @${w} with the cookie banner`;
@@ -225,6 +254,7 @@ async function banner(base, url, sel, w, h, act) {
   if (url.includes("/report/")) {
     await page.locator("[aria-modal='true']").waitFor();
     await page.keyboard.press("Escape");
+    await page.locator("[aria-modal='true']").waitFor({ state: "hidden" });
     await center(box);
   }
   await page.waitForTimeout(900);
@@ -281,7 +311,7 @@ async function motion() {
   }
 }
 
-const jobs = [motion];
+const jobs = [motion, noStorage, () => packFails(1280, 900)];
 for (const [w, h] of [[1280, 900], [390, 844]]) {
   jobs.push(
     () => builder(w, h),

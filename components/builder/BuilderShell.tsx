@@ -154,6 +154,8 @@ const EXPORT_COPY: Record<ExportKind, { success: string; error: string }> = {
 type DownloadContextValue = {
   requestDownload: (kind: ExportKind) => void | Promise<void>;
   isDownloading: boolean;
+  /** The last try failed and its error bar is up: nothing asks how it went. */
+  failed: boolean;
 };
 const DownloadContext = createContext<DownloadContextValue | null>(null);
 
@@ -1625,7 +1627,7 @@ export const BuilderShell = ({
       <ScoreReportContext.Provider value={scoreReport}>
       <ScoreReadinessContext.Provider value={readiness}>
       <DownloadContext.Provider
-        value={{ requestDownload: handleDownload, isDownloading }}
+        value={{ requestDownload: handleDownload, isDownloading, failed: downloadError !== null }}
       >
       <div
         // Column below xl, row (left column | preview column) at xl+ —

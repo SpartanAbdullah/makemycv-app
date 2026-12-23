@@ -31,6 +31,7 @@ export function FeedbackCard({ surface }: { surface: Exclude<FeedbackSurface, "a
   const titleId = useId();
   const [view, setView] = useState<"none" | "ask" | "closed">("none");
   const [emailed, setEmailed] = useState(false);
+  const [pressed, setPressed] = useState(false);
   const [copied, setCopied] = useState(false);
   const closedRef = useRef<HTMLParagraphElement>(null);
 
@@ -50,7 +51,13 @@ export function FeedbackCard({ surface }: { surface: Exclude<FeedbackSurface, "a
   if (view === "closed") {
     return (
       <p ref={closedRef} tabIndex={-1} className={s.closed} data-feedback-closed>
-        {FEEDBACK_COPY.closed} <span className={s.address}>{FEEDBACK_EMAIL}</span>.
+        {pressed ? (
+          FEEDBACK_COPY.thanks
+        ) : (
+          <>
+            {FEEDBACK_COPY.closed} <span className={s.address}>{FEEDBACK_EMAIL}</span>.
+          </>
+        )}
       </p>
     );
   }
@@ -58,6 +65,7 @@ export function FeedbackCard({ surface }: { surface: Exclude<FeedbackSurface, "a
   const press = (action: FeedbackAction) => {
     noteAsk("answered");
     trackFeedbackClick(surface, action);
+    setPressed(true);
     if (action === "email") setEmailed(true);
   };
 
@@ -115,7 +123,8 @@ export function FeedbackCard({ surface }: { surface: Exclude<FeedbackSurface, "a
         aria-label="Dismiss"
         onClick={() => {
           noteAsk("dismissed");
-          trackFeedbackDismiss(surface);
+          // Closed after an answer is not a "no".
+          if (!pressed) trackFeedbackDismiss(surface);
           setView("closed");
         }}
       >

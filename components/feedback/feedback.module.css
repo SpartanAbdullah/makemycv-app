@@ -45,12 +45,13 @@
 .primary,
 .secondary {
   display: inline-flex;
-  flex: 1 1 160px;
+  /* As wide as its words: under "Download my CV" it must not look like a second one. */
+  flex: 0 0 auto;
   align-items: center;
   justify-content: center;
   box-sizing: border-box;
   min-height: 44px;
-  padding: 0 20px;
+  padding: 0 16px;
   border-radius: 999px;
   font-size: 14px;
   font-weight: 600;
@@ -96,18 +97,11 @@
 .close:focus-visible { outline: 2px solid var(--ff-accent-dark); outline-offset: 2px; }
 .closed { margin: 0; padding: 4px 2px; font-family: var(--font-body); font-size: 13px; line-height: 1.5; color: var(--ff-muted); outline: none; }
 
-/* From here a button is as wide as its words: in the builder it stands under
-   "Download my CV" and must not look like a second one. */
-@container (min-width: 380px) {
-  .actions > * { flex: 0 0 auto; }
-}
-
 /* Wide (the end of a checker report): the words left, the buttons right. */
 @container (min-width: 620px) {
   .inner { display: flex; align-items: center; justify-content: space-between; gap: 28px; padding: 2px 40px 2px 8px; }
   .title { padding-right: 0; }
   .inner .actions { flex: none; margin-top: 0; }
-  .inner .actions > * { flex: none; }
 }
 
 @media (prefers-reduced-motion: no-preference) {

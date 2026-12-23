@@ -1554,7 +1554,7 @@ npm run build
   end of the checker report, the JD Match result, the letter and the message, and the dashboard
   from three saved applications) and one line of text on `/pro`; the footer, /about and /pro on
   www have the same line. "Email your experience" is a `mailto:` with four questions; there is
-  no form, route or table. Rules, each in `lib/feedback/ask.test.ts`: everybody is asked alike
+  no form, route or table. Rules (`lib/feedback/ask.test.ts` and `smoke:feedback`): everybody is asked alike
   (a card is given no score, rating or application status: asking only happy people for a public
   review is not honest); nothing is offered for a review; never on `/credits`, in a dialog,
   beside an error or before the value; one card on a page, and a quiet time kept in this browser
@@ -1563,7 +1563,8 @@ npm run build
   only when `NEXT_PUBLIC_REVIEW_URL` holds an https address (both Vercel projects, redeploy).
   `ask.ts`, `FeedbackLine.tsx` and `FeedbackSeen.tsx` are byte-identical copies of the site's:
   edit both. It is not in the strip after a download, which has a height limit on a phone
-  (`smoke:share`) and its own one-row rotation. `npm run smoke:feedback` is the browser check.
+  (`smoke:share`) and its own one-row rotation. A new place hides it while an error of its own
+  screen is up. On the report it waits under the tip dialog (`FeedbackSeen`). `npm run smoke:feedback` is the browser check.
 - **Job Hunt Pass interest question (2026-12-05)**: `NEXT_PUBLIC_PASS_INTEREST=1` shows
   two questions under the JD Match results (`components/jdmatch/PassInterestPrompt.tsx`,
   `lib/passInterest.ts`). It measures interest in an idea that is not built: it must keep

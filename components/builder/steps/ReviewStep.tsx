@@ -666,7 +666,7 @@ export const ReviewStep = ({
                 been downloaded, and under the buttons, so the one just pressed
                 does not move. Not in the strip at the top: that one is as tall
                 as a phone allows (smoke:share). */}
-            {hasDownloaded && (
+            {hasDownloaded && !guarded?.failed && (
               <div className="pt-2 empty:hidden">
                 <FeedbackCard surface="post_download" />
               </div>

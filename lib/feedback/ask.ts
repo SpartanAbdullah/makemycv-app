@@ -3,7 +3,7 @@
  *
  * BYTE-IDENTICAL in makemycv-app and makemycv-site: change both together.
  *
- * The rules, each pinned in ask.test.ts:
+ * The rules (ask.test.ts, and scripts/feedback-smoke.mjs in the app):
  *   - It is asked after something useful happened, never before, and never in
  *     the way of a download, a payment or an error.
  *   - Everyone gets the same words and the same two buttons. Nothing here may
@@ -28,6 +28,8 @@ export const FEEDBACK_COPY = {
   noApp: "Nothing opened? Write to us at",
   copy: "Copy address",
   copied: "Copied",
+  /** Closed after a button was pressed. */
+  thanks: "Thank you. We read every email.",
   closed: "No problem. If something comes to mind later, we are at",
 } as const;
 
@@ -87,7 +89,7 @@ export function mayAsk(raw: string | null, now: number): boolean {
   return !last || now - last.at >= QUIET_DAYS[last.state] * DAY;
 }
 
-/** One card on a page at a time, and one a visit where the browser refuses storage. */
+/** One card on a page at a time, and one a page load, also where the browser refuses storage. */
 let holder: object | null = null;
 let spent = false;
 

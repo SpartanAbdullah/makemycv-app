@@ -107,7 +107,7 @@ export default async function ReportPage({
   const firstName = getFirstName(cv.personal.firstName, cv.personal.lastName, "your");
 
   return (
-    <main className="min-h-screen bg-paper-2 pb-24 lg:pb-16">
+    <main className="min-h-screen bg-paper-2 pb-[calc(6rem+var(--mmcv-consent-clear,0px))] lg:pb-[calc(4rem+var(--mmcv-consent-clear,0px))]">
       {/* ats_report_viewed, with the score as a band. Only for a report
           that exists: the "not found or expired" page above returns first. */}
       <ReportViewed reportId={reportId} total={report.total} />

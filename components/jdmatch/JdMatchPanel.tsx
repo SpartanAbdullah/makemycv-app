@@ -1734,7 +1734,7 @@ export const JdMatchPanel = () => {
                     </button>
                     <BuildCheckPair tool="jd_match" hasCv note="Done here? Open your CV in the builder, or run the full ATS check on it." />
                     {APPLICATION_PACK_ON && <ProCard id="jd_match_result" newTab />}
-                    <FeedbackCard surface="jd_match_result" />
+                    {!tailorError && !tailorPlan.error && <FeedbackCard surface="jd_match_result" />}
                   </div>
                 </div>
               )}

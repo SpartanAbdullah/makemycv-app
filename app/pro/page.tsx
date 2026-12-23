@@ -38,7 +38,10 @@ export default function Page() {
           </nav>
         </div>
       </header>
-      <ProPage now={new Date()} />
+      {/* The room for the cookie banner is under the last line of the page, not in ProPage's own end. */}
+      <div style={{ "--mmcv-consent-clear": "0px" } as React.CSSProperties}>
+        <ProPage now={new Date()} />
+      </div>
       <FeedbackLine
         surface="pro_page"
         className="mx-auto max-w-2xl px-5 pt-8 pb-[calc(2rem+var(--mmcv-consent-clear,0px))] text-center text-sm leading-relaxed text-ink-2"

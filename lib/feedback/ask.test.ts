@@ -3,6 +3,7 @@ import { after, before, beforeEach, describe, it } from "node:test";
 import fs from "node:fs";
 import path from "node:path";
 import {
+  claimAsk,
   FEEDBACK_COPY,
   FEEDBACK_EMAIL,
   FEEDBACK_MAILTO,
@@ -11,6 +12,7 @@ import {
   mayAsk,
   noteAsk,
   pageType,
+  releaseAsk,
   parseAsk,
   QUIET_DAYS,
   reviewUrl,
@@ -88,6 +90,25 @@ describe("the feedback ask", () => {
     assert.ok(mayAsk(mark("answered", -400), NOW));
   });
 
+  // Before anything calls noteAsk: "asked on this page load" is module state.
+  it("one card on a page: the place is held, given back, and gone once asked", () => {
+    const [a, b] = [{}, {}];
+    store.set("mmcv_feedback_ask", JSON.stringify({ v: 1, state: "dismissed", at: Date.now() - 59 * DAY }));
+    assert.equal(claimAsk(a), false, "too soon");
+    store.clear();
+    assert.equal(claimAsk(a), true);
+    assert.equal(claimAsk(b), false, "another card has it");
+    releaseAsk(b);
+    assert.equal(claimAsk(b), false, "only the holder gives it back");
+    assert.equal(claimAsk(a), true, "asked twice by the same card (React runs effects twice in development)");
+    releaseAsk(a);
+    assert.equal(claimAsk(b), true, "left without being seen: the next card may ask");
+    noteAsk("seen");
+    releaseAsk(b);
+    store.clear();
+    assert.equal(claimAsk(a), false, "asked once on this page load, whatever storage says");
+  });
+
   it("an answer is not written over by a later look or dismiss", () => {
     noteAsk("seen");
     noteAsk("answered");
@@ -116,7 +137,8 @@ describe("the feedback ask", () => {
       cards.map((c) => c.match(/^<FeedbackCard surface="(\w+)" \/>$/)?.[1]),
       ["post_download", "checker_report", "jd_match_result", "cover_letter_end", "linkedin_message_end", "dashboard"],
     );
-    assert.match(uses[0], /\{hasDownloaded && \(\s*<div[^>]*>\s*<FeedbackCard/, "only after a download");
+    assert.match(uses[0], /\{hasDownloaded && !guarded\?\.failed && \(\s*<div[^>]*>\s*<FeedbackCard/, "only after a download");
+    assert.match(uses[2], /\{!tailorError && !tailorPlan\.error && <FeedbackCard/, "not beside an error");
     assert.match(uses[3], /\{!error && !isLoading && <FeedbackCard/, "not beside an error");
     assert.match(uses[4], /\{!error && !isLoading && <FeedbackCard/, "not beside an error");
   });
