@@ -190,11 +190,13 @@ async function noPopUp(w, h) {
   await page.goto(`${APP}/resume-checker/report/corpus-weak_bullets`, { waitUntil: "load" });
   await card(page).waitFor();
   const dialogs = () => page.locator("[aria-modal='true'], [role='dialog']").count();
-  await page.clock.runFor(60000);
-  check((await dialogs()) === 0, `report @${w}: a minute on the report opens nothing over it`);
   await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
-  await page.clock.runFor(5000);
+  // Real time: what watches the scrolling does not follow the page's clock.
+  await page.waitForTimeout(1000);
   check((await dialogs()) === 0, `report @${w}: the end of the report opens nothing over it`);
+  await page.clock.runFor(60000);
+  await page.waitForTimeout(300);
+  check((await dialogs()) === 0, `report @${w}: a minute on the report opens nothing over it`);
   await ctx.close();
 }
 /** The end of a report as production draws it: review line, faces with the email field, the card, the support link. */

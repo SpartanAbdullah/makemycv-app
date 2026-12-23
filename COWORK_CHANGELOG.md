@@ -6,7 +6,7 @@ considered done. This is the shared handoff record between Cowork, Claude Code a
 Format:
 
 ```
-## [2026-12-23 17:30] Checker reports: the tip pop-up is gone for good
+## [2026-12-23 17:17] Checker reports: the tip pop-up is gone for good
 
 **Goal:** the owner's decision of 23 Dec: no tip pop-up on checker reports; the faces, the email field and the feedback card stay, in that order.
 **Files:**

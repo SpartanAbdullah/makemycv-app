@@ -46,9 +46,8 @@ import { ShareRow } from "./ShareRow";
  * copy names none.
  *
  * It does NOT write `mmcv_tipped_at`. Clicking through to /support is not
- * proof of a tip, and that key also suppresses TipJarModal on the
- * resume-checker for 90 days — writing it here would silently disable an
- * unrelated surface.
+ * proof of a tip, and that key also suppresses TipJarModal for 90 days
+ * (nothing opens it since 23 Dec 2026).
  *
  * Tokens are the ff-accent trio, matching the Banner in
  * ImportFromReportBanner.tsx: info and success share one green, not two.

@@ -13,8 +13,7 @@ import { track } from "../lib/analytics";
  *
  * `full` variant is the page-level component (used on the marketing
  * /support page if/when consumed). `compact` is the in-modal variant
- * used by TipJarModal (which is in turn used by PostReportTipJar after
- * the ATS check).
+ * used by TipJarModal, which nothing opens since 23 Dec 2026.
  *
  * Both variants share the same body; only the heading, the optional
  * "Tip Jar" pill, and the outer padding change.
