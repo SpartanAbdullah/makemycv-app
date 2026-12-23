@@ -80,6 +80,8 @@ describe("MakeMyCV Pro: the page quotes what the shop charges", () => {
     assert.match(proBenefits(false).find((b) => b.id === "dashboard")!.body, /Opens at launch/);
     assert.doesNotMatch(proBenefits(true).map((b) => b.body).join(" "), /launch/);
     assert.deepEqual(freeVsPro(true), FREE_VS_PRO);
+    // The column is "With any pack": no cell may promise more than the packs hold.
+    assert.equal(FREE_VS_PRO.find((r) => r.label === "CV tailored to a job ad")!.pro, "Up to 3, 12 or 30, by pack");
     assert.equal(freeVsPro(false).filter((r, i) => r !== FREE_VS_PRO[i]).length, 1, "nothing else in the table moves");
     assert.doesNotMatch(noComments(read("components", "pro", "ProPage.tsx")), /The dashboard opens/);
   });

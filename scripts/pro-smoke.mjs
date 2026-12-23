@@ -138,6 +138,7 @@ async function proPage(base, where, w, h) {
   check((await page.locator("[data-pro-link='pro_hero']").first().getAttribute("href")).endsWith("/jd-match"), `${name}: it leads to JD Match`);
   await noSideScroll(page, name);
   await shot(page, `${where}-pro-${w}-top`);
+  check(!/every job you apply for/i.test(await page.locator("[data-pro-page] table").innerText()), `${name}: the table promises no more than a pack holds`);
   await page.locator("[data-pro-link='pro_hero']").nth(1).click();
   await page.waitForTimeout(500);
   const top = await page.locator("#packs-title").boundingBox();
@@ -146,7 +147,8 @@ async function proPage(base, where, w, h) {
   const edges = await page.evaluate(() => [...document.querySelectorAll("[data-pro-page] h1, #packs-title, #dashboard-title, #free-vs-pro, [data-pro-benefits] h3, a img, a svg")].slice(0, 400).filter((e) => e.matches("h1, h2, h3") || e.closest("header, nav")).map((e) => Math.round(e.getBoundingClientRect().left)).filter((x) => x > 0));
   check(Math.min(...edges) >= 0 && (await page.evaluate(() => new Set([...document.querySelectorAll("[data-pro-page] h1, #packs-title, #dashboard-title, #free-vs-pro, #pro-faq")].map((e) => Math.round(e.getBoundingClientRect().left))).size)) === 1, `${name}: the sections share one left edge`, edges.slice(0, 12));
   const y = await page.evaluate(() => Object.fromEntries([...document.querySelectorAll("[data-pro-pack]")].map((p) => [p.dataset.proPack, { top: p.getBoundingClientRect().top, name: p.querySelector("h3").getBoundingClientRect().top, per: p.querySelector("strong").getBoundingClientRect().top }])));
-  if (w < 900) check(y.job_hunter.top < y.starter.top && y.starter.top < y.pro.top, `${name}: the recommended pack comes first`, y);
+  if (w < 900 && !OPEN) check(y.job_hunter.top < y.starter.top && y.starter.top < y.pro.top, `${name}: the recommended pack comes first`, y);
+  else if (w < 900) check(y.starter.top < y.job_hunter.top && y.job_hunter.top < y.pro.top, `${name}: the packs stand in the order the keyboard goes`, y);
   else check([y.starter, y.pro].every((p) => Math.abs(p.name - y.job_hunter.name) <= 1 && Math.abs(p.per - y.job_hunter.per) <= 8), `${name}: names and prices for each CV line up`, y);
   const sticky = page.locator("[data-pro-sticky]");
   if (w < 900) {

@@ -141,13 +141,17 @@ export const PRO_EXAMPLE = {
 
 /** true = included. A string = what that column gives. null = not in it. */
 export type ProCell = true | null | string;
+/** "3, 12 or 30": the column says "With any pack", so the cell may promise no more than the packs hold. */
+const packTailors = PRO_PACKS.map((p) => tailorsIn(p.credits));
+const TAILORS_BY_PACK = `Up to ${packTailors.slice(0, -1).join(", ")} or ${packTailors.at(-1)}, by pack`;
+
 export const FREE_VS_PRO: ReadonlyArray<{ label: string; free: ProCell; pro: ProCell }> = [
   { label: "CV builder with every template", free: true, pro: true },
   { label: "PDF and Word download, no watermark", free: true, pro: true },
   { label: "ATS checker and fix list", free: true, pro: true },
   { label: "Match your CV to a job ad and see the gaps", free: true, pro: true },
   { label: "AI bullet rewriter in the builder", free: "Free within a daily limit", pro: "Free within a daily limit" },
-  { label: "CV tailored to a job ad", free: "Your first one", pro: "Every job you apply for" },
+  { label: "CV tailored to a job ad", free: "Your first one", pro: TAILORS_BY_PACK },
   { label: "Cover letters and recruiter messages", free: "Free within a daily limit", pro: "More on a busy day" },
   { label: "Full job pack: CV, letter and message together", free: null, pro: true },
   { label: "Applications dashboard, with a status for each job", free: "With a free account", pro: true },

@@ -578,8 +578,8 @@ price list); nothing says tailoring "never adds" a thing, only that it is
 "built not to"; the word shown as missing is one the real tool reports (never
 a language); the free one is a tailored CV, never a job pack; the bar at the
 bottom of /pro waits until the cookie banner is answered. While the packs have
-no buttons Job Hunter is first on a phone by CSS `order`: change the order in
-the page before they get one. Each project sets `--pro-max` and `--pro-gutter`
+no buttons Job Hunter is first on a phone by CSS `order`; with buttons the page
+order is the order on screen, so the keyboard goes the way the eye does. Each project sets `--pro-max` and `--pro-gutter`
 to the edges of its own header.
 *Part of the page.* A card is never a dialog, never before a download, no
 price on it. Placed on: the checker's report, JD Match (introduction and

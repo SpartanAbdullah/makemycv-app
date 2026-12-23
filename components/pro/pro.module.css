@@ -306,7 +306,8 @@
 .homePacks li:last-child { border-bottom: 0; }
 .homePacks li > span { flex: 1 1 130px; min-width: 0; }
 .homePacks strong { display: block; font-size: 17px; color: #fff; }
-.homePacks em { display: inline-block; margin-left: 8px; font-style: normal; font-size: 12.5px; font-weight: 700; color: var(--navy-deep); background: var(--gold-lt); border-radius: 999px; padding: 2px 9px; white-space: nowrap; }
+.homePacks li > span > strong { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.homePacks em { margin-bottom: 2px; font-style: normal; font-size: 12.5px; font-weight: 700; color: var(--navy-deep); background: var(--gold-lt); border-radius: 999px; padding: 2px 9px; white-space: nowrap; }
 .homePacks b { text-align: right; font-size: 13.5px; font-weight: 400; white-space: nowrap; }
 .homePacks b strong { font-family: var(--font-display, inherit); font-size: 22px; line-height: 1.2; }
 .homePacks .homePackHero { margin: 0 -22px; padding: 16px 22px; background: rgba(226, 189, 116, 0.14); border-bottom-color: transparent; }
@@ -350,9 +351,9 @@
   .example { order: 2; margin-top: 26px; }
   .heroWords > .status { order: 3; }
   .heroWords > .heroAnchor { order: 4; }
-  /* The recommended pack first. When packs get their buttons, the order in the
-     page has to change too, or the keyboard goes another way than the eye. */
-  .packHero { order: -1; }
+  /* The recommended pack first, only while the packs have no buttons: with them,
+     the keyboard would go another way than the eye. */
+  .page[data-pro-open="no"] .packHero { order: -1; }
 }
 @media (max-width: 899px) and (min-height: 560px) {
   .page a, .page summary { scroll-margin-bottom: calc(110px + var(--mmcv-consent-clear, 0px)); }

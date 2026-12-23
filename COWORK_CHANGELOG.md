@@ -19,6 +19,7 @@ Format:
 - The page said both "with a free account" and "the dashboard is not open yet". It now says one thing: it opens at launch, with a free account.
 - Each small example passes the checks the real tailoring passes; the first sales example did not and was replaced.
 - An independent design and code review before the PR found 33 faults, all fixed: the threads now light a word only when they reach it; the home example showed a missing language, which the tool never reports; "never adds" became "built not to add"; the free one is a tailored CV, not a job pack; the Review card is half the size; the builder no longer downloads the price list; the bar on /pro waits for the cookie banner; JD Match with no CV now says where tailoring comes.
+- A second review of those fixes found three more, all fixed: the free/paid table said any pack covers "Every job you apply for" (now the real numbers, 3, 12 or 30); "Recommended" wrapped with an indent on a phone; Job Hunter comes first on a phone only while the packs have no buttons, so the keyboard order stays right at switch-on.
 - `pro_view` and `pro_cta_click` now also carry `page_type`. NOT in GTM: steps are in the runbook, Part A.
 - Needs the site's PR of the same name; the shared files are byte-identical.
 **Suggested commit:** feat(pro): the gold thread, /pro rebuilt, page type on the two events
