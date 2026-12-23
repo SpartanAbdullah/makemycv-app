@@ -5,13 +5,18 @@ import s from "./pro.module.css";
  * both repos): the name in type and a gold PRO badge. There is no icon. The
  * thread and its dots belong to the before and after pictures only.
  *
- * It is typed "Pro" and drawn in capitals, so it is read out as a word. Every
- * size comes from the font size of what it stands in.
+ * It is typed "Pro" and drawn in capitals, so copied text and search engines
+ * have the name as it is written. Every size comes from the font size of what
+ * it stands in. The word in the badge is a box of its own, because a link's
+ * underline would run under it otherwise.
  */
 export function ProName() {
   return (
-    <span className={s.name}>
-      <span className={s.nameWord}>MakeMyCV</span> <span className={s.nameBadge}>Pro</span>
+    <span className={s.name} data-pro-name>
+      <span className={s.nameWord}>MakeMyCV</span>{" "}
+      <span className={s.nameBadge}>
+        <span className={s.nameBadgeWord}>Pro</span>
+      </span>
     </span>
   );
 }

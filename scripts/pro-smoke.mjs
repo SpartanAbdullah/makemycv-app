@@ -77,6 +77,20 @@ const axe = async (page, label, include) => {
   const bad = await page.evaluate(async (sel) => (await window.axe.run(sel ? { include: [sel] } : document, { resultTypes: ["violations"] })).violations.filter((v) => ["serious", "critical"].includes(v.impact)).map((v) => `${v.id}: ${v.nodes.slice(0, 3).map((n) => n.html.slice(0, 90)).join(" | ")}`), include);
   check(bad.length === 0, `${label}: axe finds nothing serious`, bad);
 };
+// The identity is type (owner, 23 Dec 2026): the name and a gold PRO badge, with no icon beside it,
+// no icon in a link, and no underline under the letters of the badge.
+const inType = async (page, label, sel) => {
+  const seen = await page.evaluate((q) => {
+    const box = document.querySelector(q);
+    return [...(box?.querySelectorAll("[data-pro-name]") ?? [])].map((name) => {
+      const word = name.lastElementChild.firstElementChild;
+      const css = getComputedStyle(word);
+      return { text: name.textContent, icons: name.parentElement.querySelectorAll("svg, img").length, size: parseFloat(css.fontSize), caps: css.textTransform, box: css.display };
+    });
+  }, sel);
+  check(seen.length >= 1 && seen.every((n) => n.text === "MakeMyCV Pro" && n.icons === 0 && n.size >= 11 && n.caps === "uppercase" && n.box === "inline-block"), `${label}: the name and the PRO badge in type, no icon`, seen);
+  check((await page.locator("[data-pro-link] svg, [data-pro-link] img").count()) === 0, `${label}: no icon in a Pro link`);
+};
 const noSideScroll = async (page, label) =>
   check(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `${label}: nothing runs off the side`, await page.evaluate(() => document.documentElement.scrollWidth));
 
@@ -177,6 +191,7 @@ async function proPage(base, where, w, h) {
   const ev = await events(page);
   check(["pro_hero", "pro_packs", "pro_end"].every((s) => ev.filter((e) => e.event === "pro_view" && e.surface === s).length === 1), `${name}: one pro_view for each part`, ev);
   check(ev.some((e) => e.event === "pro_cta_click" && e.surface === "pro_hero") && ev.every((e) => Object.keys(e).sort().join() === "event,page_type,surface" && e.page_type === "pro"), `${name}: events carry the surface and the kind of page, nothing else`, ev);
+  await inType(page, name, "[data-pro-page]");
   await axe(page, name);
   await shot(page, `${where}-pro-${w}`, true);
   check(errors.length === 0, `${name}: no page error`, errors);
@@ -225,9 +240,7 @@ async function home(w, h) {
   check(await page.evaluate(() => [...document.querySelectorAll('script[type="application/ld+json"]')].some((s) => s.textContent.includes("Is there a paid plan?"))), `${name}: and is in the FAQ schema`);
   await axe(page, `${name}, card`, "[data-pro-hero-card]");
   check(await page.locator("footer [data-pro-link]").evaluate((a) => a.textContent.replace(/\s+/g, " ").trim()) === "MakeMyCV Pro: a CV for each job", `${name}: the footer link reads as one sentence`);
-  // The identity is type (owner, 23 Dec 2026): a gold PRO badge, and no icon in a link or a brand line.
-  check(await page.evaluate(() => document.querySelectorAll("[data-pro-link] svg, [data-pro-card] svg").length) === 0, `${name}: no icon in the Pro links and cards`);
-  check(await page.evaluate(() => [...document.querySelectorAll("[data-pro-hero-card], [data-pro-home], footer [data-pro-link]")].every((e) => [...e.querySelectorAll("span")].some((x) => x.childElementCount === 0 && x.textContent === "Pro" && getComputedStyle(x).textTransform === "uppercase" && parseFloat(getComputedStyle(x).fontSize) >= 11))), `${name}: the PRO badge on the card, the section and the footer link, 11px or more`);
+  for (const q of ["[data-pro-hero-card]", "[data-pro-home]", "footer [data-pro-link]"]) await inType(page, `${name}, ${q}`, q);
   await axe(page, `${name}, footer link`, "footer [data-pro-link]");
   await axe(page, `${name}, menu pill`, "nav [data-pro-link='nav']");
   await axe(page, `${name}, section`, "[data-pro-home]");
@@ -258,6 +271,7 @@ async function siteCards(w, h) {
     check(/first (one|fitted CV|tailored CV)( is free|\.)|not to add anything/i.test(words) && /Made-up example/.test(words) && (OPEN || /Launching soon/.test(words)) && (!ask || words.includes(ask)), `www ${url} @${w}: it says free, made up and launching soon`, words);
     await card.scrollIntoViewIfNeeded();
     await noSideScroll(page, `www ${url} @${w}`);
+    await inType(page, `www ${url} @${w}`, `[data-pro-card='${id}']`);
     await axe(page, `www ${url} @${w}, card`, `[data-pro-card='${id}']`);
     if (SHOTS) {
       fs.mkdirSync(SHOTS, { recursive: true });
@@ -294,6 +308,7 @@ async function app(w, h) {
     check(true, `JD Match @${w}: the result ends with the Pro card`);
     await result.scrollIntoViewIfNeeded();
     await shot(page, `app-jd-match-${w}-result`);
+    await inType(page, `JD Match @${w}, card`, "[data-pro-card='jd_match_result']");
     await axe(page, `JD Match @${w}, card`, "[data-pro-card='jd_match_result']");
   } else check(false, `JD Match @${w}: the result ends with the Pro card`, (await page.locator("main").innerText()).slice(0, 400));
   await noSideScroll(page, `JD Match @${w}`);
@@ -333,6 +348,7 @@ async function app(w, h) {
     check(await page.locator("[data-pro-link='nav']").isVisible(), `checker report @${w}: the Pro link`);
     await card.scrollIntoViewIfNeeded();
     await noSideScroll(page, `checker report @${w}`);
+    await inType(page, `checker report @${w}, card`, "[data-pro-card='checker_report']");
     await axe(page, `checker report @${w}, card`, "[data-pro-card='checker_report']");
     await shot(page, `app-checker-report-${w}`);
     await ctx.close();
@@ -366,6 +382,7 @@ async function app(w, h) {
   check(y.share !== undefined && y.row >= y.share - 1, `after a download @${w}: the Pro line is under the share actions`, y);
   await row.scrollIntoViewIfNeeded();
   await shot(page, `app-post-download-${w}`);
+  await inType(page, `after a download @${w}, line`, "[data-pro-card='post_download']");
   await axe(page, `after a download @${w}, line`, "[data-pro-card='post_download']");
   check(errors.length === 0, `builder @${w}: no page error`, errors);
   await ctx.close();
@@ -512,6 +529,7 @@ if (SITE) {
       for (const l of links) if ((await fetch(`${SITE}${l}`)).status !== 200) dead.push(l);
       check(dead.length === 0, `${name}: every link on it opens`, dead);
       await noSideScroll(page, name);
+      await inType(page, name, "[data-pro-page]");
       await axe(page, name);
       if (route === "/privacy") await page.locator("#pro").scrollIntoViewIfNeeded();
       await shot(page, `www${route.replace("/", "-")}-${w}`, route !== "/privacy");

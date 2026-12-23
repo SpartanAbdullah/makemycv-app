@@ -13,7 +13,8 @@ Format:
 **Notes / risks / follow-up:**
 - The thread stays in the before and after pictures only. The gold line through the four benefit pictures is gone too, and each picture now starts on the left edge of its words.
 - "Launching soon" on navy is an outline, so PRO is the only solid gold in that line. The words are the same.
-- Copy, prices, sale state, titles and meta are unchanged. The badge is typed "Pro" and drawn in capitals, so it is read out as a word; in the footer the colon is read out and not drawn.
+- Copy, prices, sale state, titles and meta are unchanged. The badge is typed "Pro" and drawn in capitals; in the footer the colon is read out and not drawn.
+- An independent design and code review found no fault that blocks; its points are fixed (an underline inside the badge, a check that looked at too little, a narrow phone).
 - The shared Pro files are byte-identical in both repos: release both together.
 **Suggested commit:** style(pro): MakeMyCV PRO in type, no icon
 
