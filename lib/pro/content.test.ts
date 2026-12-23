@@ -8,15 +8,22 @@ import { REFUND_POLICY, RETENTION } from "../credits/policy";
 import { realOrganisationsIn } from "../data/sampleNames";
 import { checkRewrite, guardsFailed, isCosmeticRewrite } from "../tailor/guards";
 import {
+  anchorLead,
+  dashboardNote,
+  freeVsPro,
   FREE_VS_PRO,
   jobPacksIn,
   launchOffer,
   markAdWords,
   perTailor,
+  priceAnchor,
+  proBenefits,
   PRO_APPLICATIONS_KEPT,
   PRO_DASHBOARD,
   PRO_EXAMPLE,
   PRO_HEADLINE,
+  PRO_LINE,
+  PRO_NAV_LINE,
   PRO_OFFER,
   PRO_PACKS,
   PRO_REFUND,
@@ -29,7 +36,8 @@ import {
   tailorsIn,
 } from "./content";
 import { PRO_MOMENT_SOON, PRO_MOMENTS } from "./moments";
-import { PRO_SURFACES, trackProCta, trackProView, type ProSurface } from "./track";
+import { PRO_HERO_LOOM, PRO_THREADS } from "./threads";
+import { PRO_PAGE_TYPES, PRO_SURFACES, proPageType, trackProCta, trackProView, type ProSurface } from "./track";
 
 const read = (...p: string[]) => fs.readFileSync(path.join(process.cwd(), ...p), "utf8");
 const noComments = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
@@ -47,6 +55,31 @@ describe("MakeMyCV Pro: the page quotes what the shop charges", () => {
       [12, 10, "AED 4.92"],
       [30, 25, "AED 3.30"],
     ]);
+  });
+
+  test("the price beside the promise is the recommended pack, and says when it starts", () => {
+    const hero = PACKS.find((p) => p.id === HERO_PACK)!;
+    assert.deepEqual(priceAnchor(), [`${tailorsIn(hero.credits)} fitted CVs`, `AED ${hero.aed} once`, "no subscription"]);
+    assert.match(anchorLead(false), /at launch/);
+    assert.doesNotMatch(anchorLead(true), /launch/);
+    // Never the price alone: every place that draws it draws what comes before it.
+    for (const f of components) {
+      const src = noComments(read("components", "pro", f));
+      if (src.includes("priceAnchor(")) assert.ok(src.includes("anchorLead(PRO_OPEN)"), f);
+    }
+  });
+
+  test("the dashboard says one thing in the table, beside the preview and in the benefits", () => {
+    const row = (open: boolean) => freeVsPro(open).find((r) => r.label.startsWith("Applications dashboard"))!;
+    assert.match(String(row(false).free), /At launch, with a free account/);
+    assert.match(String(row(false).pro), /At launch/);
+    assert.match(dashboardNote(false), /opens when Pro does, and a free account will be enough/);
+    assert.match(dashboardNote(true), /free account is enough/);
+    assert.match(proBenefits(false).find((b) => b.id === "dashboard")!.body, /Opens at launch/);
+    assert.doesNotMatch(proBenefits(true).map((b) => b.body).join(" "), /launch/);
+    assert.deepEqual(freeVsPro(true), FREE_VS_PRO);
+    assert.equal(freeVsPro(false).filter((r, i) => r !== FREE_VS_PRO[i]).length, 1, "nothing else in the table moves");
+    assert.doesNotMatch(noComments(read("components", "pro", "ProPage.tsx")), /The dashboard opens/);
   });
 
   test("spends, validity, refunds and the offer", () => {
@@ -86,7 +119,8 @@ describe("MakeMyCV Pro: the page quotes what the shop charges", () => {
 
 describe("MakeMyCV Pro: honest copy", () => {
   const all = JSON.stringify([
-    PRO_PACKS, PRO_SPENDS, FREE_VS_PRO, PRO_EXAMPLE, PRO_DASHBOARD, PRO_MOMENTS, PRO_MOMENT_SOON,
+    PRO_PACKS, PRO_SPENDS, FREE_VS_PRO, PRO_EXAMPLE, PRO_DASHBOARD, PRO_MOMENTS, PRO_MOMENT_SOON, PRO_THREADS, PRO_HERO_LOOM,
+    PRO_NAV_LINE, proBenefits(true), proBenefits(false), dashboardNote(true), dashboardNote(false),
     proFaqs(true), proFaqs(false), proStatus(true), proStatus(false),
   ]) + components.map((f) => noComments(read("components", "pro", f))).join("\n");
 
@@ -94,6 +128,7 @@ describe("MakeMyCV Pro: honest copy", () => {
     assert.doesNotMatch(all, /get hired|shortlisted|offer coming|land (the|a|your) job|guarantee|dream job|hurry|limited time|last chance|ends soon|act now|most popular|best value|thousands of|trusted by|\bresumes?\b/i);
     assert.doesNotMatch(all, /\bwas AED|<s>|<del>|line-through/i);
     assert.deepEqual({ ...PRO_HEADLINE }, { first: "One CV gets you seen.", second: "Pro fits it to each job." });
+    assert.deepEqual({ ...PRO_LINE }, { first: "One CV.", second: "Every job, fitted." });
   });
 
   test("while it is closed, every place says so", () => {
@@ -128,6 +163,39 @@ describe("MakeMyCV Pro: honest copy", () => {
     assert.equal(markAdWords(after.bullets[0]).map((p) => p.text).join(""), after.bullets[0]);
   });
 
+  test("every small example obeys them too, holds no figure and names nobody real", () => {
+    const pairs = [...Object.values(PRO_THREADS), ...PRO_HERO_LOOM.lines];
+    for (const t of pairs) {
+      assert.deepEqual(guardsFailed(checkRewrite(t.after, t.before, t.before, t.before)), [], t.after);
+      assert.ok(!isCosmeticRewrite(t.before, t.after), t.after);
+      const lit = (line: string) => markAdWords(line, [t.ask]).some((p) => p.hit);
+      assert.ok(lit(t.after) && !lit(t.before), `"${t.ask}" is lit after and not before`);
+      assert.doesNotMatch(JSON.stringify(t), /\d/, t.ask);
+    }
+    assert.deepEqual(realOrganisationsIn(JSON.stringify(pairs)), []);
+    // The word that is left out is on no line, and the picture says it is left out.
+    assert.ok(!PRO_HERO_LOOM.lines.some((l) => l.after.includes(PRO_HERO_LOOM.missing.ask)));
+    assert.deepEqual([...PRO_HERO_LOOM.asks].sort(), [...PRO_HERO_LOOM.lines.map((l) => l.ask), PRO_HERO_LOOM.missing.ask].sort());
+    // Said to be made up wherever one is drawn.
+    assert.match(PRO_HERO_LOOM.label, /made-up/i);
+    assert.match(read("components", "pro", "ProThreadLine.tsx"), /Made-up example/);
+    assert.match(read("components", "pro", "ProPage.tsx"), /\{PRO_EXAMPLE\.label\}/);
+  });
+
+  test("the pictures move only for a person who has not asked for less motion", () => {
+    const css = read("components", "pro", "pro.module.css").replace(/\/\*[\s\S]*?\*\//g, "");
+    const at = css.indexOf("@media (prefers-reduced-motion: no-preference)");
+    let depth = 0;
+    let end = css.indexOf("{", at);
+    do {
+      if (css[end] === "{") depth++;
+      if (css[end] === "}") depth--;
+      end++;
+    } while (depth > 0);
+    assert.doesNotMatch(css.slice(0, at) + css.slice(end), /animation|clip-path: inset\(-10% 100%(?! -10% 0\); \} to)/);
+    assert.doesNotMatch(css, /infinite/);
+  });
+
   test("the dashboard preview is labelled, adds up and names nobody real", () => {
     assert.match(PRO_DASHBOARD.label, /made-up/i);
     assert.equal(PRO_DASHBOARD.spends.reduce((n, s) => n + s.credits, 0), PRO_DASHBOARD.balance);
@@ -153,6 +221,7 @@ describe("MakeMyCV Pro: where it may be drawn", () => {
     const review = read("components", "builder", "steps", "ReviewStep.tsx");
     assert.ok(review.indexOf('<ProCard id="review_step"') > review.indexOf("Message the recruiter on LinkedIn"));
     assert.equal((review.match(/<ProCard/g) ?? []).length, 1);
+    assert.match(review, /<ProCard id="review_step" variant="quiet" \/>/);
     // Never in the dialog that stands before a download.
     assert.ok(!/pro\/Pro/.test(read("components", "builder", "ExportGateDialog.tsx")));
   });
@@ -185,23 +254,37 @@ describe("MakeMyCV Pro: the two events", () => {
   });
   const sent = () => layer.map((e) => Object.fromEntries(Object.entries(e).filter(([, v]) => v !== undefined)));
 
-  test("each sends the surface and nothing else; an unknown surface sends nothing", () => {
+  test("each sends the surface and the kind of page and nothing else; an unknown surface sends nothing", () => {
     for (const s of PRO_SURFACES) trackProCta(s);
-    assert.deepEqual(sent(), PRO_SURFACES.map((surface) => ({ event: "pro_cta_click", surface })));
+    assert.deepEqual(sent(), PRO_SURFACES.map((surface) => ({ event: "pro_cta_click", surface, page_type: "other" })));
     layer.length = 0;
+    g.window = { dataLayer: layer, location: { pathname: "/resume-checker/report/a1b2c3", href: "https://x.ae/resume-checker/report/a1b2c3?email=a@b.ae" } };
     trackProView("pro_hero");
     trackProView("pro_hero");
-    assert.deepEqual(sent(), [{ event: "pro_view", surface: "pro_hero" }]);
+    assert.deepEqual(sent(), [{ event: "pro_view", surface: "pro_hero", page_type: "checker_report" }]);
     layer.length = 0;
     trackProCta("https://x.ae/?email=a@b.ae" as ProSurface);
     trackProView("anything" as ProSurface);
     assert.equal(layer.length, 0);
   });
 
+  test("the kind of page is one word from a closed list, never a piece of the address", () => {
+    for (const [p, type] of [
+      ["/", "home"], ["/pro", "pro"], ["/pro/", "pro"], ["/templates", "templates"], ["/cv-examples-uae", "examples"], ["/cv-examples-uae/nurse", "example_role"],
+      ["/jd-match", "jd_match"], ["/resume-checker", "checker"], ["/free-cv-maker-dubai", "cv_maker"], ["/uae-job-ads-study", "study"], ["/gratuity-calculator", "tool"],
+      ["/blog", "blog_index"], ["/blog/nursing-cv-uae", "blog"], ["/cover-letter", "cover_letter"], ["/linkedin-message", "linkedin_message"], ["/builder", "builder"],
+      ["/about", "other"], ["", "other"], ["/sana@example.com", "other"], ["//", "home"],
+    ]) assert.equal(proPageType(p), type, p);
+    assert.equal(new Set(PRO_PAGE_TYPES).size, PRO_PAGE_TYPES.length);
+    const dictionary = read("docs", "analytics-events.md");
+    for (const t of PRO_PAGE_TYPES) assert.ok(dictionary.includes(`\`${t}\``), t);
+    assert.match(read("lib", "analytics.ts"), /"page_type"/);
+  });
+
   test("the names are sent from one file, and every surface is in the dictionary", () => {
     const dictionary = read("docs", "analytics-events.md");
     for (const s of PRO_SURFACES) assert.ok(dictionary.includes(`\`${s}\``), s);
     for (const f of components) assert.doesNotMatch(noComments(read("components", "pro", f)), /"pro_view"|"pro_cta_click"|\btrack\(/, f);
-    for (const id of Object.keys(PRO_MOMENTS)) assert.ok((PRO_SURFACES as readonly string[]).includes(id), id);
+    for (const [id, m] of Object.entries(PRO_MOMENTS)) assert.ok((PRO_SURFACES as readonly string[]).includes("surface" in m ? m.surface : id), id);
   });
 });

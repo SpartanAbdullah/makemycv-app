@@ -43,32 +43,45 @@ repos). NOT in GTM yet: the steps are below.
 
 | Event | When | Parameters |
 |---|---|---|
-| `pro_view` | a MakeMyCV Pro place came into view, once per place and tab | `surface` |
-| `pro_cta_click` | a link in that place was pressed | `surface` |
+| `pro_view` | a MakeMyCV Pro place came into view, once per place and tab | `surface`, `page_type` |
+| `pro_cta_click` | a link in that place was pressed | `surface`, `page_type` |
 
 `surface`, one of:
 
-- both sites: `nav`, `pro_hero`, `pro_packs`, `pro_end`
-- www: `nav_mobile`, `footer`, `home_strip`, `home_section`, `tool_end`, `blog`
+- both sites: `nav`, `pro_hero`, `pro_packs`, `pro_sticky`, `pro_end`
+- www: `nav_mobile`, `footer`, `home_hero`, `home_section`, `templates`,
+  `examples`, `example_role`, `jd_match_page`, `checker_page`, `cv_maker`,
+  `study`, `tool_end`, `blog_index`, `blog`
 - app: `checker_report`, `jd_match_intro`, `jd_match_result`,
   `post_download`, `cover_letter_end`, `linkedin_message_end`, `review_step`
 
-`nav`, `nav_mobile` and `footer` send `pro_cta_click` only: a menu link is
-always on screen, so a view of it says nothing. Never a pack, a price, a page
-address or anything typed. The pages are told apart by the page address GA4
-already has.
+`page_type` (since 23 Dec 2026), the kind of page the place is on, one of:
+`home`, `pro`, `templates`, `examples`, `example_role`, `jd_match`,
+`checker_report`, `checker`, `cv_maker`, `study`, `tool`, `blog_index`, `blog`,
+`cover_letter`, `linkedin_message`, `builder`, `other`. It is worked out in the
+browser by `proPageType()`; the address itself is never a parameter.
+
+`nav`, `nav_mobile`, `footer` and `pro_sticky` send `pro_cta_click` only: a
+link that is always on screen has no view worth counting. Never a pack, a
+price, a page address or anything typed. `home_strip` (22 Dec) is now
+`home_hero`: it was never in GTM, so no report breaks.
 
 **GTM steps (owner publishes; container GTM-5H2LMVJT).**
 
 1. Triggers, New, Custom Event. Event name `^(pro_view|pro_cta_click)$`, tick
    "Use regex matching", fires on All Custom Events. Name it
    `CE - MakeMyCV Pro events`.
-2. Tags, New, Google Analytics: GA4 Event. Same measurement id as the other
-   event tags. Event name `{{Event}}`. One parameter: name `surface`, value
-   `{{DLV - surface}}` (the variable exists since container version 4).
+2. Variables, User-Defined, New, Data Layer Variable. Data Layer Variable
+   Name `page_type`, version 2. Name it `DLV - page_type`.
+3. Tags, New, Google Analytics: GA4 Event. Same measurement id as the other
+   event tags. Event name `{{Event}}`. Two parameters: `surface` =
+   `{{DLV - surface}}` (the variable exists since container version 4) and
+   `page_type` = `{{DLV - page_type}}`.
    Trigger: `CE - MakeMyCV Pro events`. Name it `GA4 - MakeMyCV Pro events`.
-3. Preview on www.makemycv.ae/pro: both events show `surface` and nothing
-   else. Publish.
+4. Preview on www.makemycv.ae/pro: both events show `surface` and
+   `page_type` = `pro`, and no other parameter of ours. Publish.
+5. GA4, Admin, Custom definitions, Create custom dimension: name `Page type`,
+   scope Event, event parameter `page_type`. It counts from that moment on.
 
 `surface` is already an event-scoped custom dimension in GA4. Neither event is
 a key event: `cv_export` stays the number the product is judged on.

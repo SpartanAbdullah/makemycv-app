@@ -96,7 +96,12 @@ If one box is empty, do not use it.
 ## Part A. GTM (about 10 minutes; can be done today)
 
 tagmanager.google.com, container `GTM-5H2LMVJT`. Live version today: 15.
-Versions: write down the live number first. All variables used below exist.
+Versions: write down the live number first. One variable is new, all others exist.
+
+### A0. One variable
+
+Variables, User-Defined Variables, **New**, **Data Layer Variable**. Data Layer
+Variable Name `page_type`, Version 2. Name it `DLV - page_type`, **Save**.
 
 ### A1. Three triggers
 
@@ -126,7 +131,7 @@ each:
 | Tag name | Parameters (name = value) | Trigger |
 |---|---|---|
 | `GA4 - held stack events` | `action` = `{{DLV - action}}`, `changes` = `{{DLV - changes}}`, `surface` = `{{DLV - surface}}`, `fix_type` = `{{DLV - fix_type}}`, `error_reason` = `{{DLV - error_reason}}` | `CE - held stack events` |
-| `GA4 - MakeMyCV Pro events` | `surface` = `{{DLV - surface}}` | `CE - MakeMyCV Pro events` |
+| `GA4 - MakeMyCV Pro events` | `surface` = `{{DLV - surface}}`, `page_type` = `{{DLV - page_type}}` | `CE - MakeMyCV Pro events` |
 | `GA4 - Karak Credits events` | `variant` = `{{DLV - variant}}`, `rail` = `{{DLV - rail}}`, `outcome` = `{{DLV - outcome}}`, `action` = `{{DLV - action}}`, `context` = `{{DLV - context}}` | `CE - Karak Credits events` |
 
 If a variable is not in the list when you type `{{`, stop and say which one.
@@ -134,11 +139,14 @@ If a variable is not in the list when you type `{{`, stop and say which one.
 ### A3. Check and publish
 
 1. **Preview**, address `https://www.makemycv.ae/pro`. Scroll down, press "Try
-   your first tailor free". The Pro tag fires; `surface` is filled; there is
-   no other parameter.
+   your first tailor free". The Pro tag fires; `surface` is filled,
+   `page_type` is `pro`, and there is no other parameter of ours.
 2. **Submit**, version name `v16: held stack, MakeMyCV Pro and Karak events`,
    **Publish**. Write down the time.
-3. No price, email address or payment number is ever sent. None of these is
+3. GA4, **Admin**, **Custom definitions**, **Create custom dimension**: name
+   `Page type`, scope **Event**, event parameter `page_type`. It counts from
+   that moment on, so do it the same day.
+4. No price, email address or payment number is ever sent. None of these is
    a key event: `cv_export` stays the number the product is judged on.
 
 Undo: Versions, 15, Publish.

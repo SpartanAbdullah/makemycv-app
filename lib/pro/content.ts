@@ -29,13 +29,18 @@ export const PRO_NAME = "MakeMyCV Pro";
 export const PRO_POWERED_BY = "Powered by Karak Credits";
 export const PRO_SOON_LABEL = "Launching soon";
 
-/** The owner's line (23 Dec 2026): it says what Pro does, never what comes of it. */
+/** The campaign line (owner's brief, 23 Dec 2026): on the home hero card and at the top of /pro. */
+export const PRO_LINE = { first: "One CV.", second: "Every job, fitted." } as const;
+/** The owner's earlier line: the section further down the home page. It says what Pro does, never what comes of it. */
 export const PRO_HEADLINE = { first: "One CV gets you seen.", second: "Pro fits it to each job." } as const;
 export const PRO_SUB =
   "Paste a job ad. Pro rewords your CV for that one job, using only what your CV already says, then writes the cover letter and the recruiter message to match.";
 export const PRO_NO_PROMISE = "No tool can promise an interview. Pro makes the match between your CV and the ad easy to see.";
 
-export const PRO_CTA = { tailor: "Try your first tailor free", packs: "See packs" } as const;
+/** Beside the word "Pro" in a menu, where there is room. */
+export const PRO_NAV_LINE = "Fit your CV to each job";
+
+export const PRO_CTA = { tailor: "Try your first tailor free", packs: "See packs", how: "See how Pro works" } as const;
 
 /** What is true today about paying. One line, used wherever the page asks for a click. */
 export const proStatus = (open: boolean): string =>
@@ -76,6 +81,13 @@ export const jobPacksIn = (credits: number): number => Math.floor(credits / spen
 export const count = (n: number): string => n.toLocaleString("en-US");
 /** "AED 4.92": the price of a pack shared over the tailored CVs it pays for. */
 export const perTailor = (pack: ProPack): string => `AED ${(pack.aed / tailorsIn(pack.credits)).toFixed(2)}`;
+/** The recommended pack in three facts: "12 fitted CVs", "AED 59 once", "no subscription". Never without `anchorLead` before it. */
+export const priceAnchor = (): readonly string[] => {
+  const pack = PRO_PACKS.find((p) => p.recommended)!;
+  return [`${tailorsIn(pack.credits)} fitted CVs`, `AED ${pack.aed} once`, "no subscription"];
+};
+/** Said before the price: while packs are not on sale it is a price of later. */
+export const anchorLead = (open: boolean): string => `${PRO_PACKS.find((p) => p.recommended)!.name} pack${open ? "" : ", at launch"}:`;
 
 // ── The launch offer: named only when it has a date ─────────────────────
 
@@ -107,7 +119,7 @@ export function launchOffer(start: string | undefined, now: Date, open = false):
 
 export const PRO_EXAMPLE = {
   label: "Made-up example. The ad and the CV are not real.",
-  ad: { title: "Accounts Payable Accountant, Dubai", asks: ["Supplier reconciliation", "Accounts payable", "SAP", "VAT returns", "Oracle"] },
+  ad: { title: "Accounts Payable Accountant, Dubai", asks: ["Supplier reconciliation", "SAP", "VAT returns", "Accounts payable", "Oracle"] },
   before: {
     title: "Same CV for every job",
     headline: "Accountant",
@@ -151,10 +163,20 @@ export const FREE_VS_PRO: ReadonlyArray<{ label: string; free: ProCell; pro: Pro
   { label: "Full job pack: CV, letter and message together", free: null, pro: true },
   { label: "Applications dashboard, with a status for each job", free: "With a free account", pro: true },
 ];
+/** The same table for today: what is not open yet says so in its own cell, not only under the table. */
+export const freeVsPro = (open: boolean): typeof FREE_VS_PRO =>
+  open
+    ? FREE_VS_PRO
+    : FREE_VS_PRO.map((row) => (row.label.startsWith("Applications dashboard") ? { ...row, free: "At launch, with a free account", pro: "At launch" } : row));
 
 /** Under the table while packs are not on sale. */
 export const PRO_COMPARE_SOON =
-  "This is how it works once packs are on sale. Until then, tailoring and the full job pack are free within a daily limit, and the dashboard is not open yet.";
+  "This is how it works once packs are on sale. Until then, tailoring and the full job pack are free within a daily limit.";
+/** Beside the dashboard preview. The two sentences and the table's cell say one thing: it opens at launch, and it needs an account, not a pack. */
+export const dashboardNote = (open: boolean): string =>
+  open
+    ? "A free account is enough: you do not need to buy a pack."
+    : "It opens when Pro does, and a free account will be enough. Until then, the CVs you tailor are saved under \u201cYour applications\u201d on JD Match.";
 
 /** How many applications an account keeps (the app's ACCOUNT_LIMITS.applications). */
 export const PRO_APPLICATIONS_KEPT = 30;
@@ -165,9 +187,9 @@ export const PRO_DASHBOARD = {
   label: "Preview with made-up data",
   balance: 9600,
   jobs: [
-    { title: "Accounts Payable Accountant", company: "Rimal Motors Group", status: "Interview" },
+    { title: "Accounts Payable Accountant", company: "Rimal Motors Group", status: "Applied" },
     { title: "Senior Accountant", company: "Dhow Line Logistics", status: "Applied" },
-    { title: "Finance Officer", company: "Qantara Malls", status: "Applied" },
+    { title: "Finance Officer", company: "Qantara Malls", status: "No status yet" },
   ],
   spends: [
     { label: "Full job pack", credits: -1200 },
@@ -175,6 +197,16 @@ export const PRO_DASHBOARD = {
     { label: "Job Hunter pack", credits: 12000 },
   ],
 } as const;
+
+// ── Benefits: the four things one job gives you ─────────────────────────
+
+export type ProBenefit = { id: "fit" | "pack" | "dashboard" | "honest"; title: string; body: string };
+export const proBenefits = (open: boolean): readonly ProBenefit[] => [
+  { id: "fit", title: "Your CV, in the ad's words", body: "Your lines reworded for one job, wherever your CV backs them. You keep or skip each change." },
+  { id: "pack", title: "The full job pack", body: "The fitted CV, a cover letter and a recruiter message, all for the same job." },
+  { id: "dashboard", title: "Every application in one place", body: open ? "The CV you sent, the ad it was for and where it stands." : "The CV you sent, the ad it was for and where it stands. Opens at launch." },
+  { id: "honest", title: "Nothing made up", body: "If the ad asks for something your CV does not show, Pro tells you. It is built not to add it." },
+];
 
 // ── Questions ───────────────────────────────────────────────────────────
 

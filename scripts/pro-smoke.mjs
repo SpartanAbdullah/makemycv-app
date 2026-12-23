@@ -80,15 +80,31 @@ const axe = async (page, label, include) => {
 const noSideScroll = async (page, label) =>
   check(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `${label}: nothing runs off the side`, await page.evaluate(() => document.documentElement.scrollWidth));
 
+// The finished picture: every thread drawn, every word lit, whatever moved before.
+const loomLit = async (page, label) => {
+  await page.waitForTimeout(1800);
+  const now = await page.evaluate(() => {
+    const loom = [...document.querySelectorAll("[data-pro-loom]")][0];
+    const clip = [...loom.querySelectorAll("svg")].map((s) => getComputedStyle(s).clipPath);
+    const marks = [...loom.querySelectorAll("mark")].map((m) => getComputedStyle(m).backgroundColor);
+    return { clip, marks };
+  });
+  check(now.clip.length >= 3 && now.clip.every((c) => c === "none" || !/100%/.test(c)) && now.marks.length >= 2 && now.marks.every((c) => c !== "rgba(0, 0, 0, 0)"), `${label}: the threads are drawn and the ad's words are lit`, now);
+};
+
 async function proPage(base, where, w, h) {
   const name = `${where} /pro @${w}`;
   const { ctx, page, errors } = await open(w, h);
   const res = await page.goto(`${base}/pro`, { waitUntil: "networkidle" });
   check(res.status() === 200, `${name}: answers 200`);
   const text = (await page.locator("[data-pro-page]").innerText()).replace(/\s+/g, " ");
-  check((await page.locator("h1").count()) === 1 && /One CV gets you seen\. Pro fits it to each job\./.test(text), `${name}: the headline`);
+  check((await page.locator("h1").count()) === 1 && /One CV\. Every job, fitted\./.test(text), `${name}: the headline`);
   check(["AED 29", "AED 59", "AED 99", "3,000 credits", "12,000 credits", "30,000 credits"].every((t) => text.includes(t)), `${name}: the three packs`);
   check((await page.locator("[data-pro-pack='job_hunter']").innerText()).includes("Recommended"), `${name}: Job Hunter is the recommended one`);
+  check(/Job Hunter pack, at launch: 12 fitted CVs AED 59 once no subscription/.test(text) || OPEN, `${name}: the price beside the promise says "at launch"`, text.slice(0, 700));
+  check(/AED 9\.67 for each fitted CV/.test(text) && /AED 4\.92 for each fitted CV/.test(text) && /AED 3\.30 for each fitted CV/.test(text), `${name}: the price of one fitted CV on each pack`);
+  if (!OPEN) check(/At launch, with a free account/.test(text) && /a free account will be enough/.test(text) && !/With a free account/.test(text), `${name}: the dashboard is said to open at launch, everywhere the same`);
+  await loomLit(page, name);
   check(!/open at/.test(text) && /Your latest 30 are kept/.test(text), `${name}: no opening price is promised, and the limit of the list is said`);
   check(/Made-up example/.test(text) && /Preview with made-up data/.test(text), `${name}: the example and the dashboard are labelled as made up`);
   check((await page.locator("[data-pro-page] s, [data-pro-page] del").count()) === 0, `${name}: no crossed-out price`);
@@ -106,13 +122,22 @@ async function proPage(base, where, w, h) {
   await page.waitForTimeout(500);
   const top = await page.locator("#packs-title").boundingBox();
   check(top && top.y >= 0 && top.y < h, `${name}: "See packs" brings the packs into view`, top);
+  const sticky = page.locator("[data-pro-sticky]");
+  if (w < 900) {
+    await sticky.waitFor({ timeout: 5000 }).catch(() => {});
+    const bar = await sticky.boundingBox();
+    check(bar && Math.abs(bar.y + bar.height - h) < 2 && bar.height < 110, `${name}: the button stays in reach below the first screen`, bar);
+    await axe(page, `${name}, the button that stays`, "[data-pro-sticky]");
+    await shot(page, `${where}-pro-${w}-sticky`);
+  } else check(!(await sticky.isVisible().catch(() => false)), `${name}: no bar on a wide window`);
   await page.locator("details").first().locator("summary").click();
   check(await page.locator("details p").first().isVisible(), `${name}: a question opens`);
   await page.locator("[data-pro-link='pro_end']").scrollIntoViewIfNeeded();
   await page.waitForTimeout(300);
+  check((await sticky.count()) === 0 || !(await sticky.isVisible()), `${name}: it is gone where the same button is part of the page`);
   const ev = await events(page);
   check(["pro_hero", "pro_packs", "pro_end"].every((s) => ev.filter((e) => e.event === "pro_view" && e.surface === s).length === 1), `${name}: one pro_view for each part`, ev);
-  check(ev.some((e) => e.event === "pro_cta_click" && e.surface === "pro_hero") && ev.every((e) => Object.keys(e).sort().join() === "event,surface"), `${name}: events carry the surface and nothing else`, ev);
+  check(ev.some((e) => e.event === "pro_cta_click" && e.surface === "pro_hero") && ev.every((e) => Object.keys(e).sort().join() === "event,page_type,surface" && e.page_type === "pro"), `${name}: events carry the surface and the kind of page, nothing else`, ev);
   await axe(page, name);
   await shot(page, `${where}-pro-${w}`, true);
   check(errors.length === 0, `${name}: no page error`, errors);
@@ -124,32 +149,41 @@ async function home(w, h) {
   const { ctx, page, errors } = await open(w, h, { cv: false });
   await page.goto(`${SITE}/`, { waitUntil: "networkidle" });
   check((await page.title()) === "UAE CV Format 2026: Free ATS CV Builder, No Sign-Up | MakeMyCV.ae", `${name}: the title is unchanged`, await page.title());
-  check((await page.locator("[data-pro-strip]").count()) === 1 && (await page.locator("[data-pro-home]").count()) === 1, `${name}: the strip and the section`);
+  check((await page.locator("[data-pro-hero-card]").count()) === 1 && (await page.locator("[data-pro-home]").count()) === 1, `${name}: the card in the hero and the section`);
+  const cardTop = (await page.locator("[data-pro-hero-card]").boundingBox()).y;
+  check(cardTop < h - 120, `${name}: the card is seen on the first screen`, String(cardTop));
+  const free = await page.getByRole("link", { name: /Build my UAE CV/ }).locator("visible=true").last().boundingBox();
+  check(free && (await page.locator("section").first().getByRole("link", { name: /Build my UAE CV/ }).first().boundingBox()).y < cardTop, `${name}: the free button comes before it`);
+  check(/12 fitted CVs/.test(await page.locator("[data-pro-hero-card]").innerText()) && /first tailored CV is free/.test(await page.locator("[data-pro-hero-card]").innerText()), `${name}: what a pack holds, and that the first one is free`);
   const order = await page.evaluate(() => {
     const y = (el) => el.getBoundingClientRect().top + scrollY;
     const tailor = [...document.querySelectorAll("h2")].find((e) => /Tailor your CV to the ad/.test(e.textContent));
-    return { h1: y(document.querySelector("h1")), strip: y(document.querySelector("[data-pro-strip]")), tailor: y(tailor), section: y(document.querySelector("[data-pro-home]")) };
+    return { h1: y(document.querySelector("h1")), strip: y(document.querySelector("[data-pro-hero-card]")), tailor: y(tailor), section: y(document.querySelector("[data-pro-home]")) };
   });
-  check(order.h1 < order.strip && order.strip < order.tailor && order.tailor < order.section, `${name}: strip under the hero, section after the tailoring section`, order);
+  check(order.h1 < order.strip && order.strip < order.tailor && order.tailor < order.section, `${name}: card under the headline, section after the tailoring section`, order);
   await noSideScroll(page, name);
   await shot(page, `www-home-${w}-top`);
+  check(await page.locator("nav [data-pro-link='nav']").locator("visible=true").count() === 1, `${name}: one gold pill in the menu bar`);
   if (w < 1024) {
     await page.getByRole("button", { name: "Toggle menu" }).click();
-    const link = page.locator("#mobile-menu").getByRole("link", { name: "Pro", exact: true });
-    check(await link.isVisible(), `${name}: "Pro" is in the phone menu`);
+    const link = page.locator("#mobile-menu [data-pro-link='nav_mobile']");
+    check(await link.isVisible(), `${name}: "Pro" and what it does are in the phone menu`);
     await shot(page, `www-nav-${w}`);
     await page.getByRole("button", { name: "Toggle menu" }).click();
   } else {
-    check(await page.locator("nav").getByRole("link", { name: "Pro", exact: true }).isVisible(), `${name}: "Pro" is in the menu`);
+    check(/Pro\s*:?\s*Fit your CV to each job/.test(await page.locator("nav [data-pro-link='nav']").locator("visible=true").innerText()), `${name}: the pill says what Pro does`);
   }
-  await page.locator("[data-pro-strip]").scrollIntoViewIfNeeded();
+  await page.locator("[data-pro-hero-card]").scrollIntoViewIfNeeded();
+  await page.waitForTimeout(2200);
+  await loomLit(page, name);
   await shot(page, `www-home-${w}-strip`);
   await page.locator("[data-pro-home]").scrollIntoViewIfNeeded();
   await page.waitForTimeout(700);
   if (SHOTS) await page.locator("[data-pro-home]").screenshot({ path: path.join(SHOTS, `www-home-${w}-section.png`) });
   check((await page.getByText("Is there a paid plan?").count()) >= 1, `${name}: "Is there a paid plan?" is answered`);
   check(await page.evaluate(() => [...document.querySelectorAll('script[type="application/ld+json"]')].some((s) => s.textContent.includes("Is there a paid plan?"))), `${name}: and is in the FAQ schema`);
-  await axe(page, `${name}, strip`, "[data-pro-strip]");
+  await axe(page, `${name}, card`, "[data-pro-hero-card]");
+  await axe(page, `${name}, menu pill`, "nav [data-pro-link='nav']");
   await axe(page, `${name}, section`, "[data-pro-home]");
   const foot = page.locator("footer a[href='/pro']");
   check((await foot.count()) === 1, `${name}: the footer link`);
@@ -161,17 +195,30 @@ async function home(w, h) {
 }
 
 async function siteCards(w, h) {
-  for (const [url, id] of [["/gratuity-calculator", "tool_end"], ["/resignation-letter-generator", "tool_end"], ["/blog/cv-format-uae-2026", "blog"]]) {
+  await Promise.all([
+    ["/gratuity-calculator", "tool_end", "tool", "Inventory control"], ["/notice-period-calculator", "tool_end", "tool"], ["/annual-leave-calculator", "tool_end", "tool"], ["/resignation-letter-generator", "tool_end", "tool"],
+    ["/blog/cv-format-uae-2026", "blog", "blog"], ["/blog/nursing-cv-uae", "blog", "blog", "Patient triage"], ["/blog/ats-cv-checklist-uae", "blog", "blog"], ["/blog", "blog_index", "blog_index"],
+    ["/templates", "templates", "templates"], ["/cv-examples-uae", "examples", "examples"], ["/cv-examples-uae/nurse", "example_role", "example_role", "Patient triage"], ["/cv-examples-uae/civil-engineer", "example_role", "example_role", "Site inspection"],
+    ["/jd-match", "jd_match_page", "jd_match"], ["/resume-checker", "checker_page", "checker"], ["/free-cv-maker-dubai", "cv_maker", "cv_maker"], ["/uae-job-ads-study", "study", "study"],
+  ].map(async ([url, id, type, ask]) => {
     const { ctx, page } = await open(w, h, { cv: false });
     await page.goto(`${SITE}${url}`, { waitUntil: "networkidle" });
     const card = page.locator(`[data-pro-card='${id}']`);
-    check((await card.count()) === 1 && /Your first one is free/.test(await card.innerText()), `www ${url} @${w}: the Pro card`);
+    check((await page.locator("[data-pro-card]").count()) === 1 && (await card.count()) === 1, `www ${url} @${w}: one Pro card`);
+    const words = await card.innerText();
+    check(/first (one|fitted CV)( is free|\.)/i.test(words) && /Made-up example/.test(words) && (OPEN || /Launching soon/.test(words)) && (!ask || words.includes(ask)), `www ${url} @${w}: it says free, made up and launching soon`, words);
     await card.scrollIntoViewIfNeeded();
     await noSideScroll(page, `www ${url} @${w}`);
     await axe(page, `www ${url} @${w}, card`, `[data-pro-card='${id}']`);
-    await shot(page, `www-card-${id}${url.replace(/\W+/g, "-")}-${w}`);
+    if (SHOTS) {
+      fs.mkdirSync(SHOTS, { recursive: true });
+      await card.screenshot({ path: path.join(SHOTS, `www-card-${id}${url.replace(/\W+/g, "-")}-${w}.png`) });
+    }
+    await page.waitForTimeout(300);
+    const ev = await events(page);
+    check(ev.some((e) => e.event === "pro_view" && e.surface === id && e.page_type === type) && ev.every((e) => Object.keys(e).length === 3), `www ${url} @${w}: counted once, with the kind of page`, ev);
     await ctx.close();
-  }
+  }));
 }
 
 async function app(w, h) {
@@ -227,7 +274,7 @@ async function app(w, h) {
     ({ ctx, page } = await open(w, h, { cv: false }));
     await page.goto(`${process.env.SMOKE_REPORT_BASE}/resume-checker/report/corpus-weak_bullets`, { waitUntil: "networkidle" });
     const card = page.locator("[data-pro-card='checker_report']");
-    check((await card.count()) === 1 && /first one free/i.test(await card.innerText()), `checker report @${w}: the Pro card`);
+    check((await card.count()) === 1 && /first one is free/i.test(await card.innerText()), `checker report @${w}: the Pro card`);
     check(await page.locator("[data-pro-link='nav']").isVisible(), `checker report @${w}: the Pro link`);
     await card.scrollIntoViewIfNeeded();
     await noSideScroll(page, `checker report @${w}`);
@@ -300,14 +347,49 @@ async function app(w, h) {
   }
 }
 
-for (const [w, h] of [[1280, 900], [390, 844]]) {
-  await proPage(APP, "app", w, h);
-  await app(w, h);
-  if (SITE) {
-    await proPage(SITE, "www", w, h);
-    await home(w, h);
-    await siteCards(w, h);
+// Laptop and phone side by side: each opens browsers of its own and shares nothing.
+await Promise.all([[1280, 900], [390, 844]].flatMap(([w, h]) => [
+  proPage(APP, "app", w, h).then(() => (SITE ? proPage(SITE, "www", w, h) : undefined)),
+  app(w, h),
+  SITE ? home(w, h).then(() => siteCards(w, h)) : undefined,
+]));
+
+// Less motion asked for, and no script at all: the picture is lit as it is sent.
+for (const [label, options] of [["less motion", { reducedMotion: "reduce" }], ["no script", { javaScriptEnabled: false }]]) {
+  for (const [url, base] of [["/pro", APP], ...(SITE ? [["/", SITE], ["/pro", SITE]] : [])]) {
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, ...options });
+    await ctx.route(/googletagmanager|google-analytics|clarity\.ms|sentry|_vercel/, (r) => r.abort());
+    const page = await ctx.newPage();
+    await page.goto(`${base}${url}`, { waitUntil: "load" });
+    if (options.javaScriptEnabled === false) {
+      const html = await page.content();
+      check(/data-pro-loom/.test(html) && !/data-light="wait"/.test(html) && /<mark/.test(html), `${base}${url}, ${label}: the whole picture is in the page`);
+    } else {
+      await page.locator("[data-pro-loom]").scrollIntoViewIfNeeded();
+      await page.waitForTimeout(300);
+      const moving = await page.evaluate(() => document.getAnimations().filter((a) => a.effect.target.closest("[data-pro-loom]")).length);
+      check(moving === 0, `${base}${url}, ${label}: nothing in the picture moves`, String(moving));
+    }
+    await ctx.close();
   }
+}
+
+// A first visit on a phone: the button that stays in reach stands above the cookie banner.
+for (const base of [APP, SITE].filter(Boolean)) {
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  await ctx.route(/googletagmanager|google-analytics|clarity\.ms|sentry|_vercel/, (r) => r.abort());
+  const page = await ctx.newPage();
+  await page.goto(`${base}/pro`, { waitUntil: "networkidle" });
+  await page.locator("#packs-title").scrollIntoViewIfNeeded();
+  await page.mouse.wheel(0, 500);
+  await page.waitForTimeout(700);
+  const banner = page.getByRole("region", { name: "Cookie settings" });
+  if (await banner.count()) {
+    const [top, bar] = [await banner.boundingBox(), await page.locator("[data-pro-sticky] a").boundingBox()];
+    check(top && bar && bar.y + bar.height <= top.y, `${base}/pro @390, first visit: the button is above the cookie banner`, { top, bar });
+    await shot(page, `${base === APP ? "app" : "www"}-pro-390-banner`);
+  } else console.log(`SKIP  ${base}/pro: no cookie banner in this build (NEXT_PUBLIC_GTM_ID)`);
+  await ctx.close();
 }
 if (SITE) {
   // The menu at the narrowest width it is drawn in full.
