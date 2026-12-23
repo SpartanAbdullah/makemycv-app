@@ -1,4 +1,4 @@
-import { markAdWords } from "@/lib/pro/content";
+import { markAdWords } from "@/lib/pro/words";
 import { PRO_THREADS, type ProThreadId } from "@/lib/pro/threads";
 import s from "./pro.module.css";
 
@@ -25,11 +25,11 @@ export function ProThreadLine({ id }: { id: ProThreadId }) {
         <span>The ad asks for</span> <b className={s.chip}>{t.ask}</b>
       </p>
       <p className={s.miniBefore}>
-        <span className={s.srOnly}>Your CV before: </span>
+        <span className={s.miniLabel}>Before: </span>
         {t.before}
       </p>
       <p className={s.miniAfter}>
-        <span className={s.srOnly}>After Pro: </span>
+        <span className={s.miniLabel}>With Pro: </span>
         <Lit line={t.after} asks={[t.ask]} />
       </p>
     </figure>

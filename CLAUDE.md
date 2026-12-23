@@ -545,7 +545,7 @@ changes there and in `policy.ts` together, never in a page.
 "MakeMyCV Pro"; "Powered by Karak Credits" is the second line. The page is
 `/pro` here (noindex) and on www (the one Google sees). Rules that hold:
 *One source.* Every word, price and the made-up example is in `lib/pro/`
-(`content.ts`, `moments.ts` for the cards, `threads.ts` for the small
+(`content.ts`, `words.ts`, `moments.ts` for the cards, `threads.ts` for the small
 examples, `track.ts` for the two events). `content.test.ts` fails when a price or credit amount differs from
 `lib/credits/pricing.ts`. Everything in `lib/pro/` but its test, and
 everything in `components/pro/` but `ProNavLink.tsx` (here) and `ProBand.tsx`
@@ -572,6 +572,15 @@ screen that asks for no less motion. The price beside the promise is
 `priceAnchor()` after `anchorLead()`, never alone: it says "at launch" while
 closed. What opens at launch is said by `freeVsPro()`, `dashboardNote()` and
 `proBenefits()`, so the table, the preview and the benefits cannot disagree.
+After the review of 23 Dec: a card, the pill and the small example import
+`lib/pro/words.ts`, never `content.ts` (the free builder must not download the
+price list); nothing says tailoring "never adds" a thing, only that it is
+"built not to"; the word shown as missing is one the real tool reports (never
+a language); the free one is a tailored CV, never a job pack; the bar at the
+bottom of /pro waits until the cookie banner is answered. While the packs have
+no buttons Job Hunter is first on a phone by CSS `order`: change the order in
+the page before they get one. Each project sets `--pro-max` and `--pro-gutter`
+to the edges of its own header.
 *Part of the page.* A card is never a dialog, never before a download, no
 price on it. Placed on: the checker's report, JD Match (introduction and
 result), under the share actions after a download, the end of the letter and

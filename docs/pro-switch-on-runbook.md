@@ -265,7 +265,9 @@ untick Preview and Development. Rows marked Secret: choose type **Secret**
 **Do not add `NEXT_PUBLIC_KARAK_LAUNCH_START`, here or in the site project.** It
 switches the 50% offer on. Your decision of 23 Dec: no discount before the
 permit is confirmed. Without it every price is simply AED 29, 59 and 99, and no
-page says that an offer exists or may come.
+page says that an offer exists or may come. Before any date is ever set, the
+"AED 59 once" line in the home page card and at the top of /pro has to learn
+about the offer too (`priceAnchor()`): today it always shows the full price.
 
 A random string: this command puts a new one on your clipboard and shows
 nothing. Run it once for each of rows 4, 5 and 6, and paste each time. If red text

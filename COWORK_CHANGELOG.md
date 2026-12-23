@@ -18,6 +18,7 @@ Format:
 - Nothing is on sale: no switch, price, rubric, title or free limit changed. The builder still has one quiet card, on Review, and no pill.
 - The page said both "with a free account" and "the dashboard is not open yet". It now says one thing: it opens at launch, with a free account.
 - Each small example passes the checks the real tailoring passes; the first sales example did not and was replaced.
+- An independent design and code review before the PR found 33 faults, all fixed: the threads now light a word only when they reach it; the home example showed a missing language, which the tool never reports; "never adds" became "built not to add"; the free one is a tailored CV, not a job pack; the Review card is half the size; the builder no longer downloads the price list; the bar on /pro waits for the cookie banner; JD Match with no CV now says where tailoring comes.
 - `pro_view` and `pro_cta_click` now also carry `page_type`. NOT in GTM: steps are in the runbook, Part A.
 - Needs the site's PR of the same name; the shared files are byte-identical.
 **Suggested commit:** feat(pro): the gold thread, /pro rebuilt, page type on the two events

@@ -96,14 +96,14 @@ export const PRO_MOMENTS = {
   },
   jd_match_page: {
     title: "The match shows the gaps. Pro rewords the lines.",
-    body: "Where your CV already backs what the ad asks for, Pro says it in the ad's words, then writes the cover letter and recruiter message. Your first one is free.",
+    body: "Where your CV already backs what the ad asks for, Pro says it in the ad's words, then writes the cover letter and recruiter message. Your first tailored CV is free.",
     cta: "What Pro adds to JD Match",
     go: "pro",
     thread: "stock",
   },
   checker_page: {
     title: "The checker is free. So is the first fitted CV.",
-    body: "Fix what the report finds, then paste a job ad. Pro rewords your CV for that job and adds nothing your CV does not say.",
+    body: "Fix what the report finds, then paste a job ad. Pro rewords your CV for that job. It is built not to add anything your CV does not say.",
     cta: "From ATS check to fitted CV",
     go: "pro",
     thread: "logistics",
@@ -124,7 +124,7 @@ export const PRO_MOMENTS = {
   },
   blog_index: {
     title: "Read the guide, then send a CV made for the job.",
-    body: "Pro rewords your CV for the ad in front of you and writes the cover letter and recruiter message to match. Your first one is free.",
+    body: "Pro rewords your CV for the ad in front of you and writes the cover letter and recruiter message to match. Your first tailored CV is free.",
     cta: "See MakeMyCV Pro",
     go: "pro",
     thread: "stock",
@@ -155,7 +155,7 @@ export const PRO_MOMENTS = {
   },
   tool_resignation: {
     title: "The letter is done. Now the CV for the next job.",
-    body: "Pro rewords your CV for each ad and writes the cover letter and recruiter message to match. Your first one is free.",
+    body: "Pro rewords your CV for each ad and writes the cover letter and recruiter message to match. Your first tailored CV is free.",
     cta: "See what a job pack holds",
     go: "pro",
     thread: "sales",
@@ -164,7 +164,7 @@ export const PRO_MOMENTS = {
   // ── www: articles, by what the reader came for (lib/pro-placement.ts in the site repo) ──
   blog: {
     title: "The format is right. Now fit it to the ad.",
-    body: "Pro rewords your CV for the job in front of you and writes the cover letter and recruiter message to match. It adds nothing your CV does not say. Your first one is free.",
+    body: "Pro rewords your CV for the job in front of you and writes the cover letter and recruiter message to match. It is built not to add anything your CV does not say. Your first tailored CV is free.",
     cta: "How to fit one CV to every job",
     go: "pro",
     thread: "office",
@@ -179,7 +179,7 @@ export const PRO_MOMENTS = {
   },
   blog_letter: {
     title: "A letter, a message and a CV for the same job.",
-    body: "Pro's job pack rewords your CV for one ad and writes the cover letter and recruiter message to match. Your first one is free.",
+    body: "Pro's job pack rewords your CV for one ad and writes the cover letter and recruiter message to match. Your first tailored CV is free.",
     cta: "See the CV, letter and message pack",
     go: "pro",
     thread: "sales",
@@ -187,7 +187,7 @@ export const PRO_MOMENTS = {
   },
   blog_abroad: {
     title: "Your CV is ready for the UAE. Is it ready for this job?",
-    body: "Pro rewords it for each ad you answer, using only what it already says: no added skill, no added licence. Your first one is free.",
+    body: "Pro rewords it for each ad you answer, using only what it already says. It is built not to add a skill or a licence. Your first one is free.",
     cta: "See a UAE CV fitted to an ad",
     go: "pro",
     thread: "logistics",
@@ -195,7 +195,7 @@ export const PRO_MOMENTS = {
   },
   blog_search: {
     title: "Applying to many jobs? Send each one its own CV.",
-    body: "Pro rewords your CV for each ad, so the reader sees where you fit without looking for it. Your first one is free.",
+    body: "Pro rewords your CV for each ad and puts the skills it asks for first, using only what your CV already says. Your first one is free.",
     cta: "One CV, fitted for each application",
     go: "pro",
     thread: "stock",
@@ -229,4 +229,4 @@ export const PRO_MOMENTS = {
 export type ProMomentId = keyof typeof PRO_MOMENTS;
 
 /** Said on a card while packs are not on sale. */
-export const PRO_MOMENT_SOON = "Packs are not on sale yet. Until they are, tailoring is free within a daily limit.";
+export const PRO_MOMENT_SOON = "Packs are not on sale yet. Until they are, every fitted CV is free within a daily limit.";

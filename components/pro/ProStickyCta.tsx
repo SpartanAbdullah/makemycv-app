@@ -18,11 +18,18 @@ export function ProStickyCta({ note }: { note: string }) {
     const top = document.querySelector("[data-pro-hero-cta]");
     const end = document.querySelector("[data-pro-end]");
     if (!top || !end) return;
-    const read = () => setOn(top.getBoundingClientRect().bottom < 0 && end.getBoundingClientRect().top > window.innerHeight - 40);
+    const root = document.documentElement;
+    // Not while the cookie banner is open: the two together covered half of a phone.
+    const banner = () => parseFloat(root.style.getPropertyValue("--mmcv-consent-clear")) > 0;
+    const read = () => setOn(!banner() && top.getBoundingClientRect().bottom < 0 && end.getBoundingClientRect().top > window.innerHeight - 40);
     read();
+    // Answering the banner scrolls nothing, so its room on <html> is watched.
+    const watch = new MutationObserver(read);
+    watch.observe(root, { attributes: true, attributeFilter: ["style"] });
     window.addEventListener("scroll", read, { passive: true });
     window.addEventListener("resize", read);
     return () => {
+      watch.disconnect();
       window.removeEventListener("scroll", read);
       window.removeEventListener("resize", read);
     };

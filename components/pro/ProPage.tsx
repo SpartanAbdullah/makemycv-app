@@ -103,11 +103,7 @@ export function ProPage({ now }: { now: Date }) {
           </div>
 
           <figure className={s.example} data-pro-example>
-            <p className={s.exampleHead}>
-              <span>The ad asks for</span>
-              <span>The CV, before and after</span>
-            </p>
-            <ProLoom asks={AD.asks} rows={ROWS} asksLabel={`${AD.title} asks for`} play="load" />
+            <ProLoom asks={AD.asks} rows={ROWS} asksLabel={`${AD.title} asks for`} heads={["The ad asks for", "The CV, before and after"]} play="load" />
             <figcaption className={s.exampleNote}>
               {PRO_EXAMPLE.label} Ad: {AD.title}.
             </figcaption>
@@ -115,8 +111,11 @@ export function ProPage({ now }: { now: Date }) {
         </div>
       </section>
 
-      <section className={s.benefitBand} aria-label="What Pro does for each job">
+      <section className={s.benefitBand} aria-labelledby="pro-benefits">
         <div className={s.wrap}>
+          <h2 id="pro-benefits" className={s.srOnly}>
+            What Pro does for each job
+          </h2>
           <ProBenefits />
           <p className={s.bandNote}>
             {PRO_NO_PROMISE} {PRO_POWERED_BY}.
@@ -131,7 +130,7 @@ export function ProPage({ now }: { now: Date }) {
             Pay once for the jobs ahead.
           </h2>
           <p className={s.sub}>
-            No subscription and nothing renews. Credits are valid for {PRO_VALID_MONTHS} months.
+            Every pack does the same things: only the number of fitted CVs changes. No subscription and nothing renews. Credits are valid for {PRO_VALID_MONTHS} months.
             {!PRO_OPEN && " Packs are not on sale yet."}
           </p>
           <ProOffer start={PRO_LAUNCH_START} made={offer} open={PRO_OPEN} className={s.offer} />
@@ -202,7 +201,7 @@ export function ProPage({ now }: { now: Date }) {
               Your applications in one place
             </h2>
             <p className={s.sub}>
-              The CV you made for each job, the ad it was for and where it stands, with your credits on the same page. Your latest {PRO_APPLICATIONS_KEPT} are kept.
+              The CV you made for each job, the ad it was for and where it stands, with your credits on the same page. An account keeps your latest {PRO_APPLICATIONS_KEPT}.
             </p>
             <p className={s.sub} data-pro-dashboard-note>
               {dashboardNote(PRO_OPEN)}
@@ -256,7 +255,7 @@ export function ProPage({ now }: { now: Date }) {
                   <span className={s.srOnly}>What you get</span>
                 </th>
                 <th scope="col">Free</th>
-                <th scope="col">Pro</th>
+                <th scope="col">With any pack</th>
               </tr>
             </thead>
             <tbody>

@@ -1,5 +1,5 @@
 import { PRO_LINKS, PRO_OPEN } from "@/lib/config/proState";
-import { PRO_SOON_LABEL } from "@/lib/pro/content";
+import { PRO_SOON_LABEL } from "@/lib/pro/words";
 import { PRO_MOMENT_SOON, PRO_MOMENTS, type ProMomentCopy, type ProMomentId } from "@/lib/pro/moments";
 import type { ProThreadId } from "@/lib/pro/threads";
 import type { ProSurface } from "@/lib/pro/track";
@@ -65,7 +65,7 @@ export function ProCard({
           <p className={s.cardTitle}>{copy.title}</p>
           <p className={s.cardBody}>{copy.body}</p>
           {link(variant === "quiet" ? s.cardLink : s.cardButton)}
-          {!PRO_OPEN && <p className={s.cardSoon}>{PRO_MOMENT_SOON}</p>}
+          {!PRO_OPEN && variant === "card" && <p className={s.cardSoon}>{PRO_MOMENT_SOON}</p>}
         </div>
         <div className={s.cardProof}>
           <ProThreadLine id={thread ?? copy.thread} />

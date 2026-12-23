@@ -37,6 +37,8 @@ import {
 } from "./content";
 import { PRO_MOMENT_SOON, PRO_MOMENTS } from "./moments";
 import { PRO_HERO_LOOM, PRO_THREADS } from "./threads";
+import { markAdWords as fromWords } from "./words";
+import { readTailorReply } from "../tailor/reply";
 import { PRO_PAGE_TYPES, PRO_SURFACES, proPageType, trackProCta, trackProView, type ProSurface } from "./track";
 
 const read = (...p: string[]) => fs.readFileSync(path.join(process.cwd(), ...p), "utf8");
@@ -131,6 +133,33 @@ describe("MakeMyCV Pro: honest copy", () => {
     assert.deepEqual({ ...PRO_LINE }, { first: "One CV.", second: "Every job, fitted." });
   });
 
+  test("what Pro adds or finds is never said more surely than the tool can keep", () => {
+    // lib/tailor/guards.ts lists what its checks cannot see, so no absolute.
+    assert.doesNotMatch(all, /never adds|adds nothing|no added|cannot add/i);
+    for (const open of [true, false]) assert.match(proFaqs(open).find((f) => /not true/.test(f.q))!.a, /built not to add .* AI can make mistakes/);
+    // No sentence says what the person reading the CV will think.
+    assert.doesNotMatch(JSON.stringify(PRO_MOMENTS), /(reader|recruiter|employer)s? (sees?|will|notices?)/i);
+  });
+
+  test("the free one is a tailored CV, never a job pack", () => {
+    for (const [id, m] of Object.entries(PRO_MOMENTS)) {
+      if (/job pack|cover letter/i.test(`${m.body} ${m.cta}`) && /blog|tool|page|index/.test(id)) assert.doesNotMatch(m.body, /Your first one is free/, id);
+    }
+    assert.match(PRO_MOMENTS.blog_letter.body, /first tailored CV is free/);
+  });
+
+  test("a word shown as missing is one the real tool reports", () => {
+    const cv = { headline: "Agent", summary: "", roles: [{ id: "r1", title: "Agent", company: "", period: "", bullets: ["Answered phone calls."] }], skills: ["Excel"], certifications: [], visaStatus: "", availability: "" };
+    const ask = (missing: string[]) => readTailorReply({ content: [{ type: "text", text: JSON.stringify({ summary: "", bullets: [], skillOrder: [], missing }) }] }, { cv, jobText: "An ad" } as never);
+    for (const word of [PRO_HERO_LOOM.missing.ask, PRO_EXAMPLE.notAdded]) {
+      const reply = ask([word]);
+      assert.deepEqual(reply.kind === "plan" && reply.plan.missing, [word]);
+    }
+    // The first draft showed a language, which tailoring never reports.
+    const language = ask(["Arabic"]);
+    assert.ok(language.kind !== "plan" || language.plan.missing.length === 0);
+  });
+
   test("while it is closed, every place says so", () => {
     assert.match(proStatus(false), /not on sale yet/);
     assert.match(PRO_MOMENT_SOON, /not on sale yet/);
@@ -158,9 +187,9 @@ describe("MakeMyCV Pro: honest copy", () => {
     assert.match(PRO_EXAMPLE.label, /made-up/i);
     // More of the ad's words after than before.
     const hits = (side: typeof before | typeof after) =>
-      new Set([...side.bullets].flatMap((l) => markAdWords(l)).filter((p) => p.hit).map((p) => p.text.toLowerCase())).size;
+      new Set([...side.bullets].flatMap((l) => markAdWords(l, ad.asks)).filter((p) => p.hit).map((p) => p.text.toLowerCase())).size;
     assert.ok(hits(after) > hits(before), `${hits(after)} > ${hits(before)}`);
-    assert.equal(markAdWords(after.bullets[0]).map((p) => p.text).join(""), after.bullets[0]);
+    assert.equal(markAdWords(after.bullets[0], ad.asks).map((p) => p.text).join(""), after.bullets[0]);
   });
 
   test("every small example obeys them too, holds no figure and names nobody real", () => {
@@ -211,6 +240,11 @@ describe("MakeMyCV Pro: where it may be drawn", () => {
       assert.doesNotMatch(src, /from "[^"]*(\/credits\/|\/payments\/|karakCredits)/, f);
     }
     assert.doesNotMatch(noComments(read("lib", "pro", "moments.ts")), /AED|\d/);
+    // The free builder and the checker draw these: no price list comes with them.
+    for (const f of [["components", "pro", "ProCard.tsx"], ["components", "pro", "ProThreadLine.tsx"], ["components", "pro", "ProPill.tsx"], ["components", "pro", "ProMark.tsx"], ["components", "pro", "ProLink.tsx"], ["components", "pro", "ProSeen.tsx"], ["lib", "pro", "moments.ts"], ["lib", "pro", "threads.ts"], ["lib", "pro", "words.ts"], ["lib", "pro", "track.ts"]]) {
+      assert.doesNotMatch(read(...f), /from "[^"]*\/content"/, f.join("/"));
+    }
+    assert.equal(fromWords, markAdWords);
   });
 
   test("the builder says it once, on the Review step, under the downloads", () => {

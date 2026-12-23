@@ -1,5 +1,5 @@
 import { PRO_LINKS } from "@/lib/config/proState";
-import { PRO_NAV_LINE } from "@/lib/pro/content";
+import { PRO_NAV_LINE } from "@/lib/pro/words";
 import type { ProSurface } from "@/lib/pro/track";
 import { ProLink } from "./ProLink";
 import { ProMark } from "./ProMark";
@@ -31,7 +31,7 @@ export function ProPill({
   current?: boolean;
 }) {
   return (
-    <ProLink href={PRO_LINKS.pro} surface={surface} newTab={newTab} onClick={onClick} className={s.pillHit} aria-current={current ? "page" : undefined}>
+    <ProLink href={PRO_LINKS.pro} surface={surface} newTab={newTab} onClick={onClick} className={onDark ? `${s.pillHit} ${s.pillHitDark}` : s.pillHit} aria-current={current ? "page" : undefined}>
       <span className={`${s.pill} ${onDark ? s.pillGold : ""}`}>
         <ProMark />
         <span className={s.srOnly}>MakeMyCV </span>

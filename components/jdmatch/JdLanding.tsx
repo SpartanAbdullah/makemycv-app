@@ -104,6 +104,11 @@ export const JdLanding = ({ jobText, onJobText, below }: { jobText: string; onJo
             <li>Paste the ad of a job you are applying for.</li>
             <li>Add your CV: a file, pasted text, or build one here.</li>
             <li>See which of the ad&apos;s words your CV shows and which it does not, then fix the gaps that are true for you.</li>
+            {APPLICATION_PACK_ON && (
+              <li>
+                Press <strong>Tailor my CV</strong>: MakeMyCV Pro rewords your lines for this ad, and you keep or skip each change. Your first one is free.
+              </li>
+            )}
           </ol>
 
           <label htmlFor="jd-landing-ad" style={label}>

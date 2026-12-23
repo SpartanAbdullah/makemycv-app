@@ -26,9 +26,15 @@
 :where(.page, .home, .heroCard) :where(ul) { list-style: none; }
 
 .page { background: var(--paper); color: var(--ink); line-height: 1.55; }
-.wrap { width: 100%; max-width: 1120px; margin: 0 auto; padding: 0 20px; box-sizing: border-box; }
-.narrow { max-width: 760px; }
+/* Each project sets --pro-max and --pro-gutter to the edges of its own header. */
+.wrap { width: 100%; max-width: var(--pro-max, 1120px); margin: 0 auto; padding: 0 var(--pro-gutter, 20px); box-sizing: border-box; }
+/* Short lines, on the same left edge as every other section. */
+.narrow > div, .narrow > h2 { max-width: 760px; }
 .section { padding: 64px 0; }
+/* What takes the keyboard is scrolled clear of a menu at the top, and of the bar and the banner at the bottom. */
+.page a, .page summary { scroll-margin: 90px 0 calc(24px + var(--mmcv-consent-clear, 0px)); }
+.page [id="packs"] { scroll-margin-top: 32px; }
+.sub, .status, .cardBody, .cardSoon, .benefits p { text-wrap: pretty; }
 .tint { background: #f4f1ea; }
 .srOnly { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .h2 { font-family: var(--font-display, inherit); font-size: clamp(26px, 3.4vw, 38px); font-weight: 700; line-height: 1.15; letter-spacing: -0.02em; text-wrap: balance; max-width: 720px; }
@@ -55,7 +61,7 @@
 .outline { color: var(--navy); border: 1px solid var(--navy); }
 .outline:hover { background: rgba(27, 42, 74, 0.06); }
 .primary:focus-visible, .ghost:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
-.outline:focus-visible, .cardLink:focus-visible, .rowLink:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
+.outline:focus-visible, .cardLink:focus-visible, .rowLink:focus-visible { outline: 3px solid var(--navy); outline-offset: 3px; }
 .status { margin-top: 18px; font-size: 15px; color: #fff; max-width: 540px; }
 .small { margin-top: 8px; font-size: 14px; color: rgba(255, 255, 255, 0.78); max-width: 540px; }
 
@@ -70,7 +76,8 @@
 .pill { display: inline-flex; align-items: center; gap: 7px; height: 32px; box-sizing: border-box; padding: 0 13px 0 10px; border-radius: 999px; background: var(--navy); border: 1px solid var(--gold); color: #fff; font-size: 14px; line-height: 1; white-space: nowrap; transition: background-color 0.15s; }
 .pill b { font-weight: 700; color: var(--gold-lt); }
 .pillHit:hover .pill { background: var(--navy-deep); }
-.pillHit:focus-visible { outline: 3px solid var(--gold); outline-offset: 1px; }
+.pillHit:focus-visible { outline: 3px solid var(--navy); outline-offset: 1px; }
+.pillHitDark:focus-visible { outline-color: var(--gold-lt); }
 .pillHit[aria-current="page"] .pill { box-shadow: 0 0 0 2px var(--gold-soft), 0 0 0 4px var(--gold); }
 .pillLine { font-size: 13px; font-weight: 500; color: rgba(255, 255, 255, 0.92); }
 .pillWide, .pillRoomy { display: none; }
@@ -83,6 +90,10 @@
 
 /* The picture: words, threads, lines */
 .loom { display: grid; grid-template-columns: minmax(0, 0.62fr) 84px minmax(0, 1.4fr); }
+.loomHeadAsks, .loomHeadLines { grid-row: 1; padding-bottom: 12px; font-size: 13.5px; font-weight: 600; line-height: 1.35; color: var(--mist); }
+.loomHeadAsks { grid-column: 1; text-align: right; }
+.loomHeadLines { grid-column: 3; }
+.loomAsks, .loomThreads, .loomLines { grid-row: 2; }
 .loomAsks { display: grid; }
 .loomAsks li { display: flex; align-items: center; justify-content: flex-end; text-align: center; }
 .loomThreads { position: relative; }
@@ -100,6 +111,7 @@
 .lineMissing .lineAfter { margin-top: 0; font-size: 14px; font-weight: 400; color: var(--ink-2); }
 .loomLines mark { background: var(--gold-soft); color: inherit; font-weight: 700; box-shadow: inset 0 -2px 0 var(--gold); border-radius: 2px; padding: 0 1px; }
 .loomSmall { grid-template-columns: auto 52px minmax(0, 1fr); }
+.loomSmall .loomHeadAsks, .loomSmall .loomHeadLines { padding-bottom: 8px; font-size: 13px; }
 .loomSmall .loomLines li { padding: 7px 14px 7px 16px; }
 .loomSmall .loomLines { border-radius: 8px; box-shadow: none; }
 .loomSmall .lineBefore { font-size: 12.5px; line-height: 1.35; }
@@ -109,9 +121,6 @@
 .loomSmall .chip { font-size: 13px; padding: 4px 10px; }
 
 .example { min-width: 0; }
-.exampleHead { display: grid; grid-template-columns: minmax(0, 0.62fr) 84px minmax(0, 1.4fr); margin-bottom: 12px; font-size: 13.5px; font-weight: 600; color: var(--mist); }
-.exampleHead span:first-child { text-align: right; }
-.exampleHead span:last-child { grid-column: 3; }
 .exampleNote { margin-top: 14px; font-size: 13px; color: var(--mist); text-align: right; }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -119,8 +128,8 @@
   .loom[data-light="wait"] .loomThreads i { opacity: 0; }
   .loom[data-light="wait"] mark { background-color: transparent; box-shadow: inset 0 0 0 transparent; }
   .loom[data-light="play"] .loomThreads svg { animation: draw 0.7s cubic-bezier(0.5, 0, 0.2, 1) both; }
-  .loom[data-light="play"] .loomThreads i { animation: knot 0.3s ease-out 1.1s both; }
-  .loom[data-light="play"] mark { animation: light 0.5s ease-out both; animation-delay: inherit; }
+  .loom[data-light="play"] .loomThreads i { animation: knot 0.3s ease-out both; }
+  .loom[data-light="play"] mark { animation: light 0.5s ease-out both; animation-delay: var(--lit, 0s); }
 }
 @keyframes draw { from { clip-path: inset(-10% 100% -10% 0); } to { clip-path: inset(-10% -10% -10% 0); } }
 @keyframes knot { from { opacity: 0; transform: scale(0.3); } to { opacity: 1; transform: none; } }
@@ -136,7 +145,7 @@
 .benefits p { margin-top: 5px; padding-right: 14px; font-size: 14px; line-height: 1.5; color: rgba(255, 255, 255, 0.8); }
 .picture { display: block; width: 100%; height: auto; }
 .picture text { font-size: 12.5px; font-weight: 700; fill: #1b2a4a; }
-.picture .pLight { font-size: 13px; fill: #c3cad9; }
+.picture .pLight { font-size: 16px; fill: #c3cad9; }
 .pThread { fill: none; stroke: #e2bd74; stroke-width: 2.4px; }
 
 /* The price beside the promise */
@@ -203,7 +212,7 @@
 .faqs { margin-top: 24px; border-top: 1px solid #dcd8cc; }
 .faq { border-bottom: 1px solid #dcd8cc; }
 .faq summary { cursor: pointer; padding: 16px 0; font-size: 17px; font-weight: 600; }
-.faq summary:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+.faq summary:focus-visible { outline: 3px solid var(--navy); outline-offset: 2px; }
 .faq p { padding-bottom: 18px; font-size: 15.5px; color: var(--ink-2); }
 .end { padding: 56px 0 calc(64px + var(--mmcv-consent-clear, 0px)); }
 
@@ -221,7 +230,7 @@
 .cardBody { margin-top: 7px; font-size: 14.5px; line-height: 1.5; color: var(--ink-2); }
 .cardButton { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; box-sizing: border-box; margin-top: 14px; padding: 8px 20px; border-radius: 999px; background: var(--navy); color: #fff; font-size: 14.5px; font-weight: 700; line-height: 1.25; text-align: center; text-decoration: none; }
 .cardButton:hover { background: var(--navy-deep); }
-.cardButton:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
+.cardButton:focus-visible { outline: 3px solid var(--navy); outline-offset: 3px; }
 .cardSoon { margin-top: 10px; font-size: 13px; line-height: 1.45; color: #5b625a; }
 .cardLink { display: inline-flex; align-items: center; min-height: 44px; margin-top: 2px; font-size: 14.5px; font-weight: 700; color: var(--navy); text-decoration: underline; text-decoration-color: var(--gold); text-decoration-thickness: 2px; text-underline-offset: 4px; }
 .cardProof { display: flex; align-items: center; padding: 18px; background: var(--navy); color: #fff; }
@@ -236,6 +245,7 @@
 .miniAsk::after { content: ""; position: absolute; left: 1px; top: 9px; width: 11px; height: 11px; border-radius: 50%; background: var(--gold-lt); }
 .miniBefore { font-size: 13.5px; color: var(--mist); padding-bottom: 8px !important; }
 .miniBefore::before { top: 0; bottom: 0; }
+.miniLabel { font-weight: 600; color: var(--mist); }
 .miniAfter { font-weight: 500; font-size: 15.5px; }
 .mini .miniAfter::before { top: 0; height: 11px; width: 11px; border-bottom: 2.4px solid var(--gold-lt); border-bottom-left-radius: 9px; box-sizing: border-box; }
 .miniAfter mark { background: none; color: var(--gold-lt); font-weight: 700; box-shadow: inset 0 -2px 0 var(--gold); }
@@ -244,7 +254,16 @@
 .cardQuiet .cardIn { border-color: var(--line); }
 .cardQuiet .cardProof { background: #faf6ec; color: var(--ink); border-top: 1px solid var(--line); }
 .cardQuiet .cardTitle { font-size: 17px; }
-.cardQuiet .miniNote, .cardQuiet .miniAsk, .cardQuiet .miniBefore { color: #5b625a; }
+.cardQuiet .miniNote, .cardQuiet .miniAsk, .cardQuiet .miniLabel { color: #5b625a; }
+/* Quiet in size too: the word and the line it lands on. */
+.cardQuiet .miniBefore { display: none; }
+.cardQuiet .cardIn .cardWords { padding: 12px 18px 4px; }
+.cardQuiet .cardIn .cardProof { padding: 10px 18px; }
+.cardQuiet .cardTitle { margin-top: 6px; }
+.cardQuiet .cardBody { margin-top: 4px; }
+.cardQuiet .miniAsk { padding-bottom: 4px !important; }
+.cardQuiet .miniAfter { font-size: 14.5px; }
+.cardQuiet .miniNote { padding-top: 3px !important; }
 .cardQuiet .chip { background: #fff; color: var(--navy); }
 .cardQuiet .miniAfter mark { color: inherit; }
 .cardQuiet .mini p::before { border-color: var(--gold); }
@@ -264,11 +283,11 @@
 
 /* The home page of www: the card in the hero, and the section */
 .heroCard { width: 100%; max-width: 660px; box-sizing: border-box; padding: 16px 18px 14px; border-radius: 18px; background: var(--navy); color: #fff; text-align: left; line-height: 1.45; box-shadow: 0 18px 44px rgba(27, 42, 74, 0.24); }
-.heroCardTop { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
-.heroCardTop .markIcon { width: 30px; height: 20px; }
-.heroCardLine { font-family: var(--font-display, inherit); font-size: 23px; font-weight: 700; line-height: 1.15; letter-spacing: -0.015em; }
+.heroCard .brandLine { font-size: 15px; }
+.heroCard .brandLine .soon { margin-left: auto; font-size: 12.5px; padding: 3px 10px; }
+.heroCardMini { display: none; margin: 12px 0 10px; }
+.heroCardLine { margin-top: 6px; font-family: var(--font-display, inherit); font-size: 23px; font-weight: 700; line-height: 1.15; letter-spacing: -0.015em; }
 .heroCardLine span { color: var(--gold-lt); }
-.heroCardTop .soon { margin-left: auto; font-size: 12.5px; padding: 3px 10px; }
 .heroCard .loom { margin: 14px 0 12px; }
 .heroCardFoot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 18px; }
 .heroCardFoot .anchor { flex: 1 1 290px; }
@@ -288,7 +307,10 @@
 .homePacks li > span { flex: 1 1 130px; min-width: 0; }
 .homePacks strong { display: block; font-size: 17px; color: #fff; }
 .homePacks em { display: inline-block; margin-left: 8px; font-style: normal; font-size: 12.5px; font-weight: 700; color: var(--navy-deep); background: var(--gold-lt); border-radius: 999px; padding: 2px 9px; white-space: nowrap; }
-.homePacks b { font-family: var(--font-display, inherit); font-size: 24px; color: var(--gold-lt); white-space: nowrap; }
+.homePacks b { text-align: right; font-size: 13.5px; font-weight: 400; white-space: nowrap; }
+.homePacks b strong { font-family: var(--font-display, inherit); font-size: 22px; line-height: 1.2; }
+.homePacks .homePackHero { margin: 0 -22px; padding: 16px 22px; background: rgba(226, 189, 116, 0.14); border-bottom-color: transparent; }
+.homePackHero b strong { font-size: 30px; color: var(--gold-lt); }
 
 @media (min-width: 720px) {
   .section, .home { padding: 88px 0; }
@@ -302,10 +324,13 @@
   .hero { padding: 64px 0 72px; }
   .heroGrid { grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr); align-items: center; gap: 40px; }
   .packs { grid-template-columns: 1fr 1.12fr 1fr; }
-  .packHero { padding: 28px; }
+  /* The badge stands on the border, and 5px either way takes up the hero's wider
+     border and padding: the three names, prices and prices for each CV line up. */
+  .packHero { position: relative; margin: -5px 0; padding: 28px; }
+  .badge { position: absolute; top: -15px; left: 28px; margin: 0; }
+  .sheets { min-height: 70px; }
   .dashGrid { grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); align-items: center; gap: 56px; }
   .homeOffer { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; gap: 56px; }
-  .hero .wrap, .benefitBand .wrap { max-width: 1240px; }
 }
 @media (min-width: 1024px) {
   .benefits { grid-template-columns: repeat(4, 1fr); }
@@ -325,17 +350,35 @@
   .example { order: 2; margin-top: 26px; }
   .heroWords > .status { order: 3; }
   .heroWords > .heroAnchor { order: 4; }
+  /* The recommended pack first. When packs get their buttons, the order in the
+     page has to change too, or the keyboard goes another way than the eye. */
+  .packHero { order: -1; }
+}
+@media (max-width: 899px) and (min-height: 560px) {
+  .page a, .page summary { scroll-margin-bottom: calc(110px + var(--mmcv-consent-clear, 0px)); }
   .sticky { display: flex; flex-direction: column; align-items: center; gap: 5px; position: fixed; left: 0; right: 0; bottom: var(--mmcv-consent-clear, 0px); z-index: 40; box-sizing: border-box; padding: 10px 20px calc(9px + env(safe-area-inset-bottom, 0px)); background: var(--navy); border-top: 1px solid var(--gold); color: rgba(255, 255, 255, 0.86); font-size: 12.5px; text-align: center; }
   .sticky .primary { width: 100%; max-width: 420px; min-height: 48px; }
 }
+@media (max-width: 719px) {
+  /* Too small to read there; the heading under the picture says the same. */
+  .picture .pName { display: none; }
+}
 @media (max-width: 620px) {
-  .loom, .exampleHead { grid-template-columns: 104px 34px minmax(0, 1fr); }
+  .loom { grid-template-columns: 104px 34px minmax(0, 1fr); }
   .loom .chip { padding: 4px 8px; font-size: 12.5px; border-radius: 12px; }
   .loomLines li { padding: 10px 12px 10px 14px; }
   .loomSmall { grid-template-columns: 92px 30px minmax(0, 1fr); }
   .loomSmall .lineAfter { font-size: 13.5px; }
   .lineAfter { font-size: 14.5px; }
-  .heroCardTop .soon { margin-left: 0; }
+  /* On a phone the card is one word and one line: the free button and the CV stay the first things seen. */
+  .heroCard .loom, .heroCardMade { display: none; }
+  .heroCardMini { display: block; }
+  .heroCardMini .miniNote { padding-top: 6px !important; }
+  .heroCardLine { font-size: 21px; }
+  .heroCardFoot .anchor { flex-basis: 100%; font-size: 14px; letter-spacing: -0.01em; }
+  .heroCardFoot .anchor b:not(:last-child)::after { margin: 0 6px; }
+  .heroCardFoot .heroCardLink { flex: 1; background: none; color: var(--gold-lt); border: 1px solid var(--gold-lt); }
+  .heroCardFoot .heroCardLink:focus-visible { outline-color: #fff; box-shadow: none; }
 }
 @media (max-width: 520px) {
   .ctas { flex-direction: column; }

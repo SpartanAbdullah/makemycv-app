@@ -36,7 +36,7 @@ const PICTURES = {
           <rect x={Number(x) + 8} y="42" width="46" height="4" fill="#d9dce4" rx="2" />
           <rect x={Number(x) + 8} y="51" width="36" height="4" fill="#e2bd74" rx="2" />
           <rect x={Number(x) + 8} y="60" width="46" height="4" fill="#d9dce4" rx="2" />
-          <text x={Number(x) + 31} y="34" textAnchor="middle">
+          <text x={Number(x) + 31} y="34" textAnchor="middle" className={s.pName}>
             {name}
           </text>
         </g>

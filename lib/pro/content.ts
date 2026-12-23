@@ -22,12 +22,13 @@
  *    other people buy ("Recommended", never "Most popular").
  *  - Every example is made up and says so.
  *
- * Pure data and pure functions. No imports.
+ * Pure data and pure functions. The words the small pieces share are in
+ * ./words.ts, so a card can have them without this price list.
  */
+export { markAdWords, PRO_NAV_LINE, PRO_SOON_LABEL } from "./words";
 
 export const PRO_NAME = "MakeMyCV Pro";
 export const PRO_POWERED_BY = "Powered by Karak Credits";
-export const PRO_SOON_LABEL = "Launching soon";
 
 /** The campaign line (owner's brief, 23 Dec 2026): on the home hero card and at the top of /pro. */
 export const PRO_LINE = { first: "One CV.", second: "Every job, fitted." } as const;
@@ -37,16 +38,13 @@ export const PRO_SUB =
   "Paste a job ad. Pro rewords your CV for that one job, using only what your CV already says, then writes the cover letter and the recruiter message to match.";
 export const PRO_NO_PROMISE = "No tool can promise an interview. Pro makes the match between your CV and the ad easy to see.";
 
-/** Beside the word "Pro" in a menu, where there is room. */
-export const PRO_NAV_LINE = "Fit your CV to each job";
-
 export const PRO_CTA = { tailor: "Try your first tailor free", packs: "See packs", how: "See how Pro works" } as const;
 
 /** What is true today about paying. One line, used wherever the page asks for a click. */
 export const proStatus = (open: boolean): string =>
   open
     ? "Your first tailored CV is free. After that, tailoring uses credits. One payment, no subscription."
-    : "Packs are not on sale yet. Until they are, tailoring is free within a daily limit.";
+    : "Packs are not on sale yet. Until they are, every fitted CV is free within a daily limit.";
 
 // ── Packs and spends ────────────────────────────────────────────────────
 
@@ -60,7 +58,7 @@ export const PRO_PACKS: readonly ProPack[] = [
 export type ProSpend = { id: "tailor" | "job_pack" | "cover_letter" | "linkedin_message" | "bullet_fix_session"; label: string; detail: string; credits: number; later?: true };
 export const PRO_SPENDS: readonly ProSpend[] = [
   { id: "tailor", label: "Tailored CV", detail: "Your CV reworded for one job ad. You keep or skip each change.", credits: 1000 },
-  { id: "job_pack", label: "Full job pack", detail: "The tailored CV, a cover letter and a recruiter message for the same job.", credits: 1200 },
+  { id: "job_pack", label: "Full job pack", detail: "The tailored CV with a cover letter and a recruiter message that do not count against your free daily ones.", credits: 1200 },
   { id: "cover_letter", label: "Extra cover letter", detail: "When the free ones for the day are used up.", credits: 300 },
   { id: "linkedin_message", label: "Extra recruiter message", detail: "When the free ones for the day are used up.", credits: 200 },
   { id: "bullet_fix_session", label: "Bullet-fix session", detail: "More AI rewrites from your ATS report's fix list, past the free ones. The bullet rewriter in the builder stays free.", credits: 100, later: true },
@@ -138,15 +136,6 @@ export const PRO_EXAMPLE = {
   notAdded: "Oracle",
   notAddedLine: "The ad also asks for Oracle. It is not on this CV, so Pro does not add it. It tells you instead.",
 } as const;
-
-/** Splits a line so the words the ad asked for can be marked. */
-export function markAdWords(line: string, asks: readonly string[] = PRO_EXAMPLE.ad.asks): Array<{ text: string; hit: boolean }> {
-  const re = new RegExp(`(${asks.map((a) => a.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")})`, "gi");
-  return line
-    .split(re)
-    .filter((t) => t !== "")
-    .map((text) => ({ text, hit: asks.some((a) => a.toLowerCase() === text.toLowerCase()) }));
-}
 
 // ── Free and Pro ────────────────────────────────────────────────────────
 
@@ -248,9 +237,7 @@ export const proFaqs = (open: boolean): ProFaq[] => [
     : []),
   {
     q: "Will Pro add things to my CV that are not true?",
-    a: open
-      ? "It works from what your CV already says and is built not to add a figure, tool, licence or employer. AI can make mistakes, so you see each change before and after, and keep or skip each one."
-      : "No. It works from what your CV already says. It never adds a figure, tool, licence or employer, and you see each change before and after, and keep or skip each one.",
+    a: "It works from what your CV already says and is built not to add a figure, tool, licence or employer. AI can make mistakes, so you see each change before and after, and keep or skip each one.",
   },
   {
     q: "What is sent when I tailor my CV?",

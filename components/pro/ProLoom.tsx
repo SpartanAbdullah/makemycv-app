@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { ProPlay } from "./ProPlay";
 import { Lit } from "./ProThreadLine";
 import s from "./pro.module.css";
@@ -18,7 +18,26 @@ import s from "./pro.module.css";
  */
 export type LoomRow = { key: string; asks: readonly string[]; before?: ReactNode; after?: string; marks?: readonly string[]; missing?: string; weight?: number };
 
-export function ProLoom({ asks, rows, asksLabel, play, compact = false }: { asks: readonly string[]; rows: readonly LoomRow[]; asksLabel: string; play: "load" | "view"; compact?: boolean }) {
+/** When a thread starts, and how long until it is seen to touch the line. A word is lit, and a knot tied, only then. */
+const starts = (i: number) => 0.35 + i * 0.22;
+const ARRIVES = 0.45;
+const at = (seconds: number) => `${seconds.toFixed(2)}s`;
+
+export function ProLoom({
+  asks,
+  rows,
+  asksLabel,
+  heads,
+  play,
+  compact = false,
+}: {
+  asks: readonly string[];
+  rows: readonly LoomRow[];
+  asksLabel: string;
+  heads: readonly [string, string];
+  play: "load" | "view";
+  compact?: boolean;
+}) {
   const weights = rows.map((r) => r.weight ?? 1);
   const total = weights.reduce((a, b) => a + b, 0);
   const startY = (i: number) => ((i + 0.5) / asks.length) * 100;
@@ -27,11 +46,14 @@ export function ProLoom({ asks, rows, asksLabel, play, compact = false }: { asks
     // Several words on one line arrive a little apart, not on one point.
     return ((from + weights[row] * (0.5 + (slot - (of - 1) / 2) * 0.16)) / total) * 100;
   };
-  const threads = rows.flatMap((row, r) => row.asks.map((ask, slot) => ({ ask, missing: Boolean(row.missing), y1: startY(asks.indexOf(ask)), y2: endY(r, slot, row.asks.length) })));
+  const threads = rows.flatMap((row, r) => row.asks.map((ask, slot) => ({ ask, row: r, missing: Boolean(row.missing), y1: startY(asks.indexOf(ask)), y2: endY(r, slot, row.asks.length) })));
   threads.sort((a, b) => a.y1 - b.y1);
+  const litAt = (row: number) => at(Math.max(...threads.map((t, i) => (t.row === row ? starts(i) : 0))) + ARRIVES);
   return (
     <div className={`${s.loom} ${compact ? s.loomSmall : ""}`} data-light={play === "load" ? "play" : undefined} data-pro-loom>
       {play === "view" && <ProPlay />}
+      <p className={s.loomHeadAsks}>{heads[0]}</p>
+      <p className={s.loomHeadLines}>{heads[1]}</p>
       <ul className={s.loomAsks} style={{ gridTemplateRows: `repeat(${asks.length}, 1fr)` }} aria-label={asksLabel}>
         {asks.map((ask) => (
           <li key={ask}>
@@ -41,17 +63,17 @@ export function ProLoom({ asks, rows, asksLabel, play, compact = false }: { asks
       </ul>
       <div className={s.loomThreads} aria-hidden="true">
         {threads.map((t, i) => (
-          <svg key={t.ask} viewBox="0 0 100 100" preserveAspectRatio="none" style={{ animationDelay: `${0.35 + i * 0.22}s` }}>
+          <svg key={t.ask} viewBox="0 0 100 100" preserveAspectRatio="none" style={{ animationDelay: at(starts(i)) }}>
             <path className={t.missing ? s.threadMissing : s.thread} d={`M0 ${t.y1} C55 ${t.y1} 45 ${t.y2} 100 ${t.y2}`} vectorEffect="non-scaling-stroke" />
           </svg>
         ))}
-        {threads.map((t) => (
-          <i key={t.ask} className={t.missing ? s.knotMissing : s.knot} style={{ top: `${t.y2}%` }} />
+        {threads.map((t, i) => (
+          <i key={t.ask} className={t.missing ? s.knotMissing : s.knot} style={{ top: `${t.y2}%`, animationDelay: at(starts(i) + ARRIVES) }} />
         ))}
       </div>
       <ul className={s.loomLines} style={{ gridTemplateRows: weights.map((w) => `${w}fr`).join(" ") }}>
         {rows.map((row, r) => (
-          <li key={row.key} className={row.missing ? s.lineMissing : undefined} style={{ animationDelay: `${0.75 + r * 0.25}s` }}>
+          <li key={row.key} className={row.missing ? s.lineMissing : undefined} style={{ "--lit": litAt(r) } as CSSProperties}>
             {row.before && (
               <p className={s.lineBefore}>
                 <span className={compact ? s.srOnly : undefined}>Before: </span>

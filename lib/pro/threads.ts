@@ -77,15 +77,17 @@ export type ProThreadId = keyof typeof PRO_THREADS;
 
 /**
  * The card in the home page's hero. Three words of one ad: two land on a line
- * of the CV, the third is not on the CV and is left out.
+ * of the CV, the third is not on the CV and is left out. The third is a tool:
+ * tailoring never reports a missing language (lib/tailor/reply.ts in the app),
+ * and the sample CV beside the card lists its languages.
  */
 export const PRO_HERO_LOOM = {
   label: "Made-up example",
   adTitle: "Customer Service Agent, Dubai",
-  asks: ["Call handling", "Arabic", "Complaint resolution"],
+  asks: ["Call handling", "Complaint resolution", "Zendesk"],
   lines: [
     { ask: "Call handling", before: "Answered phone calls about online orders.", after: "Call handling by phone for online orders." },
     { ask: "Complaint resolution", before: "Listened to unhappy customers and fixed their problems.", after: "Complaint resolution: listened to customers and fixed their problems." },
   ],
-  missing: { ask: "Arabic", line: "Not on this CV, so Pro leaves it out and tells you." },
+  missing: { ask: "Zendesk", line: "Not on this CV, so Pro leaves it out and tells you." },
 } as const;
