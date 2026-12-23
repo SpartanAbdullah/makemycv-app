@@ -282,6 +282,7 @@ async function noStorage() {
     for (const m of ["getItem", "setItem"]) Storage.prototype[m] = () => { throw new Error("refused"); };
   });
   await page.goto(`${APP}/resume-checker/report/corpus-weak_bullets`, { waitUntil: "networkidle" });
+  await card(page).waitFor({ timeout: 10000 }).catch(() => {});
   check((await card(page).count()) === 1 && !errors.some((e) => /feedback/i.test(e)), "storage refused: the card is there and nothing breaks", errors);
   await ctx.close();
 }
