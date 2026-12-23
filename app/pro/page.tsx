@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import type { CSSProperties } from "react";
 import Link from "next/link";
 import { Logo } from "../../components/Logo";
 import { ProPage } from "../../components/pro/ProPage";
@@ -24,9 +25,9 @@ const LINKS = [
 
 export default function Page() {
   return (
-    <main style={{ minHeight: "100dvh", background: "var(--ff-paper)", fontFamily: "var(--font-body)" }}>
+    <main style={{ minHeight: "100dvh", background: "var(--ff-paper)", fontFamily: "var(--font-body)", "--pro-max": "1240px" } as CSSProperties}>
       <header className="border-b border-line bg-paper">
-        <div className="mx-auto flex max-w-[1120px] flex-wrap items-center justify-between gap-x-6 px-5 py-2">
+        <div className="mx-auto flex max-w-[1240px] flex-wrap items-center justify-between gap-x-6 px-5 py-2">
           <Logo variant="horizontal" height={32} href="/builder" />
           <nav aria-label="MakeMyCV" className="flex flex-wrap items-center gap-x-5">
             {LINKS.map((l) => (

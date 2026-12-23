@@ -737,7 +737,7 @@ export const ReviewStep = ({
             </div>
             {/* MakeMyCV Pro (22 Dec 2026): the only Pro line in the builder,
                 under every download button and never before one. */}
-            {APPLICATION_PACK_ON && <ProCard id="review_step" />}
+            {APPLICATION_PACK_ON && <ProCard id="review_step" variant="quiet" />}
 
             {/* Backup / restore — deliberately separated from the export
                 actions above. A .json backup is not something you send to an

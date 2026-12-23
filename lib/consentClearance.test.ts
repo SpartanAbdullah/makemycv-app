@@ -74,6 +74,11 @@ describe("what the measurement depends on", () => {
 describe("controls pinned to the bottom of the window make room", () => {
   const usesVar = (source: string) => source.includes(`var(${CONSENT_CLEAR_VAR}, 0px)`);
 
+  it("the button that stays in reach on /pro", () => {
+    const css = read("components/pro/pro.module.css");
+    assert.match(css, /\.sticky \{[^}]*position: fixed[^}]*bottom: var\(--mmcv-consent-clear, 0px\)/);
+  });
+
   it("the builder's Continue bar, at every window height", () => {
     const css = read("app/globals.css");
     const rules = css.match(/\.cv-nav-bar\s*\{[^}]*\}/g) ?? [];
