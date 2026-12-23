@@ -19,6 +19,24 @@ Format:
 - Not touched: prices, the sale switches, titles, meta, the rubric.
 - Rollback point: app main `bd2407e`, site main `62760fb`.
 **Suggested commit:** feat(feedback): email and review ask after something useful
+
+## [2026-12-23 18:00] MakeMyCV Pro, the gold thread: one picture everywhere, /pro rebuilt, still not on sale
+
+**Goal:** owner's brief of 23 Dec: Pro is impossible to miss and easy to want on both sites, while the free builder stays free and nothing is sold.
+**Files:**
+- new, shared with the site: `lib/pro/threads.ts` (made-up before and after lines), `components/pro/{ProMark,ProPill,ProLoom,ProThreadLine,ProPlay,ProBenefits,ProStickyCta}.tsx`.
+- rewritten, shared: `components/pro/{ProPage,ProCard}.tsx`, `pro.module.css`, `lib/pro/{content,moments,track}.ts`.
+- app only: `components/pro/ProNavLink.tsx` (gold pill in the tools' headers), `ReviewStep.tsx` (the quiet card), `lib/analytics.ts` (`page_type`).
+- tests and docs: `content.test.ts`, `consentClearance.test.ts`, `scripts/pro-smoke.mjs`, `docs/analytics-events.md`, `docs/pro-switch-on-runbook.md` (GTM steps), `CLAUDE.md`.
+**Notes / risks / follow-up:**
+- Nothing is on sale: no switch, price, rubric, title or free limit changed. The builder still has one quiet card, on Review, and no pill.
+- The page said both "with a free account" and "the dashboard is not open yet". It now says one thing: it opens at launch, with a free account.
+- Each small example passes the checks the real tailoring passes; the first sales example did not and was replaced.
+- An independent design and code review before the PR found 33 faults, all fixed: the threads now light a word only when they reach it; the home example showed a missing language, which the tool never reports; "never adds" became "built not to add"; the free one is a tailored CV, not a job pack; the Review card is half the size; the builder no longer downloads the price list; the bar on /pro waits for the cookie banner; JD Match with no CV now says where tailoring comes.
+- A second review of those fixes found three more, all fixed: the free/paid table said any pack covers "Every job you apply for" (now the real numbers, 3, 12 or 30); "Recommended" wrapped with an indent on a phone; Job Hunter comes first on a phone only while the packs have no buttons, so the keyboard order stays right at switch-on.
+- `pro_view` and `pro_cta_click` now also carry `page_type`. NOT in GTM: steps are in the runbook, Part A.
+- Needs the site's PR of the same name; the shared files are byte-identical.
+**Suggested commit:** feat(pro): the gold thread, /pro rebuilt, page type on the two events
 ## [2026-12-23 13:00] Pro switch-on, released with the switch off: new headline, no word of an offer, runbook with the owner's decisions
 
 **Goal:** the owner's switch-on yes of 23 Dec (Yes 1): merge the held work, start the owner-only test, sell nothing. The real-money yes (Yes 2) is NOT given.

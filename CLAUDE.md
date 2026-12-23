@@ -545,24 +545,47 @@ changes there and in `policy.ts` together, never in a page.
 "MakeMyCV Pro"; "Powered by Karak Credits" is the second line. The page is
 `/pro` here (noindex) and on www (the one Google sees). Rules that hold:
 *One source.* Every word, price and the made-up example is in `lib/pro/`
-(`content.ts`, `moments.ts` for the quiet cards, `track.ts` for the two
-events). `content.test.ts` fails when a price or credit amount differs from
-`lib/credits/pricing.ts`. `lib/pro/{content,moments,track}.ts` and
-`components/pro/{ProPage,ProCard,ProLink,ProOffer,ProSeen}.tsx` + `pro.module.css` are
-byte-identical copies of the site's: edit both. `lib/config/proState.ts` is
-per project. *Off means "launching soon".* While `NEXT_PUBLIC_KARAK_CREDITS`
+(`content.ts`, `words.ts`, `moments.ts` for the cards, `threads.ts` for the small
+examples, `track.ts` for the two events). `content.test.ts` fails when a price or credit amount differs from
+`lib/credits/pricing.ts`. Everything in `lib/pro/` but its test, and
+everything in `components/pro/` but `ProNavLink.tsx` (here) and `ProBand.tsx`
+(there), is a byte-identical copy of the site's: edit both.
+`lib/config/proState.ts` is per project. *Off means "launching soon".* While `NEXT_PUBLIC_KARAK_CREDITS`
 is off the prices are shown, nothing can be bought, no button leads to
 `/credits` and the page says packs are not on sale. The site cannot see that
 switch: `NEXT_PUBLIC_PRO_OPEN=1` goes on the site in the same release, with
 the same `NEXT_PUBLIC_KARAK_LAUNCH_START` if there is an offer. No was-price is
 ever drawn there. *No offer is named or hinted at without its date* (owner,
 23 Dec 2026): no date is set until the UAE promotion permit is confirmed, and
-no page says that an offer "is coming". The headline is "One CV gets you seen.
-Pro fits it to each job.": what Pro does, never a result.
-*Quiet.* A card is part of the page: never a dialog, never before a download,
-no price on it. Placed on: the checker's report, JD Match (introduction and
+no page says that an offer "is coming". The line of /pro and the home card is
+"One CV. Every job, fitted." (`PRO_LINE`); the home section keeps "One CV gets
+you seen. Pro fits it to each job." Both say what Pro does, never a result.
+*The gold thread (23 Dec 2026, owner's brief: visible everywhere, free
+untouched).* One picture carries Pro: a word from a job ad, a gold line, and
+the CV line it lights up, before and after (`ProLoom` on /pro and the home
+page, `ProThreadLine` in a card, `ProPill` in a menu). Every example is made
+up, says so, holds no figure and passes the real tailoring guards
+(`content.test.ts`): the first draft's "Lead generation" failed as a stronger
+claim. A new card picks its example from `PRO_THREADS` or adds one there. The
+picture is lit as the server sends it; the drawing plays once, only on a
+screen that asks for no less motion. The price beside the promise is
+`priceAnchor()` after `anchorLead()`, never alone: it says "at launch" while
+closed. What opens at launch is said by `freeVsPro()`, `dashboardNote()` and
+`proBenefits()`, so the table, the preview and the benefits cannot disagree.
+After the review of 23 Dec: a card, the pill and the small example import
+`lib/pro/words.ts`, never `content.ts` (the free builder must not download the
+price list); nothing says tailoring "never adds" a thing, only that it is
+"built not to"; the word shown as missing is one the real tool reports (never
+a language); the free one is a tailored CV, never a job pack; the bar at the
+bottom of /pro waits until the cookie banner is answered. While the packs have
+no buttons Job Hunter is first on a phone by CSS `order`; with buttons the page
+order is the order on screen, so the keyboard goes the way the eye does. Each project sets `--pro-max` and `--pro-gutter`
+to the edges of its own header.
+*Part of the page.* A card is never a dialog, never before a download, no
+price on it. Placed on: the checker's report, JD Match (introduction and
 result), under the share actions after a download, the end of the letter and
-the message, the free tools and the blog. **The builder has ONE, on the Review
+the message, and on www one band or card on each page a visitor lands on
+(`lib/pro-placement.ts` there). **The builder has ONE, on the Review
 step**: none on Step 1, none in its top bar, and the credits pill stays out.
 The row after a download is one line on a 390px phone, because the card has a
 height limit (`smoke:share`). *Nothing is lost by a press.* On a page that
@@ -572,8 +595,8 @@ without a word; the letter and message cards lend the ad to that tab
 (`lendJdCarry()`). *The example shows only what tailoring does*: reworded
 bullets and skills in a new order, never a changed headline. The bullet-fix
 session says it comes later until `NEXT_PUBLIC_AI_FIXES` is on (the site's
-`NEXT_PUBLIC_PRO_FIXES`). *Events* carry `surface` and nothing else
-(`PRO_SURFACES`). The old price question (AED 19 / 49) is retired in code
+`NEXT_PUBLIC_PRO_FIXES`). *Events* carry `surface` and `page_type`
+(`PRO_SURFACES`, `PRO_PAGE_TYPES`), closed lists, never an address. The old price question (AED 19 / 49) is retired in code
 (`PACK_PRICE_RETIRED`): its prices contradict the packs. `npm run smoke:pro`
 is the browser check, both projects, laptop and phone.
 

@@ -87,6 +87,9 @@ const PARAM_KEYS = [
   // cv_export (Step 1 experiment 1B, 2026-12-18): email_present = "yes" | "no",
   // whether the exported CV carries a usable email address. Never the address.
   "email_present",
+  // pro_view / pro_cta_click (2026-12-23): the kind of page a Pro place is on,
+  // one word from PRO_PAGE_TYPES in lib/pro/track.ts. Never an address.
+  "page_type",
   // Saved applications and the pack price question (2026-12-06) add no key:
   // application_download sends `format` (pdf | docx), pack_price_choice sends
   // `outcome` (three | ten | none), and application_saved, application_deleted

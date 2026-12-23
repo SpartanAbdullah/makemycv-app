@@ -1,18 +1,20 @@
 import { PRO_FIXES_OPEN, PRO_LAUNCH_START, PRO_LINKS, PRO_OPEN } from "@/lib/config/proState";
 import {
   count,
-  FREE_VS_PRO,
+  dashboardNote,
+  freeVsPro,
   jobPacksIn,
   launchOffer,
-  markAdWords,
   perTailor,
+  priceAnchor,
+  anchorLead,
   PRO_APPLICATIONS_KEPT,
   PRO_COMPARE_SOON,
   PRO_CREDITS_ARE,
   PRO_CTA,
   PRO_DASHBOARD,
   PRO_EXAMPLE,
-  PRO_HEADLINE,
+  PRO_LINE,
   PRO_NAME,
   PRO_NO_PROMISE,
   PRO_PACKS,
@@ -27,9 +29,13 @@ import {
   tailorsIn,
   type ProCell,
 } from "@/lib/pro/content";
+import { ProBenefits } from "./ProBenefits";
 import { ProLink } from "./ProLink";
+import { ProLoom, type LoomRow } from "./ProLoom";
+import { ProMark } from "./ProMark";
 import { ProOffer } from "./ProOffer";
 import { ProSeen } from "./ProSeen";
+import { ProStickyCta } from "./ProStickyCta";
 import s from "./pro.module.css";
 
 /**
@@ -40,19 +46,13 @@ import s from "./pro.module.css";
  * Nothing on it can be bought while `PRO_OPEN` is false: the packs have no
  * button, and the one thing to press is the free tailoring.
  */
-const Mark = ({ line }: { line: string }) => (
-  <>
-    {markAdWords(line).map((part, i) =>
-      part.hit ? (
-        <mark key={i} className={s.mark}>
-          {part.text}
-        </mark>
-      ) : (
-        <span key={i}>{part.text}</span>
-      ),
-    )}
-  </>
-);
+const { before: BEFORE, after: AFTER, ad: AD } = PRO_EXAMPLE;
+const ROWS: readonly LoomRow[] = [
+  { key: "first", asks: ["Supplier reconciliation", "SAP"], before: BEFORE.bullets[0], after: AFTER.bullets[0], weight: 5 },
+  { key: "second", asks: ["VAT returns"], before: BEFORE.bullets[1], after: AFTER.bullets[1], weight: 3.6 },
+  { key: "skills", asks: ["Accounts payable"], before: BEFORE.skills.join(", "), after: `Skills: ${AFTER.skills.join(", ")}`, weight: 3.6 },
+  { key: "missing", asks: [PRO_EXAMPLE.notAdded], missing: PRO_EXAMPLE.notAddedLine, weight: 2.8 },
+];
 
 const Cell = ({ value }: { value: ProCell }) => {
   if (value !== true && value !== null) return <>{value}</>;
@@ -73,16 +73,17 @@ export function ProPage({ now }: { now: Date }) {
       <section className={s.hero}>
         <ProSeen surface="pro_hero" />
         <div className={`${s.wrap} ${s.heroGrid}`}>
-          <div>
+          <div className={s.heroWords}>
             <p className={s.brandLine}>
+              <ProMark />
               <strong>{PRO_NAME}</strong>
               {!PRO_OPEN && <span className={s.soon}>{PRO_SOON_LABEL}</span>}
             </p>
             <h1 className={s.h1}>
-              {PRO_HEADLINE.first} <span className={s.gold}>{PRO_HEADLINE.second}</span>
+              {PRO_LINE.first} <span className={s.gold}>{PRO_LINE.second}</span>
             </h1>
             <p className={s.lead}>{PRO_SUB}</p>
-            <div className={s.ctas}>
+            <div className={s.ctas} data-pro-hero-cta>
               <ProLink href={PRO_LINKS.tailor} surface="pro_hero" className={s.primary}>
                 {PRO_CTA.tailor}
               </ProLink>
@@ -93,71 +94,32 @@ export function ProPage({ now }: { now: Date }) {
             <p className={s.status} data-pro-status>
               {proStatus(PRO_OPEN)}
             </p>
-            <p className={s.small}>{PRO_NO_PROMISE}</p>
-            <p className={s.small}>{PRO_POWERED_BY}</p>
+            <p className={`${s.anchor} ${s.heroAnchor}`} data-pro-anchor>
+              <span>{anchorLead(PRO_OPEN)}</span>
+              {priceAnchor().map((fact) => (
+                <b key={fact}>{fact}</b>
+              ))}
+            </p>
           </div>
 
           <figure className={s.example} data-pro-example>
-            <figcaption className={s.label}>{PRO_EXAMPLE.label}</figcaption>
-            <div className={s.ad}>
-              <p className={s.adTitle}>The ad: {PRO_EXAMPLE.ad.title}</p>
-              <p className={s.adAsks}>Asks for {PRO_EXAMPLE.ad.asks.join(", ")}</p>
-            </div>
-            {([PRO_EXAMPLE.before, PRO_EXAMPLE.after] as const).map((side, i) => (
-              <div key={side.title} className={i === 0 ? s.before : s.after}>
-                <p className={s.sideTitle}>
-                  {i === 0 ? "Before" : "After"}: {side.title}
-                </p>
-                <p className={s.sideHeadline}>
-                  <Mark line={side.headline} />
-                </p>
-                <ul className={s.sideList}>
-                  {side.bullets.map((b) => (
-                    <li key={b}>
-                      <Mark line={b} />
-                    </li>
-                  ))}
-                </ul>
-                <p className={s.sideSkills}>
-                  Skills: <Mark line={side.skills.join(", ")} />
-                </p>
-              </div>
-            ))}
-            <p className={s.notAdded}>{PRO_EXAMPLE.notAddedLine}</p>
+            <ProLoom asks={AD.asks} rows={ROWS} asksLabel={`${AD.title} asks for`} heads={["The ad asks for", "The CV, before and after"]} play="load" />
+            <figcaption className={s.exampleNote}>
+              {PRO_EXAMPLE.label} Ad: {AD.title}.
+            </figcaption>
           </figure>
         </div>
       </section>
 
-      <section className={s.section} aria-labelledby="free-vs-pro">
+      <section className={s.benefitBand} aria-labelledby="pro-benefits">
         <div className={s.wrap}>
-          <h2 id="free-vs-pro" className={s.h2}>
-            The free builder stays free. Pro is for the jobs you want most.
+          <h2 id="pro-benefits" className={s.srOnly}>
+            What Pro does for each job
           </h2>
-          <table className={s.table} data-pro-compare>
-            <thead>
-              <tr>
-                <th scope="col">
-                  <span className={s.srOnly}>What you get</span>
-                </th>
-                <th scope="col">Free</th>
-                <th scope="col">Pro</th>
-              </tr>
-            </thead>
-            <tbody>
-              {FREE_VS_PRO.map((row) => (
-                <tr key={row.label}>
-                  <th scope="row">{row.label}</th>
-                  <td>
-                    <Cell value={row.free} />
-                  </td>
-                  <td>
-                    <Cell value={row.pro} />
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          {!PRO_OPEN && <p className={s.sub}>{PRO_COMPARE_SOON}</p>}
+          <ProBenefits />
+          <p className={s.bandNote}>
+            {PRO_NO_PROMISE} {PRO_POWERED_BY}.
+          </p>
         </div>
       </section>
 
@@ -165,10 +127,10 @@ export function ProPage({ now }: { now: Date }) {
         <div className={s.wrap}>
           <ProSeen surface="pro_packs" />
           <h2 id="packs-title" className={s.h2}>
-            Three packs. You pay once.
+            Pay once for the jobs ahead.
           </h2>
           <p className={s.sub}>
-            No subscription and nothing renews. Credits are valid for {PRO_VALID_MONTHS} months.
+            Every pack does the same things: only the number of fitted CVs changes. No subscription and nothing renews. Credits are valid for {PRO_VALID_MONTHS} months.
             {!PRO_OPEN && " Packs are not on sale yet."}
           </p>
           <ProOffer start={PRO_LAUNCH_START} made={offer} open={PRO_OPEN} className={s.offer} />
@@ -179,15 +141,22 @@ export function ProPage({ now }: { now: Date }) {
                 <h3 className={s.packName}>{pack.name}</h3>
                 <p className={s.packFor}>{pack.bestFor}</p>
                 <p className={s.price}>AED {pack.aed}</p>
-                <p className={s.credits}>{count(pack.credits)} credits</p>
+                <p className={s.credits}>{count(pack.credits)} credits, paid once</p>
+                <span className={s.sheets} aria-hidden="true">
+                  {Array.from({ length: tailorsIn(pack.credits) }, (_, i) => (
+                    <i key={i} />
+                  ))}
+                </span>
+                <p className={s.perCv}>
+                  <strong>{perTailor(pack)}</strong> for each fitted CV
+                </p>
                 <ul className={s.packList}>
                   <li>
-                    Up to <strong>{tailorsIn(pack.credits)}</strong> tailored CVs
+                    Up to <strong>{tailorsIn(pack.credits)}</strong> fitted CVs
                   </li>
                   <li>
-                    or <strong>{jobPacksIn(pack.credits)}</strong> full job packs
+                    or <strong>{jobPacksIn(pack.credits)}</strong> full job packs: CV, letter and message
                   </li>
-                  <li>{perTailor(pack)} for each tailored CV</li>
                 </ul>
                 {PRO_OPEN ? (
                   <ProLink href={PRO_LINKS.buy} surface="pro_packs" className={pack.recommended ? s.primary : s.outline}>
@@ -205,21 +174,23 @@ export function ProPage({ now }: { now: Date }) {
             </p>
           )}
 
-          <h3 className={s.h3}>What credits buy</h3>
-          <dl className={s.spends} data-pro-spends>
-            {PRO_SPENDS.map((a) => (
-              <div key={a.id} className={s.spend}>
-                <dt>
-                  {a.label}
-                  <span>
-                    {a.detail}
-                    {a.later && !PRO_FIXES_OPEN && ` ${PRO_SPEND_LATER}`}
-                  </span>
-                </dt>
-                <dd>{count(a.credits)}</dd>
-              </div>
-            ))}
-          </dl>
+          <div className={s.spendGrid}>
+            <h3 className={s.h3}>What credits buy</h3>
+            <dl className={s.spends} data-pro-spends>
+              {PRO_SPENDS.map((a) => (
+                <div key={a.id} className={s.spend}>
+                  <dt>
+                    {a.label}
+                    <span>
+                      {a.detail}
+                      {a.later && !PRO_FIXES_OPEN && ` ${PRO_SPEND_LATER}`}
+                    </span>
+                  </dt>
+                  <dd>{count(a.credits)}</dd>
+                </div>
+              ))}
+            </dl>
+          </div>
         </div>
       </section>
 
@@ -230,8 +201,10 @@ export function ProPage({ now }: { now: Date }) {
               Your applications in one place
             </h2>
             <p className={s.sub}>
-              The CV you made for each job, the ad it was for and where it stands, with your credits on the same page. Your latest {PRO_APPLICATIONS_KEPT} are kept.
-              {!PRO_OPEN && " The dashboard opens when Pro does."}
+              The CV you made for each job, the ad it was for and where it stands, with your credits on the same page. An account keeps your latest {PRO_APPLICATIONS_KEPT}.
+            </p>
+            <p className={s.sub} data-pro-dashboard-note>
+              {dashboardNote(PRO_OPEN)}
             </p>
           </div>
           <figure className={s.dash} data-pro-dashboard>
@@ -270,6 +243,39 @@ export function ProPage({ now }: { now: Date }) {
         </div>
       </section>
 
+      <section className={s.section} aria-labelledby="free-vs-pro">
+        <div className={s.wrap}>
+          <h2 id="free-vs-pro" className={s.h2}>
+            The free builder stays free. Pro is for the jobs you want most.
+          </h2>
+          <table className={s.table} data-pro-compare>
+            <thead>
+              <tr>
+                <th scope="col">
+                  <span className={s.srOnly}>What you get</span>
+                </th>
+                <th scope="col">Free</th>
+                <th scope="col">With any pack</th>
+              </tr>
+            </thead>
+            <tbody>
+              {freeVsPro(PRO_OPEN).map((row) => (
+                <tr key={row.label}>
+                  <th scope="row">{row.label}</th>
+                  <td>
+                    <Cell value={row.free} />
+                  </td>
+                  <td>
+                    <Cell value={row.pro} />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {!PRO_OPEN && <p className={s.sub}>{PRO_COMPARE_SOON}</p>}
+        </div>
+      </section>
+
       <section className={`${s.section} ${s.tint}`} aria-labelledby="pro-faq">
         <div className={`${s.wrap} ${s.narrow}`}>
           <h2 id="pro-faq" className={s.h2}>
@@ -286,7 +292,7 @@ export function ProPage({ now }: { now: Date }) {
         </div>
       </section>
 
-      <section className={s.end}>
+      <section className={s.end} data-pro-end>
         <ProSeen surface="pro_end" />
         <div className={`${s.wrap} ${s.narrow}`}>
           <h2 className={s.h2}>Have a job ad open? Start with that one.</h2>
@@ -298,6 +304,7 @@ export function ProPage({ now }: { now: Date }) {
           <p className={s.status}>{proStatus(PRO_OPEN)}</p>
         </div>
       </section>
+      <ProStickyCta note={PRO_OPEN ? "One payment, no subscription." : `${PRO_SOON_LABEL}. Tailoring is free within a daily limit.`} />
     </div>
   );
 }

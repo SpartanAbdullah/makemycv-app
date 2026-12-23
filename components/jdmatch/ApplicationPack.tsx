@@ -550,7 +550,7 @@ export const ApplicationPack = (props: Props) => {
         Prepare my application for this job
       </h2>
       <p style={body}>
-        We can re-word and re-order what is already in your CV so it speaks to this ad: it never adds a fact, and
+        We can re-word and re-order what is already in your CV so it speaks to this ad: it is built not to add a fact, and
         you review every change before anything is saved. {COPY.packAccepting}
       </p>
       <p data-pack-disclosure style={quiet}>
