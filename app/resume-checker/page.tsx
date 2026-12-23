@@ -197,9 +197,10 @@ export default function ResumeCheckerPage() {
             <Logo variant="white" height={32} href="/" />
             {/* A plain way to the dashboard for a signed-in person, when there
                 is one (2026-12-22). No balance, no credits code; nothing for a
-                visitor. */}
-            <DashboardLink variant="onDark" />
-            <ProNavLink onDark />
+                visitor, and for a Pro member their crown is that way. */}
+            <ProNavLink onDark>
+              <DashboardLink variant="onDark" short />
+            </ProNavLink>
           </div>
           <div className="mb-4 inline-flex rounded-full bg-white/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-white/80">
             Free · No sign-up · UAE-focused

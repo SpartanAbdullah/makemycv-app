@@ -73,6 +73,7 @@ import { noteScores } from "../../lib/dashboard/client";
 import { CreditsPill } from "../credits/CreditsPill";
 import { TailorPriceLine } from "../credits/TailorPriceLine";
 import { DashboardLink } from "../nav/DashboardLink";
+import { UnlessMember } from "../nav/UnlessMember";
 import { FeedbackCard } from "../feedback/FeedbackCard";
 import { ProCard } from "../pro/ProCard";
 import { ProNavLink } from "../pro/ProNavLink";
@@ -1057,7 +1058,9 @@ export const JdMatchPanel = () => {
         {/* Karak Credits (held, off): the signed-in balance. Nothing is drawn for a visitor. */}
         {KARAK_CREDITS_ON && (
           <span style={{ display: "inline-flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-            <DashboardLink />
+            <UnlessMember>
+              <DashboardLink />
+            </UnlessMember>
             <CreditsPill />
           </span>
         )}

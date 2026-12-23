@@ -90,8 +90,27 @@
 .pillHit[aria-current="page"] .pill { box-shadow: 0 0 0 2px var(--gold-soft), 0 0 0 4px var(--gold); }
 .pillLine { font-size: 13px; font-weight: 500; color: rgba(255, 255, 255, 0.92); }
 .pillWide, .pillRoomy { display: none; }
-.pillGold, .pillHit:hover .pillGold { background: var(--gold-lt); border-color: var(--gold-lt); }
+/* A member's pill: gold while there are credits, navy with an outlined crown when they are used up. */
+.pillMember { gap: 6px; padding: 0 13px 0 10px; color: var(--gold-lt); }
+.pillMember svg { flex: none; }
+.pillMember .pillLine { margin-left: 1px; font-weight: 600; }
+.pillGold { background: var(--gold-lt); border-color: var(--gold-lt); color: var(--navy-deep); }
+.pillHit:hover .pillGold { background: #ecce93; }
 .pillGold b, .pillGold .pillLine { color: var(--navy-deep); }
+.pillTopUp { font-size: 13.5px; font-weight: 600; color: #fff; }
+/* "Top up" and PRO share one place where there is no room for both: "Top up" from 360px, both from 1280px. Narrower than that, the crown is alone. */
+.pillTopUpSwap { display: none; }
+@media (min-width: 360px) {
+  .pillTopUpSwap { display: inline; }
+  .pillProSwap { display: none; }
+}
+/* The crown on its own is a circle. */
+.pillAlone { justify-content: center; width: 36px; height: 36px; padding: 0; }
+.pillAlone b, .pillAlone .pillLine, .pillAlone .pillTopUp { display: none; }
+@media (max-width: 359px) {
+  .pillAloneNarrow { justify-content: center; width: 36px; height: 36px; padding: 0; }
+  .pillAloneNarrow b, .pillAloneNarrow .pillLine, .pillAloneNarrow .pillTopUp { display: none; }
+}
 
 /* The word of an ad, and the same word lit on a line */
 .chip { display: inline-block; padding: 4px 11px; border: 1px solid var(--gold); border-radius: 999px; background: var(--navy-deep); color: var(--gold-lt); font-size: 13.5px; font-weight: 600; line-height: 1.3; }
@@ -346,7 +365,7 @@
   .pillRoomy { display: inline; }
 }
 @media (min-width: 1280px) {
-  .pillWide { display: inline; }
+  .pillWide, .pillProWide { display: inline; }
 }
 @media (max-width: 899px) {
   /* The picture comes straight after the button; the small print follows it. */

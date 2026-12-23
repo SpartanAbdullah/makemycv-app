@@ -6,6 +6,7 @@ import { AccountEntry } from "../account/AccountEntry";
 import { Logo } from "../Logo";
 import { FeedbackCard } from "../feedback/FeedbackCard";
 import { AppNav } from "../nav/AppNav";
+import { MemberChip } from "../credits/MemberMark";
 import { useCredits } from "../../hooks/useCredits";
 import { CREDITS_CHANGED } from "../../lib/credits/client";
 import { EXPIRY_REMINDER_DAYS } from "../../lib/credits/ledger";
@@ -268,6 +269,7 @@ export default function Dashboard() {
   if (thisWeek > 0) cheer.push(`${n(thisWeek)} ${thisWeek === 1 ? "application" : "applications"} tailored this week.`);
   if (interviews > 0) cheer.push(`${n(interviews)} at interview stage.`);
   if (offers > 0) cheer.push(`${n(offers)} ${offers === 1 ? "offer" : "offers"}. Well done.`);
+  const isMember = signedIn && (info?.member === "active" || info?.member === "empty");
   const tailors = balance === null ? 0 : Math.floor(balance / SPEND.tailor);
   const jobPacks = balance === null ? 0 : Math.floor(balance / SPEND.job_pack);
 
@@ -283,10 +285,15 @@ export default function Dashboard() {
 
       {/* Welcome, balance, badge. */}
       <section data-testid="dashboard-balance" style={{ background: NAVY, color: "#fff", borderRadius: 20, padding: 20, display: "flex", flexDirection: "column", gap: 10, boxShadow: "var(--shadow-float)" }}>
-        <span data-karak-badge style={{ display: "inline-flex", alignItems: "center", gap: 6, alignSelf: "flex-start", fontSize: 12, fontWeight: 700, padding: "4px 10px", borderRadius: 999, background: "var(--brand-gold)", color: NAVY }}>
-          <span aria-hidden="true">◆</span>
-          Karak Credits
-        </span>
+        {isMember ? (
+          <MemberChip state={info?.member} />
+        ) : (
+          // Its room is kept until the server has answered, so a member never sees one badge turn into the other.
+          <span data-karak-badge style={{ visibility: account.status === "unknown" || (signedIn && info === null) ? "hidden" : "visible", display: "inline-flex", alignItems: "center", gap: 6, alignSelf: "flex-start", fontSize: 12, fontWeight: 700, padding: "4px 10px", borderRadius: 999, background: "var(--brand-gold)", color: NAVY }}>
+            <span aria-hidden="true">◆</span>
+            Karak Credits
+          </span>
+        )}
         <h1 style={{ ...display, fontSize: 24, lineHeight: 1.2, color: "#fff", overflowWrap: "anywhere" }} data-testid="dashboard-welcome">
           {signedIn ? (firstName ? `Welcome back, ${firstName}` : "Welcome back") : "My applications"}
         </h1>
@@ -298,6 +305,19 @@ export default function Dashboard() {
               </span>{" "}
               credits
             </p>
+            {info?.member === "empty" && (
+              <p style={{ margin: 0, fontSize: 14, lineHeight: 1.5, color: "rgba(255,255,255,0.86)" }} data-testid="dashboard-empty-balance">
+                You have no credits left. Everything you saved stays here.
+                {info.providers.length > 0 && (
+                  <>
+                    {" "}
+                    <Link href="/credits" onClick={() => trackDashboard("top_up")} style={{ color: GOLD, fontWeight: 700, display: "inline-block", padding: "12px 0", margin: "-12px 0" }}>
+                      Top up
+                    </Link>
+                  </>
+                )}
+              </p>
+            )}
             {expiring && (
               <p style={{ margin: 0, fontSize: 13, fontWeight: 600, color: GOLD }} data-testid="dashboard-expiry">
                 {n(expiring.credits)} of them expire in {expiring.days} {expiring.days === 1 ? "day" : "days"}.

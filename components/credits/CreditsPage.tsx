@@ -5,6 +5,8 @@ import Link from "next/link";
 import { AccountEntry } from "../account/AccountEntry";
 import { Logo } from "../Logo";
 import { CreditsPill } from "./CreditsPill";
+import { MemberChip } from "./MemberMark";
+import { ProCrown } from "../pro/ProCrown";
 import { AppNav } from "../nav/AppNav";
 import { useAccount } from "../../hooks/useAccount";
 import { recheckAccount } from "../../lib/account/store";
@@ -103,7 +105,14 @@ const CSS = `
 .kc-confetti i { position: absolute; top: -12px; width: 8px; height: 14px; border-radius: 2px; opacity: 0; }
 @keyframes kc-fall { 0% { transform: translateY(0) rotate(0deg); opacity: 0; } 12% { opacity: 1; } 100% { transform: translateY(340px) rotate(300deg); opacity: 0; } }
 @keyframes kc-rise { from { transform: translateY(8px); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes kc-crown { 0% { transform: translateY(14px) scale(0.5) rotate(-10deg); opacity: 0; } 60% { transform: translateY(-4px) scale(1.08) rotate(3deg); opacity: 1; } 100% { transform: none; opacity: 1; } }
+@keyframes kc-ring { 0% { transform: scale(0.7); opacity: 0.9; } 100% { transform: scale(1.7); opacity: 0; } }
+.kc-mark { min-height: 104px; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 10px; }
+.kc-crown { position: relative; width: 68px; height: 68px; border-radius: 999px; background: var(--brand-gold-lt); color: var(--brand-navy); display: inline-flex; align-items: center; justify-content: center; }
+.kc-crown::after { content: ""; position: absolute; inset: 0; border-radius: 999px; border: 2px solid var(--brand-gold-lt); opacity: 0; }
 @media (prefers-reduced-motion: no-preference) {
+  .kc-crown svg { animation: kc-crown 0.7s cubic-bezier(0.2, 0.8, 0.3, 1) 0.15s 1 both; }
+  .kc-crown::after { animation: kc-ring 0.9s ease-out 0.45s 1 both; }
   .kc-confetti i { animation: kc-fall 2.6s ease-out 1 both; }
   .kc-rise { animation: kc-rise 0.45s ease-out 1 both; }
 }
@@ -316,6 +325,9 @@ export default function CreditsPage() {
     </header>
   );
   const nav = <AppNav current="credits" />;
+  const isMember = signedIn && (info?.member === "active" || info?.member === "empty");
+  // Both answers are in, or the balance could not be read. Until then the mark over "Congratulations" is left empty, so that one badge never turns into the other.
+  const markKnown = checkFailed || (info !== null && account.status !== "unknown");
   const testBanner = info?.test === true && (
     <div data-testid="credits-test-banner" role="note" style={{ ...card, background: "var(--ff-warn-soft)", color: "var(--ff-warn)", fontSize: 13, lineHeight: 1.5, boxShadow: "none" }}>
       <strong>Test mode.</strong> Payments on this page are test payments: no real money is taken and no real card is charged.
@@ -336,10 +348,20 @@ export default function CreditsPage() {
           data-back="paid"
           style={{ position: "relative", overflow: "hidden", background: NAVY, color: "#fff", borderRadius: 20, padding: "32px 22px 28px", display: "flex", flexDirection: "column", alignItems: "center", textAlign: "center", gap: 14, boxShadow: "var(--shadow-float)" }}
         >
-          <Confetti />
-          <span style={{ alignSelf: "center" }}>
-            <Badge>Karak Credits</Badge>
-          </span>
+          {markKnown && <Confetti />}
+          {/* The crown is the server's word, not the address's: "?back=paid" typed by hand shows the badge. The room is kept, so nothing below moves. */}
+          <div className="kc-mark" data-testid="credits-mark">
+            {!markKnown ? null : isMember ? (
+              <>
+                <span className="kc-crown" data-crown-reveal>
+                  <ProCrown size={40} />
+                </span>
+                <p style={{ margin: 0, fontSize: 14, fontWeight: 700, color: GOLD }}>You&apos;re a MakeMyCV Pro member</p>
+              </>
+            ) : (
+              <Badge>Karak Credits</Badge>
+            )}
+          </div>
           <h1 ref={stateHeading} tabIndex={-1} className="kc-rise" style={{ ...display, fontSize: 28, lineHeight: 1.2, color: "#fff", outline: "none" }}>
             Congratulations, you&apos;re all set
           </h1>
@@ -475,9 +497,24 @@ export default function CreditsPage() {
         </div>
       </section>
 
-      <section style={{ ...card, display: "flex", flexDirection: "column", gap: 8 }} data-testid="credits-balance">
+      {/* "Top up" in the menu leads here: a member with none left is known, thanked, and right above the packs. */}
+      <section id="balance" style={{ ...card, display: "flex", flexDirection: "column", gap: 8, scrollMarginTop: 16 }} data-testid="credits-balance">
         {balance !== null ? (
           <>
+            {isMember && <MemberChip state={info?.member} />}
+            {back === null && isMember && info?.member === "empty" && (
+              <div data-testid="credits-member" style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+                <p style={{ ...display, fontSize: 20, lineHeight: 1.25, color: "var(--ff-ink)" }}>Good to see you again</p>
+                <p style={{ margin: 0, fontSize: 14, lineHeight: 1.55, color: "var(--ff-ink-2)" }}>
+                  You have no credits left. Thank you for backing MakeMyCV. {providers.length > 0 ? "Top up when the next job comes along: everything free stays free." : "Everything free stays free."}
+                </p>
+                {providers.length > 0 && (
+                  <a href="#packs" className="kc-gold" style={{ minHeight: 44, alignSelf: "flex-start", margin: "4px 0", padding: "0 22px" }} data-testid="credits-member-topup">
+                    Top up
+                  </a>
+                )}
+              </div>
+            )}
             <p style={{ margin: 0, fontSize: 15, color: "var(--ff-ink)" }}>
               Your balance: <strong data-balance>{n(balance)}</strong> credits
             </p>

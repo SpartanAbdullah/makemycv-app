@@ -116,7 +116,8 @@ repos). NOT in GTM yet: the steps are below.
 browser by `proPageType()`; the address itself is never a parameter.
 
 `nav`, `nav_mobile`, `footer` and `pro_sticky` send `pro_cta_click` only: a
-link that is always on screen has no view worth counting. Never a pack, a
+link that is always on screen has no view worth counting. A Pro member's press
+(the pill with a crown) sends nothing: it is not a press on the campaign. Never a pack, a
 price, a page address or anything typed. `home_strip` (22 Dec) is now
 `home_hero`: it was never in GTM, so no report breaks.
 

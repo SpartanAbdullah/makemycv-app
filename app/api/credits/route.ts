@@ -1,12 +1,13 @@
 import { KARAK_CREDITS_ON } from "@/lib/config/karakCredits";
 import { clearSessionCookie, currentUser, json, notFound } from "@/lib/server/accountHttp";
-import { checkout, credits, logCreditsError } from "@/lib/server/creditsHttp";
+import { checkout, credits, logCreditsError, memberOf } from "@/lib/server/creditsHttp";
 import { supabaseConfigured } from "@/lib/server/supabase";
 import { PROVIDER_ORDER } from "@/lib/payments/provider";
-import { PAY_PREFIX, daysToExpiry } from "@/lib/credits/ledger";
+import { PAY_PREFIX, balanceAt, daysToExpiry } from "@/lib/credits/ledger";
 import { refundable } from "@/lib/credits/policy";
 import { RECENT_DAYS } from "@/lib/server/checkout";
 import { gate } from "@/lib/server/gateHttp";
+import { NOT_A_MEMBER } from "@/lib/server/member";
 import { getClientIp } from "@/lib/server/rateLimit";
 import { trialKey } from "@/lib/server/trialKey";
 
@@ -36,7 +37,10 @@ export async function GET(request: Request) {
     // provider again now, so it ends without a webhook. Never fatal.
     const full = new URL(request.url).searchParams.get("full") === "1";
     const { granted: justPaidCredits, last: lastPayment } = await checkout.recent(user.id, full ? RECENT_DAYS : 1).catch(() => ({ granted: 0, last: null }));
-    const b = await credits.balance(user.id);
+    const lines = await credits.lines(user.id);
+    const b = balanceAt(lines, new Date());
+    // A balance is never held back because this could not be read: no crown is the smaller loss.
+    const { member } = await memberOf(user.id, lines).catch(() => NOT_A_MEMBER);
     return json({
       signedIn: true,
       serverTime,
@@ -47,6 +51,8 @@ export async function GET(request: Request) {
       lastPayment,
       tailorTrial: await trialFor(user.id),
       balance: b.balance,
+      // "active" | "empty" | "none": has bought a pack, and has something left of it.
+      member,
       // How many of them were bought in the last 60 days, for the delete question. A count, like the balance.
       refundableCredits: b.lots.filter((lot) => lot.ref.startsWith(PAY_PREFIX) && refundable(lot.grantedAt, new Date())).reduce((sum, lot) => sum + lot.remaining, 0),
       nextExpiry: b.nextExpiry ? { credits: b.nextExpiry.credits, days: daysToExpiry(b, new Date()) } : null,

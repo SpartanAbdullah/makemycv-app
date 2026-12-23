@@ -36,6 +36,7 @@
     "smoke:account": "node scripts/account-smoke.mjs",
     "smoke:share": "node scripts/share-smoke.mjs",
     "smoke:pro": "node scripts/pro-smoke.mjs",
+    "smoke:member": "node scripts/member-smoke.mjs",
     "smoke:feedback": "node scripts/feedback-smoke.mjs",
     "smoke:describe": "node scripts/describe-smoke.mjs",
     "smoke:describe-leftovers": "node scripts/describe-leftovers-smoke.mjs",

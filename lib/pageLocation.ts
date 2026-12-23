@@ -148,3 +148,11 @@ export const PAGE_LOCATION_SCRIPT = `(function(){
   window.dataLayer=window.dataLayer||[];
   window.dataLayer.push({${JSON.stringify(PAGE_LOCATION_KEY)}:clean(location.href),${JSON.stringify(PAGE_REFERRER_KEY)}:ref(document.referrer)});
 })();`;
+
+/**
+ * The text of a "press" note in an error report (Sentry breadcrumb): it copies
+ * a control's title and label, and those can hold a balance ("11,000 credits").
+ */
+export function scrubLabels(message: string): string {
+  return message.replace(/\[(title|aria-label)="[^"]*"\]/g, "");
+}

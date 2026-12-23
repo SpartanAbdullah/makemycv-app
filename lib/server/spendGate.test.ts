@@ -895,10 +895,27 @@ describe("navigation between the builder, dashboard, checker, JD Match and credi
     // And the files that draw it.
     for (const f of [["components", "builder", "BuilderShell.tsx"], ["app", "resume-checker", "page.tsx"], ["app", "resume-checker", "report", "[reportId]", "page.tsx"]]) {
       const src = read(...f);
-      assert.ok(/<DashboardLink\b/.test(src), `${f.join("/")} draws the link`);
+      // The builder's bar draws it through BuilderMemberLink since 23 Dec 2026 (a member's crown takes its place).
+      assert.ok((f[2] === "BuilderShell.tsx" ? /<BuilderMemberLink \/>/ : /<DashboardLink\b/).test(src), `${f.join("/")} draws the link`);
       for (const imp of importsOf(src)) assert.ok(!CREDITS_CODE.test(imp), `${f.join("/")} imports ${imp}`);
       assert.ok(!/CreditsPill|KARAK_CREDITS_ON/.test(src), `${f.join("/")}: no pill and no credits switch`);
     }
+  });
+
+  test("A MEMBER'S CROWN brings no credits code into the builder or the checker, and says nothing about credits there", () => {
+    const files = [["components", "nav", "BuilderMemberLink.tsx"], ["components", "nav", "UnlessMember.tsx"], ["components", "pro", "ProNavLink.tsx"], ["components", "pro", "ProPill.tsx"], ["components", "pro", "ProLink.tsx"], ["components", "pro", "ProCrown.tsx"], ["components", "pro", "useProMember.ts"], ["hooks", "useMember.ts"], ["lib", "pro", "member.ts"], ["lib", "config", "proState.ts"]];
+    for (const f of files) for (const imp of importsOf(read(...f))) assert.ok(!CREDITS_CODE.test(imp), `${f.join("/")} imports ${imp}`);
+    // The builder: the crown alone, for a member only. A signed-in person who has bought nothing keeps the plain button.
+    const bar = strip(read("components", "nav", "BuilderMemberLink.tsx"));
+    assert.match(bar, /if \(!member\.known\) return null;/);
+    assert.match(bar, /member\.state === "none" \? <DashboardLink variant="topbar" \/> : <ProPill surface="nav" member=\{member\} crownOnly crownAlone="always" \/>/);
+    assert.equal((read("components", "builder", "BuilderShell.tsx").match(/ProPill|ProNavLink/g) ?? []).length, 0, "no Pro pill for anybody else in the builder's bar");
+    // The checker: every header that is not one of the three tools' is crownOnly, and crownOnly drops the number, the tooltip and "Top up".
+    assert.ok(strip(read("components", "pro", "ProNavLink.tsx")).includes("crownOnly: !compact"));
+    for (const f of [["app", "resume-checker", "page.tsx"], ["app", "resume-checker", "report", "[reportId]", "page.tsx"]]) assert.doesNotMatch(read(...f), /<ProNavLink[^>]*compact/, f.join("/"));
+    const pill = strip(read("components", "pro", "ProPill.tsx"));
+    assert.ok(pill.includes('crownOnly ? "" : `, ${credits}`') && pill.includes('const tip = crownOnly ? said :') && pill.includes("{active || crownOnly ? ("));
+    assert.ok(pill.includes('"MakeMyCV Pro member: open the packs"'));
   });
 
   test("the link is plain: no balance, no word about credits, no credits request, and nothing at all for a visitor or with the switch off", () => {
