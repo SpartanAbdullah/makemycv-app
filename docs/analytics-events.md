@@ -85,6 +85,11 @@ score or a word of the email. A card stays away for 7 days after it was seen,
 None of them is a key event: `cv_export` stays the number the product is
 judged on.
 
+**Checker reports open no tip pop-up any more (23 Dec 2026).** So `tip_click`
+with `context=post-ats-check` is no longer sent by this app. No event was
+added or renamed and nothing changes in GTM. The pop-up already stayed shut
+while `NEXT_PUBLIC_HUMAN_REVIEW` was on (production), so the numbers do not move.
+
 ## New on 22 Dec 2026: MakeMyCV Pro
 
 Sent by both sites, through `lib/pro/track.ts` only (the same file in both

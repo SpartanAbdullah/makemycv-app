@@ -6,6 +6,20 @@ considered done. This is the shared handoff record between Cowork, Claude Code a
 Format:
 
 ```
+## [2026-12-23 17:17] Checker reports: the tip pop-up is gone for good
+
+**Goal:** the owner's decision of 23 Dec: no tip pop-up on checker reports; the faces, the email field and the feedback card stay, in that order.
+**Files:**
+- removed: `components/resume-checker/PostReportTipJar.tsx` and the marker it watched on the report page.
+- edited: the report page, `feedback.module.css` (on a wide card the words line up with the card above), `scripts/feedback-smoke.mjs`, `lib/feedback/ask.test.ts`, `docs/analytics-events.md`, `CLAUDE.md`, a comment in `TipJarModal.tsx`.
+**Notes / risks / follow-up:**
+- On production the pop-up was already held back by `HUMAN_REVIEW_ON` (one ask at a time). It would have come back with that switch off; now it cannot.
+- `TipJarModal` and `TipJar` have no user left in this app. Kept: removing them is a separate decision. The support line after a download and the footer links are untouched.
+- `smoke:feedback` waits a minute on a report and reads its end: no dialog. `SMOKE_FULL_REPORT` checks the end as production draws it.
+- Not touched: the feedback words, how often it asks, the review link, prices, titles, meta, the rubric.
+- Rollback point: app main `d79555d`.
+**Suggested commit:** fix(checker): no tip pop-up on reports
+
 ## [2026-12-23 19:30] MakeMyCV PRO: a name in type and a gold badge, no icon
 
 **Goal:** owner's brief of 23 Dec: the small gold thread icon looked cheap and said nothing. Replace it everywhere with "MakeMyCV" and a gold PRO badge.
