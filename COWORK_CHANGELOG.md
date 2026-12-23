@@ -20,6 +20,18 @@ Format:
 - Rollback point: app main `d79555d`.
 **Suggested commit:** fix(checker): no tip pop-up on reports
 
+## [2026-12-23 19:30] MakeMyCV PRO: a name in type and a gold badge, no icon
+
+**Goal:** owner's brief of 23 Dec: the small gold thread icon looked cheap and said nothing. Replace it everywhere with "MakeMyCV" and a gold PRO badge.
+**Files:** `components/pro/{ProMark -> ProName,ProPill,ProCard,ProPage,ProBenefits}.tsx`, `pro.module.css`, `content.test.ts`, `scripts/pro-smoke.mjs`, `CLAUDE.md`.
+**Notes / risks / follow-up:**
+- The thread stays in the before and after pictures only. The gold line through the four benefit pictures is gone too, and each picture now starts on the left edge of its words.
+- "Launching soon" on navy is an outline, so PRO is the only solid gold in that line. The words are the same.
+- Copy, prices, sale state, titles and meta are unchanged. The badge is typed "Pro" and drawn in capitals; in the footer the colon is read out and not drawn.
+- An independent design and code review found no fault that blocks; its points are fixed (an underline inside the badge, a check that looked at too little, a narrow phone).
+- The shared Pro files are byte-identical in both repos: release both together.
+**Suggested commit:** style(pro): MakeMyCV PRO in type, no icon
+
 ## [2026-12-23 16:00] Feedback and review ask: "Did MakeMyCV help?" after something useful, by email
 
 **Goal:** the owner's brief of 23 Dec: people who got something out of MakeMyCV can easily email us or leave a review; warm, never in the way.

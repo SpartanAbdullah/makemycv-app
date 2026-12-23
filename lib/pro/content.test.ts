@@ -243,7 +243,7 @@ describe("MakeMyCV Pro: where it may be drawn", () => {
     }
     assert.doesNotMatch(noComments(read("lib", "pro", "moments.ts")), /AED|\d/);
     // The free builder and the checker draw these: no price list comes with them.
-    for (const f of [["components", "pro", "ProCard.tsx"], ["components", "pro", "ProThreadLine.tsx"], ["components", "pro", "ProPill.tsx"], ["components", "pro", "ProMark.tsx"], ["components", "pro", "ProLink.tsx"], ["components", "pro", "ProSeen.tsx"], ["lib", "pro", "moments.ts"], ["lib", "pro", "threads.ts"], ["lib", "pro", "words.ts"], ["lib", "pro", "track.ts"]]) {
+    for (const f of [["components", "pro", "ProCard.tsx"], ["components", "pro", "ProThreadLine.tsx"], ["components", "pro", "ProPill.tsx"], ["components", "pro", "ProName.tsx"], ["components", "pro", "ProLink.tsx"], ["components", "pro", "ProSeen.tsx"], ["lib", "pro", "moments.ts"], ["lib", "pro", "threads.ts"], ["lib", "pro", "words.ts"], ["lib", "pro", "track.ts"]]) {
       assert.doesNotMatch(read(...f), /from "[^"]*\/content"/, f.join("/"));
     }
     assert.equal(fromWords, markAdWords);

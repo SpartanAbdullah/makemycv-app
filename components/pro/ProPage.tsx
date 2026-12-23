@@ -15,7 +15,6 @@ import {
   PRO_DASHBOARD,
   PRO_EXAMPLE,
   PRO_LINE,
-  PRO_NAME,
   PRO_NO_PROMISE,
   PRO_PACKS,
   PRO_POWERED_BY,
@@ -32,7 +31,7 @@ import {
 import { ProBenefits } from "./ProBenefits";
 import { ProLink } from "./ProLink";
 import { ProLoom, type LoomRow } from "./ProLoom";
-import { ProMark } from "./ProMark";
+import { ProName } from "./ProName";
 import { ProOffer } from "./ProOffer";
 import { ProSeen } from "./ProSeen";
 import { ProStickyCta } from "./ProStickyCta";
@@ -75,8 +74,7 @@ export function ProPage({ now }: { now: Date }) {
         <div className={`${s.wrap} ${s.heroGrid}`}>
           <div className={s.heroWords}>
             <p className={s.brandLine}>
-              <ProMark />
-              <strong>{PRO_NAME}</strong>
+              <ProName />
               {!PRO_OPEN && <span className={s.soon}>{PRO_SOON_LABEL}</span>}
             </p>
             <h1 className={s.h1}>

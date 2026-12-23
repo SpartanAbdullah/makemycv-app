@@ -4,7 +4,7 @@ import { PRO_MOMENT_SOON, PRO_MOMENTS, type ProMomentCopy, type ProMomentId } fr
 import type { ProThreadId } from "@/lib/pro/threads";
 import type { ProSurface } from "@/lib/pro/track";
 import { ProLink } from "./ProLink";
-import { ProMark } from "./ProMark";
+import { ProName } from "./ProName";
 import { ProSeen } from "./ProSeen";
 import { ProThreadLine } from "./ProThreadLine";
 import s from "./pro.module.css";
@@ -40,14 +40,13 @@ export function ProCard({
   const surface = (copy.surface ?? id) as ProSurface;
   const link = (className: string) => (
     <ProLink href={PRO_LINKS[copy.go]} surface={surface} className={className} newTab={newTab} onClick={onClick}>
-      {copy.cta}
+      {copy.cta === "MakeMyCV Pro" ? <ProName /> : copy.cta}
     </ProLink>
   );
   if (variant === "row") {
     return (
       <p className={s.row} data-pro-card={surface}>
         <ProSeen surface={surface} />
-        <ProMark className={s.rowMark} />
         {copy.title} {copy.body} {link(s.rowLink)}
       </p>
     );
@@ -58,9 +57,8 @@ export function ProCard({
       <div className={s.cardIn}>
         <div className={s.cardWords}>
           <p className={s.cardBrand}>
-            <ProMark />
-            <b>MakeMyCV Pro</b>
-            {!PRO_OPEN && <span>{PRO_SOON_LABEL}</span>}
+            <ProName />
+            {!PRO_OPEN && <span className={s.cardSoonTag}>{PRO_SOON_LABEL}</span>}
           </p>
           <p className={s.cardTitle}>{copy.title}</p>
           <p className={s.cardBody}>{copy.body}</p>
