@@ -56,8 +56,6 @@ const ROUTE = "api/describe";
  * the address.
  */
 
-const SUPPORT_URL = "https://www.makemycv.ae/support";
-
 // A draft is asked for once or twice per CV, not per bullet.
 const limits = {
   daily: makeLimiter({
@@ -80,9 +78,7 @@ function rateLimitedResponse(retryAfterSeconds: number) {
       error: "rate_limited",
       message:
         "You've used your CV drafts for now. They reset gradually, and you can " +
-        "still fill in the steps yourself or import a file. " +
-        "If you'd like to help cover AI costs, tips via Ko-fi are appreciated.",
-      supportUrl: SUPPORT_URL,
+        "still fill in the steps yourself or import a file.",
       retryAfter: safeRetryAfter,
     },
     { status: 429, headers: { "Retry-After": String(safeRetryAfter) } },

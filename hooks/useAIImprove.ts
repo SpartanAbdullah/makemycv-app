@@ -34,7 +34,6 @@ export type AIError = {
    */
   code: "RATE_LIMITED" | "NOTHING_TO_SUGGEST" | "OTHER";
   message: string;
-  supportUrl?: string;
   /** Seconds until the limit that refused the request resets, when known. */
   retryAfter?: number;
 };
@@ -61,7 +60,6 @@ export function useAIImprove() {
             results?: string[];
             error?: string;
             message?: string;
-            supportUrl?: string;
             retryAfter?: number;
           }
         | null;
@@ -72,7 +70,6 @@ export function useAIImprove() {
           message:
             data?.message ??
             "You've used your AI improvements for now. They reset gradually.",
-          supportUrl: data?.supportUrl,
           retryAfter: data?.retryAfter,
         });
         return;

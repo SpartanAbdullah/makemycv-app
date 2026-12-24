@@ -53,8 +53,6 @@ const ROUTE = "api/tailor";
  * paid endpoint that accepts CV text open to anyone who knows the address.
  */
 
-const SUPPORT_URL = "https://www.makemycv.ae/support";
-
 const limits = {
   daily: makeLimiter({
     limiter: Ratelimit.slidingWindow(6, "24 h"),
@@ -84,9 +82,7 @@ function rateLimitedResponse(retryAfterSeconds: number) {
     {
       error: "rate_limited",
       message:
-        "You've used your CV tailoring for now. It resets gradually. " +
-        "If you'd like to help cover AI costs, tips via Ko-fi are appreciated.",
-      supportUrl: SUPPORT_URL,
+        "You've used your CV tailoring for now. It resets gradually.",
       retryAfter: safeRetryAfter,
     },
     { status: 429, headers: { "Retry-After": String(safeRetryAfter) } },

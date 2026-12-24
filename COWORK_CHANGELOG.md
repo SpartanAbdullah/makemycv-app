@@ -6,6 +6,18 @@ considered done. This is the shared handoff record between Cowork, Claude Code a
 Format:
 
 ```
+## [2026-12-24 17:43] The tip link: three quiet places, once a month, apart from Pro
+
+**Goal:** owner's brief of 24 Dec: keep the Ko-fi path for the free builder, separate from Pro sales, with no nagging. Nothing on sale; prices, Pro, titles, descriptions and the rubric unchanged.
+**Files:** new `lib/support/tip.ts` (shared with the site, + test), `components/support/SupportLink.tsx`, `scripts/support-smoke.mjs`; removed `lib/config/support.ts`; edited `lib/{exportAsks,exportRecord}.ts`, `DownloadSupportCard.tsx`, `BuilderShell.tsx`, the checker's report and FAQ, the eight AI routes, `spendGuard.ts`, the AI hooks and the panels that show a limit, tests and smokes, `CLAUDE.md`, `docs/analytics-events.md`
+**Notes / risks / follow-up:**
+- After a download the link was on every other card, beside a Pro row. Now it is shown at most once in 30 days, never on the first download, and that card has no Pro row. Expect fewer tip clicks from the builder.
+- Messages about an AI limit no longer ask for a tip. In "Take a breather" the main button is now "Continue editing".
+- A download with no line above its row is new: the card is shorter then.
+- GTM: `tip_click` and its parameters are the same, nothing to add, nothing published.
+- Rollback point: app main `0767b6f`, site main `08d001b`. Release both together.
+**Suggested commit:** feat(support): one quiet tip link, in three places, apart from Pro
+
 ## [2026-12-24 16:37] The AED 99 pack is called Career Marathon
 
 **Goal:** owner's brief of 24 Dec: "Pro" is the product, so the largest pack gets a name of its own. Prices, credits, what credits buy, the sale state, the free promise, titles, descriptions and the rubric unchanged.

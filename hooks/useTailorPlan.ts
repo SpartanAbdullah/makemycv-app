@@ -10,12 +10,11 @@ import { balanceBand, creditsChanged, fetchCredits, getTailorPay, newSpendRef, n
 import { trackCreditsRefused, trackCreditsSpent } from "../lib/analyticsEvents";
 
 // Same error shape as useJdMatch / useCoverLetter so the panel reuses the
-// rate-limit pattern (message + Ko-fi support link on 429).
+// rate-limit pattern (message + retryAfter on 429).
 export type TailorPlanError = {
   /** CREDITS (Karak Credits, held): the spend gate said no. Nothing was charged. */
   code: "RATE_LIMITED" | "OTHER" | "CREDITS";
   message: string;
-  supportUrl?: string;
   retryAfter?: number;
 };
 
@@ -84,7 +83,6 @@ export function useTailorPlan() {
             dropped?: TailorDropped;
             error?: string;
             message?: string;
-            supportUrl?: string;
             retryAfter?: number;
           }
         | null;
@@ -110,7 +108,6 @@ export function useTailorPlan() {
         setError({
           code: "RATE_LIMITED",
           message: data?.message ?? "You've used your CV tailoring for now. It resets gradually.",
-          supportUrl: data?.supportUrl,
           retryAfter: data?.retryAfter,
         });
         return null;

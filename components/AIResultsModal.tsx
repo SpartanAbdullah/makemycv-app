@@ -399,18 +399,11 @@ export function AIResultsModal({
                 You can use AI help again {describeRetryAfter(error.retryAfter)}.
               </p>
             )}
-            {error.supportUrl && (
-              <a
-                href={error.supportUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="cv-btn-primary mt-4"
-              >
-                Support MakeMyCV
-              </a>
-            )}
-            {/* Free third exit — peak appreciation, possibly zero budget
-                (audit ENG-18). Native share sheet first, clipboard fallback. */}
+            <button type="button" onClick={onClose} className="cv-btn-primary mt-4">
+              Continue editing
+            </button>
+            {/* Native share sheet first, clipboard fallback. No tip is asked for on a
+                message about a limit (owner, 24 Dec 2026). */}
             <button
               type="button"
               onClick={async () => {
@@ -434,14 +427,7 @@ export function AIResultsModal({
               }}
               className="mt-3 text-sm text-[var(--ff-muted)] underline cursor-pointer hover:text-[var(--ff-ink-2)]"
             >
-              Can&apos;t tip? Sharing helps too &rarr;
-            </button>
-            <button
-              type="button"
-              onClick={onClose}
-              className="mt-2 block text-center text-sm text-[var(--ff-muted)] underline cursor-pointer hover:text-[var(--ff-ink-2)]"
-            >
-              Continue editing
+              Share MakeMyCV with a friend
             </button>
           </div>
         )}

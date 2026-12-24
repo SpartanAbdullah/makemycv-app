@@ -110,10 +110,9 @@ for (const [width, height, tag] of [[1440, 900, "desktop"], [390, 844, "390px"]]
       const pos = (sel) => { const n = el.querySelector(sel); return n ? n.getBoundingClientRect().top : -1; };
       return { confirm: pos("[data-download-confirmation]"), share: pos('[data-testid="share-row"]'), support: pos("[data-support-line]") };
     });
-    check(order.confirm >= 0 && order.share > order.confirm && order.support > order.share, `${tag}: the card says it downloaded, then the share row, then the support line`, JSON.stringify(order));
+    check(order.confirm >= 0 && order.share > order.confirm && (order.support === -1 || order.support > order.share), `${tag}: the card says it downloaded, then the share row, then the line if there is one`, JSON.stringify(order));
     // How much of a phone the card takes (2026-12-21). The support line is
-    // one of two sentences and they wrap differently ("buy us a karak" is
-    // one line at 390px, the paid-review sentence two), so the limit is on
+    // the paid-review sentence, the tip link or nothing, so the limit is on
     // everything ELSE: the card without that line is at most CARD_MAX tall.
     // Measured at 390px, signed out, first export, after the trim of 21 Dec:
     // 403px on a local build, 402px on production; 427px before the trim.

@@ -319,6 +319,25 @@ Branch `tools-6c` on `carry-6b`; `docs/tools-6c-2026-12.md`. Not released.
 
 ---
 
+## The voluntary tip (Ko-fi), kept apart from MakeMyCV Pro (owner, 24 Dec 2026)
+
+One quiet link, "Support the free builder", with "Tips help cover hosting and AI. Free stays free."
+Words and address: `lib/support/tip.ts`, byte-identical in both repos. It stands in three places and
+nowhere else: after a download in the builder, in a footer (the builder's, a checker report's, the
+site's) and on the site's About page. `lib/support/tip.test.ts` and the site's `npm run test:support`
+hold the list; `npm run smoke:support` checks it in a browser.
+
+- **Never where something is sold or paid for**: /pro, /credits, /dashboard, /terms, /refunds,
+  /human-cv-review, a checkout, or JD Match (tailoring is what Pro is for). The card that has the
+  tip link leaves the Pro row out.
+- **Never on a message that says an AI limit was reached.** The 429 and 503 answers say what happened
+  and when to come back; they used to ask for a tip.
+- **No nagging**: at most once in 30 days in a browser (`supportAt` in `mmcv_export_asks`), never on
+  the first download, never in a dialog. Without storage it is not offered.
+- A tip buys nothing. Never say how many people support us, and quote nobody but the one message on
+  the home page (`RatingsProof` on the site).
+- `tip_click` sends `rail` and `context` (`post_export`, `footer`, `about`; `support-page` on /support).
+
 ## Dormant Pro / coupon scaffolding — KEEP IT
 
 The 2026-05-31 pivot made every feature free. `isPro` is **force-set to `true`**
@@ -973,8 +992,9 @@ gives way to the next one (`resolveExportAsk`). With the application pack on (20
 request to make the pack link more visible) the next step is the pack, drawn
 as a button (`featured` in `lib/exportNextSteps.ts`), and it takes every odd
 export: next, rating, next, email, next, follow. No price, "free" or "Pro" on
-it. The sentence above the row (karak / paid review) is a separate
-alternation — the exposure test depends on it; leave it alone.
+it. The line above the row is separate (`sentenceForExport`): the paid
+review on odd downloads (the exposure test depends on it), the tip link on an
+even one at most once in 30 days and only in the builder, otherwise no line.
 
 ---
 

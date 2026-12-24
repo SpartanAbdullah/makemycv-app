@@ -50,8 +50,6 @@ const ROUTE = "api/linkedin-message";
  * own prefix (mmcv_li_*), global spend cap (1 unit), fence-tolerant parse.
  */
 
-const SUPPORT_URL = "https://www.makemycv.ae/support";
-
 const limits = {
   daily: makeLimiter({
     limiter: Ratelimit.slidingWindow(6, "24 h"),
@@ -81,9 +79,7 @@ function rateLimitedResponse(retryAfterSeconds: number) {
     {
       error: "rate_limited",
       message:
-        "You've used your LinkedIn messages for now. They reset gradually. " +
-        "If you'd like to help cover AI costs, tips via Ko-fi are appreciated.",
-      supportUrl: SUPPORT_URL,
+        "You've used your LinkedIn messages for now. They reset gradually.",
       retryAfter: safeRetryAfter,
     },
     { status: 429, headers: { "Retry-After": String(safeRetryAfter) } },

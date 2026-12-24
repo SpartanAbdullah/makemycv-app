@@ -32,7 +32,6 @@ const ROUTE = "api/jd-match";
  * markdown-fence-tolerant JSON parsing, one retry on invalid JSON.
  */
 
-const SUPPORT_URL = "https://www.makemycv.ae/support";
 const MAX_JD_CHARS = 12000; // guard against pasting a whole careers page
 
 const limits = {
@@ -52,9 +51,7 @@ function rateLimitedResponse(retryAfterSeconds: number) {
     {
       error: "rate_limited",
       message:
-        "You've used your JD Match checks for now. They reset gradually. " +
-        "If you'd like to help cover AI costs, tips via Ko-fi are appreciated.",
-      supportUrl: SUPPORT_URL,
+        "You've used your JD Match checks for now. They reset gradually.",
       retryAfter: safeRetryAfter,
     },
     { status: 429, headers: { "Retry-After": String(safeRetryAfter) } },

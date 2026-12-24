@@ -14,11 +14,10 @@ import {
 } from "../lib/describe/shared";
 
 // Same error shape as useTailorPlan / useCoverLetter, so the dialog reuses
-// the rate-limit pattern (message + Ko-fi support link on 429).
+// the rate-limit pattern (message + retryAfter on 429).
 export type DescribeError = {
   code: "RATE_LIMITED" | "OTHER";
   message: string;
-  supportUrl?: string;
   retryAfter?: number;
 };
 
@@ -75,14 +74,13 @@ export function useDescribeCv() {
         body: JSON.stringify({ text: stripped.text }),
       }));
       const data = (await res.json().catch(() => null)) as
-        | { parsed?: unknown; error?: string; message?: string; supportUrl?: string; retryAfter?: number }
+        | { parsed?: unknown; error?: string; message?: string; retryAfter?: number }
         | null;
 
       if (res.status === 429) {
         setError({
           code: "RATE_LIMITED",
           message: data?.message ?? "You've used your CV drafts for now. They reset gradually.",
-          supportUrl: data?.supportUrl,
           retryAfter: data?.retryAfter,
         });
         return null;

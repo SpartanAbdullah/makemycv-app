@@ -8,7 +8,6 @@ import { countAiCall } from "../lib/aiFetch";
 export type RewriteError = {
   code: "RATE_LIMITED" | "OTHER";
   message: string;
-  supportUrl?: string;
   retryAfter?: number;
 };
 
@@ -43,7 +42,6 @@ export function useBulletRewrite() {
               variants?: string[];
               error?: string;
               message?: string;
-              supportUrl?: string;
               retryAfter?: number;
             }
           | null;
@@ -54,7 +52,6 @@ export function useBulletRewrite() {
             message:
               data?.message ??
               "You've used your bullet rewrites for now. They reset gradually.",
-            supportUrl: data?.supportUrl,
             retryAfter: data?.retryAfter,
           });
           return;

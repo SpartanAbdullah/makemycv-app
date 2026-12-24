@@ -89,7 +89,7 @@ import { canAskAfterExport } from "../feedback/RatingStrip";
 import type { ExportAsk, ExportSentence } from "../../lib/exportAsks";
 import { recordCvExport, recordCvExportStarted } from "../../lib/exportRecord";
 import { CookieSettingsLink } from "../consent/CookieSettingsLink";
-import { SUPPORT_URL } from "../../lib/config/support";
+import { SupportLink } from "../support/SupportLink";
 import { PRO_ACCOUNTS_ON } from "../../lib/config/proAccounts";
 import { DESCRIBE_CV_ON } from "../../lib/config/describeCv";
 type ImportContextValue = {
@@ -864,7 +864,7 @@ export const BuilderShell = ({
   const [downloadError, setDownloadError] = useState<string | null>(null);
   const [supportCardOpen, setSupportCardOpen] = useState(false);
   const [supportAsk, setSupportAsk] = useState<ExportAsk>("next");
-  const [supportSentence, setSupportSentence] = useState<ExportSentence>("karak");
+  const [supportSentence, setSupportSentence] = useState<ExportSentence>("none");
   // What the card says about the file that was just made ("Your PDF
   // downloaded…"). The card carries it; see runDownload for why.
   const [supportConfirmation, setSupportConfirmation] = useState<string | undefined>(undefined);
@@ -1362,7 +1362,7 @@ export const BuilderShell = ({
          there is nothing to wait for it to stop covering. The row it shows is
          decided once, in recordCvExport (lib/exportAsks.ts has the order). */
       if (kind !== "json") {
-        const { ask, sentence } = recordCvExport(kind, templateId, canAskAfterExport, cv.personal.email);
+        const { ask, sentence } = recordCvExport(kind, templateId, canAskAfterExport, cv.personal.email, true);
         setSupportSentence(sentence);
         setSupportAsk(ask);
         setSupportConfirmation(EXPORT_COPY[kind].success);
@@ -1913,18 +1913,7 @@ export const BuilderShell = ({
                     Privacy
                   </a>
                 </p>
-                <a
-                  href={SUPPORT_URL}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  style={{
-                    color: "var(--ff-muted)",
-                    textDecoration: "underline",
-                    textUnderlineOffset: 3,
-                  }}
-                >
-                  Built by a solo developer in Dubai
-                </a>
+                <SupportLink place="footer" style={{ color: "var(--ff-muted)", textDecoration: "underline", textUnderlineOffset: 3 }} />
                 <span aria-hidden="true"> · </span>
                 <CookieSettingsLink style={{ color: "var(--ff-muted)", minHeight: 24 }} />
               </div>

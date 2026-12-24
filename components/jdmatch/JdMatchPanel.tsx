@@ -707,7 +707,7 @@ export const JdMatchPanel = () => {
       else await downloadCV(data, "pro", templateId);
       setTailorDone(true);
       if (application) track("application_download", { format: kind });
-      setSupportCard(recordCvExport(kind, templateId, canAskAfterExport, data.personal.email));
+      setSupportCard(recordCvExport(kind, templateId, canAskAfterExport, data.personal.email, false));
     } catch {
       setTailorError("Download failed — please try again.");
     } finally {
@@ -1255,22 +1255,7 @@ export const JdMatchPanel = () => {
                   <p style={{ fontSize: 13, color: "var(--ff-red)", fontWeight: 500 }}>
                     {error.message}
                   </p>
-                  {error.code === "RATE_LIMITED" && error.supportUrl ? (
-                    <a
-                      href={error.supportUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      style={{
-                        fontSize: 12,
-                        fontWeight: 600,
-                        color: "var(--ff-accent-dark)",
-                        textDecoration: "underline",
-                        textUnderlineOffset: 2,
-                      }}
-                    >
-                      Support MakeMyCV
-                    </a>
-                  ) : (
+                  {error.code !== "RATE_LIMITED" && (
                     <button
                       type="button"
                       onClick={onAnalyze}
@@ -2523,16 +2508,6 @@ const BulletWeaver = ({
       {error && (
         <div style={{ padding: "10px 12px", borderRadius: 10, background: "#FBEFED", border: "1px solid #F2D2CE" }}>
           <p style={{ fontSize: 12.5, color: "var(--ff-red)", fontWeight: 500, margin: 0 }}>{error.message}</p>
-          {error.code === "RATE_LIMITED" && error.supportUrl && (
-            <a
-              href={error.supportUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              style={{ fontSize: 12, fontWeight: 600, color: "var(--ff-accent-dark)", textDecoration: "underline" }}
-            >
-              Support MakeMyCV
-            </a>
-          )}
         </div>
       )}
 

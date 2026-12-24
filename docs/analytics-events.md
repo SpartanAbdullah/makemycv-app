@@ -90,6 +90,15 @@ with `context=post-ats-check` is no longer sent by this app. No event was
 added or renamed and nothing changes in GTM. The pop-up already stayed shut
 while `NEXT_PUBLIC_HUMAN_REVIEW` was on (production), so the numbers do not move.
 
+**The tip link has a closed list of places (24 Dec 2026).** `tip_click` keeps
+its name and its two parameters, so GTM needs nothing. `rail` is `kofi` or
+`paypal`. `context` is one of `post_export` (after a download in the builder),
+`footer` (both sites), `about` (www) and `support-page` (the /support page,
+which also sends `cups`). `footer` and `about` are new. From this day the link
+after a download is shown at most once in 30 days in a browser and not on
+every other download, so fewer `post_export` clicks do not mean that people
+became less generous.
+
 ## New on 22 Dec 2026: MakeMyCV Pro
 
 Sent by both sites, through `lib/pro/track.ts` only (the same file in both

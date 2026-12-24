@@ -61,6 +61,7 @@ describe("the daily ceiling on tailorings", () => {
       assert.match(paid.error, /Nothing was charged/);
       assert.doesNotMatch(paid.error, /free|Ko-fi/i);
       assert.match(free.error, /^Our free AI tools are in unusually high demand/);
+      assert.doesNotMatch(JSON.stringify(free), /tip|Ko-fi|support/i, "no tip is asked for at a limit");
     } finally {
       console.error = error;
     }

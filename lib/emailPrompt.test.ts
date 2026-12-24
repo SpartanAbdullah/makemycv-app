@@ -113,8 +113,8 @@ describe("email_present on cv_export (the guardrail)", () => {
   });
 
   it("goes out on cv_export, and the address never does", () => {
-    recordCvExport("pdf", "classic", () => true, "testa.madeup@example.com");
-    recordCvExport("docx", "classic", () => true, "");
+    recordCvExport("pdf", "classic", () => true, "testa.madeup@example.com", true);
+    recordCvExport("docx", "classic", () => true, "", true);
     const exports = g.window!.dataLayer.filter((e) => e.event === "cv_export");
     assert.deepEqual(exports.map((e) => e.email_present), ["yes", "no"]);
     assert.doesNotMatch(JSON.stringify(g.window!.dataLayer), /testa|example\.com|@/);

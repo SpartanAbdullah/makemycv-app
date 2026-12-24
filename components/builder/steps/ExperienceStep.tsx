@@ -860,7 +860,7 @@ export const ExperienceStep = ({
                     )}
 
                     {/* Inline AI error — same affordances as the modal flow
-                        (audit UX-15): rate-limited shows the support link,
+                        (audit UX-15): a rate limit says when to come back,
                         other errors get a retry. */}
                     {aiError && aiActiveIndex === index && (
                       <div
@@ -898,32 +898,8 @@ export const ExperienceStep = ({
                             ? ` You can use AI help again ${describeRetryAfter(aiError.retryAfter)}.`
                             : ""}
                         </p>
-                        <div
-                          style={{
-                            marginTop: 6,
-                            display: "flex",
-                            gap: 14,
-                            alignItems: "center",
-                          }}
-                        >
-                          {aiError.code === "RATE_LIMITED" ? (
-                            aiError.supportUrl && (
-                              <a
-                                href={aiError.supportUrl}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                style={{
-                                  fontSize: 12,
-                                  fontWeight: 600,
-                                  color: "var(--ff-accent-dark)",
-                                  textDecoration: "underline",
-                                  textUnderlineOffset: 2,
-                                }}
-                              >
-                                Support MakeMyCV
-                              </a>
-                            )
-                          ) : (
+                        {aiError.code !== "RATE_LIMITED" && (
+                          <div style={{ marginTop: 6 }}>
                             <button
                               type="button"
                               onClick={() => handleGenerateBullets(index)}
@@ -941,8 +917,8 @@ export const ExperienceStep = ({
                             >
                               Try again
                             </button>
-                          )}
-                        </div>
+                          </div>
+                        )}
                       </div>
                     )}
                   </div>

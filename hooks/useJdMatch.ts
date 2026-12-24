@@ -9,7 +9,6 @@ import { trackJdMatchFailed, trackJdMatchStarted } from "../lib/analyticsEvents"
 export type JdMatchError = {
   code: "RATE_LIMITED" | "OTHER";
   message: string;
-  supportUrl?: string;
   retryAfter?: number;
 };
 
@@ -49,7 +48,6 @@ export function useJdMatch() {
             requirements?: JdRequirements;
             error?: string;
             message?: string;
-            supportUrl?: string;
             retryAfter?: number;
           }
         | null;
@@ -61,7 +59,6 @@ export function useJdMatch() {
           message:
             data?.message ??
             "You've used your JD Match checks for now. They reset gradually.",
-          supportUrl: data?.supportUrl,
           retryAfter: data?.retryAfter,
         });
         return;

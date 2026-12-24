@@ -14,7 +14,6 @@ import type { LinkedinMessageRequest } from "../lib/linkedinMessage/payload";
 export type LinkedinMessageError = {
   code: "RATE_LIMITED" | "REFUSED" | "OTHER" | "CREDITS";
   message: string;
-  supportUrl?: string;
   retryAfter?: number;
 };
 
@@ -54,7 +53,7 @@ export function useLinkedinMessage() {
         body: JSON.stringify(req),
       }));
       const data = (await res.json().catch(() => null)) as
-        | { message?: string; outcome?: string; error?: string; supportUrl?: string; retryAfter?: number; wait?: boolean }
+        | { message?: string; outcome?: string; error?: string; retryAfter?: number; wait?: boolean }
         | null;
 
       if (KARAK_CREDITS_ON) {
@@ -77,7 +76,6 @@ export function useLinkedinMessage() {
         setError({
           code: "RATE_LIMITED",
           message: data?.message ?? "You've used your LinkedIn messages for now. They reset gradually.",
-          supportUrl: data?.supportUrl,
           retryAfter: data?.retryAfter,
         });
         return { ok: false, code: "RATE_LIMITED" };

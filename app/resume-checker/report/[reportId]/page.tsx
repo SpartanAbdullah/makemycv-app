@@ -22,7 +22,7 @@ import { FeedbackCard } from "@/components/feedback/FeedbackCard";
 import { ProCard } from "@/components/pro/ProCard";
 import { ProNavLink } from "@/components/pro/ProNavLink";
 import { APPLICATION_PACK_ON } from "@/lib/config/applicationPack";
-import { SUPPORT_URL } from "@/lib/config/support";
+import { SupportLink } from "@/components/support/SupportLink";
 
 export const runtime = "nodejs";
 
@@ -218,14 +218,7 @@ export default async function ReportPage({
 
       {/* Footer — subtle support link, NOT a CTA */}
       <footer className="mx-auto max-w-6xl px-6 pt-10 pb-12 text-center text-xs text-slate-500">
-        <a
-          href={SUPPORT_URL}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="underline underline-offset-2 hover:text-slate-700"
-        >
-          Built by a solo developer in Dubai
-        </a>
+        <SupportLink place="footer" className="underline underline-offset-2 hover:text-slate-700" />
       </footer>
 
       {/* Mobile sticky Fix CTA (hidden on lg+ where sidebar is visible) */}

@@ -40,8 +40,6 @@ const ROUTE = "api/fix-rewrite";
  * writes the anonymous row in `ai_usage`. One spend unit a call.
  */
 
-const SUPPORT_URL = "https://www.makemycv.ae/support";
-
 const limits = {
   daily: makeLimiter({ limiter: Ratelimit.slidingWindow(20, "24 h"), prefix: "mmcv_fixrw_daily" }),
   burst: makeLimiter({ limiter: Ratelimit.slidingWindow(4, "60 s"), prefix: "mmcv_fixrw_burst" }),
@@ -61,7 +59,6 @@ function rateLimited(retryAfterSeconds: number) {
     {
       error: "rate_limited",
       message: "You've used your AI rewrites for now. They reset gradually. Your CV is unchanged, and you can still edit each line yourself.",
-      supportUrl: SUPPORT_URL,
       retryAfter,
     },
     { status: 429, headers: { "Retry-After": String(retryAfter) } },
