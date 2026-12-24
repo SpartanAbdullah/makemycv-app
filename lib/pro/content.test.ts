@@ -58,6 +58,7 @@ describe("MakeMyCV Pro: the page quotes what the shop charges", () => {
       PRO_PACKS.map((p) => [p.id, p.name, p.credits, p.aed]),
       PACKS.map((p) => [p.id, p.name, p.credits, p.aed]),
     );
+    assert.deepEqual(PRO_PACKS.map((p) => p.name), ["Starter", "Job Hunter", "Career Marathon"]);
     assert.deepEqual(PRO_PACKS.filter((p) => p.recommended).map((p) => p.id), [HERO_PACK]);
     assert.deepEqual(PRO_PACKS.map((p) => [tailorsIn(p.credits), jobPacksIn(p.credits), perTailor(p)]), [
       [3, 2, "AED 9.67"],

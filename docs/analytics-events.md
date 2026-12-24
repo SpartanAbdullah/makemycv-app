@@ -156,7 +156,8 @@ Through `trackCredits`, `trackCreditsSpent`, `trackCreditsRefused` and
 | `credits_refused` | the person has no credits or no account | `action`, `outcome` |
 | `dashboard_action` | a tap on the dashboard | `action`, `outcome` |
 
-- `variant`: `starter`, `job_hunter`, `pro`. `rail`: `ziina`, `paypal`.
+- `variant`: `starter`, `job_hunter`, `career_marathon` (the AED 99 pack; it is
+  stored as `pro`, which no report shows). `rail`: `ziina`, `paypal`.
 - `outcome` of a checkout: `paid`, `pending`, `failed`, `cancelled`,
   `signed_out`, `unknown`, and since 22 Dec 2026 `refunded` (the provider says
   it was refunded or is disputed) and `checking` (the provider's answer does

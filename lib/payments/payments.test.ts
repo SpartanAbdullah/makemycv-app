@@ -203,6 +203,11 @@ describe("checkout: paid means the provider said so, for the amount we asked", (
     assert.equal(db.tables.pro_payments[0].test, true);
     assert.equal(db.tables.pro_payments[0].provider_ref, "ziina_ref_1");
   });
+  test("the payment page names the pack as our pages do: Pro is the product, never a pack", async () => {
+    const { checkout, ziina, user } = await setup();
+    for (const id of ["starter", "job_hunter", "pro"]) await checkout.start(user, id, "ziina", ORIGIN);
+    assert.deepEqual(ziina.state.created.map((r) => r.description), ["MakeMyCV Starter: 3,000 Karak Credits", "MakeMyCV Job Hunter: 12,000 Karak Credits", "MakeMyCV Career Marathon: 30,000 Karak Credits"]);
+  });
   test("PayPal is charged in dollars at the peg", async () => {
     const { checkout, paypal, user } = await setup();
     await checkout.start(user, "starter", "paypal", ORIGIN);

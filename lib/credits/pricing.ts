@@ -17,10 +17,11 @@ import { AI_FIXES_ON } from "../config/aiFixes";
 
 export const CREDIT_VALIDITY_DAYS = 365;
 
+/** The names are the ones in lib/pro/content.ts (its test compares them). The id of Career Marathon is "pro": the payments table accepts no other word. */
 export const PACKS = [
   { id: "starter", name: "Starter", credits: 3000, aed: 29 },
   { id: "job_hunter", name: "Job Hunter", credits: 12000, aed: 59, popular: true },
-  { id: "pro", name: "Pro", credits: 30000, aed: 99 },
+  { id: "pro", name: "Career Marathon", credits: 30000, aed: 99 },
 ] as const;
 export type Pack = (typeof PACKS)[number];
 export type PackId = Pack["id"];

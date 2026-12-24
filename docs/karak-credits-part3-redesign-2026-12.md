@@ -20,7 +20,7 @@ status fetch, the amount match and the grant are proven once, in test mode.
   are, and "no subscription and nothing renews".
 - **Free, and staying free**: six short chips above the packs (the full
   sentences are their tooltips).
-- **Three packs**: side by side from 860px (Starter, Job Hunter, Pro, with
+- **Three packs**: side by side from 860px (Starter, Job Hunter, Career Marathon, with
   Job Hunter in the middle and slightly raised); stacked on a phone with
   **Job Hunter first**. In the page's own order Job Hunter is first, so the
   keyboard and a screen reader reach the recommended pack first on any
@@ -39,7 +39,7 @@ status fetch, the amount match and the grant are proven once, in test mode.
 
 ### The comparison rows, and why they look the way they do
 
-| Row | Starter | Job Hunter | Pro |
+| Row | Starter | Job Hunter | Career Marathon |
 |---|---|---|---|
 | Tailored CVs | up to 3 | up to 12 | up to 30 |
 | or full job packs | about 2 | about 10 | about 25 |

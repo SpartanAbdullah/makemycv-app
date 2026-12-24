@@ -51,11 +51,16 @@ export const proStatus = (open: boolean): string =>
 
 // ── Packs and spends ────────────────────────────────────────────────────
 
+/**
+ * "Pro" is the product, never a pack: the largest pack is Career Marathon
+ * (owner, 24 Dec 2026). Its id stays "pro", which is what the payments table
+ * accepts; nobody reads an id.
+ */
 export type ProPack = { id: "starter" | "job_hunter" | "pro"; name: string; credits: number; aed: number; bestFor: string; recommended?: true };
 export const PRO_PACKS: readonly ProPack[] = [
   { id: "starter", name: "Starter", credits: 3000, aed: 29, bestFor: "A few jobs you really want" },
   { id: "job_hunter", name: "Job Hunter", credits: 12000, aed: 59, bestFor: "An active search, with a CV for each job", recommended: true },
-  { id: "pro", name: "Pro", credits: 30000, aed: 99, bestFor: "A long search, or applying every week" },
+  { id: "pro", name: "Career Marathon", credits: 30000, aed: 99, bestFor: "A long search, or applying every week" },
 ];
 
 export type ProSpend = { id: "tailor" | "job_pack" | "cover_letter" | "linkedin_message" | "bullet_fix_session"; label: string; detail: string; credits: number; later?: true };

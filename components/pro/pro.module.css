@@ -457,3 +457,8 @@
   .table th[scope="row"] { width: 44%; }
   .table td { width: 28%; }
 }
+/* On the narrowest phones (360px too) the price goes under the words on every line, and starts where they start. */
+@media (max-width: 367px) {
+  .homePacks li > span { flex-basis: 100%; }
+  .homePacks li b { text-align: left; }
+}

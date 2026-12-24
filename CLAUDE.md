@@ -561,6 +561,9 @@ no page says that an offer "is coming". The line of /pro and the home card is
 "One CV gets you seen. Pro fits it to each job." (`PRO_HEADLINE`, owner, 24 Dec
 2026); the home section says `PRO_HOME_TITLE`. Both say what Pro does, never a
 result, and nothing may say or suggest "every job": a pack holds a number.
+*"Pro" is the product, never a pack (owner, 24 Dec 2026).* The packs are
+Starter, Job Hunter and Career Marathon. The last one is stored as `pro` (the
+payments table accepts no other word); a report reads `career_marathon`.
 *A pack is a number of fitted CVs (owner, 24 Dec 2026).* On a pack: fitted CVs
 large, the price once, the price of one fitted CV, the full job packs with
 theirs, and credits as the small print; the largest pack first, Job Hunter
