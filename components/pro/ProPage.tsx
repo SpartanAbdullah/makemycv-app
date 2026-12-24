@@ -5,6 +5,7 @@ import {
   freeVsPro,
   jobPacksIn,
   launchOffer,
+  perJobPack,
   perTailor,
   priceAnchor,
   anchorLead,
@@ -14,17 +15,21 @@ import {
   PRO_CTA,
   PRO_DASHBOARD,
   PRO_EXAMPLE,
-  PRO_LINE,
+  PRO_HEADLINE,
   PRO_NO_PROMISE,
-  PRO_PACKS,
+  PRO_PACK_FACTS,
+  PRO_PACKS_SHOWN,
+  PRO_PACKS_SUB,
+  PRO_PACKS_TITLE,
   PRO_POWERED_BY,
   PRO_SOON_LABEL,
   PRO_SPEND_LATER,
-  PRO_SPENDS,
+  PRO_STEPS_TITLE,
   PRO_SUB,
-  PRO_VALID_MONTHS,
   proFaqs,
+  proSpends,
   proStatus,
+  proSteps,
   tailorsIn,
   type ProCell,
 } from "@/lib/pro/content";
@@ -33,6 +38,7 @@ import { ProLink } from "./ProLink";
 import { ProLoom, type LoomRow } from "./ProLoom";
 import { ProName } from "./ProName";
 import { ProOffer } from "./ProOffer";
+import { ProPlay } from "./ProPlay";
 import { ProSeen } from "./ProSeen";
 import { ProStickyCta } from "./ProStickyCta";
 import s from "./pro.module.css";
@@ -67,6 +73,7 @@ const Cell = ({ value }: { value: ProCell }) => {
 
 export function ProPage({ now }: { now: Date }) {
   const offer = launchOffer(PRO_LAUNCH_START, now, PRO_OPEN);
+  const spends = proSpends(PRO_FIXES_OPEN);
   return (
     <div className={s.page} data-pro-page data-pro-open={PRO_OPEN ? "yes" : "no"}>
       <section className={s.hero}>
@@ -78,14 +85,14 @@ export function ProPage({ now }: { now: Date }) {
               {!PRO_OPEN && <span className={s.soon}>{PRO_SOON_LABEL}</span>}
             </p>
             <h1 className={s.h1}>
-              {PRO_LINE.first} <span className={s.gold}>{PRO_LINE.second}</span>
+              {PRO_HEADLINE.first} <span className={s.gold}>{PRO_HEADLINE.second}</span>
             </h1>
             <p className={s.lead}>{PRO_SUB}</p>
             <div className={s.ctas} data-pro-hero-cta>
-              <ProLink href={PRO_LINKS.tailor} surface="pro_hero" className={s.primary}>
+              <ProLink href={PRO_LINKS.tailor} surface="pro_hero" className={s.primary} arrow>
                 {PRO_CTA.tailor}
               </ProLink>
-              <ProLink href="#packs" surface="pro_hero" className={s.ghost}>
+              <ProLink href="#packs" surface="pro_hero" className={`${s.ghost} mi-fill`}>
                 {PRO_CTA.packs}
               </ProLink>
             </div>
@@ -125,44 +132,53 @@ export function ProPage({ now }: { now: Date }) {
         <div className={s.wrap}>
           <ProSeen surface="pro_packs" />
           <h2 id="packs-title" className={s.h2}>
-            Pay once for the jobs ahead.
+            {PRO_PACKS_TITLE}
           </h2>
           <p className={s.sub}>
-            Every pack does the same things: only the number of fitted CVs changes. No subscription and nothing renews. Credits are valid for {PRO_VALID_MONTHS} months.
+            {PRO_PACKS_SUB}
             {!PRO_OPEN && " Packs are not on sale yet."}
           </p>
           <ProOffer start={PRO_LAUNCH_START} made={offer} open={PRO_OPEN} className={s.offer} />
           <ul className={s.packs}>
-            {PRO_PACKS.map((pack) => (
-              <li key={pack.id} className={pack.recommended ? `${s.pack} ${s.packHero}` : s.pack} data-pro-pack={pack.id}>
+            {PRO_PACKS_SHOWN.map((pack) => (
+              <li key={pack.id} className={pack.recommended ? `${s.pack} ${s.packHero} mi-trace` : s.pack} data-pro-pack={pack.id}>
+                {pack.recommended && <ProPlay />}
                 {pack.recommended && <p className={s.badge}>Recommended</p>}
                 <h3 className={s.packName}>{pack.name}</h3>
                 <p className={s.packFor}>{pack.bestFor}</p>
-                <p className={s.price}>AED {pack.aed}</p>
-                <p className={s.credits}>{count(pack.credits)} credits, paid once</p>
+                <p className={s.packCvs}>
+                  <strong>{tailorsIn(pack.credits)}</strong> fitted CVs
+                </p>
                 <span className={s.sheets} aria-hidden="true">
                   {Array.from({ length: tailorsIn(pack.credits) }, (_, i) => (
                     <i key={i} />
                   ))}
                 </span>
+                <p className={s.price}>
+                  AED {pack.aed} <span>once</span>
+                </p>
                 <p className={s.perCv}>
                   <strong>{perTailor(pack)}</strong> for each fitted CV
                 </p>
-                <ul className={s.packList}>
-                  <li>
-                    Up to <strong>{tailorsIn(pack.credits)}</strong> fitted CVs
-                  </li>
-                  <li>
-                    or <strong>{jobPacksIn(pack.credits)}</strong> full job packs: CV, letter and message
-                  </li>
-                </ul>
+                <p className={s.packJobs}>
+                  Or {jobPacksIn(pack.credits)} full job packs at {perJobPack(pack)} each: CV, cover letter and recruiter message.
+                </p>
+                <p className={s.credits}>Paid as {count(pack.credits)} credits</p>
                 {PRO_OPEN ? (
-                  <ProLink href={PRO_LINKS.buy} surface="pro_packs" className={pack.recommended ? s.primary : s.outline}>
+                  <ProLink href={PRO_LINKS.buy} surface="pro_packs" className={pack.recommended ? s.primary : `${s.outline} mi-fill`} arrow={pack.recommended}>
                     Get {pack.name}
                   </ProLink>
                 ) : (
                   <p className={s.packSoon}>{PRO_SOON_LABEL}</p>
                 )}
+              </li>
+            ))}
+          </ul>
+          <ul className={s.facts} data-pro-facts>
+            {PRO_PACK_FACTS.map((f) => (
+              <li key={f.title}>
+                <strong>{f.title}</strong>
+                {f.body}
               </li>
             ))}
           </ul>
@@ -172,22 +188,42 @@ export function ProPage({ now }: { now: Date }) {
             </p>
           )}
 
-          <div className={s.spendGrid}>
-            <h3 className={s.h3}>What credits buy</h3>
-            <dl className={s.spends} data-pro-spends>
-              {PRO_SPENDS.map((a) => (
-                <div key={a.id} className={s.spend}>
-                  <dt>
-                    {a.label}
-                    <span>
-                      {a.detail}
-                      {a.later && !PRO_FIXES_OPEN && ` ${PRO_SPEND_LATER}`}
-                    </span>
-                  </dt>
-                  <dd>{count(a.credits)}</dd>
-                </div>
+          <div className={s.start} data-pro-steps>
+            <h3 className={s.startTitle}>{PRO_STEPS_TITLE}</h3>
+            <ol className={s.steps}>
+              {proSteps(PRO_OPEN).map((step) => (
+                <li key={step.title}>
+                  <strong>{step.title}</strong>
+                  <em>{step.tag}</em>
+                  <span>{step.body}</span>
+                </li>
               ))}
-            </dl>
+            </ol>
+            <ProLink href={PRO_LINKS.tailor} surface="pro_packs" className={s.primary} arrow>
+              {PRO_CTA.tailor}
+            </ProLink>
+          </div>
+
+          <div className={s.spendGrid}>
+            <h3 className={s.h3}>How credits work</h3>
+            <div>
+              <dl className={s.spends} data-pro-spends>
+                {spends.now.map((a) => (
+                  <div key={a.id} className={s.spend}>
+                    <dt>
+                      {a.label}
+                      <span>{a.detail}</span>
+                    </dt>
+                    <dd>{count(a.credits)} credits</dd>
+                  </div>
+                ))}
+              </dl>
+              {spends.later.map((a) => (
+                <p key={a.id} className={s.later} data-pro-later>
+                  <b>{PRO_SPEND_LATER}</b> <strong>{a.label}.</strong> {a.detail}
+                </p>
+              ))}
+            </div>
           </div>
         </div>
       </section>
@@ -295,7 +331,7 @@ export function ProPage({ now }: { now: Date }) {
         <div className={`${s.wrap} ${s.narrow}`}>
           <h2 className={s.h2}>Have a job ad open? Start with that one.</h2>
           <div className={s.ctas}>
-            <ProLink href={PRO_LINKS.tailor} surface="pro_end" className={s.primary}>
+            <ProLink href={PRO_LINKS.tailor} surface="pro_end" className={s.primary} arrow>
               {PRO_CTA.tailor}
             </ProLink>
           </div>

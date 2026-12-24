@@ -22,17 +22,24 @@ import {
   PRO_DASHBOARD,
   PRO_EXAMPLE,
   PRO_HEADLINE,
-  PRO_LINE,
+  PRO_HOME_TITLE,
   PRO_NAV_LINE,
   PRO_OFFER,
+  PRO_PACK_FACTS,
   PRO_PACKS,
+  PRO_PACKS_SHOWN,
+  PRO_PACKS_SUB,
+  PRO_PACKS_TITLE,
   PRO_REFUND,
   PRO_RETENTION,
   PRO_SPEND_LATER,
   PRO_SPENDS,
   PRO_VALID_MONTHS,
+  perJobPack,
   proFaqs,
+  proSpends,
   proStatus,
+  proSteps,
   tailorsIn,
 } from "./content";
 import { PRO_MOMENT_SOON, PRO_MOMENTS } from "./moments";
@@ -57,6 +64,27 @@ describe("MakeMyCV Pro: the page quotes what the shop charges", () => {
       [12, 10, "AED 4.92"],
       [30, 25, "AED 3.30"],
     ]);
+    assert.deepEqual(PRO_PACKS.map(perJobPack), ["AED 14.50", "AED 5.90", "AED 3.96"]);
+  });
+
+  test("a pack is sold as fitted CVs and job packs first, credits after, the largest first", () => {
+    assert.deepEqual(PRO_PACKS_SHOWN.map((p) => p.id), ["pro", "job_hunter", "starter"]);
+    const card = read("components", "pro", "ProPage.tsx").replace(/\r\n/g, "\n").split("PRO_PACKS_SHOWN.map(")[1];
+    const at = (s: string) => card.indexOf(s);
+    assert.ok(at("tailorsIn(pack.credits)}</strong>") < at("AED {pack.aed}") && at("AED {pack.aed}") < at("perTailor(pack)") && at("perTailor(pack)") < at("jobPacksIn(pack.credits)") && at("jobPacksIn(pack.credits)") < at("count(pack.credits)"));
+  });
+
+  test("the three facts and the three steps say the policy and nothing more", () => {
+    const facts = JSON.stringify(PRO_PACK_FACTS);
+    assert.match(facts, new RegExp(`Valid for ${PRO_VALID_MONTHS} months`));
+    assert.match(facts, new RegExp(`within ${REFUND_POLICY.fullWindowDays} days if you have used none of it\\. Up to day ${REFUND_POLICY.lastDay},`));
+    for (const open of [true, false]) {
+      const steps = proSteps(open);
+      assert.deepEqual(steps.map((s) => s.tag).slice(0, 2), ["Free", "Free"]);
+      assert.match(steps[2].tag, new RegExp(`from AED ${Math.min(...PACKS.map((p) => p.aed))}$`, "i"));
+    }
+    assert.match(proSteps(false)[2].body + proSteps(false)[2].tag, /not on sale yet.*At launch/);
+    assert.doesNotMatch(JSON.stringify(proSteps(true)), /launch|not on sale/i);
   });
 
   test("the price beside the promise is the recommended pack, and says when it starts", () => {
@@ -92,8 +120,10 @@ describe("MakeMyCV Pro: the page quotes what the shop charges", () => {
     assert.ok(!PRO_SPENDS.some((s) => (s.id as string) === "premium_template"));
     // What has a switch of its own is said to come later until that switch is on.
     assert.deepEqual(PRO_SPENDS.filter((s) => s.later).map((s) => s.id), ["bullet_fix_session"]);
-    assert.match(PRO_SPEND_LATER, /not on sale at launch/i);
-    assert.match(read("components", "pro", "ProPage.tsx"), /a\.later && !PRO_FIXES_OPEN/);
+    // and stands apart from the price list, with no price beside it.
+    assert.equal(PRO_SPEND_LATER, "Coming later");
+    assert.deepEqual([proSpends(false).now.length, proSpends(false).later.map((s) => s.id), proSpends(true).now.length, proSpends(true).later.length], [4, ["bullet_fix_session"], 5, 0]);
+    assert.match(read("components", "pro", "ProPage.tsx"), /proSpends\(PRO_FIXES_OPEN\)/);
     assert.match(read("lib", "config", "proState.ts"), /PRO_FIXES_OPEN = PRO_OPEN && AI_FIXES_ON/);
     assert.equal(PRO_APPLICATIONS_KEPT, ACCOUNT_LIMITS.applications);
     assert.equal(PRO_VALID_MONTHS, Math.round(CREDIT_VALIDITY_DAYS / 30.4));
@@ -124,7 +154,7 @@ describe("MakeMyCV Pro: the page quotes what the shop charges", () => {
 describe("MakeMyCV Pro: honest copy", () => {
   const all = JSON.stringify([
     PRO_PACKS, PRO_SPENDS, FREE_VS_PRO, PRO_EXAMPLE, PRO_DASHBOARD, PRO_MOMENTS, PRO_MOMENT_SOON, PRO_THREADS, PRO_HERO_LOOM,
-    PRO_NAV_LINE, proBenefits(true), proBenefits(false), dashboardNote(true), dashboardNote(false),
+    PRO_NAV_LINE, PRO_HOME_TITLE, PRO_PACKS_TITLE, PRO_PACKS_SUB, PRO_PACK_FACTS, proSteps(true), proSteps(false), proBenefits(true), proBenefits(false), dashboardNote(true), dashboardNote(false),
     proFaqs(true), proFaqs(false), proStatus(true), proStatus(false),
   ]) + components.map((f) => noComments(read("components", "pro", f))).join("\n");
 
@@ -132,7 +162,10 @@ describe("MakeMyCV Pro: honest copy", () => {
     assert.doesNotMatch(all, /get hired|shortlisted|offer coming|land (the|a|your) job|guarantee|dream job|hurry|limited time|last chance|ends soon|act now|most popular|best value|thousands of|trusted by|\bresumes?\b/i);
     assert.doesNotMatch(all, /\bwas AED|<s>|<del>|line-through/i);
     assert.deepEqual({ ...PRO_HEADLINE }, { first: "One CV gets you seen.", second: "Pro fits it to each job." });
-    assert.deepEqual({ ...PRO_LINE }, { first: "One CV.", second: "Every job, fitted." });
+    // A pack holds a number of CVs: nothing says or suggests all of them (owner, 24 Dec 2026).
+    assert.doesNotMatch(all.replace(PRO_EXAMPLE.before.title, ""), /\bevery job\b|unlimited|\bany job\b/i);
+    // Only what is so for everybody: no loss, no count of others, no clock.
+    assert.doesNotMatch(all, /miss out|don.t lose|losing|only \d+ left|people (are|have)|join \d|save \d|worth AED/i);
   });
 
   test("what Pro adds or finds is never said more surely than the tool can keep", () => {
@@ -225,6 +258,27 @@ describe("MakeMyCV Pro: honest copy", () => {
     } while (depth > 0);
     assert.doesNotMatch(css.slice(0, at) + css.slice(end), /animation|clip-path: inset\(-10% 100%(?! -10% 0\); \} to)/);
     assert.doesNotMatch(css, /infinite/);
+  });
+
+  test("the small movements: seven names, still for a person who asked for less motion, and none runs by itself for ever", () => {
+    const css = read("components", "motion", "motion.css").replace(/\r\n/g, "\n").replace(/\/\*[\s\S]*?\*\//g, "");
+    let out = "";
+    let rest = css;
+    for (let at; (at = rest.indexOf("@media (prefers-reduced-motion: no-preference)")) >= 0; ) {
+      out += rest.slice(0, at);
+      let depth = 0;
+      let end = rest.indexOf("{", at);
+      do {
+        if (rest[end] === "{") depth++;
+        if (rest[end] === "}") depth--;
+        end++;
+      } while (depth > 0);
+      rest = rest.slice(end);
+    }
+    assert.doesNotMatch(out + rest, /\banimation|\btransition\s*:/);
+    assert.doesNotMatch(css, /infinite|\b(width|height|top|left|margin)\s+var\(--mi/);
+    for (const name of ["relay", "pen", "cross", "trace", "tick", "fill", "hop-a"]) assert.ok(css.includes(`.mi-${name}`), name);
+    assert.match(read("app", "globals.css"), /@import "\.\.\/components\/motion\/motion\.css"/);
   });
 
   test("the dashboard preview is labelled, adds up and names nobody real", () => {

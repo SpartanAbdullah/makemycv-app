@@ -5,6 +5,7 @@ import Link from "next/link";
 import { AccountEntry } from "../account/AccountEntry";
 import { Logo } from "../Logo";
 import { CreditsPill } from "./CreditsPill";
+import { useHop } from "../motion/useHop";
 import { MemberChip } from "./MemberMark";
 import { ProCrown } from "../pro/ProCrown";
 import { AppNav } from "../nav/AppNav";
@@ -89,9 +90,9 @@ const CSS = `
 .kc-free { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
 @media (min-width: 860px) {
   .kc-packs { grid-template-columns: 1fr 1.14fr 1fr; }
-  .kc-pack[data-pack="starter"] { order: 1; }
+  .kc-pack[data-pack="pro"] { order: 1; }
   .kc-pack[data-pack="job_hunter"] { order: 2; }
-  .kc-pack[data-pack="pro"] { order: 3; }
+  .kc-pack[data-pack="starter"] { order: 3; }
   .kc-pack:not([data-hero]) { margin-top: 18px; }
 }
 .kc-gold { background: var(--brand-gold); color: var(--brand-navy); border: 0; border-radius: 999px; font-weight: 700; font-size: 15px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 0 20px; text-decoration: none; }
@@ -111,7 +112,7 @@ const CSS = `
 .kc-crown { position: relative; width: 68px; height: 68px; border-radius: 999px; background: var(--brand-gold-lt); color: var(--brand-navy); display: inline-flex; align-items: center; justify-content: center; }
 .kc-crown::after { content: ""; position: absolute; inset: 0; border-radius: 999px; border: 2px solid var(--brand-gold-lt); opacity: 0; }
 @media (prefers-reduced-motion: no-preference) {
-  .kc-crown svg { animation: kc-crown 0.7s cubic-bezier(0.2, 0.8, 0.3, 1) 0.15s 1 both; }
+  .kc-crown svg { animation: kc-crown 0.7s var(--mi-glide) 0.15s 1 both; }
   .kc-crown::after { animation: kc-ring 0.9s ease-out 0.45s 1 both; }
   .kc-confetti i { animation: kc-fall 2.6s ease-out 1 both; }
   .kc-rise { animation: kc-rise 0.45s ease-out 1 both; }
@@ -256,6 +257,8 @@ export default function CreditsPage() {
     if (back) stateHeading.current?.focus({ preventScroll: false });
   }, [back]);
 
+  // The pack being paid for hops once; what happens next is said in words.
+  const [hopClass, hop] = useHop();
   const pay = async (packId: PackId, provider: ProviderId) => {
     if (busy || !now) return;
     const say = (text: string) => setError({ pack: packId, text });
@@ -561,7 +564,7 @@ export default function CreditsPage() {
       </p>
 
       <section id="packs" aria-label="Credit packs" className="kc-packs" style={{ scrollMarginTop: 16 }}>
-        {[...PACKS].sort((a, b) => Number(b.id === HERO_PACK) - Number(a.id === HERO_PACK)).map((pack) => {
+        {[...PACKS].reverse().sort((a, b) => Number(b.id === HERO_PACK) - Number(a.id === HERO_PACK)).map((pack) => {
           const q = now ? quote(pack.id, now) : null;
           const hero = pack.id === HERO_PACK;
           const tailors = affordable(pack.credits, "tailor");
@@ -570,8 +573,8 @@ export default function CreditsPage() {
           const soft = hero ? "rgba(255,255,255,0.84)" : "var(--ff-ink-2)";
           const quiet = hero ? "rgba(255,255,255,0.74)" : "var(--ff-muted)";
           const rows: Array<[string, React.ReactNode]> = [
-            ["tailors", <>Up to <strong>{n(tailors)}</strong> tailored CVs</>],
-            ["packs", <>or about <strong>{n(jobPacks)}</strong> full job packs (CV, cover letter and message)</>],
+            ["credits", <>Paid as <strong>{n(pack.credits)}</strong> credits</>],
+            ["packs", <>or <strong>{n(jobPacks)}</strong> full job packs (CV, cover letter and message)</>],
             ["extras", <>Extra cover letters and messages when your free daily ones run out</>],
             ["dashboard", <>Your applications dashboard, with a status for each</>],
             ["expiry", <>Valid for {months} months</>],
@@ -580,7 +583,7 @@ export default function CreditsPage() {
           return (
             <div
               key={pack.id}
-              className="kc-pack"
+              className={`kc-pack ${hopClass(pack.id)}`}
               data-pack={pack.id}
               data-hero={hero ? "" : undefined}
               style={{
@@ -602,9 +605,9 @@ export default function CreditsPage() {
                   Best for: {BEST_FOR[pack.id].charAt(0).toLowerCase() + BEST_FOR[pack.id].slice(1)}
                 </p>
               </div>
-              <p style={{ margin: 0, color: hero ? GOLD : "var(--ff-accent-dark)" }} data-credits>
-                <span style={{ ...display, fontSize: hero ? 44 : 36, lineHeight: 1 }}>{n(pack.credits)}</span>{" "}
-                <span style={{ fontSize: 15, fontWeight: 600 }}>credits</span>
+              <p style={{ margin: 0, color: hero ? GOLD : "var(--ff-accent-dark)" }} data-tailors>
+                <span style={{ ...display, fontSize: hero ? 44 : 36, lineHeight: 1 }}>{n(tailors)}</span>{" "}
+                <span style={{ fontSize: 15, fontWeight: 600 }}>fitted CVs</span>
               </p>
               <p style={{ margin: 0, fontSize: hero ? 28 : 22, fontWeight: 700, color: ink }} data-price>
                 {q ? formatAed(q.amountMinor) : "\u00a0"}
@@ -620,7 +623,7 @@ export default function CreditsPage() {
                 </p>
               )}
               <p style={{ margin: 0, fontSize: 13.5, lineHeight: 1.5, color: soft, minHeight: 20 }} data-maths>
-                {q && tailors > 0 ? `That works out at ${formatAed(Math.round(q.amountMinor / tailors))} per tailored CV.` : "\u00a0"}
+                {q && tailors > 0 ? `That works out at ${formatAed(Math.round(q.amountMinor / tailors))} for each fitted CV.` : "\u00a0"}
               </p>
               <ul data-rows style={{ margin: "2px 0 6px", padding: 0, listStyle: "none", display: "flex", flexDirection: "column", gap: 7 }}>
                 {rows.map(([key, text]) => (
@@ -638,13 +641,13 @@ export default function CreditsPage() {
                     style={{ minHeight: hero ? 52 : 46 }}
                     disabled={!signedIn || !q || busy !== null}
                     data-pay="ziina"
-                    onClick={() => pay(pack.id, "ziina")}
+                    onClick={() => { hop(pack.id); void pay(pack.id, "ziina"); }}
                   >
                     {busy === `${pack.id}:ziina` ? "Opening the payment page…" : `Get ${n(pack.credits)} credits`}
                   </button>
                 )}
                 {providers.includes("paypal") && q && (
-                  <button type="button" className={hero ? "kc-ghost" : "cv-btn-secondary"} style={{ minHeight: 44 }} disabled={!signedIn || busy !== null} data-pay="paypal" onClick={() => pay(pack.id, "paypal")}>
+                  <button type="button" className={hero ? "kc-ghost" : "cv-btn-secondary"} style={{ minHeight: 44 }} disabled={!signedIn || busy !== null} data-pay="paypal" onClick={() => { hop(pack.id); void pay(pack.id, "paypal"); }}>
                     {busy === `${pack.id}:paypal` ? "Opening…" : `Pay with PayPal (USD ${usdFor(q.amountMinor)})`}
                   </button>
                 )}

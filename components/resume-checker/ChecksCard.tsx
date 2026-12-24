@@ -50,7 +50,12 @@ export default function ChecksCard({
             <div className="space-y-2">
               {faqs.map((faq) => (
                 <details key={faq.q} className="group rounded-lg border border-line bg-paper p-3 open:border-ff-accent/40">
-                  <summary className="cursor-pointer list-none text-sm font-medium text-slate-900 marker:hidden">{faq.q}</summary>
+                  <summary className="flex cursor-pointer list-none items-start justify-between gap-3 text-sm font-medium text-slate-900 marker:hidden">
+                    {faq.q}
+                    <svg aria-hidden viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className="mi-cross mt-0.5 h-4 w-4 shrink-0 text-slate-400">
+                      <path d="M12 5v14M5 12h14" />
+                    </svg>
+                  </summary>
                   <p className="mt-2 text-sm leading-relaxed text-slate-600">{faq.a}</p>
                 </details>
               ))}

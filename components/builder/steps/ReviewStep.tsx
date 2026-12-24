@@ -1,5 +1,6 @@
 "use client";
 
+import { useHop } from "../../motion/useHop";
 import {
   memo,
   useEffect,
@@ -286,7 +287,10 @@ export const ReviewStep = ({
     }
   };
 
+  // The card just chosen hops once; the border and the word "Selected" say the same.
+  const [hopClass, hop] = useHop();
   const handleTemplateChange = (id: string) => {
+    if (id !== data.settings.templateId) hop(id);
     updateSection("settings", settingsForTemplate(data.settings, id));
   };
 
@@ -926,6 +930,7 @@ export const ReviewStep = ({
                   description={tmpl.description}
                   badges={tmpl.badges}
                   selected={isSelected}
+                  hopClass={hopClass(tmpl.id)}
                   onClick={() => handleTemplateChange(tmpl.id)}
                   onPreview={() => setPreviewTemplateId(tmpl.id)}
                 >
@@ -1185,6 +1190,7 @@ const TemplateCard = ({
   description,
   badges,
   selected,
+  hopClass,
   onClick,
   onPreview,
   children,
@@ -1193,6 +1199,7 @@ const TemplateCard = ({
   description: string;
   badges?: TemplateBadge[];
   selected: boolean;
+  hopClass: string;
   onClick: () => void;
   onPreview?: () => void;
   children: ReactNode;
@@ -1210,6 +1217,7 @@ const TemplateCard = ({
      `containerType` lets that row read the card's width, so the two badges
      stack on a narrow phone card (TEMPLATE_TAG_CSS). */
   <div
+    className={hopClass}
     style={{
       position: "relative",
       overflow: "hidden",

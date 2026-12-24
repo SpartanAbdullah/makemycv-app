@@ -89,7 +89,7 @@ const inType = async (page, label, sel) => {
     });
   }, sel);
   check(seen.length >= 1 && seen.every((n) => n.text === "MakeMyCV Pro" && n.icons === 0 && n.size >= 11 && n.caps === "uppercase" && n.box === "inline-block"), `${label}: the name and the PRO badge in type, no icon`, seen);
-  check((await page.locator("[data-pro-link] svg, [data-pro-link] img").count()) === 0, `${label}: no icon in a Pro link`);
+  check((await page.locator("[data-pro-link] svg:not(.mi-relay svg), [data-pro-link] img").count()) === 0, `${label}: no icon in a Pro link but the arrow`);
 };
 const noSideScroll = async (page, label) =>
   check(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `${label}: nothing runs off the side`, await page.evaluate(() => document.documentElement.scrollWidth));
@@ -131,11 +131,15 @@ async function proPage(base, where, w, h) {
   const res = await page.goto(`${base}/pro`, { waitUntil: "networkidle" });
   check(res.status() === 200, `${name}: answers 200`);
   const text = (await page.locator("[data-pro-page]").innerText()).replace(/\s+/g, " ");
-  check((await page.locator("h1").count()) === 1 && /One CV\. Every job, fitted\./.test(text), `${name}: the headline`);
+  check((await page.locator("h1").count()) === 1 && /One CV gets you seen\. Pro fits it to each job\./.test(text) && !/every job/i.test(text), `${name}: the headline`);
   check(["AED 29", "AED 59", "AED 99", "3,000 credits", "12,000 credits", "30,000 credits"].every((t) => text.includes(t)), `${name}: the three packs`);
   check((await page.locator("[data-pro-pack='job_hunter']").innerText()).includes("Recommended"), `${name}: Job Hunter is the recommended one`);
   check(/Job Hunter pack, at launch: 12 fitted CVs AED 59 once no subscription/.test(text) || OPEN, `${name}: the price beside the promise says "at launch"`, text.slice(0, 700));
   check(/AED 9\.67 for each fitted CV/.test(text) && /AED 4\.92 for each fitted CV/.test(text) && /AED 3\.30 for each fitted CV/.test(text), `${name}: the price of one fitted CV on each pack`);
+  check(/30 fitted CVs/.test(text) && /12 fitted CVs/.test(text) && /3 fitted CVs/.test(text) && /Or 25 full job packs at AED 3\.96 each/.test(text) && /Or 10 full job packs at AED 5\.90 each/.test(text) && /Or 2 full job packs at AED 14\.50 each/.test(text), `${name}: fitted CVs lead, and the job packs with their price`);
+  check(/Valid for 12 months/.test(text) && /Full price back within 30 days if you have used none of it/.test(text) && /Two of the three steps are free/.test(text), `${name}: validity, the refund and the free steps`);
+  const later = page.locator("[data-pro-later]");
+  if (!OPEN) check((await later.count()) === 1 && /Coming later Bullet-fix session/.test((await later.innerText()).replace(/\s+/g, " ")) && !/Bullet-fix/.test(await page.locator("[data-pro-spends]").innerText()), `${name}: the bullet-fix session stands apart, "Coming later"`);
   if (!OPEN) check(/At launch, with a free account/.test(text) && /a free account will be enough/.test(text) && !/With a free account/.test(text), `${name}: the dashboard is said to open at launch, everywhere the same`);
   await loomOrder(page, name);
   await loomLit(page, name);
@@ -160,9 +164,9 @@ async function proPage(base, where, w, h) {
   check(top && top.y >= menu && top.y < h, `${name}: "See packs" brings the packs into view, clear of the menu`, { top, menu });
   const edges = await page.evaluate(() => [...document.querySelectorAll("[data-pro-page] h1, #packs-title, #dashboard-title, #free-vs-pro, [data-pro-benefits] h3, a img, a svg")].slice(0, 400).filter((e) => e.matches("h1, h2, h3") || e.closest("header, nav")).map((e) => Math.round(e.getBoundingClientRect().left)).filter((x) => x > 0));
   check(Math.min(...edges) >= 0 && (await page.evaluate(() => new Set([...document.querySelectorAll("[data-pro-page] h1, #packs-title, #dashboard-title, #free-vs-pro, #pro-faq")].map((e) => Math.round(e.getBoundingClientRect().left))).size)) === 1, `${name}: the sections share one left edge`, edges.slice(0, 12));
-  const y = await page.evaluate(() => Object.fromEntries([...document.querySelectorAll("[data-pro-pack]")].map((p) => [p.dataset.proPack, { top: p.getBoundingClientRect().top, name: p.querySelector("h3").getBoundingClientRect().top, per: p.querySelector("strong").getBoundingClientRect().top }])));
-  if (w < 900 && !OPEN) check(y.job_hunter.top < y.starter.top && y.starter.top < y.pro.top, `${name}: the recommended pack comes first`, y);
-  else if (w < 900) check(y.starter.top < y.job_hunter.top && y.job_hunter.top < y.pro.top, `${name}: the packs stand in the order the keyboard goes`, y);
+  const y = await page.evaluate(() => Object.fromEntries([...document.querySelectorAll("[data-pro-pack]")].map((p) => [p.dataset.proPack, { top: p.getBoundingClientRect().top, name: p.querySelector("h3").getBoundingClientRect().top, per: p.querySelector("p:nth-of-type(n) > strong").getBoundingClientRect().top }])));
+  if (w < 900 && !OPEN) check(y.job_hunter.top < y.pro.top && y.pro.top < y.starter.top, `${name}: the recommended pack comes first, then the largest`, y);
+  else if (w < 900) check(y.pro.top < y.job_hunter.top && y.job_hunter.top < y.starter.top, `${name}: the packs stand in the order the keyboard goes`, y);
   else check([y.starter, y.pro].every((p) => Math.abs(p.name - y.job_hunter.name) <= 1 && Math.abs(p.per - y.job_hunter.per) <= 8), `${name}: names and prices for each CV line up`, y);
   const sticky = page.locator("[data-pro-sticky]");
   if (w < 900) {

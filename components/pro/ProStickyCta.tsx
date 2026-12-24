@@ -37,7 +37,7 @@ export function ProStickyCta({ note }: { note: string }) {
   if (!on) return null;
   return (
     <div className={s.sticky} data-pro-sticky>
-      <ProLink href={PRO_LINKS.tailor} surface="pro_sticky" className={s.primary}>
+      <ProLink href={PRO_LINKS.tailor} surface="pro_sticky" className={s.primary} arrow>
         {PRO_CTA.tailor}
       </ProLink>
       <p>{note}</p>

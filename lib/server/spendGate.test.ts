@@ -748,7 +748,7 @@ describe("the redesign (22 Dec 2026): pricing compare, the thank-you screen, the
     const src = page();
     // One list of rows, built once per pack from that pack's own credits: no pack can be drawn without a row.
     assert.equal((src.match(/const rows: Array</g) ?? []).length, 1);
-    for (const key of ["tailors", "packs", "extras", "dashboard", "expiry", "refund"]) assert.ok(src.includes(`["${key}",`), key);
+    for (const key of ["credits", "packs", "extras", "dashboard", "expiry", "refund"]) assert.ok(src.includes(`["${key}",`), key);
     assert.ok(src.includes('affordable(pack.credits, "tailor")') && src.includes('affordable(pack.credits, "job_pack")'));
     assert.ok(src.includes("formatAed(Math.round(q.amountMinor / tailors))"), "the price per tailored CV comes from the price being charged");
     assert.ok(src.includes("REFUND_POLICY.lastDay") && src.includes("REFUND_POLICY.fullWindowDays"));
@@ -757,7 +757,8 @@ describe("the redesign (22 Dec 2026): pricing compare, the thank-you screen, the
     // Job Hunter: first in the page (so first on a phone), recommended, and the only one in the premium colours.
     assert.ok(src.includes("{hero && <Badge>Recommended</Badge>}"));
     assert.ok(!/Most popular|Best value|Best seller/i.test(src), "no claim about what other people buy");
-    assert.ok(/\.kc-pack\[data-pack="starter"\] \{ order: 1; \}[\s\S]*job_hunter"\] \{ order: 2; \}[\s\S]*pro"\] \{ order: 3; \}/.test(src), "side by side on a wide screen, in price order");
+    assert.ok(/\.kc-pack\[data-pack="pro"\] \{ order: 1; \}[\s\S]*job_hunter"\] \{ order: 2; \}[\s\S]*starter"\] \{ order: 3; \}/.test(src), "side by side on a wide screen, the largest first, as on /pro (owner, 24 Dec 2026)");
+    assert.ok(/data-tailors>\s*<span[^>]*>\{n\(tailors\)\}/.test(src), "the fitted CVs are the large number, credits a row under it");
   });
 
   test("HONEST COPY: no promise of a job, no urgency, no scarcity, on any credits screen", () => {

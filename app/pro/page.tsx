@@ -9,10 +9,15 @@ import { PRO_NAME } from "../../lib/pro/content";
 // MakeMyCV Pro inside the app (22 Dec 2026). The same page as
 // www.makemycv.ae/pro, which is the one search engines index; this one is for
 // someone already here. It sells nothing by itself: see ProPage.
+const SHARE_PICTURE = { url: "https://www.makemycv.ae/og/pro.png", width: 1200, height: 630, alt: "MakeMyCV Pro: one CV line before and after it is fitted to a job ad" };
+
 export const metadata: Metadata = {
   title: PRO_NAME,
   description: "What MakeMyCV Pro does, what stays free and what the packs cost. One payment, no subscription.",
   robots: { index: false, follow: false },
+  // Shared from here it shows the picture of www's /pro, which is the page to share.
+  openGraph: { type: "website", locale: "en_AE", url: "https://www.makemycv.ae/pro", siteName: "MakeMyCV.ae", title: PRO_NAME, images: [SHARE_PICTURE] },
+  twitter: { card: "summary_large_image", title: PRO_NAME, images: [SHARE_PICTURE.url] },
 };
 
 // The launch offer has a first and a last day, so the page is made again every hour.
