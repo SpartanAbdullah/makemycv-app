@@ -110,7 +110,9 @@ const STATES = {
 /** Just back from paying for the middle pack: for the screen after a payment only, not one of the states every screen is drawn in. */
 const BOUGHT = { signedIn: true, member: "active", balance: 12000, nextExpiry: { credits: 12000, days: 365 }, lastPayment: { state: "paid", packId: "job_hunter", credits: 12000, fresh: true } };
 /** Words that would make a purchase sound like a tip (owner, 24 Dec 2026). */
-const TIPPY = /back(ing|ed)? (us|MakeMyCV)|support(ing)? (us|MakeMyCV)|\btips?\b|donat|thank|(your|the|kind) support|helps? (us|cover|keep|pay)|keep(s|ing)? [^.]{0,30}\bfree\b|free stays free/i;
+const TIPPY = /back(s|ing|ed)? (us|MakeMyCV|the)|support(s|ing)? (us|MakeMyCV|the|our)|\btips?\b|donat|thank|(your|the|kind) support|helps? (us|cover|keep|pay)|keep(s|ing)? [^.]{0,30}\bfree\b|free stays free/i;
+/** Pages that called themselves quiet before they had loaded. */
+const early = [];
 async function open(width, state, { slow = 0, reduced = false, consent = true, touch = width < 640 } = {}) {
   const ctx = await browser.newContext({ viewport: { width, height: width < 640 ? 800 : 860 }, reducedMotion: reduced ? "reduce" : "no-preference", hasTouch: touch });
   if (consent) await ctx.addCookies([APP, SITE, REPORT].filter(Boolean).map((url) => ({ name: "mmcv_consent", value: "denied", url })));
@@ -130,6 +132,18 @@ async function open(width, state, { slow = 0, reduced = false, consent = true, t
   await ctx.route("**/api/credits/activity**", (r) => r.fulfill({ json: { activity: [] } }));
   await ctx.route(/\/api\/credits(\?full=1)?$/, (r) => r.fulfill({ json: state.signedIn ? { signedIn: true, test: true, paused: false, balance: state.balance, member: state.member, nextExpiry: state.nextExpiry ?? null, lastPayment: state.lastPayment ?? null, providers: ["ziina"] } : { signedIn: false, test: true, providers: ["ziina"] } }));
   const page = await ctx.newPage();
+  // "networkidle" can come before the page has finished loading when the computer is busy: then there are no styles yet and
+  // nothing has asked the server. Wait for the load itself, and for the quiet after it.
+  const go = page.goto.bind(page);
+  page.goto = async (url, options) => {
+    const answer = await go(url, options);
+    if (options?.waitUntil === "networkidle" && (await page.evaluate(() => document.readyState)) !== "complete") {
+      early.push(new URL(url).pathname);
+      await page.waitForLoadState("load");
+      await page.waitForTimeout(700);
+    }
+    return answer;
+  };
   const errors = [];
   page.on("pageerror", (e) => errors.push(String(e)));
   // Every look the first visible pill of the page has had, from the first paint on.
@@ -502,6 +516,18 @@ async function pages(width) {
     check(s.errors.length === 0, `${name} @${width}: no script errors on the two pages`, s.errors);
     await s.ctx.close();
   }
+  // How long the credits last: all of them bought together, or some of them older.
+  for (const [what, st, want] of [["one pack", BOUGHT, "They expire in 365 days."], ["two packs", { ...BOUGHT, balance: 14000, nextExpiry: { credits: 2000, days: 100 } }, "2,000 of them expire in 100 days."]]) {
+    const s = await open(width, st);
+    for (const [url, id] of [["/dashboard", "dashboard-valid"], ["/credits", "credits-valid"]]) {
+      await s.page.goto(`${APP}${url}`, { waitUntil: "networkidle" });
+      const said = await s.page.getByTestId(id).innerText({ timeout: 8000 }).catch(() => "nothing");
+      check(said === want, `${url} @${width}, ${what}: when the credits expire`, said);
+    }
+    const card = (await s.page.getByTestId("credits-balance").innerText()).replace(/\s+/g, " ");
+    check(card.indexOf(want) < card.indexOf("Your last payment went through: Job Hunter, 12,000 credits added."), `/credits @${width}, ${what}: the expiry stands under the balance, before the last payment`, card);
+    await s.ctx.close();
+  }
   for (const reduced of [false, true]) {
     const s = await open(width, BOUGHT, { reduced });
     await s.page.goto(`${APP}/credits?back=paid&pack=job_hunter`, { waitUntil: "load" });
@@ -584,5 +610,6 @@ await Promise.all(Array.from({ length: 7 }, async () => {
 }));
 await browser.close();
 console.log(`\n${passed} passed, ${failures.length} failed (${Math.round((Date.now() - started) / 1000)}s)`);
+if (early.length) console.log(`waited for ${early.length} pages that were quiet before they had loaded`);
 for (const f of failures) console.log(`  FAIL ${f}`);
 process.exit(failures.length ? 1 : 0);

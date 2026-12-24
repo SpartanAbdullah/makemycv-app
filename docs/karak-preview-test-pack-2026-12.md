@@ -165,8 +165,8 @@ after, and the account count below becomes 8.
    need to run a match.)
 6. Tap the pill. **R4, dashboard**: "Welcome back" (no first name yet: it
    comes from a saved application, and this account has none), **24,000**
-   credits, "Enough for 24 tailored CVs, or 20 full job packs.", "Nothing
-   expires for 364 days." or 365, "Tailor for a new job" in green, three
+   credits, "Enough for 24 tailored CVs, or 20 full job packs.", "12,000
+   of them expire in 364 days." or 365, "Tailor for a new job" in green, three
    quick actions, the empty state "Your first application starts with one
    job ad", and **Recent credits** with two lines "Credits bought +12,000".
 7. **R5, the free zone is unchanged.** Open `PREVIEW2/builder`. Expect no

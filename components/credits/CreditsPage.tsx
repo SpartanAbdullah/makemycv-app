@@ -538,11 +538,6 @@ export default function CreditsPage() {
             <p style={{ margin: 0, fontSize: 15, color: "var(--ff-ink)" }}>
               Your balance: <strong data-balance>{n(balance)}</strong> credits
             </p>
-            {back === null && last?.state === "paid" && last.fresh && (
-              <p style={{ margin: 0, fontSize: 13, color: "var(--ff-ink-2)" }} data-testid="credits-last-paid">
-                Your last payment went through: {packById(last.packId).name}, {n(last.credits)} credits added.
-              </p>
-            )}
             {expiring && (
               <p style={{ margin: 0, fontSize: 13, color: "var(--ff-warn)" }} data-testid="credits-expiry">
                 {n(expiring.credits)} of them expire in {expiring.days} {expiring.days === 1 ? "day" : "days"}.
@@ -551,6 +546,11 @@ export default function CreditsPage() {
             {later && (
               <p style={{ margin: 0, fontSize: 13, color: "var(--ff-ink-2)" }} data-testid="credits-valid">
                 {later.credits === balance ? "They" : `${n(later.credits)} of them`} expire in {n(later.days as number)} days.
+              </p>
+            )}
+            {back === null && last?.state === "paid" && last.fresh && (
+              <p style={{ margin: 0, fontSize: 13, color: "var(--ff-ink-2)" }} data-testid="credits-last-paid">
+                Your last payment went through: {packById(last.packId).name}, {n(last.credits)} credits added.
               </p>
             )}
           </>
