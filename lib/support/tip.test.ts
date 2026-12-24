@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import test from "node:test";
-import { isPaidPage, KOFI_URL, SUPPORT_LABEL, SUPPORT_NOTE, TIP_PLACES } from "./tip";
+import { KOFI_URL, SUPPORT_LABEL, SUPPORT_NOTE, TIP_PLACES } from "./tip";
 
 const root = process.cwd();
 const files = (dir: string): string[] =>
@@ -26,6 +26,8 @@ test("the link stands in the download card and in two footers, and nowhere else 
     "components/builder/BuilderShell.tsx footer",
     "components/builder/DownloadSupportCard.tsx post_export",
   ]);
+  const importers = all.filter((f) => /from "[^"]*\/SupportLink"/.test(code(f))).sort();
+  assert.deepEqual(importers, uses.map((u) => u.split(" ")[0]), "whatever name it is imported under");
 });
 
 test("no other file asks: not at an AI limit, not on /pro, /credits or the dashboard, and nothing opens the old pop-up", () => {
@@ -39,9 +41,4 @@ test("JD Match, where Pro does its work, asks for no tip, and the card with the 
   assert.match(code("components/jdmatch/JdMatchPanel.tsx"), /recordCvExport\([^;]*, false\)\);/);
   assert.match(code("components/builder/BuilderShell.tsx"), /recordCvExport\([^;]*, true\);/);
   assert.match(code("components/builder/DownloadSupportCard.tsx"), /sentence !== "support" && <ProCard id="post_download"/);
-});
-
-test("the pages that sell something are known by their address", () => {
-  for (const p of ["/pro", "/pro/", "/terms", "/refunds", "/human-cv-review", "/human-cv-review/thanks", "/credits", "/dashboard"]) assert.equal(isPaidPage(p), true, p);
-  for (const p of ["/", "/about", "/support", "/professional-summary", "/blog/pro", null, undefined]) assert.equal(isPaidPage(p), false, String(p));
 });

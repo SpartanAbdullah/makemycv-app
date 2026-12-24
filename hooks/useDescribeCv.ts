@@ -14,7 +14,7 @@ import {
 } from "../lib/describe/shared";
 
 // Same error shape as useTailorPlan / useCoverLetter, so the dialog reuses
-// the rate-limit pattern (message + Ko-fi support link on 429).
+// the rate-limit pattern (message + retryAfter on 429).
 export type DescribeError = {
   code: "RATE_LIMITED" | "OTHER";
   message: string;

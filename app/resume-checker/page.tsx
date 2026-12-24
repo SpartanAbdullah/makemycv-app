@@ -5,6 +5,7 @@ import { Logo } from "@/components/Logo";
 import { DashboardLink } from "@/components/nav/DashboardLink";
 import { ProNavLink } from "@/components/pro/ProNavLink";
 import { JsonLd } from "@/components/seo/JsonLd";
+import { PRO_OPEN } from "@/lib/config/proState";
 import {
   CHECKLIST,
   CHECKLIST_CATEGORY_COUNT,
@@ -17,6 +18,8 @@ import {
   breadcrumbListSchema,
   faqPageSchema,
 } from "@/lib/seo/schema";
+
+const PRO_IS_OPTIONAL = `MakeMyCV Pro, ${PRO_OPEN ? "" : "launching soon, "}tailors your CV to a job ad. It is optional: one-time packs, no subscription.`;
 
 export const metadata: Metadata = {
   // No "| MakeMyCV.ae" here — the layout's title template appends it, and
@@ -136,15 +139,14 @@ const FAQS: Array<{ q: string; a: string; aJsx?: React.ReactNode }> = [
   },
   {
     q: "Is it really free?",
-    a: "Yes — the report and the builder are both free, no sign-up, no payment. MakeMyCV Pro, which tailors your CV to a job ad, is optional: one-time packs, no subscription.",
+    a: `Yes — the report and the builder are both free, no sign-up, no payment. ${PRO_IS_OPTIONAL}`,
     aJsx: (
       <>
         Yes &mdash; the report and{" "}
         <a href="/builder" className="underline underline-offset-2 text-ff-accent-dark hover:text-ff-accent">
           the builder
         </a>{" "}
-        are both free, no sign-up, no payment. MakeMyCV Pro, which tailors
-        your CV to a job ad, is optional: one-time packs, no subscription.
+        are both free, no sign-up, no payment. {PRO_IS_OPTIONAL}
       </>
     ),
   },

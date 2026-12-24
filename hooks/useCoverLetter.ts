@@ -8,7 +8,7 @@ import { countAiCall } from "../lib/aiFetch";
 import type { CoverLetterRequest } from "../lib/coverLetter/payload";
 
 // Same error shape as useJdMatch / useBulletRewrite so the panel reuses the
-// rate-limit pattern (message + Ko-fi support link on 429).
+// rate-limit pattern (message + retryAfter on 429).
 export type CoverLetterError = {
   code: "RATE_LIMITED" | "OTHER" | "CREDITS";
   message: string;

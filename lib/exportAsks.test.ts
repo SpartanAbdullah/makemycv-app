@@ -16,6 +16,7 @@ import {
   supportDue,
   type AnswerableAsk,
 } from "./exportAsks";
+import { recordCvExport } from "./exportRecord";
 
 test("the first export points to the next step, then the rating, email, follow", () => {
   assert.deepEqual(
@@ -151,6 +152,25 @@ test("the record in the browser: shown once, remembered over later exports, and 
     g.window = { localStorage: { getItem: () => { throw new Error("blocked"); }, setItem: () => { throw new Error("blocked"); } } };
     assert.equal(supportMayShow(now), false);
     markSupportShown(now);
+  } finally {
+    delete g.window;
+  }
+});
+
+// The helpers above are only as good as the function that joins them.
+test("recordCvExport: the tip once in 30 days in the builder, and never from JD Match", () => {
+  const g = globalThis as unknown as { window?: unknown };
+  const run = (offerSupport: boolean, exports: number) => {
+    const store = new Map<string, string>();
+    g.window = { dataLayer: [], localStorage: { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v) } };
+    const shown = Array.from({ length: exports }, () => recordCvExport("pdf", "classic", () => true, "", offerSupport).sentence === "support");
+    return { shown, at: parseSupportShownAt(store.get("mmcv_export_asks") ?? null) };
+  };
+  try {
+    const builder = run(true, 6);
+    assert.deepEqual(builder.shown, [false, true, false, false, false, false]);
+    assert.ok(builder.at && Math.abs(Date.now() - builder.at) < 60_000, "the day it was shown is kept");
+    assert.deepEqual(run(false, 6), { shown: Array(6).fill(false), at: null });
   } finally {
     delete g.window;
   }

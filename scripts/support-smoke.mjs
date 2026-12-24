@@ -14,7 +14,7 @@ const SHOTS = process.env.SMOKE_SHOTS;
 const KOFI = "https://ko-fi.com/makemycv_ae";
 const axePath = createRequire(import.meta.url).resolve("axe-core/axe.min.js");
 let passed = 0, failed = 0;
-const check = (ok, label, detail = "") => { ok ? passed++ : failed++; console.log(`${ok ? "PASS" : "FAIL"}  ${label}${!ok ? ` — ${JSON.stringify(detail).slice(0, 300)}` : ""}`); };
+const check = (ok, label, detail = "") => { if (ok) passed++; else failed++; console.log(`${ok ? "PASS" : "FAIL"}  ${label}${!ok ? ` — ${JSON.stringify(detail).slice(0, 300)}` : ""}`); };
 const browser = await chromium.launch({ channel: "chrome" }).catch(() => chromium.launch());
 const context = async (width, height) => {
   const ctx = await browser.newContext({ viewport: { width, height }, acceptDownloads: true, reducedMotion: "reduce" });
@@ -89,6 +89,23 @@ async function pages(w, h) {
     await page.close();
   }));
   if (SITE) {
+    // A missing address has the prebuilt 404 page: its footer must not change under React.
+    await Promise.all(["/credits", "/dashboard", "/pro/missing", "/nope", ...(OPEN ? [] : ["/terms", "/refunds"])].map(async (path) => {
+      const page = await ctx.newPage();
+      const errors = [];
+      page.on("pageerror", (e) => errors.push(String(e).slice(0, 120)));
+      const res = await page.goto(SITE + path, { waitUntil: "load" });
+      await page.waitForTimeout(800);
+      check(res.status() === 404 && errors.length === 0, `www ${path} @${w}: a clean 404`, { status: res.status(), errors });
+      await page.close();
+    }));
+    for (const [query, tip] of [["", true], ["?subscribed=1", false], ["?subscribed=expired", false], ["?unsubscribed=1", false]]) {
+      const { page } = await visit(`${SITE}/thanks${query}`);
+      await page.waitForTimeout(500);
+      const said = /Your tip helps/.test(await page.locator("main").innerText());
+      check(said === tip, `www /thanks${query} @${w}: ${tip ? "thanks for the tip" : "no word of a tip nobody gave"}`, said);
+      await page.close();
+    }
     const plain = ["footer", "/support"];
     for (const [path, want] of [["/", [...plain, "kofi"]], ["/about", [...plain, "about", "/support"]], ["/resume-checker", plain], ["/blog", plain], ["/jd-match", plain]]) {
       const { page } = await visit(SITE + path);

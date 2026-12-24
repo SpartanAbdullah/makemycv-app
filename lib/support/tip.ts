@@ -16,8 +16,3 @@ export const SUPPORT_NOTE = "Tips help cover hosting and AI. Free stays free.";
 /** `context` on tip_click for this link. The /support page itself sends `support-page`. */
 export const TIP_PLACES = ["post_export", "footer", "about"] as const;
 export type TipPlace = (typeof TIP_PLACES)[number];
-
-/** Site-wide furniture (a footer) leaves the link out where something is sold or paid for. */
-const PAID_PAGES = ["/pro", "/terms", "/refunds", "/human-cv-review", "/credits", "/dashboard"];
-export const isPaidPage = (pathname: string | null | undefined): boolean =>
-  PAID_PAGES.some((p) => pathname === p || !!pathname?.startsWith(`${p}/`));

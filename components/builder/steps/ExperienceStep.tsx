@@ -898,15 +898,8 @@ export const ExperienceStep = ({
                             ? ` You can use AI help again ${describeRetryAfter(aiError.retryAfter)}.`
                             : ""}
                         </p>
-                        <div
-                          style={{
-                            marginTop: 6,
-                            display: "flex",
-                            gap: 14,
-                            alignItems: "center",
-                          }}
-                        >
-                          {aiError.code !== "RATE_LIMITED" && (
+                        {aiError.code !== "RATE_LIMITED" && (
+                          <div style={{ marginTop: 6 }}>
                             <button
                               type="button"
                               onClick={() => handleGenerateBullets(index)}
@@ -924,8 +917,8 @@ export const ExperienceStep = ({
                             >
                               Try again
                             </button>
-                          )}
-                        </div>
+                          </div>
+                        )}
                       </div>
                     )}
                   </div>
