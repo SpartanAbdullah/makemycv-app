@@ -19,7 +19,7 @@ import {
   faqPageSchema,
 } from "@/lib/seo/schema";
 
-const PRO_IS_OPTIONAL = `MakeMyCV Pro, ${PRO_OPEN ? "" : "launching soon, "}tailors your CV to a job ad. It is optional: one-time packs, no subscription.`;
+const PRO_IS_OPTIONAL = `MakeMyCV Pro${PRO_OPEN ? "" : ", launching soon,"} tailors your CV to a job ad. It is optional: one-time packs, no subscription.`;
 
 export const metadata: Metadata = {
   // No "| MakeMyCV.ae" here — the layout's title template appends it, and

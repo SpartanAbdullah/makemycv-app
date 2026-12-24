@@ -860,7 +860,7 @@ export const ExperienceStep = ({
                     )}
 
                     {/* Inline AI error — same affordances as the modal flow
-                        (audit UX-15): rate-limited shows the support link,
+                        (audit UX-15): a rate limit says when to come back,
                         other errors get a retry. */}
                     {aiError && aiActiveIndex === index && (
                       <div

@@ -992,8 +992,9 @@ gives way to the next one (`resolveExportAsk`). With the application pack on (20
 request to make the pack link more visible) the next step is the pack, drawn
 as a button (`featured` in `lib/exportNextSteps.ts`), and it takes every odd
 export: next, rating, next, email, next, follow. No price, "free" or "Pro" on
-it. The sentence above the row (karak / paid review) is a separate
-alternation — the exposure test depends on it; leave it alone.
+it. The line above the row is separate (`sentenceForExport`): the paid
+review on odd downloads (the exposure test depends on it), the tip link on an
+even one at most once in 30 days and only in the builder, otherwise no line.
 
 ---
 
