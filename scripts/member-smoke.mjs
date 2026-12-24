@@ -107,6 +107,12 @@ const STATES = {
   active: { signedIn: true, member: "active", balance: 11000 },
   empty: { signedIn: true, member: "empty", balance: 0 },
 };
+/** Just back from paying for the middle pack: for the screen after a payment only, not one of the states every screen is drawn in. */
+const BOUGHT = { signedIn: true, member: "active", balance: 12000, nextExpiry: { credits: 12000, days: 365 }, lastPayment: { state: "paid", packId: "job_hunter", credits: 12000, fresh: true } };
+/** Words that would make a purchase sound like a tip (owner, 24 Dec 2026). */
+const TIPPY = /back(s|ing|ed)? (us|MakeMyCV|the)|support(s|ing)? (us|MakeMyCV|the|our)|\btips?\b|donat|thank|(your|the|kind) support|helps? (us|cover|keep|pay)|keep(s|ing)? [^.]{0,30}\bfree\b|free stays free/i;
+/** Pages that called themselves quiet before they had loaded. */
+const early = [];
 async function open(width, state, { slow = 0, reduced = false, consent = true, touch = width < 640 } = {}) {
   const ctx = await browser.newContext({ viewport: { width, height: width < 640 ? 800 : 860 }, reducedMotion: reduced ? "reduce" : "no-preference", hasTouch: touch });
   if (consent) await ctx.addCookies([APP, SITE, REPORT].filter(Boolean).map((url) => ({ name: "mmcv_consent", value: "denied", url })));
@@ -124,8 +130,20 @@ async function open(width, state, { slow = 0, reduced = false, consent = true, t
   await ctx.route("**/api/account/applications**", (r) => r.fulfill({ json: { applications: [] } }));
   await ctx.route("**/api/account/tracking**", (r) => r.fulfill({ json: { tracking: [] } }));
   await ctx.route("**/api/credits/activity**", (r) => r.fulfill({ json: { activity: [] } }));
-  await ctx.route(/\/api\/credits(\?full=1)?$/, (r) => r.fulfill({ json: state.signedIn ? { signedIn: true, test: true, paused: false, balance: state.balance, member: state.member, nextExpiry: null, lastPayment: null, providers: ["ziina"] } : { signedIn: false, test: true, providers: ["ziina"] } }));
+  await ctx.route(/\/api\/credits(\?full=1)?$/, (r) => r.fulfill({ json: state.signedIn ? { signedIn: true, test: true, paused: false, balance: state.balance, member: state.member, nextExpiry: state.nextExpiry ?? null, lastPayment: state.lastPayment ?? null, providers: ["ziina"] } : { signedIn: false, test: true, providers: ["ziina"] } }));
   const page = await ctx.newPage();
+  // "networkidle" can come before the page has finished loading when the computer is busy: then there are no styles yet and
+  // nothing has asked the server. Wait for the load itself, and for the quiet after it.
+  const go = page.goto.bind(page);
+  page.goto = async (url, options) => {
+    const answer = await go(url, options);
+    if (options?.waitUntil === "networkidle" && (await page.evaluate(() => document.readyState)) !== "complete") {
+      early.push(new URL(url).pathname);
+      await page.waitForLoadState("load");
+      await page.waitForTimeout(700);
+    }
+    return answer;
+  };
   const errors = [];
   page.on("pageerror", (e) => errors.push(String(e)));
   // Every look the first visible pill of the page has had, from the first paint on.
@@ -299,6 +317,9 @@ async function edges() {
     let p = await pillOf(slow.page);
     check(p.crown === null && p.href === "/pro", `${screen}, answer on its way: the visitor's pill, no crown`, p);
     await slow.page.locator("[data-member='active']").first().waitFor({ state: "attached", timeout: 8000 });
+    // The looks are noted once a frame: let the new one be noted, then watch a little longer for another.
+    await slow.page.waitForFunction(() => window.__looks.includes("active"), null, { timeout: 8000 }).catch(() => {});
+    await slow.page.waitForTimeout(400);
     check(JSON.stringify((await slow.page.evaluate(() => window.__looks)).filter((l) => l !== "no pill")) === '["none","active"]', `${screen}, then one change and no more`, await slow.page.evaluate(() => window.__looks));
     await slow.ctx.close();
     const down = await open(1280, { ...STATES.active, down: true });
@@ -481,6 +502,10 @@ async function pages(width) {
     check((await s.page.getByTestId("credits-member").count()) === (name === "empty" ? 1 : 0), `${name} credits @${width}: ${name === "empty" ? "welcomed back, with a top-up button" : "no such card"}`);
     check((await chip.count()) === (name === "signedin" ? 0 : 1), `${name} credits @${width}: the member mark`);
     if (name === "empty") {
+      const said = (await s.page.getByTestId("credits-member").innerText()).replace(/\s+/g, " ");
+      check(/You have no credits left\. Add a pack when the next job comes along\. The CV builder and your downloads never need credits\./.test(said) && !TIPPY.test(said), `${name} credits @${width}: the balance and the packs, not a thank-you for support`, said);
+    }
+    if (name === "empty") {
       await s.page.getByTestId("credits-member-topup").click();
       await s.page.waitForTimeout(700);
       check(await s.page.evaluate(() => { const r = document.getElementById("packs").getBoundingClientRect(); return r.top < innerHeight * 0.6 && r.bottom > 0; }), `${name} credits @${width}: "Top up" goes to the packs`);
@@ -491,9 +516,21 @@ async function pages(width) {
     check(s.errors.length === 0, `${name} @${width}: no script errors on the two pages`, s.errors);
     await s.ctx.close();
   }
+  // How long the credits last: all of them bought together, or some of them older.
+  for (const [what, st, want] of [["one pack", BOUGHT, "They expire in 365 days."], ["two packs", { ...BOUGHT, balance: 14000, nextExpiry: { credits: 2000, days: 100 } }, "2,000 of them expire in 100 days."]]) {
+    const s = await open(width, st);
+    for (const [url, id] of [["/dashboard", "dashboard-valid"], ["/credits", "credits-valid"]]) {
+      await s.page.goto(`${APP}${url}`, { waitUntil: "networkidle" });
+      const said = await s.page.getByTestId(id).innerText({ timeout: 8000 }).catch(() => "nothing");
+      check(said === want, `${url} @${width}, ${what}: when the credits expire`, said);
+    }
+    const card = (await s.page.getByTestId("credits-balance").innerText()).replace(/\s+/g, " ");
+    check(card.indexOf(want) < card.indexOf("Your last payment went through: Job Hunter, 12,000 credits added."), `/credits @${width}, ${what}: the expiry stands under the balance, before the last payment`, card);
+    await s.ctx.close();
+  }
   for (const reduced of [false, true]) {
-    const s = await open(width, STATES.active, { reduced });
-    await s.page.goto(`${APP}/credits?back=paid&pack=starter`, { waitUntil: "load" });
+    const s = await open(width, BOUGHT, { reduced });
+    await s.page.goto(`${APP}/credits?back=paid&pack=job_hunter`, { waitUntil: "load" });
     const crown = s.page.locator("[data-crown-reveal]");
     await crown.waitFor({ timeout: 8000 });
     const label = `after a purchase @${width}${reduced ? ", less motion" : ""}`;
@@ -502,9 +539,30 @@ async function pages(width) {
     await s.page.waitForTimeout(3000);
     check(await crown.evaluate((e) => { const c = getComputedStyle(e.querySelector("svg")); return c.opacity === "1" && (c.transform === "none" || c.transform === "matrix(1, 0, 0, 1, 0, 0)"); }), `${label}: it ends still and whole`);
     const text = await s.page.getByTestId("credits-back").innerText();
-    check(/Congratulations, you're all set/.test(text) && /You're a MakeMyCV Pro member/.test(text) && /Payment received/.test(text), `${label}: congratulations, in words too`, text);
+    const flat = text.replace(/\s+/g, " ");
+    check(/You're a MakeMyCV Pro member You're Pro\. Your credits are ready — fit your CV to the next job\. Payment received/.test(flat), `${label}: said in words too, a purchase and nothing else`, flat);
+    check(/Payment received for your Job Hunter pack\. No subscription, nothing renews\./.test(flat) && /Just added \+12,000 credits, valid for 12 months/.test(flat) && /Your balance 12,000 credits, enough for \d+ fitted CVs/.test(flat), `${label}: the pack, the credits, how long they last and what the balance is good for`, flat);
+    check(!TIPPY.test(flat), `${label}: nothing that sounds like a tip`, flat);
+    check(await s.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${label}: nothing runs off the side`);
     await shot(s.page, `paid-${reduced ? "still" : "crown"}-${width}`);
     await axe(s.page, label);
+    await s.ctx.close();
+  }
+  // Before the balance is read, and when it cannot be read, nothing is claimed about it.
+  {
+    const s = await open(width, BOUGHT);
+    let answer = () => {};
+    const held = new Promise((ok) => (answer = ok));
+    await s.ctx.route(/\/api\/credits(\?full=1)?$/, async (r) => { await held; await r.fulfill({ status: 500, json: { error: "server_error" } }).catch(() => {}); });
+    await s.page.goto(`${APP}/credits?back=paid&pack=job_hunter`, { waitUntil: "load" });
+    const state = s.page.getByTestId("credits-back");
+    await state.waitFor({ timeout: 8000 });
+    const early = (await state.innerText()).replace(/\s+/g, " ");
+    check(/Payment received\./.test(early) && !/credits are ready|You're Pro/.test(early), `after a purchase @${width}, balance not read yet: only that the payment came in`, early);
+    answer();
+    await state.getByText("We could not read it").waitFor({ timeout: 8000 });
+    const failed = (await state.innerText()).replace(/\s+/g, " ");
+    check(/Your credits are safe/.test(failed) && !/credits are ready|You're Pro/.test(failed), `after a purchase @${width}, balance could not be read: says so, and that the credits are safe`, failed);
     await s.ctx.close();
   }
   // The word in the address is not proof.
@@ -512,6 +570,8 @@ async function pages(width) {
     const s = await open(width, st);
     await s.page.goto(`${APP}/credits?back=paid`, { waitUntil: "networkidle" });
     check((await s.page.locator("[data-crown], [data-member-chip]").count()) === 0, `"?back=paid" typed by hand @${width}, ${who}: no crown`);
+    const words = (await s.page.getByTestId("credits-back").innerText()).replace(/\s+/g, " ");
+    check(!/You're Pro|credits are ready|Just added/.test(words), `"?back=paid" typed by hand @${width}, ${who}: not told that they are Pro or have credits`, words);
     await s.ctx.close();
   }
 }
@@ -550,5 +610,6 @@ await Promise.all(Array.from({ length: 7 }, async () => {
 }));
 await browser.close();
 console.log(`\n${passed} passed, ${failures.length} failed (${Math.round((Date.now() - started) / 1000)}s)`);
+if (early.length) console.log(`waited for ${early.length} pages that were quiet before they had loaded`);
 for (const f of failures) console.log(`  FAIL ${f}`);
 process.exit(failures.length ? 1 : 0);

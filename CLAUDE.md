@@ -336,6 +336,11 @@ hold the list; `npm run smoke:support` checks it in a browser.
   the first download, never in a dialog. Without storage it is not offered.
 - A tip buys nothing. Never say how many people support us, and quote nobody but the one message on
   the home page (`RatingsProof` on the site).
+- **A pack is a purchase, never a tip** (owner, 24 Dec 2026). Nothing a buyer reads (the checkout, `/credits`,
+  the dashboard, /pro, an email) thanks them for "backing" or "supporting" us or says that it keeps the
+  builder free. It says what was bought: the pack, the credits, the balance, when they expire. After a payment:
+  "You're Pro. Your credits are ready — fit your CV to the next job.", where "You're Pro" waits for the server's
+  word like the crown, and "ready" for a balance above zero. `tip.test.ts` holds the words, `smoke:member` the screen.
 - `tip_click` sends `rail` and `context` (`post_export`, `footer`, `about`; `support-page` on /support).
 
 ## Dormant Pro / coupon scaffolding — KEEP IT

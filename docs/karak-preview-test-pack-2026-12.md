@@ -148,7 +148,8 @@ after, and the account count below becomes 8.
 3. On Job Hunter press **Get 12,000 credits**. Expect Ziina's page asking
    for AED 59.00. Pay with the test card as before. No real charge.
 4. **R2, thank-you screen.** Expect a navy screen with no packs under it:
-   "Congratulations, you're all set", "Just added **+12,000** credits",
+   a crown, "You're Pro.", "Your credits are ready — fit your CV to the
+   next job.", "Payment received for your Job Hunter pack.", "Just added **+12,000** credits",
    "Your balance **24,000**", and three buttons with "Tailor my CV for a
    job" in gold. A little confetti falls once (none if your device is set
    to reduce motion).
@@ -164,8 +165,8 @@ after, and the account count below becomes 8.
    need to run a match.)
 6. Tap the pill. **R4, dashboard**: "Welcome back" (no first name yet: it
    comes from a saved application, and this account has none), **24,000**
-   credits, "Enough for 24 tailored CVs, or 20 full job packs.", "Nothing
-   expires for 364 days." or 365, "Tailor for a new job" in green, three
+   credits, "Enough for 24 tailored CVs, or 20 full job packs.", "12,000
+   of them expire in 364 days." or 365, "Tailor for a new job" in green, three
    quick actions, the empty state "Your first application starts with one
    job ad", and **Recent credits** with two lines "Credits bought +12,000".
 7. **R5, the free zone is unchanged.** Open `PREVIEW2/builder`. Expect no

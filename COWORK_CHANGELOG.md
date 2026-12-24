@@ -6,6 +6,19 @@ considered done. This is the shared handoff record between Cowork, Claude Code a
 Format:
 
 ```
+## [2026-12-24 18:48] After a purchase: a pack is bought, never a tip
+
+**Goal:** owner's brief of 24 Dec: the unreleased purchase screens must never sound like a tip. Nothing on sale; prices, the Ko-fi link, Pro's name and crown, titles, descriptions and the rubric unchanged.
+**Files:** `components/credits/CreditsPage.tsx`, `components/dashboard/Dashboard.tsx`, `lib/support/tip.test.ts`, `lib/server/spendGate.test.ts`, `scripts/{member,gates,credits}-smoke.mjs`, two Karak docs, `CLAUDE.md`. No site change.
+**Notes / risks / follow-up:**
+- After a payment: "You're Pro. Your credits are ready — fit your CV to the next job.", then the pack, "No subscription, nothing renews.", the credits added and for how long, the balance and how many fitted CVs it is enough for. "Thank you for backing MakeMyCV" is gone, here and on the empty balance.
+- "You're Pro" waits for the server's word, like the crown (unchanged). "Your credits are ready" waits for a balance above zero.
+- /credits and the dashboard say when credits expire ("They expire in 365 days."). The old "Nothing expires for N days" could be up to a day too generous.
+- Emails, payment descriptions, /pro, terms, refunds and privacy were read: no such wording there.
+- All of it is behind the sales switch: visitors see no difference today.
+- Rollback point: app main `db72c3c`.
+**Suggested commit:** fix(credits): a purchase never reads like a tip
+
 ## [2026-12-24 17:43] The tip link: three quiet places, once a month, apart from Pro
 
 **Goal:** owner's brief of 24 Dec: keep the Ko-fi path for the free builder, separate from Pro sales, with no nagging. Nothing on sale; prices, Pro, titles, descriptions and the rubric unchanged.

@@ -36,7 +36,10 @@ import { trackCredits, type CheckoutBack } from "../../lib/analyticsEvents";
  * feature.
  *
  * Coming back from the payment page is its own screen, not a line: a
- * payment that went through is thanked and says what was added; one that is
+ * payment that went through says what was bought, what was added and how
+ * long it lasts, and never thanks anybody for "backing" or "supporting" us:
+ * a pack is a purchase, a tip is something else (owner, 24 Dec 2026;
+ * lib/support/tip.test.ts). One that is
  * still being confirmed says no credits were added yet and offers "Check
  * again"; one that failed says nothing was charged. Someone who pressed Back
  * on the payment page may still have paid, so that one does not.
@@ -296,6 +299,7 @@ export default function CreditsPage() {
   const providers = info?.providers ?? [];
   const balance = info?.signedIn && account.status !== "out" ? (info.balance ?? 0) : null;
   const expiring = info?.nextExpiry && info.nextExpiry.days !== null && info.nextExpiry.days <= EXPIRY_REMINDER_DAYS ? info.nextExpiry : null;
+  const later = info?.nextExpiry && info.nextExpiry.days !== null && info.nextExpiry.days > EXPIRY_REMINDER_DAYS ? info.nextExpiry : null;
   const last = info?.lastPayment ?? null;
   const checkAgain = (
     <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 12 }}>
@@ -329,7 +333,7 @@ export default function CreditsPage() {
   );
   const nav = <AppNav current="credits" />;
   const isMember = signedIn && (info?.member === "active" || info?.member === "empty");
-  // Both answers are in, or the balance could not be read. Until then the mark over "Congratulations" is left empty, so that one badge never turns into the other.
+  // Both answers are in, or the balance could not be read. Until then the mark over the heading is left empty, so that one badge never turns into the other.
   const markKnown = checkFailed || (info !== null && account.status !== "unknown");
   const testBanner = info?.test === true && (
     <div data-testid="credits-test-banner" role="note" style={{ ...card, background: "var(--ff-warn-soft)", color: "var(--ff-warn)", fontSize: 13, lineHeight: 1.5, boxShadow: "none" }}>
@@ -339,6 +343,12 @@ export default function CreditsPage() {
 
   // ── A payment that went through ───────────────────────────────────────
   if (back === "paid") {
+    // The pack as the server knows it; the address only says how it got here.
+    const bought = last?.state === "paid" && last.credits === added ? packById(last.packId).name : null;
+    const fitted = balance === null ? 0 : affordable(balance, "tailor");
+    // Until the balance is read, the two lines under the heading keep their room and say nothing.
+    const waiting = !markKnown;
+    const packName = bought ?? (waiting ? PACKS.find((p) => p.credits === added)?.name : undefined);
     return (
       <div style={shell} data-testid="credits-page" data-view="success">
         <style>{CSS}</style>
@@ -366,10 +376,18 @@ export default function CreditsPage() {
             )}
           </div>
           <h1 ref={stateHeading} tabIndex={-1} className="kc-rise" style={{ ...display, fontSize: 28, lineHeight: 1.2, color: "#fff", outline: "none" }}>
-            Congratulations, you&apos;re all set
+            {/* "You're Pro" is the server's word, like the crown above it. */}
+            {markKnown && isMember ? "You're Pro." : "Payment received."}
           </h1>
-          <p style={{ margin: 0, fontSize: 15, lineHeight: 1.55, color: "rgba(255,255,255,0.86)", maxWidth: 520 }}>
-            Payment received. Thank you for backing MakeMyCV: it helps keep the builder free for everyone.
+          {/* Said only of credits that are really there. */}
+          {(waiting || (balance !== null && balance > 0)) && (
+            <p style={{ margin: 0, fontSize: 17, lineHeight: 1.45, fontWeight: 600, color: "#fff", maxWidth: 520, visibility: waiting ? "hidden" : "visible" }} data-testid="credits-ready">
+              {"Your credits are ready \u2014 fit your CV to the next job."}
+            </p>
+          )}
+          <p style={{ margin: 0, fontSize: 14, lineHeight: 1.55, color: "rgba(255,255,255,0.86)", maxWidth: 520, visibility: waiting ? "hidden" : "visible" }} data-testid="credits-receipt">
+            {isMember ? "Payment received" : "One payment"}
+            {packName ? ` for your ${packName} pack` : ""}. No subscription, nothing renews.
           </p>
           <div className="kc-rise" style={{ display: "flex", flexWrap: "wrap", justifyContent: "center", gap: 12, width: "100%", maxWidth: 520 }}>
             {added !== null && (
@@ -384,7 +402,7 @@ export default function CreditsPage() {
               <p style={{ ...display, fontSize: 30, color: "#fff" }} data-balance>
                 {balance !== null ? n(balance) : checkFailed ? "?" : "…"}
               </p>
-              <p style={{ margin: 0, fontSize: 13, color: "rgba(255,255,255,0.8)" }}>{balance === null && checkFailed ? "We could not read it. Your credits are safe: reload the page in a moment." : "credits"}</p>
+              <p style={{ margin: 0, fontSize: 13, color: "rgba(255,255,255,0.8)" }}>{balance === null && checkFailed ? "We could not read it. Your credits are safe: reload the page in a moment." : fitted > 0 ? `credits, enough for ${n(fitted)} fitted ${fitted === 1 ? "CV" : "CVs"}` : "credits"}</p>
             </div>
           </div>
           {expiring && (
@@ -393,8 +411,7 @@ export default function CreditsPage() {
             </p>
           )}
           <p style={{ margin: "4px 0 0", fontSize: 15, lineHeight: 1.55, color: "#fff", maxWidth: 520 }}>
-            Next: pick a job you actually want and let&apos;s make your CV speak to that ad. We can&apos;t promise the job. We can make sure the person reading
-            sees why it should be you.
+            Pick a job you actually want. We can&apos;t promise the job. We can make sure the person reading sees why it should be you.
           </p>
           <div style={{ display: "flex", flexDirection: "column", gap: 10, width: "100%", maxWidth: 360 }}>
             <Link href="/jd-match" className="kc-gold" style={{ minHeight: 52 }} data-next="tailor">
@@ -500,7 +517,7 @@ export default function CreditsPage() {
         </div>
       </section>
 
-      {/* "Top up" in the menu leads here: a member with none left is known, thanked, and right above the packs. */}
+      {/* "Top up" in the menu leads here: a member with none left is known, and right above the packs. */}
       <section id="balance" style={{ ...card, display: "flex", flexDirection: "column", gap: 8, scrollMarginTop: 16 }} data-testid="credits-balance">
         {balance !== null ? (
           <>
@@ -509,7 +526,7 @@ export default function CreditsPage() {
               <div data-testid="credits-member" style={{ display: "flex", flexDirection: "column", gap: 6 }}>
                 <p style={{ ...display, fontSize: 20, lineHeight: 1.25, color: "var(--ff-ink)" }}>Good to see you again</p>
                 <p style={{ margin: 0, fontSize: 14, lineHeight: 1.55, color: "var(--ff-ink-2)" }}>
-                  You have no credits left. Thank you for backing MakeMyCV. {providers.length > 0 ? "Top up when the next job comes along: everything free stays free." : "Everything free stays free."}
+                  You have no credits left. {providers.length > 0 ? "Add a pack when the next job comes along. " : ""}The CV builder and your downloads never need credits.
                 </p>
                 {providers.length > 0 && (
                   <a href="#packs" className="kc-gold" style={{ minHeight: 44, alignSelf: "flex-start", margin: "4px 0", padding: "0 22px" }} data-testid="credits-member-topup">
@@ -521,14 +538,19 @@ export default function CreditsPage() {
             <p style={{ margin: 0, fontSize: 15, color: "var(--ff-ink)" }}>
               Your balance: <strong data-balance>{n(balance)}</strong> credits
             </p>
-            {back === null && last?.state === "paid" && last.fresh && (
-              <p style={{ margin: 0, fontSize: 13, color: "var(--ff-ink-2)" }} data-testid="credits-last-paid">
-                Your last payment went through: {n(last.credits)} credits were added.
-              </p>
-            )}
             {expiring && (
               <p style={{ margin: 0, fontSize: 13, color: "var(--ff-warn)" }} data-testid="credits-expiry">
                 {n(expiring.credits)} of them expire in {expiring.days} {expiring.days === 1 ? "day" : "days"}.
+              </p>
+            )}
+            {later && (
+              <p style={{ margin: 0, fontSize: 13, color: "var(--ff-ink-2)" }} data-testid="credits-valid">
+                {later.credits === balance ? "They" : `${n(later.credits)} of them`} expire in {n(later.days as number)} days.
+              </p>
+            )}
+            {back === null && last?.state === "paid" && last.fresh && (
+              <p style={{ margin: 0, fontSize: 13, color: "var(--ff-ink-2)" }} data-testid="credits-last-paid">
+                Your last payment went through: {packById(last.packId).name}, {n(last.credits)} credits added.
               </p>
             )}
           </>

@@ -386,7 +386,7 @@ async function payStates(viewport, name) {
     if (!reducedMotion) {
       const text = (await state.innerText()).replace(/\s+/g, " ");
       check((await s.page.getByTestId("credits-page").getAttribute("data-view")) === "success" && (await s.page.locator("[data-pack]").count()) === 0, `${tag}: a whole screen of its own, with no packs under it`);
-      check(/Congratulations, you're all set/.test(text) && /Payment received\. Thank you for backing MakeMyCV/.test(text), `${tag}: congratulations and thanks`, text.slice(0, 160));
+      check(/Payment received\. Your credits are ready — fit your CV to the next job\. One payment/.test(text) && !/You're Pro/.test(text), `${tag}: the payment and the credits, and no "Pro" the server has not said`, text.slice(0, 200));
       check((await s.page.getByTestId("credits-added").innerText()).replace(/\s+/g, " ") === "Just added +12,000 credits, valid for 12 months", `${tag}: what was just added, big`, await s.page.getByTestId("credits-added").innerText());
       check((await s.page.locator("[data-balance]").innerText()) === "12,000" && parseFloat(await s.page.locator("[data-balance]").evaluate((e) => getComputedStyle(e).fontSize)) >= 28, `${tag}: the new balance, big`);
       const next = await state.locator("[data-next]").evaluateAll((els) => els.map((e) => `${e.textContent.trim()}→${e.getAttribute("href")}:${e.className}`));
@@ -631,6 +631,8 @@ async function navigation(viewport, name) {
     await s.page.getByLabel(/^Headline/).waitFor({ timeout: 30000 });
     await s.page.waitForFunction(() => [...document.querySelectorAll("input")].some((i) => i.value === "Senior Accountant, round trip"), null, { timeout: 10000 }).catch(() => {});
     check((await s.page.getByLabel(/^Headline/).inputValue()) === "Senior Accountant, round trip" && (await s.page.getByLabel(/^First name/).inputValue()) === "Pack", `${name} round trip: back in the builder the draft is as it was left, edit included`);
+    // Drawn once the account has answered, which can be after the form.
+    await s.page.getByTestId("dashboard-link").first().waitFor({ timeout: 15000 }).catch(() => {});
     check((await s.page.getByTestId("dashboard-link").count()) === 1, `${name} round trip: and the person is still signed in`);
     // The browser's own Back button.
     await s.page.goBack();
