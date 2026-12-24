@@ -9,7 +9,7 @@ import { PRO_NAME } from "../../lib/pro/content";
 // MakeMyCV Pro inside the app (22 Dec 2026). The same page as
 // www.makemycv.ae/pro, which is the one search engines index; this one is for
 // someone already here. It sells nothing by itself: see ProPage.
-const SHARE_PICTURE = { url: "https://www.makemycv.ae/og/pro.png", width: 1200, height: 630, alt: "MakeMyCV Pro: one CV line before and after it is fitted to a job ad" };
+const SHARE_PICTURE = { url: "https://www.makemycv.ae/og/pro.png", width: 1200, height: 630, alt: "MakeMyCV Pro: a made-up CV line before and after it is fitted to a job ad" };
 
 export const metadata: Metadata = {
   title: PRO_NAME,

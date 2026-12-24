@@ -6,7 +6,7 @@ considered done. This is the shared handoff record between Cowork, Claude Code a
 Format:
 
 ```
-## [2026-12-24 19:30] MakeMyCV Pro: packs sold as fitted CVs, and the small movements
+## [2026-12-24 16:08] MakeMyCV Pro: packs sold as fitted CVs, and the small movements
 
 **Goal:** owner's brief of 24 Dec: sell fitted CVs and job packs first and credits second, fix four pieces of wording, and add seven named small movements. Nothing goes on sale; prices, the free promise, titles, descriptions and the rubric unchanged.
 **Files:** new `components/motion/{motion.css,marks.tsx,useHop.ts}` (shared with the site); edited `lib/pro/{content,moments}.ts`, `components/pro/{ProPage,ProCard,ProLink,ProStickyCta}.tsx`, `pro.module.css` (all shared), `components/credits/CreditsPage.tsx`, `ReviewStep.tsx`, `FeedbackCard.tsx`, `app/{pro,resume-checker}/page.tsx`, `ChecksCard.tsx`, `app/globals.css`, `content.test.ts`, `spendGate.test.ts`, `scripts/pro-smoke.mjs`

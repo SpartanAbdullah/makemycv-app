@@ -571,7 +571,7 @@ clock. What is not on sale at launch stands under the list as "Coming later"
 with no price (`proSpends`).
 *The small movements* are seven, in `components/motion/` (byte-identical in both
 repos, its header has the rules): relay, hop, cross, pen, trace, sent, fill. No
-eighth without the owner. "Sent" is drawn only after a server said yes: a
+eighth without the owner. "Sent" is drawn only after a server said yes (its tick also after a copy): a
 `mailto:` button can never know, so it never says it. A Pro link may hold the
 relay arrow and no other picture.
 *The identity is type (23 Dec 2026, owner).* "MakeMyCV" and a gold PRO badge

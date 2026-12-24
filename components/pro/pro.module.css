@@ -347,7 +347,7 @@
 .heroCard .brandLine .soon { margin-left: auto; font-size: 12.5px; padding: 2px 9px; }
 .heroCardMini { display: none; margin: 12px 0 10px; }
 .heroCardLine { margin-top: 6px; font-family: var(--font-display, inherit); font-size: 23px; font-weight: 700; line-height: 1.15; letter-spacing: -0.015em; }
-.heroCardLine span { color: var(--gold-lt); }
+.heroCardLine span { display: inline-block; color: var(--gold-lt); }
 .heroCard .loom { margin: 14px 0 12px; }
 .heroCardFoot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 18px; }
 .heroCardFoot .anchor { flex: 1 1 290px; }

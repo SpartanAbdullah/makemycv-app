@@ -8,7 +8,8 @@
      cross  the plus of a question turns into a cross
      pen    a line is drawn under a link
      trace  a gold line goes once round a Pro card
-     sent   a tick is drawn when a server has said yes, never before
+     sent   a tick is drawn when a server, or the clipboard, has said yes, never
+            before
      fill   a square grows from the corner of a second button
 
    Rules: every one answers something a person did, but the trace of the
@@ -95,6 +96,10 @@ details[open] > summary .mi-cross { transform: rotate(45deg); }
   .mi-hop-a { animation: mi-hop-a var(--mi-spring-time) var(--mi-spring); }
   .mi-hop-b { animation: mi-hop-b var(--mi-spring-time) var(--mi-spring); }
   .mi-tick path { stroke-dasharray: 1; animation: mi-tick var(--mi-step) var(--mi-glide) 80ms both; }
+}
+/* The app's and the site's buttons bring a "transition: all" of their own, which would grow the square anyway. */
+@media (prefers-reduced-motion: reduce) {
+  .mi-fill.mi-fill, .cv-btn-secondary.cv-btn-secondary { transition-property: background-color, border-color, box-shadow; }
 }
 @media (prefers-reduced-motion: no-preference) and (hover: hover) {
   .mi-relay svg { transition: transform var(--mi-step) var(--mi-glide); }
