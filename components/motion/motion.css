@@ -88,7 +88,7 @@ details[open] > summary .mi-cross { transform: rotate(45deg); }
   .mi-pen { transition: background-size var(--mi-step) var(--mi-glide); }
   .mi-cross { transition: transform var(--mi-spring-time) var(--mi-spring), color var(--mi-quick) ease, border-color var(--mi-quick) ease; }
   .mi-fill.mi-fill, .cv-btn-secondary.cv-btn-secondary {
-    transition: background-size var(--mi-step) var(--mi-glide), background-color var(--mi-quick) ease, border-color var(--mi-quick) ease, box-shadow var(--mi-quick) ease, transform var(--mi-quick) ease;
+    transition: background-size var(--mi-step) var(--mi-glide), background-color var(--mi-quick) ease, border-color var(--mi-quick) ease, box-shadow var(--mi-quick) ease, transform var(--mi-quick) ease, translate var(--mi-quick) ease;
   }
   .mi-trace-hover::after { transition: --mi-turn 700ms var(--mi-glide); }
   .mi-trace[data-light="play"]::after { animation: mi-trace var(--mi-trace-time) var(--mi-glide) both; }

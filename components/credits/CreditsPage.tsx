@@ -573,8 +573,8 @@ export default function CreditsPage() {
           const soft = hero ? "rgba(255,255,255,0.84)" : "var(--ff-ink-2)";
           const quiet = hero ? "rgba(255,255,255,0.74)" : "var(--ff-muted)";
           const rows: Array<[string, React.ReactNode]> = [
+            ["packs", <>Or <strong>{n(jobPacks)}</strong> full job packs (CV, cover letter and message)</>],
             ["credits", <>Paid as <strong>{n(pack.credits)}</strong> credits</>],
-            ["packs", <>or <strong>{n(jobPacks)}</strong> full job packs (CV, cover letter and message)</>],
             ["extras", <>Extra cover letters and messages when your free daily ones run out</>],
             ["dashboard", <>Your applications dashboard, with a status for each</>],
             ["expiry", <>Valid for {months} months</>],

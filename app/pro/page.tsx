@@ -17,7 +17,7 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
   // Shared from here it shows the picture of www's /pro, which is the page to share.
   openGraph: { type: "website", locale: "en_AE", url: "https://www.makemycv.ae/pro", siteName: "MakeMyCV.ae", title: PRO_NAME, images: [SHARE_PICTURE] },
-  twitter: { card: "summary_large_image", title: PRO_NAME, images: [SHARE_PICTURE.url] },
+  twitter: { card: "summary_large_image", creator: "@makemycv", title: PRO_NAME, images: [SHARE_PICTURE.url] },
 };
 
 // The launch offer has a first and a last day, so the page is made again every hour.

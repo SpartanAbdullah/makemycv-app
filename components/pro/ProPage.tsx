@@ -157,7 +157,7 @@ export function ProPage({ now }: { now: Date }) {
                 <p className={s.price}>
                   AED {pack.aed} <span>once</span>
                 </p>
-                <p className={s.perCv}>
+                <p className={s.perCv} data-pro-per>
                   <strong>{perTailor(pack)}</strong> for each fitted CV
                 </p>
                 <p className={s.packJobs}>
@@ -199,7 +199,8 @@ export function ProPage({ now }: { now: Date }) {
                 </li>
               ))}
             </ol>
-            <ProLink href={PRO_LINKS.tailor} surface="pro_packs" className={s.primary} arrow>
+            {/* `pro_packs` means "a pack was chosen" once packs have buttons, so this one counts with the other free start then. */}
+            <ProLink href={PRO_LINKS.tailor} surface={PRO_OPEN ? "pro_end" : "pro_packs"} className={s.primary} arrow>
               {PRO_CTA.tailor}
             </ProLink>
           </div>

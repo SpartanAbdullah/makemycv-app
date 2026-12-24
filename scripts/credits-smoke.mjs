@@ -163,9 +163,9 @@ async function on(viewport, name) {
   const packs = await page.locator("[data-pack]").evaluateAll((els) => els.map((e) => ({ id: e.getAttribute("data-pack"), price: e.querySelector("[data-price]")?.textContent?.trim(), struck: Boolean(e.querySelector("s")), offer: Boolean(e.querySelector("[data-offer]")), popular: /Recommended/.test(e.textContent), pay: [...e.querySelectorAll("[data-pay]")].map((b) => `${b.getAttribute("data-pay")}:${b.textContent.trim()}`) })));
   if (OFFER) {
     check(packs.every((p) => p.struck && p.offer), `${name}: inside the dated offer every pack shows the full price crossed out and the offer's last day`, packs);
-    check(/29\.50/.test(packs[0].price) && /14\.50/.test(packs[1].price) && /49\.50/.test(packs[2].price), `${name}: the offer price is half of 59, 29 and 99`, packs.map((p) => p.price));
+    check(/29\.50/.test(packs[0].price) && /14\.50/.test(packs[2].price) && /49\.50/.test(packs[1].price), `${name}: the offer price is half of 59, 29 and 99`, packs.map((p) => p.price));
   } else {
-    check(JSON.stringify(packs.map((p) => [p.id, p.price])) === JSON.stringify([["job_hunter", "AED 59"], ["starter", "AED 29"], ["pro", "AED 99"]]), `${name}: three packs at AED 59 (first), 29 and 99`, packs.map((p) => p.price));
+    check(JSON.stringify(packs.map((p) => [p.id, p.price])) === JSON.stringify([["job_hunter", "AED 59"], ["pro", "AED 99"], ["starter", "AED 29"]]), `${name}: three packs at AED 59 (first), 99 and 29`, packs.map((p) => p.price));
     check(packs.every((p) => !p.struck && !p.offer), `${name}: with no dated offer set, no price is crossed out and no offer is claimed`);
   }
   const terms = await page.getByTestId("credits-terms").locator("a").evaluateAll((els) => els.map((e) => [e.getAttribute("href"), Math.round(e.getBoundingClientRect().height)]));

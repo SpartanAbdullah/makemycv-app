@@ -60,8 +60,8 @@ export const PRO_PACKS: readonly ProPack[] = [
 
 export type ProSpend = { id: "tailor" | "job_pack" | "cover_letter" | "linkedin_message" | "bullet_fix_session"; label: string; detail: string; credits: number; later?: true };
 export const PRO_SPENDS: readonly ProSpend[] = [
-  { id: "tailor", label: "Tailored CV", detail: "Your CV reworded for one job ad. You keep or skip each change.", credits: 1000 },
-  { id: "job_pack", label: "Full job pack", detail: "The tailored CV with a cover letter and a recruiter message that do not count against your free daily ones.", credits: 1200 },
+  { id: "tailor", label: "Fitted CV", detail: "Your CV reworded for one job ad. You keep or skip each change.", credits: 1000 },
+  { id: "job_pack", label: "Full job pack", detail: "The fitted CV with a cover letter and a recruiter message that do not count against your free daily ones.", credits: 1200 },
   { id: "cover_letter", label: "Extra cover letter", detail: "When the free ones for the day are used up.", credits: 300 },
   { id: "linkedin_message", label: "Extra recruiter message", detail: "When the free ones for the day are used up.", credits: 200 },
   { id: "bullet_fix_session", label: "Bullet-fix session", detail: "More AI rewrites from your ATS report's fix list, past the free ones. The bullet rewriter in the builder stays free.", credits: 100, later: true },
@@ -98,7 +98,7 @@ export const proSteps = (open: boolean): readonly { title: string; body: string;
   { title: "Your first fitted CV", body: "Paste one job ad and keep the changes you like.", tag: "Free" },
   {
     title: "The jobs after that",
-    body: open ? "Take a pack if you want more. If not, carry on with the free tools." : "Packs are not on sale yet. Until they are, fitting your CV stays free within a daily limit.",
+    body: "Take a pack if you want more. If not, carry on with the free tools.",
     tag: open ? `From AED ${Math.min(...PRO_PACKS.map((p) => p.aed))}` : `At launch, from AED ${Math.min(...PRO_PACKS.map((p) => p.aed))}`,
   },
 ];
@@ -186,8 +186,8 @@ export const FREE_VS_PRO: ReadonlyArray<{ label: string; free: ProCell; pro: Pro
   { label: "ATS checker and fix list", free: true, pro: true },
   { label: "Match your CV to a job ad and see the gaps", free: true, pro: true },
   { label: "AI bullet rewriter in the builder", free: "Free within a daily limit", pro: "Free within a daily limit" },
-  { label: "CV tailored to a job ad", free: "Your first one", pro: TAILORS_BY_PACK },
-  { label: "Cover letters and recruiter messages", free: "Free within a daily limit", pro: "More on a busy day" },
+  { label: "CV fitted to a job ad", free: "Your first one", pro: TAILORS_BY_PACK },
+  { label: "Cover letters and recruiter messages", free: "Free within a daily limit", pro: "Free daily, then credits" },
   { label: "Full job pack: CV, letter and message together", free: null, pro: true },
   { label: "Applications dashboard, with a status for each job", free: "With a free account", pro: true },
 ];

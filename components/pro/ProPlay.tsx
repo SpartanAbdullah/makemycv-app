@@ -25,7 +25,8 @@ export function ProPlay() {
         box.dataset.light = "play";
         io.disconnect();
       },
-      { threshold: 0.35 },
+      // A third of it, or most of the window where it is taller than that (a page zoomed to 400%).
+      { threshold: Math.min(0.35, (0.5 * window.innerHeight) / Math.max(1, box.offsetHeight)) },
     );
     io.observe(box);
     return () => {

@@ -164,7 +164,7 @@ async function proPage(base, where, w, h) {
   check(top && top.y >= menu && top.y < h, `${name}: "See packs" brings the packs into view, clear of the menu`, { top, menu });
   const edges = await page.evaluate(() => [...document.querySelectorAll("[data-pro-page] h1, #packs-title, #dashboard-title, #free-vs-pro, [data-pro-benefits] h3, a img, a svg")].slice(0, 400).filter((e) => e.matches("h1, h2, h3") || e.closest("header, nav")).map((e) => Math.round(e.getBoundingClientRect().left)).filter((x) => x > 0));
   check(Math.min(...edges) >= 0 && (await page.evaluate(() => new Set([...document.querySelectorAll("[data-pro-page] h1, #packs-title, #dashboard-title, #free-vs-pro, #pro-faq")].map((e) => Math.round(e.getBoundingClientRect().left))).size)) === 1, `${name}: the sections share one left edge`, edges.slice(0, 12));
-  const y = await page.evaluate(() => Object.fromEntries([...document.querySelectorAll("[data-pro-pack]")].map((p) => [p.dataset.proPack, { top: p.getBoundingClientRect().top, name: p.querySelector("h3").getBoundingClientRect().top, per: p.querySelector("p:nth-of-type(n) > strong").getBoundingClientRect().top }])));
+  const y = await page.evaluate(() => Object.fromEntries([...document.querySelectorAll("[data-pro-pack]")].map((p) => [p.dataset.proPack, { top: p.getBoundingClientRect().top, name: p.querySelector("h3").getBoundingClientRect().top, per: p.querySelector("[data-pro-per] strong").getBoundingClientRect().top }])));
   if (w < 900 && !OPEN) check(y.job_hunter.top < y.pro.top && y.pro.top < y.starter.top, `${name}: the recommended pack comes first, then the largest`, y);
   else if (w < 900) check(y.pro.top < y.job_hunter.top && y.job_hunter.top < y.starter.top, `${name}: the packs stand in the order the keyboard goes`, y);
   else check([y.starter, y.pro].every((p) => Math.abs(p.name - y.job_hunter.name) <= 1 && Math.abs(p.per - y.job_hunter.per) <= 8), `${name}: names and prices for each CV line up`, y);
@@ -189,7 +189,7 @@ async function proPage(base, where, w, h) {
   } else check(!(await sticky.isVisible().catch(() => false)), `${name}: no bar on a wide window`);
   await page.locator("details").first().locator("summary").click();
   check(await page.locator("details p").first().isVisible(), `${name}: a question opens`);
-  await page.locator("[data-pro-link='pro_end']").scrollIntoViewIfNeeded();
+  await page.locator("[data-pro-link='pro_end']").last().scrollIntoViewIfNeeded();
   await page.waitForTimeout(300);
   check((await sticky.count()) === 0 || !(await sticky.isVisible()), `${name}: it is gone where the same button is part of the page`);
   const ev = await events(page);

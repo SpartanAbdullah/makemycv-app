@@ -329,8 +329,8 @@ async function pricing(viewport, name) {
       bg: getComputedStyle(e).backgroundColor,
       badge: e.querySelector("[data-karak-badge]")?.textContent.trim() ?? "",
       bestFor: e.querySelector("[data-best-for]")?.textContent.trim() ?? "",
-      credits: e.querySelector("[data-credits]")?.textContent.replace(/\s+/g, " ").trim() ?? "",
-      creditsSize: parseFloat(getComputedStyle(e.querySelector("[data-credits] span")).fontSize),
+      cvs: e.querySelector("[data-tailors]")?.textContent.replace(/\s+/g, " ").trim() ?? "",
+      cvsSize: parseFloat(getComputedStyle(e.querySelector("[data-tailors] span")).fontSize),
       maths: e.querySelector("[data-maths]")?.textContent.trim() ?? "",
       rows: [...e.querySelectorAll("[data-row]")].map((r) => r.textContent.replace(/^✓\s*/, "").trim()),
       cta: e.querySelector('[data-pay="ziina"]')?.textContent.trim() ?? "",
@@ -344,20 +344,20 @@ async function pricing(viewport, name) {
   check(packs[0].priceSize > packs[1].priceSize && packs[0].w >= packs[1].w && packs[0].y < packs[1].y, `${name} pricing: the hero is larger and above the other two`, packs.map((p) => [p.w, p.y, p.priceSize]));
   const byId = Object.fromEntries(packs.map((p) => [p.id, p]));
   if (viewport.width >= 860) {
-    check(byId.starter.x < byId.job_hunter.x && byId.job_hunter.x < byId.pro.x && Math.abs(byId.starter.y - byId.pro.y) < 2 && byId.job_hunter.y - byId.starter.y < 0 && byId.starter.y - byId.job_hunter.y < 40, `${name} pricing: three packs side by side, Job Hunter in the middle`, packs.map((p) => [p.id, p.x, p.y]));
+    check(byId.pro.x < byId.job_hunter.x && byId.job_hunter.x < byId.starter.x && Math.abs(byId.starter.y - byId.pro.y) < 2 && byId.job_hunter.y - byId.starter.y < 0 && byId.starter.y - byId.job_hunter.y < 40, `${name} pricing: three packs side by side, the largest first and Job Hunter in the middle`, packs.map((p) => [p.id, p.x, p.y]));
   } else {
-    check(byId.job_hunter.y < byId.starter.y && byId.starter.y < byId.pro.y && Math.abs(byId.job_hunter.x - byId.pro.x) < 2, `${name} pricing: stacked, Job Hunter first`, packs.map((p) => [p.id, p.x, p.y]));
+    check(byId.job_hunter.y < byId.pro.y && byId.pro.y < byId.starter.y && Math.abs(byId.job_hunter.x - byId.pro.x) < 2, `${name} pricing: stacked, Job Hunter first`, packs.map((p) => [p.id, p.x, p.y]));
   }
   check(byId.job_hunter.badge === "◆Recommended" && byId.starter.badge === "" && byId.pro.badge === "" && byId.job_hunter.bg === "rgb(27, 42, 74)" && byId.starter.bg !== byId.job_hunter.bg, `${name} pricing: Job Hunter alone is recommended and in the premium colours`, [byId.job_hunter.badge, byId.job_hunter.bg, byId.starter.bg]);
-  check(/^3,000 credits$/.test(byId.starter.credits) && /^12,000 credits$/.test(byId.job_hunter.credits) && /^30,000 credits$/.test(byId.pro.credits) && packs.every((p) => p.creditsSize >= 36), `${name} pricing: the credits are the biggest thing on each card`, packs.map((p) => [p.credits, p.creditsSize]));
+  check(/^3 fitted CVs$/.test(byId.starter.cvs) && /^12 fitted CVs$/.test(byId.job_hunter.cvs) && /^30 fitted CVs$/.test(byId.pro.cvs) && packs.every((p) => p.cvsSize >= 36), `${name} pricing: the fitted CVs are the biggest thing on each card`, packs.map((p) => [p.cvs, p.cvsSize]));
   check(/trying it/.test(byId.starter.bestFor) && /active job hunt/.test(byId.job_hunter.bestFor) && /applying widely/.test(byId.pro.bestFor), `${name} pricing: a "Best for" line on each`, packs.map((p) => p.bestFor));
-  check(byId.starter.maths === "That works out at AED 9.67 per tailored CV." && byId.job_hunter.maths === "That works out at AED 4.92 per tailored CV." && byId.pro.maths === "That works out at AED 3.30 per tailored CV.", `${name} pricing: the price per tailored CV, worked out from the price`, packs.map((p) => p.maths));
-  check(packs.every((p) => p.rows.length === 6) && byId.starter.rows[0] === "Up to 3 tailored CVs" && byId.job_hunter.rows[0] === "Up to 12 tailored CVs" && byId.pro.rows[0] === "Up to 30 tailored CVs" && /about 10 full job packs/.test(byId.job_hunter.rows[1]) && /about 2 full job packs/.test(byId.starter.rows[1]) && /about 25 full job packs/.test(byId.pro.rows[1]), `${name} pricing: the rows that differ are numbers (3 / 12 / 30 tailored CVs; 2 / 10 / 25 job packs)`, packs.map((p) => p.rows.slice(0, 2)));
+  check(byId.starter.maths === "That works out at AED 9.67 for each fitted CV." && byId.job_hunter.maths === "That works out at AED 4.92 for each fitted CV." && byId.pro.maths === "That works out at AED 3.30 for each fitted CV.", `${name} pricing: the price of a fitted CV, worked out from the price`, packs.map((p) => p.maths));
+  check(packs.every((p) => p.rows.length === 6) && byId.starter.rows[1] === "Paid as 3,000 credits" && byId.job_hunter.rows[1] === "Paid as 12,000 credits" && byId.pro.rows[1] === "Paid as 30,000 credits" && /^Or 10 full job packs/.test(byId.job_hunter.rows[0]) && /^Or 2 full job packs/.test(byId.starter.rows[0]) && /^Or 25 full job packs/.test(byId.pro.rows[0]), `${name} pricing: the rows that differ are numbers (2 / 10 / 25 job packs; the credits)`, packs.map((p) => p.rows.slice(0, 2)));
   check([2, 3, 4, 5].every((i) => byId.starter.rows[i] === byId.job_hunter.rows[i] && byId.pro.rows[i] === byId.job_hunter.rows[i]) && /Valid for 12 months/.test(byId.pro.rows[4]) && /Refund within 60 days; in full in the first 30 if unused/.test(byId.pro.rows[5]), `${name} pricing: the other four rows are the same on all three, expiry and refund included`, byId.pro.rows.slice(2));
   check(byId.job_hunter.cta === "Get 12,000 credits" && byId.starter.cta === "Get 3,000 credits" && byId.pro.cta === "Get 30,000 credits", `${name} pricing: each button says what you get`, packs.map((p) => p.cta));
   const pageText = await page.getByTestId("credits-page").innerText();
   check(!/get hired|guarantee|hurry|limited time|only \d+ left|last chance|most popular/i.test(pageText), `${name} pricing: no promise of a job, no urgency, no claim about other buyers`);
-  check(JSON.stringify(packs.map((p) => p.price)) === JSON.stringify(["AED 59", "AED 29", "AED 99"]) && packs.every((p) => p.struck === 0), `${name} pricing: full prices, and nothing crossed out while no offer is dated`, packs.map((p) => p.price));
+  check(JSON.stringify(packs.map((p) => p.price)) === JSON.stringify(["AED 59", "AED 99", "AED 29"]) && packs.every((p) => p.struck === 0), `${name} pricing: full prices, and nothing crossed out while no offer is dated`, packs.map((p) => p.price));
   const spend = (await page.getByTestId("credits-spend-list").innerText()).replace(/\s+/g, " ");
   // The bullet-fix session is on sale only in a build where the AI fixes are switched on too (SMOKE_FIXES=on).
   const FIXES = process.env.SMOKE_FIXES === "on";

@@ -71,7 +71,9 @@ describe("MakeMyCV Pro: the page quotes what the shop charges", () => {
     assert.deepEqual(PRO_PACKS_SHOWN.map((p) => p.id), ["pro", "job_hunter", "starter"]);
     const card = read("components", "pro", "ProPage.tsx").replace(/\r\n/g, "\n").split("PRO_PACKS_SHOWN.map(")[1];
     const at = (s: string) => card.indexOf(s);
-    assert.ok(at("tailorsIn(pack.credits)}</strong>") < at("AED {pack.aed}") && at("AED {pack.aed}") < at("perTailor(pack)") && at("perTailor(pack)") < at("jobPacksIn(pack.credits)") && at("jobPacksIn(pack.credits)") < at("count(pack.credits)"));
+    const order = ["tailorsIn(pack.credits)}</strong>", "AED {pack.aed}", "perTailor(pack)", "jobPacksIn(pack.credits)", "count(pack.credits)"].map(at);
+    assert.ok(order.every((x) => x >= 0), "each is on the card");
+    assert.deepEqual(order, [...order].sort((a, b) => a - b));
   });
 
   test("the three facts and the three steps say the policy and nothing more", () => {
@@ -83,7 +85,7 @@ describe("MakeMyCV Pro: the page quotes what the shop charges", () => {
       assert.deepEqual(steps.map((s) => s.tag).slice(0, 2), ["Free", "Free"]);
       assert.match(steps[2].tag, new RegExp(`from AED ${Math.min(...PACKS.map((p) => p.aed))}$`, "i"));
     }
-    assert.match(proSteps(false)[2].body + proSteps(false)[2].tag, /not on sale yet.*At launch/);
+    assert.match(proSteps(false)[2].tag, /^At launch/);
     assert.doesNotMatch(JSON.stringify(proSteps(true)), /launch|not on sale/i);
   });
 
@@ -109,7 +111,7 @@ describe("MakeMyCV Pro: the page quotes what the shop charges", () => {
     assert.doesNotMatch(proBenefits(true).map((b) => b.body).join(" "), /launch/);
     assert.deepEqual(freeVsPro(true), FREE_VS_PRO);
     // The column is "With any pack": no cell may promise more than the packs hold.
-    assert.equal(FREE_VS_PRO.find((r) => r.label === "CV tailored to a job ad")!.pro, "Up to 3, 12 or 30, by pack");
+    assert.equal(FREE_VS_PRO.find((r) => r.label === "CV fitted to a job ad")!.pro, "Up to 3, 12 or 30, by pack");
     assert.equal(freeVsPro(false).filter((r, i) => r !== FREE_VS_PRO[i]).length, 1, "nothing else in the table moves");
     assert.doesNotMatch(noComments(read("components", "pro", "ProPage.tsx")), /The dashboard opens/);
   });
