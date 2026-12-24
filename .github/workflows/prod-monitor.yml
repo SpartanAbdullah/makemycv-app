@@ -1,9 +1,12 @@
 # Production monitor for app.makemycv.ae (2026-10-31, session 6 ops).
 #
-# What it does, every day: hits /api/health and the public pages. On Mondays
-# and on demand it also runs the three browser smokes (builder, import,
-# checker) against PRODUCTION, with screenshots. The other six days are light
-# (2026-12-24), to save requests: the Vercel plan allows 1M in 30 days. Logs are uploaded as artifacts. A check counts
+# What it does, every day: hits /api/health and the public pages (a LIGHT run).
+# A FULL run adds the three browser smokes (builder, import, checker) against
+# PRODUCTION, with screenshots. To save requests (the Vercel plan allows 1M in
+# 30 days) every run is light until 10 January 2027. From Monday 11 January
+# 2027 (Dubai) the Monday runs are full again. A run started by hand is light
+# unless "full_run" is ticked, and that is ticked only when Abdullah asks for
+# it. The first step decides. Logs are uploaded as artifacts. A check counts
 # as failed only when it fails twice in a row (one retry), so a single network
 # blip does not page anyone.
 #
@@ -37,12 +40,16 @@ name: Production monitor
 
 on:
   schedule:
-    # 04:00 UTC = 08:00 UAE. FULL_RUN below compares the light line as text:
+    # 04:00 UTC = 08:00 UAE. The first step compares the light line as text:
     # change it in both places.
-    - cron: "0 4 * * 1" # Mondays: everything
+    - cron: "0 4 * * 1" # Mondays: full from 11 January 2027, light before
     - cron: "0 4 * * 0,2-6" # the other days: health and public pages only
   workflow_dispatch:
     inputs:
+      full_run:
+        description: Full run with live browser smokes - only when Abdullah asks for it
+        type: boolean
+        default: false
       simulate_failure:
         description: Alert drill - add a failing check so the issue path runs
         type: boolean
@@ -68,8 +75,6 @@ defaults:
 env:
   APP_BASE: https://app.makemycv.ae
   ART: monitor-artifacts
-  # Only the light schedule makes a light run; anything else runs everything.
-  FULL_RUN: ${{ github.event_name != 'schedule' || github.event.schedule != '0 4 * * 0,2-6' }}
 
 jobs:
   monitor:
@@ -78,6 +83,25 @@ jobs:
     timeout-minutes: 40
 
     steps:
+      # Sets FULL_RUN for every later step. If this step fails, FULL_RUN stays
+      # empty, which means light, and the report counts the run as failed.
+      - name: Decide light or full
+        env:
+          EVENT: ${{ github.event_name }}
+          SCHEDULE: ${{ github.event.schedule }}
+          ASKED_FULL: ${{ inputs.full_run }}
+          FULL_FROM: "2027-01-11T00:00:00+04:00" # midnight in Dubai
+        run: |
+          case "$EVENT|$SCHEDULE" in
+            "schedule|0 4 * * 0,2-6") full=false ;;
+            "workflow_dispatch|"*) full=${ASKED_FULL:-false} ;;
+            *) # Mondays, and anything unexpected: the date decides
+              from=$(date -d "$FULL_FROM" +%s)
+              now=$(date +%s)
+              if [ "$now" -ge "$from" ]; then full=true; else full=false; fi ;;
+          esac
+          echo "FULL_RUN=$full" | tee -a "$GITHUB_ENV"
+
       - uses: actions/checkout@v4
 
       - uses: actions/setup-node@v4
@@ -226,7 +250,7 @@ jobs:
           if [ ${#failed[@]} -eq 0 ]; then
             echo "All checks passed." >> "$GITHUB_STEP_SUMMARY"
             if [ "$FULL_RUN" != true ]; then
-              echo "Light run: the browser smokes run on Mondays or by hand. An open issue stays open until a full run passes." >> "$GITHUB_STEP_SUMMARY"
+              echo "Light run: no browser smokes (they run on Mondays from 11 January 2027). An open issue stays open until a full run passes." >> "$GITHUB_STEP_SUMMARY"
             elif [ -n "$open" ]; then
               gh issue comment "$open" --body "Recovered: all checks passed in $RUN_URL"
               gh issue close "$open"
