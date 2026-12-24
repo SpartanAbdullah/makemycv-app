@@ -906,24 +906,7 @@ export const ExperienceStep = ({
                             alignItems: "center",
                           }}
                         >
-                          {aiError.code === "RATE_LIMITED" ? (
-                            aiError.supportUrl && (
-                              <a
-                                href={aiError.supportUrl}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                style={{
-                                  fontSize: 12,
-                                  fontWeight: 600,
-                                  color: "var(--ff-accent-dark)",
-                                  textDecoration: "underline",
-                                  textUnderlineOffset: 2,
-                                }}
-                              >
-                                Support MakeMyCV
-                              </a>
-                            )
-                          ) : (
+                          {aiError.code !== "RATE_LIMITED" && (
                             <button
                               type="button"
                               onClick={() => handleGenerateBullets(index)}

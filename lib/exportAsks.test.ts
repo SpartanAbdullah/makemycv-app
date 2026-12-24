@@ -4,10 +4,16 @@ import path from "node:path";
 import test from "node:test";
 import {
   askForExport,
+  markSupportShown,
+  nextExportNumber,
+  supportMayShow,
   parseExportCount,
+  parseSupportShownAt,
   resolveExportAsk,
   sentenceForExport,
   serializeExportCount,
+  SUPPORT_EVERY_MS,
+  supportDue,
   type AnswerableAsk,
 } from "./exportAsks";
 
@@ -101,8 +107,8 @@ test("pack on: an ask with nothing to show gives way to the next ask, never to t
 test("pack on or off, the sentence above the row alternates the same way", () => {
   // The review offer's exposure count (21 Dec gate) depends on it.
   assert.deepEqual(
-    [1, 2, 3, 4, 5, 6].map((n) => sentenceForExport(n, true)),
-    ["service", "karak", "service", "karak", "service", "karak"],
+    [1, 2, 3, 4, 5, 6].map((n) => sentenceForExport(n, true, false)),
+    ["service", "none", "service", "none", "service", "none"],
   );
 });
 
@@ -111,20 +117,59 @@ test("the export record hands the pack switch to the rotation", () => {
   assert.match(record, /resolveExportAsk\(exportNumber, canAsk, APPLICATION_PACK_ON\)/);
 });
 
-test("with the service off, the sentence is always the karak line", () => {
-  assert.deepEqual([1, 2, 3].map((n) => sentenceForExport(n, false)), ["karak", "karak", "karak"]);
+// Owner, 24 Dec 2026: a quiet link, no nagging. It was on every other card.
+test("the tip link: never on the first export, never beside the next step, and only when it is due", () => {
+  assert.deepEqual([0, 1, 2, 3, 4].map((n) => sentenceForExport(n, false, true)), ["none", "none", "support", "none", "support"]);
+  assert.deepEqual([1, 2, 3, 4].map((n) => sentenceForExport(n, false, false)), ["none", "none", "none", "none"]);
+  for (const packOn of [true, false])
+    for (let n = 1; n <= 24; n += 1)
+      if (sentenceForExport(n, true, true) === "support") assert.notEqual(resolveExportAsk(n, () => true, packOn), "next", `export ${n}`);
+});
+
+test("the tip link rests for 30 days after it was shown", () => {
+  const now = Date.UTC(2026, 11, 24);
+  assert.equal(SUPPORT_EVERY_MS, 30 * 86_400_000);
+  assert.equal(supportDue(null, now), true);
+  assert.equal(supportDue(now, now), false);
+  assert.equal(supportDue(now - SUPPORT_EVERY_MS + 1, now), false);
+  assert.equal(supportDue(now - SUPPORT_EVERY_MS, now), true);
+  assert.equal(supportDue(now + 365 * 86_400_000, now), true, "a clock that was a year ahead does not silence it for a year");
+});
+
+test("the record in the browser: shown once, remembered over later exports, and never offered without storage", () => {
+  const g = globalThis as unknown as { window?: unknown };
+  const store = new Map<string, string>();
+  g.window = { localStorage: { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v) } };
+  try {
+    const now = Date.UTC(2026, 11, 24);
+    assert.equal(nextExportNumber(), 1);
+    assert.equal(supportMayShow(now), true);
+    markSupportShown(now);
+    assert.equal(nextExportNumber(), 2, "the count is kept");
+    assert.equal(supportMayShow(now + 86_400_000), false, "and so is the day it was shown");
+    assert.equal(supportMayShow(now + SUPPORT_EVERY_MS), true);
+    g.window = { localStorage: { getItem: () => { throw new Error("blocked"); }, setItem: () => { throw new Error("blocked"); } } };
+    assert.equal(supportMayShow(now), false);
+    markSupportShown(now);
+  } finally {
+    delete g.window;
+  }
 });
 
 test("with the service on, odd exports mention it, starting with the first", () => {
   assert.deepEqual(
-    [1, 2, 3, 4, 5].map((n) => sentenceForExport(n, true)),
-    ["service", "karak", "service", "karak", "service"],
+    [1, 2, 3, 4, 5].map((n) => sentenceForExport(n, true, true)),
+    ["service", "support", "service", "support", "service"],
   );
-  assert.equal(sentenceForExport(0, true), "service");
+  assert.equal(sentenceForExport(0, true, true), "service");
 });
 
 test("the count round-trips through storage", () => {
   assert.equal(parseExportCount(serializeExportCount(4)), 4);
+  assert.equal(serializeExportCount(4), '{"v":1,"count":4}', "a record from before the tip rule still reads the same");
+  assert.equal(parseExportCount(serializeExportCount(4, 1700)), 4);
+  assert.equal(parseSupportShownAt(serializeExportCount(4, 1700)), 1700);
+  for (const raw of [null, "", "no", "null", '{"v":1,"count":4}', '{"supportAt":"5"}', '{"supportAt":-1}']) assert.equal(parseSupportShownAt(raw), null, String(raw));
 });
 
 test("an unreadable record is discarded, not guessed", () => {

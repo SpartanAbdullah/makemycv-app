@@ -18,7 +18,6 @@ import {
 export type DescribeError = {
   code: "RATE_LIMITED" | "OTHER";
   message: string;
-  supportUrl?: string;
   retryAfter?: number;
 };
 
@@ -75,14 +74,13 @@ export function useDescribeCv() {
         body: JSON.stringify({ text: stripped.text }),
       }));
       const data = (await res.json().catch(() => null)) as
-        | { parsed?: unknown; error?: string; message?: string; supportUrl?: string; retryAfter?: number }
+        | { parsed?: unknown; error?: string; message?: string; retryAfter?: number }
         | null;
 
       if (res.status === 429) {
         setError({
           code: "RATE_LIMITED",
           message: data?.message ?? "You've used your CV drafts for now. They reset gradually.",
-          supportUrl: data?.supportUrl,
           retryAfter: data?.retryAfter,
         });
         return null;

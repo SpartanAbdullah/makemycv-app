@@ -991,7 +991,7 @@ describe("the card after a download, and the price said where tailoring is descr
       at("<ShareRow showTailor={shareTailor} />"),
       at('<DashboardLink variant="row" />'),
       at('aria-label="Dismiss"'),
-      at('{sentence === "service" ? ('), // the support sentence (karak or the paid review)
+      at('{sentence !== "none" && ('), // the line, when this export has one (the paid review or the tip link)
       at('{ask === "next" ? ('), // the ONE row of the rotation: next step, follow, or the rating / email strip
     ];
     assert.deepEqual(order, [...order].sort((a, b) => a - b));

@@ -17,9 +17,11 @@ import { APPLICATION_PACK_ON } from "./config/applicationPack";
 import { HUMAN_REVIEW_ON } from "./config/humanReview";
 import { fieldValidators } from "./validation/cvRequirements";
 import {
+  markSupportShown,
   nextExportNumber,
   resolveExportAsk,
   sentenceForExport,
+  supportMayShow,
   type AnswerableAsk,
   type ExportAsk,
   type ExportSentence,
@@ -74,6 +76,8 @@ export function recordCvExport(
   canAsk: (ask: AnswerableAsk) => boolean,
   /** The email field of the CV that was exported. Read here, sent as yes / no. */
   email: string | undefined | null,
+  /** The free builder only. JD Match tailors, which is what MakeMyCV Pro is for: no tip is asked there. */
+  offerSupport: boolean,
 ): { ask: ExportAsk; sentence: ExportSentence } {
   // The count is this browser's own (mmcv_export_asks, the counter the
   // post-download card already keeps): no account, no id. It goes out as a
@@ -86,8 +90,7 @@ export function recordCvExport(
     export_count_bucket: exportCountBucket(exportNumber),
     email_present: emailPresent(email),
   });
-  return {
-    ask: resolveExportAsk(exportNumber, canAsk, APPLICATION_PACK_ON),
-    sentence: sentenceForExport(exportNumber, HUMAN_REVIEW_ON),
-  };
+  const sentence = sentenceForExport(exportNumber, HUMAN_REVIEW_ON, offerSupport && supportMayShow());
+  if (sentence === "support") markSupportShown();
+  return { ask: resolveExportAsk(exportNumber, canAsk, APPLICATION_PACK_ON), sentence };
 }

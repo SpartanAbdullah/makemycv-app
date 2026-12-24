@@ -41,10 +41,9 @@ const ROUTE = "api/jd-match/rewrite-bullet";
  *
  * Mirrors /api/ai-improve + /api/jd-match: server-only key, same per-IP Upstash
  * windows with a DISTINCT prefix (mmcv_jdfix_*), fence-tolerant JSON parse,
- * one retry on unparseable output, friendly 429 with Ko-fi support copy.
+ * one retry on unparseable output, friendly 429.
  */
 
-const SUPPORT_URL = "https://www.makemycv.ae/support";
 const MAX_BULLET_CHARS = 600;
 const MAX_KEYWORD_CHARS = 80;
 const MAX_ROLE_CHARS = 120;
@@ -66,9 +65,7 @@ function rateLimitedResponse(retryAfterSeconds: number) {
     {
       error: "rate_limited",
       message:
-        "You've used your bullet rewrites for now. They reset gradually. " +
-        "If you'd like to help cover AI costs, tips via Ko-fi are appreciated.",
-      supportUrl: SUPPORT_URL,
+        "You've used your bullet rewrites for now. They reset gradually.",
       retryAfter: safeRetryAfter,
     },
     { status: 429, headers: { "Retry-After": String(safeRetryAfter) } },

@@ -324,12 +324,7 @@ const LinkedinMessageForm = () => {
             role={error.code === "REFUSED" ? "status" : "alert"}
             style={{ fontSize: 13, color: error.code === "REFUSED" ? "var(--ff-ink)" : "var(--ff-red)", lineHeight: 1.5 }}
           >
-            {error.message}{" "}
-            {error.code === "RATE_LIMITED" && error.supportUrl && (
-              <a href={error.supportUrl} target="_blank" rel="noreferrer" style={{ color: "inherit" }}>
-                Support MakeMyCV
-              </a>
-            )}
+            {error.message}
           </div>
         )}
         {/* Karak Credits (held, off): the free allowance is used; credits are an extra way on. */}

@@ -41,8 +41,6 @@ import { NextResponse } from "next/server";
 import { kv } from "@vercel/kv";
 import { logAiFailure } from "./logRouteError";
 
-const SUPPORT_URL = "https://www.makemycv.ae/support";
-
 const DEFAULT_DAILY_CAP = 1500; // units/day across ALL instances (KV-backed)
 const KEY_TTL_SECONDS = 25 * 60 * 60; // 25h — outlives the UTC day it belongs to
 
@@ -210,7 +208,7 @@ export async function takePackCall(paid = false): Promise<SpendVerdict> {
  * 503 for a spent daily budget. `error` carries the human-readable copy
  * because every AI client (useAIImprove, useJdMatch, useBulletRewrite,
  * UploadDropzone) renders `data.error` for non-429 failures; `message` /
- * `supportUrl` / `retryAfter` mirror the 429 shape for any consumer that
+ * `retryAfter` mirror the 429 shape for any consumer that
  * reads those instead. `paid`: the request was paid with credits, which the
  * spend gate gives back before this answer leaves.
  */
@@ -223,13 +221,11 @@ export function spendCapResponse(retryAfterSeconds: number, paid = false) {
   const friendly = paid
     ? "Our AI tools are at their limit for today, so this could not be written. Nothing was charged. Please try again later; the limit resets every day."
     : "Our free AI tools are in unusually high demand and have hit today's " +
-    "overall usage limit. Please try again later — the limit resets daily. " +
-    "If you'd like to help cover AI costs, tips via Ko-fi are appreciated.";
+    "overall usage limit. Please try again later — the limit resets daily.";
   return NextResponse.json(
     {
       error: friendly,
       message: friendly,
-      supportUrl: SUPPORT_URL,
       retryAfter: safeRetryAfter,
     },
     { status: 503, headers: { "Retry-After": String(safeRetryAfter) } },

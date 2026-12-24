@@ -263,13 +263,13 @@ async function flagOn(browser, width) {
     state.reply = {
       status: 429,
       headers: { "Retry-After": "600" },
-      json: { error: "rate_limited", message: "You've used your CV drafts for now. They reset gradually.", supportUrl: "https://www.makemycv.ae/support", retryAfter: 600 },
+      json: { error: "rate_limited", message: "You've used your CV drafts for now. They reset gradually.", retryAfter: 600 },
     };
     await submit.click();
     const error = page.getByTestId("describe-error");
     await error.waitFor({ state: "visible", timeout: 10_000 });
     check(/used your CV drafts for now/.test(await error.innerText()), `${tag} the limit is said in words`);
-    check((await error.getByRole("link").getAttribute("href")) === "https://www.makemycv.ae/support", `${tag} with the support link`);
+    check((await error.getByRole("link").count()) === 0, `${tag} and no tip is asked for there`);
 
     state.reply = { status: 502, json: { error: "Couldn't reach the writing service. Please try again." } };
     await submit.click();

@@ -12,7 +12,6 @@ import type { CoverLetterRequest } from "../lib/coverLetter/payload";
 export type CoverLetterError = {
   code: "RATE_LIMITED" | "OTHER" | "CREDITS";
   message: string;
-  supportUrl?: string;
   retryAfter?: number;
 };
 
@@ -42,7 +41,7 @@ export function useCoverLetter() {
         body: JSON.stringify(req),
       }));
       const data = (await res.json().catch(() => null)) as
-        | { letter?: string; error?: string; message?: string; supportUrl?: string; retryAfter?: number; wait?: boolean }
+        | { letter?: string; error?: string; message?: string; retryAfter?: number; wait?: boolean }
         | null;
 
       if (KARAK_CREDITS_ON) {
@@ -65,7 +64,6 @@ export function useCoverLetter() {
         setError({
           code: "RATE_LIMITED",
           message: data?.message ?? "You've used your cover letters for now. They reset gradually.",
-          supportUrl: data?.supportUrl,
           retryAfter: data?.retryAfter,
         });
         return null;

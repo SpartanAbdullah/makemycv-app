@@ -136,16 +136,15 @@ const FAQS: Array<{ q: string; a: string; aJsx?: React.ReactNode }> = [
   },
   {
     q: "Is it really free?",
-    a: "Yes — the report and the builder are both free, no sign-up, no payment. If MakeMyCV saves you time and you want to help cover hosting and AI costs, there's a tip jar — but it's entirely optional.",
+    a: "Yes — the report and the builder are both free, no sign-up, no payment. MakeMyCV Pro, which tailors your CV to a job ad, is optional: one-time packs, no subscription.",
     aJsx: (
       <>
         Yes &mdash; the report and{" "}
         <a href="/builder" className="underline underline-offset-2 text-ff-accent-dark hover:text-ff-accent">
           the builder
         </a>{" "}
-        are both free, no sign-up, no payment. If MakeMyCV saves you time and
-        you want to help cover hosting and AI costs, there&apos;s a tip jar
-        &mdash; but it&apos;s entirely optional.
+        are both free, no sign-up, no payment. MakeMyCV Pro, which tailors
+        your CV to a job ad, is optional: one-time packs, no subscription.
       </>
     ),
   },

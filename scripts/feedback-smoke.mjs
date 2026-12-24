@@ -211,7 +211,7 @@ async function reportEnd(w, h, withBanner) {
     ["faces", page.locator("section[aria-label='Rate this report'] [data-rating-phase]")],
     ["email field", page.locator("section[aria-label='Rate this report'] input[type='email']")],
     ["card", card(page)],
-    ["support link", page.getByRole("link", { name: "Built by a solo developer in Dubai" })],
+    ["support link", page.locator('[data-support-link="footer"]')],
   ];
   for (const [what, part] of parts) check((await part.count()) === 1 && (await part.isVisible()), `${name}: ${what} is there`);
   const y = [];

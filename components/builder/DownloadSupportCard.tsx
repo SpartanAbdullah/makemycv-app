@@ -4,7 +4,8 @@ import { useEffect } from "react";
 import Link from "next/link";
 import { DashboardLink } from "../nav/DashboardLink";
 import { ProCard } from "../pro/ProCard";
-import { KOFI_URL } from "../../lib/config/support";
+import { SupportLink } from "../support/SupportLink";
+import { SUPPORT_NOTE } from "../../lib/support/tip";
 import { HUMAN_REVIEW_URL } from "../../lib/config/humanReview";
 import { track, trackOncePerSession } from "../../lib/analytics";
 import { FOLLOW_PROFILES } from "../../lib/config/social";
@@ -16,7 +17,7 @@ import { RatingStrip } from "../feedback/RatingStrip";
 import { ShareRow } from "./ShareRow";
 
 /**
- * DownloadSupportCard — the post-export support ask, inline.
+ * DownloadSupportCard — what follows a download, inline.
  *
  * Replaces DownloadTipModal (deleted 2026-09-18). Same trigger, same
  * moment, far less cost to the user: this is an in-flow strip in the
@@ -29,25 +30,19 @@ import { ShareRow } from "./ShareRow";
  * (bottom:96). A card there would collide with both.
  *
  * One sentence and one row per export (2026-11-07). The parent picks the row
- * through `ask` (lib/exportAsks.ts), so a person is never handed the karak
+ * through `ask` (lib/exportAsks.ts), so a person is never handed the tip
  * line, a follow row, stars and an email form all at once. The first export's
  * row is the next useful step, not an ask (2026-11-21): links to JD Match and
  * the cover letter — or whatever `nextLinks` the surface passes (JD Match
  * shows the card too and must not link to itself).
  *
- * Frequency is the PARENT's business — this component has no localStorage,
- * no timers and no suppression. BuilderShell re-opens it on every
- * successful non-JSON export by design (2026-09-18 decision; supersedes
- * the 90-day + once-per-session suppression the modal carried).
+ * Frequency is decided when the export is recorded (lib/exportRecord.ts):
+ * this component has no localStorage, no timers and no suppression. The card
+ * opens on every successful non-JSON export; the tip link in it is shown at
+ * most once in 30 days (lib/exportAsks.ts, owner 24 Dec 2026).
  *
- * One link, not two, and it goes straight to Ko-fi (2026-11-21). It used to
- * open www.makemycv.ae/support first; that page was a second click between
- * the ask and the tip. Ko-fi cannot be pre-filled with an amount, so the
- * copy names none.
- *
- * It does NOT write `mmcv_tipped_at`. Clicking through to /support is not
- * proof of a tip, and that key also suppresses TipJarModal for 90 days
- * (nothing opens it since 23 Dec 2026).
+ * The tip link goes straight to Ko-fi (2026-11-21), and money is asked for
+ * once at a time: the card that has it leaves the MakeMyCV Pro row out.
  *
  * Tokens are the ff-accent trio, matching the Banner in
  * ImportFromReportBanner.tsx: info and success share one green, not two.
@@ -166,14 +161,13 @@ const GLYPHS: Record<(typeof FOLLOW_PROFILES)[number]["id"], React.ReactNode> = 
 };
 
 /* Only ever rendered once the release gate is open. Same length budget as the
-   karak line. `human_review_view` is the exposure count for the Day 30 gate. */
-const ServiceLine = ({ lead }: { lead?: React.ReactNode }) => {
+   tip line. `human_review_view` is the exposure count for the Day 30 gate. */
+const ServiceLine = () => {
   useEffect(() => {
     trackOncePerSession("mmcv_hr_view_pe", "human_review_view", { surface: "post_export" });
   }, []);
   return (
     <p className="min-w-0">
-      {lead}
       Want a person to read it too?{" "}
       <a
         href={`${HUMAN_REVIEW_URL}?from=pe`}
@@ -208,24 +202,6 @@ const FollowRow = () => (
   </div>
 );
 
-/* A small karak cup after the link text (2026-11-03). Same palette as the
-   CSS cups on www/support (KarakPicker: gold body, foam top, gold handle);
-   the steam takes the link colour. Decorative, so aria-hidden. */
-const KarakCup = () => (
-  <svg
-    aria-hidden="true"
-    width="16"
-    height="16"
-    viewBox="0 0 20 20"
-    className="ml-1 inline-block align-[-3px]"
-  >
-    <path d="M7 2.5c-1 1 1 2 0 3.5M11 2.5c-1 1 1 2 0 3.5" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" opacity="0.5" />
-    <path d="M14 9.5h1.5a2.25 2.25 0 0 1 0 4.5H14" fill="none" stroke="#C49A48" strokeWidth="1.6" />
-    <path d="M3.5 8h11v4a5 5 0 0 1-5 5h-1a5 5 0 0 1-5-5z" fill="#D4A95A" />
-    <path d="M3.5 8h11v1.6h-11z" fill="#F6EFE0" />
-  </svg>
-);
-
 export const DownloadSupportCard = ({
   open,
   ask,
@@ -243,11 +219,10 @@ export const DownloadSupportCard = ({
   if (!open) return null;
 
   // Share-first (2026-12): the card opens with "it downloaded" and what to
-  // do with the file (open, send, copy a note). The support line and the
-  // one ask for this export come after, where they used to come first. The
-  // card is role="status", so a screen reader hears the confirmation where
-  // it used to hear the toast.
-  const lead = null;
+  // do with the file (open, send, copy a note). The line and the one ask for
+  // this export come after, where they used to come first. The card is
+  // role="status", so a screen reader hears the confirmation where it used
+  // to hear the toast.
 
   return (
     <div
@@ -277,8 +252,9 @@ export const DownloadSupportCard = ({
           {/* MakeMyCV Pro, one line (22 Dec 2026): after the share actions and
               outside the rotation below, like the row above. Words and a
               link, no price and no credits code. Not after a download from
-              JD Match: that CV has just been tailored. */}
-          {shareTailor && APPLICATION_PACK_ON && <ProCard id="post_download" variant="row" />}
+              JD Match: that CV has just been tailored. Not on the card that
+              has the tip link either: tips and Pro are kept apart. */}
+          {shareTailor && APPLICATION_PACK_ON && sentence !== "support" && <ProCard id="post_download" variant="row" />}
         </div>
         {/* 32px visual + .ff-hit-target's 8px bleed = 48px touch target. */}
         <button
@@ -290,33 +266,19 @@ export const DownloadSupportCard = ({
           ✕
         </button>
       </div>
-      <div className="flex items-center justify-between gap-3" data-support-line>
-      {/* The 64px budget this line once had (two lines at 320px) belonged to
-          a card that pushed the page down by its height. Since 2026-12-10
-          the button just pressed no longer moves when the card opens (see
-          BuilderShell) and the confirmation is said here instead of in a
-          toast that landed on the Review step's buttons (detail sweep F13).
-          Still: keep it short, the card takes the top of a phone's screen. */}
-      {sentence === "service" ? (
-        <ServiceLine lead={lead} />
-      ) : (
-      <p className="min-w-0">
-        {lead}
-        The builder stays free — if it helped,{" "}
-        <a
-          href={KOFI_URL}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="font-semibold underline underline-offset-2 hover:opacity-80"
-          onClick={() => track("tip_click", { rail: "kofi", context: "post_export" })}
-        >
-          buy us a karak
-          <KarakCup />
-        </a>
-        <span aria-hidden="true"> →</span>
-      </p>
+      {/* Keep it short: the card takes the top of a phone's screen. */}
+      {sentence !== "none" && (
+        <div className="flex items-center justify-between gap-3" data-support-line={sentence}>
+          {sentence === "service" ? (
+            <ServiceLine />
+          ) : (
+            <p className="min-w-0">
+              {SUPPORT_NOTE}{" "}
+              <SupportLink place="post_export" className="whitespace-nowrap font-semibold underline underline-offset-2 hover:decoration-2" />
+            </p>
+          )}
+        </div>
       )}
-      </div>
       {/* The one row for this export, in flow: it never covers anything. */}
       {ask === "next" ? (
         <NextStepRow links={nextLinks} label={nextLabel} />

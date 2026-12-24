@@ -1,7 +1,7 @@
 /**
  * Which single row the post-export card shows.
  *
- * The card used to stack the karak line, stars and an email form on every
+ * The card used to stack the tip line, stars and an email form on every
  * export. Since 2026-11-07 it shows one sentence and one row per export,
  * rotating by a per-browser export count.
  *
@@ -26,7 +26,8 @@
  */
 
 export type ExportAsk = "next" | "email" | "stars" | "follow";
-export type ExportSentence = "karak" | "service";
+/** The line above the row: the paid review, the tip link, or no line at all. */
+export type ExportSentence = "service" | "support" | "none";
 
 /** The two asks that can have nothing to show (answered already, or switched off). */
 export type AnswerableAsk = "email" | "stars";
@@ -81,13 +82,26 @@ export function resolveExportAsk(
   return "follow";
 }
 
+/** The tip link is not offered again for this long after it was shown, pressed or not. */
+export const SUPPORT_EVERY_MS = 30 * 24 * 60 * 60 * 1000;
+
+/** Whether the tip link may be shown again. A clock that jumped either way counts as time passed. */
+export const supportDue = (shownAt: number | null, now: number): boolean =>
+  shownAt === null || Math.abs(now - shownAt) >= SUPPORT_EVERY_MS;
+
 /**
  * The sentence above the row. With the paid review on, odd exports mention it,
  * so a person who exports once still sees it and the exposure test stays whole.
+ *
+ * The tip link (owner, 24 Dec 2026) used to be the sentence on every other
+ * export, or on every one with the review off. Now it is shown at most once in
+ * 30 days, and only on an even export: the first is never an ask, and the odd
+ * ones hold the next step, which leads to MakeMyCV Pro. The rest have no line.
  */
-export function sentenceForExport(n: number, serviceOn: boolean): ExportSentence {
-  if (!serviceOn) return "karak";
-  return Math.max(1, Math.floor(n)) % 2 === 1 ? "service" : "karak";
+export function sentenceForExport(n: number, serviceOn: boolean, supportOk: boolean): ExportSentence {
+  const odd = Math.max(1, Math.floor(n)) % 2 === 1;
+  if (odd) return serviceOn ? "service" : "none";
+  return supportOk ? "support" : "none";
 }
 
 /** Discards rather than guesses: anything that isn't this shape reads as 0. */
@@ -103,17 +117,47 @@ export function parseExportCount(raw: string | null): number {
   }
 }
 
-export function serializeExportCount(count: number): string {
-  return JSON.stringify({ v: VERSION, count });
+/** When the tip link was last shown (ms), kept in the same record. Unreadable reads as never. */
+export function parseSupportShownAt(raw: string | null): number | null {
+  if (!raw) return null;
+  try {
+    const at = (JSON.parse(raw) as { supportAt?: unknown } | null)?.supportAt;
+    return typeof at === "number" && Number.isFinite(at) && at > 0 ? at : null;
+  } catch {
+    return null;
+  }
+}
+
+export function serializeExportCount(count: number, supportAt: number | null = null): string {
+  return JSON.stringify(supportAt === null ? { v: VERSION, count } : { v: VERSION, count, supportAt });
 }
 
 /** Records one export and returns its 1-based number. Treated as the first without storage. */
 export function nextExportNumber(): number {
   try {
-    const count = parseExportCount(window.localStorage.getItem(KEY)) + 1;
-    window.localStorage.setItem(KEY, serializeExportCount(count));
+    const raw = window.localStorage.getItem(KEY);
+    const count = parseExportCount(raw) + 1;
+    window.localStorage.setItem(KEY, serializeExportCount(count, parseSupportShownAt(raw)));
     return count;
   } catch {
     return 1;
+  }
+}
+
+/** Without storage nobody can be promised "not again", so the link is not offered. */
+export function supportMayShow(now = Date.now()): boolean {
+  try {
+    return supportDue(parseSupportShownAt(window.localStorage.getItem(KEY)), now);
+  } catch {
+    return false;
+  }
+}
+
+/** Records that the tip link was shown with this export. */
+export function markSupportShown(now = Date.now()): void {
+  try {
+    window.localStorage.setItem(KEY, serializeExportCount(parseExportCount(window.localStorage.getItem(KEY)), now));
+  } catch {
+    /* no storage: supportMayShow() already said no */
   }
 }

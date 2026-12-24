@@ -147,7 +147,7 @@ export async function open(viewport, init) {
     if (entry.pack) return json(r, { letter: LETTER }, 200, { "x-credits-used": "included" });
     if (state.letterBurst) return json(r, { error: "rate_limited", wait: true, message: "That was too many at once. Wait a minute, then try again.", retryAfter: 30 }, 429);
     if (state.letterFreeUsed) {
-      return json(r, { error: "rate_limited", message: "You've used your cover letters for now. They reset gradually.", supportUrl: "https://www.makemycv.ae/support", retryAfter: 3600 }, 429);
+      return json(r, { error: "rate_limited", message: "You've used your cover letters for now. They reset gradually.", retryAfter: 3600 }, 429);
     }
     return json(r, { letter: LETTER }, 200, { "x-credits-used": "free" });
   });

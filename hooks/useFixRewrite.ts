@@ -9,7 +9,7 @@ import { currentFixSession, fixSessionHeaders, fixSessionRefusal, noteFixSession
 export type FixRewriteOutcome =
   | { kind: "rewrite"; text: string }
   | { kind: "nothing"; message: string }
-  | { kind: "rate_limited"; message: string; retryAfter?: number; supportUrl?: string }
+  | { kind: "rate_limited"; message: string; retryAfter?: number }
   | { kind: "error"; message: string };
 
 const FAILED = "The rewrite did not come back. Your CV is unchanged. Try again, or edit the line yourself.";
@@ -34,7 +34,7 @@ export function useFixRewrite() {
         }),
       );
       const data = (await res.json().catch(() => null)) as
-        | { rewrite?: unknown; error?: string; message?: string; retryAfter?: number; supportUrl?: string; wait?: boolean }
+        | { rewrite?: unknown; error?: string; message?: string; retryAfter?: number; wait?: boolean }
         | null;
       // A session in hand: what the server says about it, before anything else.
       if (session) {
@@ -55,7 +55,6 @@ export function useFixRewrite() {
           kind: "rate_limited",
           message: data?.message ?? "You've used your AI rewrites for now. They reset gradually. Your CV is unchanged.",
           retryAfter: data?.retryAfter,
-          supportUrl: data?.supportUrl,
         };
       }
       if (res.status === 422 && data?.error === NOTHING_TO_REWRITE) {

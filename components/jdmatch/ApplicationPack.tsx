@@ -606,15 +606,5 @@ const PackError = ({ error }: { error: TailorPlanError }) => (
         <CreditsLink data-pack-credits-link>See credits</CreditsLink>
       </span>
     )}
-    {error.code === "RATE_LIMITED" && error.supportUrl && (
-      <a
-        href={error.supportUrl}
-        target="_blank"
-        rel="noopener noreferrer"
-        style={{ fontSize: 12, fontWeight: 600, color: "var(--ff-accent-dark)", textDecoration: "underline" }}
-      >
-        Support MakeMyCV
-      </a>
-    )}
   </div>
 );

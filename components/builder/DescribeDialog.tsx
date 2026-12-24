@@ -233,17 +233,7 @@ export const DescribeDialog = ({
                 color: describe.error.code === "RATE_LIMITED" ? "var(--ff-ink)" : "var(--severity-error-text)",
               }}
             >
-              {describe.error.message}{" "}
-              {describe.error.supportUrl && (
-                <a
-                  href={describe.error.supportUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  style={{ color: "inherit", textDecoration: "underline" }}
-                >
-                  Support MakeMyCV
-                </a>
-              )}
+              {describe.error.message}
             </p>
           )}
         </div>
