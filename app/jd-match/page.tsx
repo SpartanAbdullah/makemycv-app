@@ -27,6 +27,9 @@ export default function JdMatchPage() {
         background: "var(--ff-paper)",
         fontFamily: "var(--font-body)",
         overflow: "hidden",
+        // Holds the panel's visually hidden labels: without a positioned box
+        // around them they made the whole page scroll into blank space.
+        position: "relative",
       }}
     >
       <JdMatchPanel />

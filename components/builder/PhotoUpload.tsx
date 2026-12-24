@@ -153,7 +153,7 @@ export function PhotoUpload({
             <span
               style={{
                 fontFamily: "var(--font-body)",
-                fontSize: 9,
+                fontSize: 10,
                 color: "var(--ff-faint)",
                 letterSpacing: "0.12em",
               }}

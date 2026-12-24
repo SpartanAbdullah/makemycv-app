@@ -448,7 +448,7 @@ export default function UploadDropzone() {
         </label>
 
         {/* Trust chip row */}
-        <div className="mt-5 grid grid-cols-1 gap-2 sm:grid-cols-3">
+        <div className="mt-5 grid grid-cols-1 gap-2 sm:grid-cols-[1fr_auto_1fr]">
           <TrustChip
             label="No sign-up"
             icon={
@@ -498,7 +498,7 @@ export default function UploadDropzone() {
 
 function TrustChip({ label, icon }: { label: string; icon: React.ReactNode }) {
   return (
-    <div className="flex items-center justify-center gap-1.5 rounded-lg border border-line bg-paper-2 px-3 py-2 text-xs font-medium text-slate-600">
+    <div className="flex items-center justify-center gap-1.5 rounded-lg border border-line bg-paper-2 px-2 py-2 text-xs font-medium text-slate-600">
       <span className="text-ff-accent-dark" aria-hidden>
         {icon}
       </span>

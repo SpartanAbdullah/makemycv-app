@@ -215,7 +215,7 @@ export const ScoreChip = ({
           <span
             style={{
               fontFamily: "var(--font-body)",
-              fontSize: 9,
+              fontSize: 10,
               letterSpacing: "0.12em",
               fontWeight: 600,
               color: style.labelFg,

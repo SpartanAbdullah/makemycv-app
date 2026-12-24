@@ -72,6 +72,9 @@ export const SegmentedViewToggle = <T extends string>({
             color: active ? "var(--ff-ink)" : "rgba(255,255,255,0.78)",
             cursor: "pointer",
             display: "inline-flex",
+            // Centred with left: 50%, the pill may only use half the screen, so
+            // on a phone "Fix gaps" broke in two without this.
+            whiteSpace: "nowrap",
             alignItems: "center",
             gap: 6,
             transition: "background 120ms, color 120ms",

@@ -238,7 +238,14 @@
 /* Questions, end */
 .faqs { margin-top: 24px; border-top: 1px solid #dcd8cc; }
 .faq { border-bottom: 1px solid #dcd8cc; }
-.faq summary { cursor: pointer; padding: 16px 0; font-size: 17px; font-weight: 600; }
+.faq summary { display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; list-style: none; cursor: pointer; padding: 16px 0; font-size: 17px; font-weight: 600; line-height: 1.4; }
+.faq summary::-webkit-details-marker { display: none; }
+/* A drawn plus, a minus when open: the browser's own triangle pushed a second line of words out of line */
+.faq summary::after { content: ""; flex: none; width: 14px; height: 14px; margin: 5px 4px 0 0; background: linear-gradient(currentColor, currentColor) center / 14px 2px no-repeat, linear-gradient(currentColor, currentColor) center / 2px 14px no-repeat; }
+.faq[open] summary::after { background-size: 14px 2px, 0 0; }
+@media (forced-colors: active) {
+  .faq summary::after { forced-color-adjust: none; background-image: linear-gradient(CanvasText, CanvasText), linear-gradient(CanvasText, CanvasText); }
+}
 .faq summary:focus-visible { outline: 3px solid var(--navy); outline-offset: 2px; }
 .faq p { padding-bottom: 18px; font-size: 15.5px; color: var(--ink-2); }
 .end { padding: 56px 0 calc(64px + var(--mmcv-consent-clear, 0px)); }

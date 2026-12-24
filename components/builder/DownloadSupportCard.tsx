@@ -182,9 +182,9 @@ const ServiceLine = ({ lead }: { lead?: React.ReactNode }) => {
         className="font-semibold underline underline-offset-2 hover:opacity-80"
         onClick={() => track("cta_click", { cta_id: "human_review_post_export", cta_location: "post_export" })}
       >
-        Human review from AED 79
+        Human review from AED&nbsp;79
       </a>
-      <span aria-hidden="true"> →</span>
+      <span aria-hidden="true">&nbsp;→</span>
     </p>
   );
 };

@@ -1137,7 +1137,7 @@ const ScoreDonut = ({ total }: { total: number }) => {
           <div
             style={{
               fontFamily: "var(--font-mono)",
-              fontSize: 9,
+              fontSize: 10,
               color: "var(--ff-muted)",
               letterSpacing: "0.14em",
               marginTop: 3,
@@ -1262,6 +1262,7 @@ const TemplateCard = ({
           }}
         >
           <span
+            className="ff-selected-dot"
             style={{
               width: 6,
               height: 6,
