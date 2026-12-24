@@ -468,8 +468,8 @@ Open `PREVIEW/credits`.
 - Expect: an amber line at the top, "Test mode. Payments on this page are
   test payments: no real money is taken and no real card is charged."
 - Expect: "Free, and staying free" with six lines, above the packs.
-- Expect: Job Hunter first and full width, AED 59; Starter AED 29; Pro
-  AED 99. Nothing crossed out.
+- Expect: Job Hunter first and full width, AED 59; Starter AED 29;
+  Career Marathon AED 99. Nothing crossed out.
 - Expect: under the packs, "Sign in above to use the pay buttons." and only
   **Pay by card** buttons (no PayPal: it has no keys).
 - **S1**: the whole page.
@@ -550,7 +550,7 @@ can reach it.)
 
 ### 2.7 A cancelled payment
 
-On Pro, press Pay by card, and on Ziina's page use its cancel or back link.
+On Career Marathon, press Pay by card, and on Ziina's page use its cancel or back link.
 
 - Expect: "You left the payment page. Nothing was charged." Balance 3,000.
 - **S7**: that.

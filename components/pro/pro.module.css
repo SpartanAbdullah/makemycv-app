@@ -457,3 +457,7 @@
   .table th[scope="row"] { width: 44%; }
   .table td { width: 28%; }
 }
+/* At 320px the price goes under the words, so it starts where they start. */
+@media (max-width: 359px) {
+  .homePacks li b { text-align: left; }
+}

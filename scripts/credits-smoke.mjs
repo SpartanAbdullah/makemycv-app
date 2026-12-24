@@ -316,6 +316,8 @@ async function on(viewport, name) {
     const said = s.page.locator('[data-pack="pro"] [role="alert"]');
     await said.waitFor({ timeout: 8000 });
     check(/The price has changed\. It is now AED 99(\.00)?\. You were not charged\./.test(await said.innerText()), `${name}: another price than the one shown is never charged without a word`, await said.innerText());
+    const begun = (await events(s.page)).find((e) => e.event === "checkout_started");
+    check(begun?.variant === "career_marathon", `${name}: a report reads career_marathon for the largest pack`, begun);
     await s.ctx.close();
   }
   {

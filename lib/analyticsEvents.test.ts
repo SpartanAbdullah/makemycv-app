@@ -44,6 +44,7 @@ import {
   trackJdMatchStarted,
   trackReportCarried,
   trackReportViewed,
+  trackCredits,
   trackStep1Action,
   trackStep1ActionOnce,
   trackUploadFailed,
@@ -327,6 +328,16 @@ describe("the transport knows every key", () => {
         );
       }
     }
+  });
+});
+
+describe("the credits page's events", () => {
+  it("a report shows a pack by its public name: Pro is the product, never a pack", () => {
+    for (const variant of ["starter", "job_hunter", "pro"] as const) trackCredits("checkout_started", { variant, rail: "ziina" });
+    assert.deepEqual(dataLayer.map((e) => e.variant), ["starter", "job_hunter", "career_marathon"]);
+    dataLayer.length = 0;
+    trackCredits("checkout_started", { variant: "toString" as never, rail: "ziina" });
+    assert.deepEqual(sent(), { event: "checkout_started", rail: "ziina" });
   });
 });
 

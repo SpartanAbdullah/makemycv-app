@@ -497,21 +497,22 @@ export function trackReportShare(action: ReportShareAction): void {
 // ── Karak Credits (2026-12-21, held; none of these is in GTM) ───────────────
 // pricing_view; checkout_started { variant, rail }; checkout_completed,
 // checkout_pending, checkout_failed { rail?, outcome }. `variant` is the pack
-// id, `rail` the provider, `outcome` the word the return page was given.
+// by its public name (CREDIT_PACK_VARIANTS), `rail` the provider, `outcome` the word the return page was given.
 // Never an amount, a payment id, an email address or anything from a CV.
 export const CREDITS_EVENTS = ["pricing_view", "checkout_started", "checkout_completed", "checkout_pending", "checkout_failed"] as const;
 export type CreditsEvent = (typeof CREDITS_EVENTS)[number];
 export const CHECKOUT_BACKS = ["paid", "pending", "failed", "cancelled", "signed_out", "unknown", "refunded", "checking"] as const;
 export type CheckoutBack = (typeof CHECKOUT_BACKS)[number];
-export const CREDIT_PACK_IDS = ["starter", "job_hunter", "pro"] as const;
+/** Pack id to what a report shows. "Pro" is the product, so the pack stored as "pro" reads career_marathon (24 Dec 2026, before any sale). */
+export const CREDIT_PACK_VARIANTS = { starter: "starter", job_hunter: "job_hunter", pro: "career_marathon" } as const;
 export const CREDIT_RAILS = ["ziina", "paypal"] as const;
 
 export function trackCredits(
   event: CreditsEvent,
-  params: { variant?: (typeof CREDIT_PACK_IDS)[number]; rail?: (typeof CREDIT_RAILS)[number]; outcome?: CheckoutBack } = {},
+  params: { variant?: keyof typeof CREDIT_PACK_VARIANTS; rail?: (typeof CREDIT_RAILS)[number]; outcome?: CheckoutBack } = {},
 ): void {
   track(event, {
-    ...(params.variant && (CREDIT_PACK_IDS as readonly string[]).includes(params.variant) ? { variant: params.variant } : {}),
+    ...(params.variant && Object.keys(CREDIT_PACK_VARIANTS).includes(params.variant) ? { variant: CREDIT_PACK_VARIANTS[params.variant] } : {}),
     ...(params.rail && (CREDIT_RAILS as readonly string[]).includes(params.rail) ? { rail: params.rail } : {}),
     ...(params.outcome && (CHECKOUT_BACKS as readonly string[]).includes(params.outcome) ? { outcome: params.outcome } : {}),
   });

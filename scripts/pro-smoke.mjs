@@ -135,6 +135,8 @@ async function proPage(base, where, w, h) {
   check(["AED 29", "AED 59", "AED 99", "3,000 credits", "12,000 credits", "30,000 credits"].every((t) => text.includes(t)), `${name}: the three packs`);
   check((await page.locator("[data-pro-pack='job_hunter']").innerText()).includes("Recommended"), `${name}: Job Hunter is the recommended one`);
   check(/Job Hunter pack, at launch: 12 fitted CVs AED 59 once no subscription/.test(text) || OPEN, `${name}: the price beside the promise says "at launch"`, text.slice(0, 700));
+  const names = Object.fromEntries(await page.locator("[data-pro-pack]").evaluateAll((els) => els.map((e) => [e.dataset.proPack, e.querySelector("h3").textContent.trim()])));
+  check(names.pro === "Career Marathon" && names.job_hunter === "Job Hunter" && names.starter === "Starter", `${name}: the packs by name, and none is called Pro`, names);
   check(/AED 9\.67 for each fitted CV/.test(text) && /AED 4\.92 for each fitted CV/.test(text) && /AED 3\.30 for each fitted CV/.test(text), `${name}: the price of one fitted CV on each pack`);
   check(/30 fitted CVs/.test(text) && /12 fitted CVs/.test(text) && /3 fitted CVs/.test(text) && /Or 25 full job packs at AED 3\.96 each/.test(text) && /Or 10 full job packs at AED 5\.90 each/.test(text) && /Or 2 full job packs at AED 14\.50 each/.test(text), `${name}: fitted CVs lead, and the job packs with their price`);
   check(/Valid for 12 months/.test(text) && /Full price back within 30 days if you have used none of it/.test(text) && /Two of the three steps are free/.test(text), `${name}: validity, the refund and the free steps`);

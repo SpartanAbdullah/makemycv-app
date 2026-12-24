@@ -321,6 +321,7 @@ async function pricing(viewport, name) {
   const packs = await page.locator("[data-pack]").evaluateAll((els) =>
     els.map((e) => ({
       id: e.getAttribute("data-pack"),
+      name: e.querySelector("h2").textContent.trim(),
       hero: e.hasAttribute("data-hero"),
       w: Math.round(e.getBoundingClientRect().width),
       y: Math.round(e.getBoundingClientRect().top),
@@ -343,6 +344,7 @@ async function pricing(viewport, name) {
   check(packs[0].primary === 1 && packs[1].primary === 0 && packs[2].primary === 0, `${name} pricing: the one primary button is the hero's`);
   check(packs[0].priceSize > packs[1].priceSize && packs[0].w >= packs[1].w && packs[0].y < packs[1].y, `${name} pricing: the hero is larger and above the other two`, packs.map((p) => [p.w, p.y, p.priceSize]));
   const byId = Object.fromEntries(packs.map((p) => [p.id, p]));
+  check(byId.pro.name === "Career Marathon" && byId.job_hunter.name === "Job Hunter" && byId.starter.name === "Starter", `${name} pricing: the packs by name, and none is called Pro`, packs.map((p) => p.name));
   if (viewport.width >= 860) {
     check(byId.pro.x < byId.job_hunter.x && byId.job_hunter.x < byId.starter.x && Math.abs(byId.starter.y - byId.pro.y) < 2 && byId.job_hunter.y - byId.starter.y < 0 && byId.starter.y - byId.job_hunter.y < 40, `${name} pricing: three packs side by side, the largest first and Job Hunter in the middle`, packs.map((p) => [p.id, p.x, p.y]));
   } else {
