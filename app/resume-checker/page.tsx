@@ -205,7 +205,7 @@ export default function ResumeCheckerPage() {
           <div className="mb-4 inline-flex rounded-full bg-white/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-white/80">
             Free · No sign-up · UAE-focused
           </div>
-          <h1 className="font-display text-4xl font-bold tracking-tight text-white sm:text-5xl md:text-6xl">
+          <h1 className="text-balance font-display text-4xl font-bold tracking-tight text-white sm:text-5xl md:text-6xl">
             ATS-check your CV in about a minute.
           </h1>
           <p className="mx-auto mt-5 max-w-2xl text-base text-white/70 sm:text-lg">

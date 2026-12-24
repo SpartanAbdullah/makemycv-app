@@ -1265,7 +1265,12 @@ export const BuilderShell = ({
   // ReviewStep via ScoreReportContext. Computed on DEFERRED data (audit
   // PERF-3) so the regex-heavy engine runs after urgent typing renders,
   // off the keystroke path on low-end devices.
-  const deferredData = useDeferredValue(data);
+  // The first render with the saved CV is the exception: there the deferred
+  // copy is still the empty CV, and Review opened with "your score appears
+  // when the basics are in (0 of 4)" and then jumped to the real score.
+  const laggedData = useDeferredValue(data);
+  const laggedHydrated = useDeferredValue(hydrated);
+  const deferredData = laggedHydrated ? laggedData : data;
   const scoreReport: ScoreReport = useMemo(
     () =>
       computeScore(deferredData, {
@@ -1861,6 +1866,10 @@ export const BuilderShell = ({
                     ? "ff-form-column ff-form-column-review"
                     : "ff-form-column"
                 }
+                // Review is about the saved CV: until it is read there is only
+                // an empty one to show ("0 of 4 so far"), and the page jumped
+                // when the real one arrived. The line above says it is loading.
+                style={{ visibility: stepIsReview && !hydrated ? "hidden" : undefined }}
               >
                 <BuilderViewContext.Provider value={builderView}>
                   {children}
@@ -1917,7 +1926,7 @@ export const BuilderShell = ({
                   Built by a solo developer in Dubai
                 </a>
                 <span aria-hidden="true"> · </span>
-                <CookieSettingsLink style={{ color: "var(--ff-muted)" }} />
+                <CookieSettingsLink style={{ color: "var(--ff-muted)", minHeight: 24 }} />
               </div>
             </main>
           </div>

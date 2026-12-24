@@ -6,6 +6,19 @@ considered done. This is the shared handoff record between Cowork, Claude Code a
 Format:
 
 ```
+## [2026-12-24 16:30] Design polish: JD Match, Review, the checker and small text
+
+**Goal:** owner's brief of 24 Dec: audit every major surface of both sites on a wide screen, 390px and 320px, and fix confirmed defects only. No redesign; words, prices, titles, meta, the Pro identity, the free promise, the rubric and the sale state unchanged.
+**Files:** `app/globals.css`, `app/jd-match/page.tsx`, `app/resume-checker/page.tsx`, `components/jdmatch/JdMatchPanel.tsx`, `components/ui/SegmentedViewToggle.tsx`, `components/builder/{BuilderShell,DownloadSupportCard,PhotoUpload,ScoreChip,StepBeads}.tsx`, `components/builder/steps/ReviewStep.tsx`, `components/resume-checker/{ExampleReportPreview,HumanReviewLine,UploadDropzone}.tsx`, `components/templates/TemplateBadges.tsx`, `lib/templates/badges.ts`, `components/pro/pro.module.css` (byte-identical with the site's).
+**Notes / risks / follow-up:**
+- JD Match: the page scrolled on into blank space under a result (hidden labels escaped the panel's own scroller). It jumped on load because the layout was chosen after the page arrived (0.36 on a wide screen, 0.10 on a phone, now 0); it is chosen in `globals.css` now (`.jd-shell`, `.jd-work`). On a phone the Fix gaps / Your CV switch and the three change buttons no longer break in two.
+- Review opened for a moment with "your score appears when the basics are in (0 of 4)" for a CV that has a score, then jumped. The first render with the saved CV now scores that CV and not the empty one. Until the saved CV is read, Review shows only the "Loading your saved CV..." line.
+- `/pro`: the questions have a drawn plus, not the browser's triangle.
+- The "New" tag on a template is pale gold, as on the website; it was blue. Labels of 9px are 10px; "Part 1 of 4" is 11px.
+- Left alone on purpose: one line of JD Match's introduction that breaks again on a phone when the web font arrives late (0.12, as before), the checker's cool grey ground, the cover letter page's one-line change when the CV is read, the full-width "Discard all" at 320px.
+- Rollback point: app main `c98797d`, site main `358a820`. Release both together.
+**Suggested commit:** style: design polish across the app
+
 ## [2026-12-23 18:15] Pro members are known: a gold pill with a crown, and a welcome after a purchase
 
 **Goal:** owner's brief of 23 Dec: somebody who bought MakeMyCV Pro is recognised, and the PRO pill takes them where they need to go: the dashboard, or a top-up when the credits are used.

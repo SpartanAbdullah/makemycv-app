@@ -1018,20 +1018,22 @@ export const JdMatchPanel = () => {
           borderBottom: "1px solid var(--ff-line)",
         }}
       >
-        <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
+        <div className="jd-brand" style={{ display: "flex", alignItems: "center" }}>
           <Logo variant="horizontal" height={32} href={null} />
           <button
             type="button"
             onClick={goBack}
             className="cv-btn-secondary"
-            style={{ height: "var(--topbar-control-h)", padding: "0 16px" }}
+            style={{ height: "var(--topbar-control-h)", whiteSpace: "nowrap" }}
           >
             <Icon name="chevron-left" size={14} />
             Back to the builder
           </button>
           <ProNavLink compact newTab />
         </div>
-        {fixable && !cvEmpty && (savedCount !== null ? (
+        {/* Before the CV is read the controls hold their place unseen, so the
+            page under the bar does not drop when they arrive. */}
+        {isPro && !(hydrated && cvEmpty) && (savedCount !== null ? (
           <span
             style={{
               display: "inline-flex",
@@ -1047,6 +1049,7 @@ export const JdMatchPanel = () => {
           </span>
         ) : (
           <ChangeControls
+            ready={hydrated}
             count={pendingChanges.length}
             summary={pendingSummary}
             showChanges={showChanges}
@@ -1075,6 +1078,7 @@ export const JdMatchPanel = () => {
       <>
       {!isDesktop && (
         <SegmentedViewToggle
+          className="inline-flex lg:hidden"
           ariaLabel="Switch between fixing gaps and your CV"
           options={[
             { value: "work", label: "Fix gaps", icon: "sparkle" },
@@ -1086,6 +1090,7 @@ export const JdMatchPanel = () => {
       )}
 
       <div
+        className="jd-shell"
         style={{
           flex: 1,
           minHeight: 0,
@@ -1094,9 +1099,6 @@ export const JdMatchPanel = () => {
           width: "100%",
           maxWidth: 1760,
           margin: "0 auto",
-          // Mobile bottom padding leaves room for the floating view toggle
-          // (same 96px convention as the builder's mobile preview).
-          padding: isDesktop ? "18px 24px 22px" : "12px 16px 96px",
           boxSizing: "border-box",
         }}
       >
@@ -1104,11 +1106,10 @@ export const JdMatchPanel = () => {
         {showWork && (
           <div
             className="jd-work"
-            style={
-              isDesktop
-                ? { flex: "0 1 560px", minWidth: 0, overflowY: "auto", overflowX: "hidden" }
-                : { flex: 1, minWidth: 0, width: "100%", overflowY: "auto", overflowX: "hidden" }
-            }
+            // Its width is in globals.css (.jd-work): the server cannot know the
+            // screen, and set from isDesktop the column jumped on load. The
+            // positioned box keeps the hidden labels inside this scroller.
+            style={{ minWidth: 0, overflowY: "auto", overflowX: "hidden", position: "relative" }}
           >
             <div
               style={{
@@ -1832,6 +1833,7 @@ export const JdMatchPanel = () => {
 const ghostPill: React.CSSProperties = {
   display: "inline-flex",
   alignItems: "center",
+  justifyContent: "center",
   gap: 6,
   height: "var(--topbar-control-h)",
   padding: "0 14px",
@@ -1846,6 +1848,7 @@ const ghostPill: React.CSSProperties = {
 };
 
 const ChangeControls = ({
+  ready,
   count,
   summary,
   showChanges,
@@ -1853,6 +1856,7 @@ const ChangeControls = ({
   onAccept,
   onDiscard,
 }: {
+  ready: boolean;
   count: number;
   summary: string;
   showChanges: boolean;
@@ -1869,7 +1873,10 @@ const ChangeControls = ({
     cursor: on ? "pointer" : "not-allowed",
   });
   return (
-    <div style={{ display: "inline-flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+    <div
+      className="jd-changes"
+      style={{ display: "inline-flex", alignItems: "center", gap: 8, flexWrap: "wrap", visibility: ready ? undefined : "hidden" }}
+    >
       <button
         type="button"
         onClick={onToggle}

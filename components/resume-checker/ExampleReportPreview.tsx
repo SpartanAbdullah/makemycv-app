@@ -18,15 +18,17 @@ export default function ExampleReportPreview() {
   return (
     <div className="relative overflow-hidden rounded-2xl bg-paper shadow-float">
       {/* Header */}
-      <div className="flex items-center justify-between border-b border-line bg-paper-2 px-5 py-3">
-        <div className="flex items-center gap-2">
-          <Logo variant="mark" height={22} href={null} />
-          <span className="text-xs font-semibold text-slate-900">makemycv.ae · ATS Checker</span>
-          <span className="rounded-full border border-severity-review/40 bg-severity-review/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-severity-review-text">
+      <div className="flex items-center justify-between gap-3 border-b border-line bg-paper-2 px-5 py-3 max-[359px]:px-4">
+        <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+          <span className="flex min-w-0 items-center gap-2">
+            <Logo variant="mark" height={22} href={null} />
+            <span className="text-xs font-semibold text-slate-900 max-[359px]:text-[11px]">makemycv.ae · ATS Checker</span>
+          </span>
+          <span className="whitespace-nowrap rounded-full border border-severity-review/40 bg-severity-review/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-severity-review-text">
             Example report
           </span>
         </div>
-        <div className="rounded-md border border-line bg-paper px-2 py-1 text-[10px] font-medium text-slate-500">
+        <div className="shrink-0 rounded-md border border-line bg-paper px-2 py-1 text-[10px] font-medium text-slate-500">
           Share
         </div>
       </div>
@@ -122,7 +124,7 @@ export default function ExampleReportPreview() {
       {/* Fade overlay teaser */}
       <div className="relative h-20">
         <div className="absolute inset-x-0 top-0 h-20 bg-gradient-to-b from-transparent via-paper/85 to-paper" aria-hidden />
-        <div className="absolute inset-x-0 bottom-3 text-center text-xs font-medium text-slate-500">
+        <div className="absolute inset-x-0 bottom-3 text-balance px-5 text-center text-xs font-medium text-slate-500">
           + every check with what was found, and a fix queue
         </div>
       </div>

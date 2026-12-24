@@ -27,9 +27,9 @@ const BADGE_TONE_STYLE: Record<
     border: "1px solid var(--ff-line)",
   },
   new: {
-    background: "#E7EEFB",
-    color: "#1D4ED8",
-    border: "1px solid rgba(29,78,216,0.30)",
+    background: "var(--ff-gold-soft)",
+    color: "var(--ff-gold-deep)",
+    border: "1px solid color-mix(in srgb, var(--ff-gold-deep) 30%, transparent)",
   },
 };
 
@@ -56,7 +56,7 @@ export const TemplateBadges = ({
           key={b.label}
           style={{
             fontFamily: "var(--font-body)",
-            fontSize: 9,
+            fontSize: 10,
             padding: "3px 8px",
             borderRadius: 999,
             fontWeight: 600,
@@ -99,8 +99,8 @@ export const TemplateBadges = ({
 export const TEMPLATE_TAG_ROW_HEIGHT = 20;
 const TAG_GAP = 4;
 /** Below this card content width the two pills stack. The widest pair
-    ("ATS-Friendly" + "Recommended") measures about 190px side by side. */
-export const TEMPLATE_TAG_STACK_BELOW = 200;
+    ("ATS-Friendly" + "Recommended") measures about 206px side by side. */
+export const TEMPLATE_TAG_STACK_BELOW = 216;
 
 export const TEMPLATE_TAG_CSS = `
   .ff-template-tags {
@@ -142,7 +142,7 @@ export const TemplateTag = ({ badges }: { badges?: TemplateBadge[] }) => {
             display: "inline-flex",
             alignItems: "center",
             fontFamily: "var(--font-body)",
-            fontSize: 9,
+            fontSize: 10,
             lineHeight: 1,
             padding: "0 8px",
             borderRadius: 999,

@@ -5,7 +5,7 @@
  *  - "ats": green, reassures the #1 user fear ("will a bot reject my CV?").
  *    Only honest for genuinely single-column, parseable layouts.
  *  - "neutral": quiet grey for design-led (two-column) templates.
- *  - "new": blue "New" tag for freshly-added templates (cvtoolspro-style).
+ *  - "new": pale gold "New" tag for freshly-added templates, as on the website.
  *
  * The types live here, not in index.tsx, so a lib test can import them
  * (lib tests cannot import .tsx).

@@ -54,9 +54,9 @@ export default function HumanReviewLine() {
           onClick={() => track("cta_click", { cta_id: "human_review_post_checker", cta_location: "post_checker" })}
           className="font-semibold underline underline-offset-2 hover:text-slate-900"
         >
-          human review from AED 79
+          human review from AED&nbsp;79
         </a>
-        <span aria-hidden="true"> →</span>
+        <span aria-hidden="true">&nbsp;→</span>
       </p>
     </section>
   );
