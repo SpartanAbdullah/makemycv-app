@@ -15,6 +15,7 @@ import {
   type FeedbackAction,
   type FeedbackSurface,
 } from "../../lib/feedback/ask";
+import { SentTick } from "../motion/marks";
 import { FeedbackSeen } from "./FeedbackSeen";
 import s from "./feedback.module.css";
 
@@ -89,7 +90,7 @@ export function FeedbackCard({ surface }: { surface: Exclude<FeedbackSurface, "a
           {FEEDBACK_COPY.email}
         </a>
         {REVIEW_URL && (
-          <a href={REVIEW_URL} target="_blank" rel="noopener noreferrer" className={s.secondary} onClick={() => press("review")}>
+          <a href={REVIEW_URL} target="_blank" rel="noopener noreferrer" className={`${s.secondary} mi-fill`} onClick={() => press("review")}>
             {FEEDBACK_COPY.review}
             <span className="sr-only"> (opens in a new tab)</span>
           </a>
@@ -113,6 +114,7 @@ export function FeedbackCard({ surface }: { surface: Exclude<FeedbackSurface, "a
               }}
             >
               {copied ? FEEDBACK_COPY.copied : FEEDBACK_COPY.copy}
+              {copied && <SentTick />}
             </button>
           </p>
         )}

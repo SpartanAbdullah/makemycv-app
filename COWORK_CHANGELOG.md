@@ -6,6 +6,18 @@ considered done. This is the shared handoff record between Cowork, Claude Code a
 Format:
 
 ```
+## [2026-12-24 16:08] MakeMyCV Pro: packs sold as fitted CVs, and the small movements
+
+**Goal:** owner's brief of 24 Dec: sell fitted CVs and job packs first and credits second, fix four pieces of wording, and add seven named small movements. Nothing goes on sale; prices, the free promise, titles, descriptions and the rubric unchanged.
+**Files:** new `components/motion/{motion.css,marks.tsx,useHop.ts}` (shared with the site); edited `lib/pro/{content,moments}.ts`, `components/pro/{ProPage,ProCard,ProLink,ProStickyCta}.tsx`, `pro.module.css` (all shared), `components/credits/CreditsPage.tsx`, `ReviewStep.tsx`, `FeedbackCard.tsx`, `app/{pro,resume-checker}/page.tsx`, `ChecksCard.tsx`, `app/globals.css`, `content.test.ts`, `spendGate.test.ts`, `scripts/pro-smoke.mjs`
+**Notes / risks / follow-up:**
+- /pro: the headline is "One CV gets you seen. Pro fits it to each job." The packs read 30, 12 and 3 fitted CVs, then the price, the price of one, and 25, 10 or 2 full job packs. The bullet-fix session stands apart as "Coming later".
+- "Sent" is shown by the contact form and the email sign-up on www only, after the server answered. The email buttons open the visitor's own mail program, so they never say it.
+- The crown states of 23 Dec needed no new work; the reveal after a purchase uses the shared timing.
+- Analytics: no new event and no new surface; the button in the free-steps panel is `pro_packs`. GTM: nothing to add to the steps in `docs/analytics-events.md`, and nothing was published.
+- Rollback point: app main `e9f3f85`, site main `e664be1`. Release both together.
+**Suggested commit:** feat(pro): packs sold as fitted CVs, and the small movements
+
 ## [2026-12-24 16:30] Design polish: JD Match, Review, the checker and small text
 
 **Goal:** owner's brief of 24 Dec: audit every major surface of both sites on a wide screen, 390px and 320px, and fix confirmed defects only. No redesign; words, prices, titles, meta, the Pro identity, the free promise, the rubric and the sale state unchanged.

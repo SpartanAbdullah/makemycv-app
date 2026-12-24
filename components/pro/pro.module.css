@@ -2,8 +2,9 @@
    makemycv-app and makemycv-site: change both together. Navy and gold are
    Pro's own colours; green stays the colour of the free product.
 
-   One thing moves: the thread of the large picture (.loom), once, and only
-   inside prefers-reduced-motion: no-preference. As sent, it is already lit.
+   One thing moves by itself: the thread of the large picture (.loom), once, and
+   only inside prefers-reduced-motion: no-preference. As sent, it is already lit.
+   What answers a press or a pointer is in components/motion/motion.css (mi-*).
 
    Resets are written with :where(.page), which adds no weight, so a class
    always wins over them whatever the order. */
@@ -51,7 +52,7 @@
 .brandLine { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; font-size: 18px; color: #fff; }
 /* An outline: the PRO badge beside it is the only solid gold in the line. */
 .soon { font-size: 13px; font-weight: 600; color: var(--gold-lt); border: 1px solid var(--gold); border-radius: 999px; padding: 2px 10px; }
-.h1 { margin-top: 18px; font-family: var(--font-display, inherit); font-size: clamp(38px, 4.35vw, 56px); font-weight: 700; line-height: 1.06; letter-spacing: -0.025em; color: #fff; }
+.h1 { margin-top: 18px; font-family: var(--font-display, inherit); font-size: clamp(38px, 4.35vw, 56px); font-weight: 700; line-height: 1.06; letter-spacing: -0.025em; color: #fff; text-wrap: balance; }
 .h1 span { display: block; }
 .gold { color: var(--gold-lt); }
 .lead { margin-top: 20px; font-size: 18px; color: rgba(255, 255, 255, 0.88); max-width: 560px; }
@@ -60,11 +61,11 @@
 .primary { background: var(--gold-lt); color: var(--navy-deep); }
 .primary:hover { background: #edcd8d; }
 .ghost { color: #fff; border: 1px solid rgba(255, 255, 255, 0.45); }
-.ghost:hover { background: rgba(255, 255, 255, 0.08); }
+.ghost { --mi-fill: rgba(255, 255, 255, 0.14); }
 .outline { color: var(--navy); border: 1px solid var(--navy); }
-.outline:hover { background: rgba(27, 42, 74, 0.06); }
+.outline { --mi-fill: rgba(27, 42, 74, 0.08); }
 .primary:focus-visible, .ghost:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
-.outline:focus-visible, .cardLink:focus-visible, .rowLink:focus-visible { outline: 3px solid var(--navy); outline-offset: 3px; }
+.tint .primary:focus-visible, .outline:focus-visible, .cardLink:focus-visible, .rowLink:focus-visible { outline: 3px solid var(--navy); outline-offset: 3px; }
 .status { margin-top: 18px; font-size: 15px; color: #fff; max-width: 540px; }
 .small { margin-top: 8px; font-size: 14px; color: rgba(255, 255, 255, 0.78); max-width: 540px; }
 
@@ -197,26 +198,50 @@
 .packs { display: grid; gap: 16px; margin-top: 28px; }
 .legal { margin-top: 20px; max-width: 640px; font-size: 14px; color: var(--ink-2); }
 .legal a { color: var(--navy); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; padding: 6px 0; }
-.pack { display: flex; flex-direction: column; background: #fff; border: 1px solid var(--line); border-radius: 18px; padding: 24px; }
-.packHero { background: var(--navy); color: #fff; border: 2px solid var(--gold); }
-.badge { align-self: flex-start; margin-bottom: 12px; font-size: 13px; font-weight: 700; color: var(--navy-deep); background: var(--gold-lt); border-radius: 999px; padding: 4px 12px; }
+.pack { position: relative; display: flex; flex-direction: column; background: #fff; border: 1px solid var(--line); border-radius: 18px; padding: 24px; }
+.packHero { background: var(--navy); color: #fff; border: 2px solid var(--gold); --mi-trace-inset: -2px; }
+/* The gold line is about to be drawn, or is being drawn: until then it is not there.
+   On paper, or for a person who asked for less motion, the border simply stands. */
+@media screen and (prefers-reduced-motion: no-preference) {
+  .packHero[data-light] { border-color: var(--navy); }
+}
+.packHero:not([data-light="play"])::after { content: none; }
+.badge { z-index: 2; align-self: flex-start; margin-bottom: 12px; font-size: 13px; font-weight: 700; color: var(--navy-deep); background: var(--gold-lt); border-radius: 999px; padding: 4px 12px; }
 .packName { font-family: var(--font-display, inherit); font-size: 21px; font-weight: 700; }
 .packFor { font-size: 14.5px; color: var(--ink-2); }
-.perCv { margin-top: 14px; font-size: 15px; }
-.perCv strong { display: block; font-family: var(--font-display, inherit); font-size: 24px; line-height: 1.15; color: var(--navy); }
-.packHero .perCv strong { color: var(--gold-lt); font-size: 32px; }
+/* The number of fitted CVs leads, the price answers it, and credits are the small print. */
+.packCvs { margin-top: 18px; font-size: 17px; font-weight: 600; }
+.packCvs strong { margin-right: 4px; font-family: var(--font-display, inherit); font-size: 52px; font-weight: 700; line-height: 1; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+.perCv { margin-top: 4px; font-size: 15px; }
+.perCv strong { font-weight: 700; color: var(--navy); }
+.packHero .perCv strong { color: var(--gold-lt); }
+.packJobs { margin-top: 14px; font-size: 14.5px; line-height: 1.5; color: var(--ink-2); text-wrap: pretty; }
 .sheets { display: flex; flex-wrap: wrap; align-content: flex-start; gap: 5px; margin-top: 16px; max-width: 200px; }
 .sheets i { width: 15px; height: 20px; border-radius: 2px; box-sizing: border-box; border: 1px solid #aab1c1; background: linear-gradient(var(--gold), var(--gold)) 3px 5px / 7px 2px no-repeat, linear-gradient(#cfd4de, #cfd4de) 3px 10px / 7px 1.5px no-repeat, #fff; }
 .packHero .sheets { max-width: 164px; }
 .packHero .sheets i { width: 22px; height: 29px; border: 0; background-position: 4px 8px, 4px 15px; background-size: 13px 3px, 13px 2px; }
-.price { margin-top: 16px; font-family: var(--font-display, inherit); font-size: 40px; font-weight: 700; line-height: 1.05; letter-spacing: -0.02em; }
-.credits { font-size: 16px; font-weight: 600; color: var(--gold-ink); }
-.packList { margin: 16px 0 20px; display: grid; gap: 6px; font-size: 14.5px; color: var(--ink-2); }
-.packHero .packFor, .packHero .packList, .packHero .perCv { color: rgba(255, 255, 255, 0.86); }
-.packHero .credits { color: var(--gold-lt); }
+.price { margin-top: 18px; font-family: var(--font-display, inherit); font-size: 32px; font-weight: 700; line-height: 1.1; letter-spacing: -0.02em; }
+.price span { font-size: 16px; font-weight: 600; letter-spacing: 0; }
+.credits { margin: 10px 0 20px; font-size: 13px; color: #5b625a; }
+.packHero .packFor, .packHero .packJobs, .packHero .perCv { color: rgba(255, 255, 255, 0.86); }
+.packHero .credits { color: var(--mist); }
 .pack > a, .packSoon { margin-top: auto; }
 .packSoon { padding-top: 14px; border-top: 1px solid var(--line); font-size: 14px; font-weight: 600; color: var(--gold-ink); }
 .packHero .packSoon { color: var(--gold-lt); border-top-color: rgba(255, 255, 255, 0.2); }
+/* Three plain facts, then where the reader already stands. */
+.facts { display: grid; gap: 14px; margin-top: 26px; font-size: 14.5px; line-height: 1.5; color: var(--ink-2); }
+.facts strong { display: block; font-size: 15.5px; color: var(--ink); }
+.start { margin-top: 40px; padding: 24px clamp(16px, 6vw, 24px); border-radius: 18px; background: #fff; }
+.startTitle { font-family: var(--font-display, inherit); font-size: 22px; font-weight: 700; line-height: 1.2; letter-spacing: -0.01em; }
+.steps { display: grid; gap: 18px; margin: 20px 0 24px; padding: 0; list-style: none; counter-reset: step; }
+.steps li { position: relative; display: flex; flex-wrap: wrap; align-items: center; align-content: flex-start; gap: 2px 10px; padding-left: 42px; font-size: 14.5px; line-height: 1.5; counter-increment: step; }
+.steps li::before { content: counter(step); position: absolute; left: 0; top: 0; display: grid; place-items: center; width: 28px; height: 28px; box-sizing: border-box; border-radius: 50%; background: var(--navy); color: #fff; font-size: 14px; font-weight: 700; }
+.steps li:last-child::before { background: none; border: 1.5px solid var(--navy); color: var(--navy); }
+.steps strong { font-size: 16px; line-height: 28px; }
+.steps em { white-space: nowrap; font-style: normal; font-size: 13px; font-weight: 600; color: var(--gold-ink); background: var(--gold-soft); border-radius: 999px; padding: 2px 10px; }
+.steps span { flex-basis: 100%; color: var(--ink-2); }
+.later { margin-top: 18px; font-size: 14px; line-height: 1.5; color: var(--ink-2); }
+.later b { display: inline-block; margin-right: 6px; padding: 1px 9px; border: 1px solid #b8bfce; border-radius: 999px; font-size: 12.5px; font-weight: 600; color: var(--navy); }
 .spends { margin-top: 14px; }
 .spend { display: flex; justify-content: space-between; gap: 20px; padding: 13px 0; border-bottom: 1px solid #dcd8cc; }
 .spend dt { font-weight: 600; font-size: 15.5px; }
@@ -240,9 +265,12 @@
 .faq { border-bottom: 1px solid #dcd8cc; }
 .faq summary { display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; list-style: none; cursor: pointer; padding: 16px 0; font-size: 17px; font-weight: 600; line-height: 1.4; }
 .faq summary::-webkit-details-marker { display: none; }
-/* A drawn plus, a minus when open: the browser's own triangle pushed a second line of words out of line */
+/* A drawn plus, turned into a cross when open (as .mi-cross): the browser's own triangle pushed a second line of words out of line */
 .faq summary::after { content: ""; flex: none; width: 14px; height: 14px; margin: 5px 4px 0 0; background: linear-gradient(currentColor, currentColor) center / 14px 2px no-repeat, linear-gradient(currentColor, currentColor) center / 2px 14px no-repeat; }
-.faq[open] summary::after { background-size: 14px 2px, 0 0; }
+.faq[open] summary::after { transform: rotate(45deg); }
+@media (prefers-reduced-motion: no-preference) {
+  .faq summary::after { transition: transform var(--mi-spring-time) var(--mi-spring); }
+}
 @media (forced-colors: active) {
   .faq summary::after { forced-color-adjust: none; background-image: linear-gradient(CanvasText, CanvasText), linear-gradient(CanvasText, CanvasText); }
 }
@@ -254,7 +282,7 @@
 .sticky { display: none; }
 
 /* The card on other pages: words on paper, the thread on navy */
-.card { display: block; container-type: inline-size; color: var(--ink); text-align: left; font-family: inherit; line-height: 1.5; }
+.card { --mi-trace-radius: 16px; display: block; container-type: inline-size; color: var(--ink); text-align: left; font-family: inherit; line-height: 1.5; }
 .cardIn { display: grid; background: #fff; border: 1px solid #cfcab9; border-radius: 16px; overflow: hidden; }
 .cardWords { padding: 18px 18px 16px; }
 .cardBrand { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; font-size: 16px; color: var(--navy); }
@@ -265,7 +293,7 @@
 .cardButton:hover { background: var(--navy-deep); }
 .cardButton:focus-visible { outline: 3px solid var(--navy); outline-offset: 3px; }
 .cardSoon { margin-top: 10px; font-size: 13px; line-height: 1.45; color: #5b625a; }
-.cardLink { display: inline-flex; align-items: center; min-height: 44px; margin-top: 2px; font-size: 14.5px; font-weight: 700; color: var(--navy); text-decoration: underline; text-decoration-color: var(--gold); text-decoration-thickness: 2px; text-underline-offset: 4px; }
+.cardLink { display: inline-flex; align-items: center; min-height: 44px; margin-top: 2px; font-size: 14.5px; font-weight: 700; color: var(--navy); text-decoration: none; }
 .cardProof { display: flex; align-items: center; padding: 18px; background: var(--navy); color: #fff; }
 
 /* The small proof: one word, one line before and after, one thread */
@@ -311,7 +339,7 @@
 }
 
 .row { margin: 0; font-size: 13px; line-height: 20px; }
-.rowLink { display: inline-block; padding: 12px 0; margin: -12px 0; font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
+.rowLink { display: inline-block; padding: 12px 0; margin: -12px 0; font-weight: 600; text-decoration: none; }
 
 /* The home page of www: the card in the hero, and the section */
 .heroCard { width: 100%; max-width: 660px; box-sizing: border-box; padding: 16px 18px 14px; border-radius: 18px; background: var(--navy); color: #fff; text-align: left; line-height: 1.45; box-shadow: 0 18px 44px rgba(27, 42, 74, 0.24); }
@@ -319,7 +347,7 @@
 .heroCard .brandLine .soon { margin-left: auto; font-size: 12.5px; padding: 2px 9px; }
 .heroCardMini { display: none; margin: 12px 0 10px; }
 .heroCardLine { margin-top: 6px; font-family: var(--font-display, inherit); font-size: 23px; font-weight: 700; line-height: 1.15; letter-spacing: -0.015em; }
-.heroCardLine span { color: var(--gold-lt); }
+.heroCardLine span { display: inline-block; color: var(--gold-lt); }
 .heroCard .loom { margin: 14px 0 12px; }
 .heroCardFoot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 18px; }
 .heroCardFoot .anchor { flex: 1 1 290px; }
@@ -342,7 +370,7 @@
 .homePacks em { margin-bottom: 2px; font-style: normal; font-size: 12.5px; font-weight: 700; color: var(--navy-deep); background: var(--gold-lt); border-radius: 999px; padding: 2px 9px; white-space: nowrap; }
 .homePacks b { text-align: right; font-size: 13.5px; font-weight: 400; white-space: nowrap; }
 .homePacks b strong { font-family: var(--font-display, inherit); font-size: 22px; line-height: 1.2; }
-.homePacks .homePackHero { margin: 0 -22px; padding: 16px 22px; background: rgba(226, 189, 116, 0.14); border-bottom-color: transparent; }
+.homePacks .homePackHero { margin: 0 -22px; padding: 16px 22px; background: #24365c; box-shadow: inset 3px 0 0 var(--gold-lt); border-bottom-color: transparent; }
 .homePackHero b strong { font-size: 30px; color: var(--gold-lt); }
 
 @media (min-width: 720px) {
@@ -351,6 +379,10 @@
   .benefits p { font-size: 14.5px; padding-right: 22px; }
   .spendGrid { display: grid; grid-template-columns: minmax(0, 0.42fr) minmax(0, 1fr); gap: 0 40px; }
   .spendGrid .spends { margin-top: 34px; }
+  .facts, .steps { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px 32px; }
+  .facts { margin-top: 32px; }
+  .start { margin-top: 48px; padding: 30px 32px 32px; }
+  .steps { margin: 22px 0 28px; }
   .row { font-size: 14px; }
 }
 @media (min-width: 900px) {
@@ -359,7 +391,7 @@
   .packs { grid-template-columns: 1fr 1.12fr 1fr; }
   /* The badge stands on the border, and 5px either way takes up the hero's wider
      border and padding: the three names, prices and prices for each CV line up. */
-  .packHero { position: relative; margin: -5px 0; padding: 28px; }
+  .packHero { margin: -5px 0; padding: 28px; }
   .badge { position: absolute; top: -15px; left: 28px; margin: 0; }
   .sheets { min-height: 70px; }
   .dashGrid { grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); align-items: center; gap: 56px; }
@@ -382,7 +414,8 @@
   .heroWords > * { order: 1; }
   .example { order: 2; margin-top: 26px; }
   .heroWords > .status { order: 3; }
-  .heroWords > .heroAnchor { order: 4; }
+  /* What it will cost, in the first screen: right under the button. */
+  .heroWords > .heroAnchor { margin-top: 14px; padding-top: 0 !important; border-top: 0; font-size: 15.5px; }
   /* The recommended pack first, only while the packs have no buttons: with them,
      the keyboard would go another way than the eye. */
   .page[data-pro-open="no"] .packHero { order: -1; }

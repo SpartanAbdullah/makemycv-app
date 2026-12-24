@@ -1,0 +1,119 @@
+/* The small movements of MakeMyCV (24 Dec 2026). BYTE-IDENTICAL in
+   makemycv-app and makemycv-site: change both together. Imported at the top of
+   app/globals.css.
+
+   Seven, each with a name, and no others:
+     relay  the arrow of a main button leaves and the next one comes in
+     hop    what was just chosen hops once (useHop)
+     cross  the plus of a question turns into a cross
+     pen    a line is drawn under a link
+     trace  a gold line goes once round a Pro card
+     sent   a tick is drawn when a server, or the clipboard, has said yes, never
+            before
+     fill   a square grows from the corner of a second button
+
+   Rules: every one answers something a person did, but the trace of the
+   recommended pack, which runs once when it is scrolled to. Everything that
+   moves is inside prefers-reduced-motion: no-preference and what is left
+   without it is the finished state. Only transform, opacity, background-size
+   and stroke move, so nothing around it does. Hover is asked for only where
+   there is a pointer that hovers. */
+:root {
+  --mi-quick: 180ms;
+  --mi-step: 320ms;
+  --mi-spring-time: 520ms;
+  --mi-trace-time: 1200ms;
+  --mi-glide: cubic-bezier(0.22, 0.8, 0.26, 1);
+  --mi-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+@supports (transition-timing-function: linear(0, 1)) {
+  :root { --mi-spring: linear(0, 0.32 10%, 0.74 21%, 1 31%, 1.09 41%, 1.08 50%, 1.02 63%, 0.99 76%, 1); }
+}
+@property --mi-turn { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
+
+/* relay */
+.mi-relay { position: relative; display: inline-block; flex: none; width: 18px; height: 18px; margin-left: 8px; overflow: hidden; }
+.mi-relay svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.mi-relay svg + svg { transform: translateX(-115%); }
+/* On the narrowest phones the words need its room: a label stays on one line. */
+@media (max-width: 359px) { .mi-relay { display: none; } }
+
+/* pen: the line is on the text itself, so it follows it over two lines */
+.mi-pen {
+  padding-bottom: 3px;
+  background-image: linear-gradient(currentColor, currentColor), linear-gradient(color-mix(in srgb, currentColor 45%, transparent), color-mix(in srgb, currentColor 45%, transparent));
+  background-repeat: no-repeat;
+  background-position: 0 100%;
+  background-size: 0 2px, 100% 1px;
+}
+
+/* cross */
+details[open] > summary .mi-cross { transform: rotate(45deg); }
+
+/* trace */
+.mi-trace { position: relative; }
+.mi-trace::after {
+  content: "";
+  position: absolute;
+  inset: var(--mi-trace-inset, 0px);
+  z-index: 1;
+  padding: 2px;
+  border-radius: var(--mi-trace-radius, inherit);
+  background: conic-gradient(from -45deg, var(--gold, #c49a48) var(--mi-turn), transparent 0);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  pointer-events: none;
+}
+
+/* sent */
+.mi-tick { display: inline-block; flex: none; width: 18px; height: 18px; margin-left: 8px; vertical-align: -3px; }
+
+/* fill: twice in the selector, to stand over the button's own background */
+.mi-fill.mi-fill:not(:disabled), .cv-btn-secondary.cv-btn-secondary:not(:disabled) {
+  background-image: linear-gradient(var(--mi-fill, color-mix(in srgb, currentColor 9%, transparent)) 0 0);
+  background-repeat: no-repeat;
+  background-position: 0 100%;
+  background-size: 0 0;
+}
+
+@media (hover: hover) {
+  .mi-fill.mi-fill:not(:disabled):hover, .cv-btn-secondary.cv-btn-secondary:not(:disabled):hover { background-size: 100% 100%; }
+  :is(a, button):hover .mi-pen { background-size: 100% 2px, 100% 1px; }
+  .mi-trace-hover:hover::after { --mi-turn: 360deg; }
+}
+:is(a, button):focus-visible .mi-pen { background-size: 100% 2px, 100% 1px; }
+.mi-trace-hover:has(:focus-visible)::after { --mi-turn: 360deg; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .mi-pen { transition: background-size var(--mi-step) var(--mi-glide); }
+  .mi-cross { transition: transform var(--mi-spring-time) var(--mi-spring), color var(--mi-quick) ease, border-color var(--mi-quick) ease; }
+  .mi-fill.mi-fill, .cv-btn-secondary.cv-btn-secondary {
+    transition: background-size var(--mi-step) var(--mi-glide), background-color var(--mi-quick) ease, border-color var(--mi-quick) ease, box-shadow var(--mi-quick) ease, transform var(--mi-quick) ease, translate var(--mi-quick) ease;
+  }
+  .mi-trace-hover::after { transition: --mi-turn 700ms var(--mi-glide); }
+  .mi-trace[data-light="play"]::after { animation: mi-trace var(--mi-trace-time) var(--mi-glide) both; }
+  .mi-hop-a { animation: mi-hop-a var(--mi-spring-time) var(--mi-spring); }
+  .mi-hop-b { animation: mi-hop-b var(--mi-spring-time) var(--mi-spring); }
+  .mi-tick path { stroke-dasharray: 1; animation: mi-tick var(--mi-step) var(--mi-glide) 80ms both; }
+}
+/* The app's and the site's buttons bring a "transition: all" of their own, which would grow the square anyway. */
+@media (prefers-reduced-motion: reduce) {
+  .mi-fill.mi-fill, .cv-btn-secondary.cv-btn-secondary { transition-property: background-color, border-color, box-shadow; }
+}
+@media (prefers-reduced-motion: no-preference) and (hover: hover) {
+  .mi-relay svg { transition: transform var(--mi-step) var(--mi-glide); }
+  :is(a, button):hover .mi-relay svg { transform: translateX(115%); }
+  :is(a, button):hover .mi-relay svg + svg { transform: none; }
+}
+@keyframes mi-trace { from { --mi-turn: 0deg; } to { --mi-turn: 360deg; } }
+/* Twice, under two names: a name that changes starts again, the same name does not. */
+@keyframes mi-hop-a { 30% { transform: translateY(-7px); } }
+@keyframes mi-hop-b { 30% { transform: translateY(-7px); } }
+@keyframes mi-tick { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+
+/* Windows high contrast takes gradients away: the link keeps a line of its own. */
+@media (forced-colors: active) {
+  .mi-pen { text-decoration: underline; }
+  .mi-trace::after { display: none; }
+}

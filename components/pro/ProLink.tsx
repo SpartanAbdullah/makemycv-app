@@ -3,6 +3,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { trackProCta, type ProSurface } from "@/lib/pro/track";
+import { Relay } from "@/components/motion/marks";
 import s from "./pro.module.css";
 
 /**
@@ -24,6 +25,8 @@ export function ProLink({
   newTab = false,
   counted = true,
   member,
+  arrow = false,
+  pen = false,
   ...rest
 }: {
   href: string;
@@ -36,6 +39,10 @@ export function ProLink({
   counted?: boolean;
   /** Set on a member's pill, for the browser check. */
   member?: string;
+  /** The arrow of a main button (components/motion). The only picture a Pro link may hold: it says "go", not "Pro". */
+  arrow?: boolean;
+  /** A text link: the line under its words is drawn when it is pointed at. */
+  pen?: boolean;
   title?: string;
   "aria-label"?: string;
   "aria-current"?: "page";
@@ -49,7 +56,8 @@ export function ProLink({
   const attrs = { ...rest, ...tab, className, onClick: press, "data-pro-link": surface, "data-member": member };
   const text = (
     <>
-      {children}
+      {pen ? <span className="mi-pen">{children}</span> : children}
+      {arrow && <Relay />}
       {newTab && <span className={s.srOnly}> (opens in a new tab)</span>}
     </>
   );

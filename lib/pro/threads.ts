@@ -86,7 +86,7 @@ export const PRO_HERO_LOOM = {
   adTitle: "Customer Service Agent, Dubai",
   asks: ["Call handling", "Complaint resolution", "Zendesk"],
   lines: [
-    { ask: "Call handling", before: "Answered phone calls about online orders.", after: "Call handling by phone for online orders." },
+    { ask: "Call handling", before: "Answered phone calls about online orders.", after: "Call handling for online orders." },
     { ask: "Complaint resolution", before: "Listened to unhappy customers and fixed their problems.", after: "Complaint resolution: listened to customers and fixed their problems." },
   ],
   missing: { ask: "Zendesk", line: "Not on this CV, so Pro leaves it out and tells you." },

@@ -21,11 +21,12 @@ export function ProPlay() {
     box.dataset.light = "wait";
     const io = new IntersectionObserver(
       (entries) => {
-        if (!entries.some((e) => e.isIntersecting)) return;
+        // A third of it, or half of the window where it is taller than that (a page zoomed to 400%).
+        if (!entries.some((e) => e.intersectionRatio >= 0.35 || e.intersectionRect.height >= window.innerHeight / 2)) return;
         box.dataset.light = "play";
         io.disconnect();
       },
-      { threshold: 0.35 },
+      { threshold: [0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.35] },
     );
     io.observe(box);
     return () => {

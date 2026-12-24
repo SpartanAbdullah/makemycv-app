@@ -38,8 +38,8 @@ export function ProCard({
 }) {
   const copy: ProMomentCopy = PRO_MOMENTS[id];
   const surface = (copy.surface ?? id) as ProSurface;
-  const link = (className: string) => (
-    <ProLink href={PRO_LINKS[copy.go]} surface={surface} className={className} newTab={newTab} onClick={onClick}>
+  const link = (className: string, kind: "button" | "text") => (
+    <ProLink href={PRO_LINKS[copy.go]} surface={surface} className={className} newTab={newTab} onClick={onClick} arrow={kind === "button"} pen={kind === "text"}>
       {copy.cta === "MakeMyCV Pro" ? <ProName /> : copy.cta}
     </ProLink>
   );
@@ -47,12 +47,12 @@ export function ProCard({
     return (
       <p className={s.row} data-pro-card={surface}>
         <ProSeen surface={surface} />
-        {copy.title} {copy.body} {link(s.rowLink)}
+        {copy.title} {copy.body} {link(s.rowLink, "text")}
       </p>
     );
   }
   return (
-    <aside className={variant === "quiet" ? `${s.card} ${s.cardQuiet}` : s.card} data-pro-card={surface} aria-label="MakeMyCV Pro">
+    <aside className={variant === "quiet" ? `${s.card} ${s.cardQuiet}` : `${s.card} mi-trace mi-trace-hover`} data-pro-card={surface} aria-label="MakeMyCV Pro">
       <ProSeen surface={surface} />
       <div className={s.cardIn}>
         <div className={s.cardWords}>
@@ -62,7 +62,7 @@ export function ProCard({
           </p>
           <p className={s.cardTitle}>{copy.title}</p>
           <p className={s.cardBody}>{copy.body}</p>
-          {link(variant === "quiet" ? s.cardLink : s.cardButton)}
+          {variant === "quiet" ? link(s.cardLink, "text") : link(s.cardButton, "button")}
           {!PRO_OPEN && variant === "card" && <p className={s.cardSoon}>{PRO_MOMENT_SOON}</p>}
         </div>
         <div className={s.cardProof}>

@@ -109,9 +109,9 @@ export const PRO_MOMENTS = {
     thread: "logistics",
   },
   cv_maker: {
-    title: "Build one CV free. Fit it to every job.",
+    title: "Build one CV free. Fit it to the jobs you choose.",
     body: "The builder and the downloads stay free. When you find a job you want, Pro rewords your CV for that ad. Your first one is free.",
-    cta: "How one CV fits every job",
+    cta: "How Pro fits a CV to a job",
     go: "pro",
     thread: "hotel",
   },
@@ -165,7 +165,7 @@ export const PRO_MOMENTS = {
   blog: {
     title: "The format is right. Now fit it to the ad.",
     body: "Pro rewords your CV for the job in front of you and writes the cover letter and recruiter message to match. It is built not to add anything your CV does not say. Your first tailored CV is free.",
-    cta: "How to fit one CV to every job",
+    cta: "How to fit your CV to one job",
     go: "pro",
     thread: "office",
   },

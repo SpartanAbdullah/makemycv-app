@@ -558,8 +558,22 @@ the same `NEXT_PUBLIC_KARAK_LAUNCH_START` if there is an offer. No was-price is
 ever drawn there. *No offer is named or hinted at without its date* (owner,
 23 Dec 2026): no date is set until the UAE promotion permit is confirmed, and
 no page says that an offer "is coming". The line of /pro and the home card is
-"One CV. Every job, fitted." (`PRO_LINE`); the home section keeps "One CV gets
-you seen. Pro fits it to each job." Both say what Pro does, never a result.
+"One CV gets you seen. Pro fits it to each job." (`PRO_HEADLINE`, owner, 24 Dec
+2026); the home section says `PRO_HOME_TITLE`. Both say what Pro does, never a
+result, and nothing may say or suggest "every job": a pack holds a number.
+*A pack is a number of fitted CVs (owner, 24 Dec 2026).* On a pack: fitted CVs
+large, the price once, the price of one fitted CV, the full job packs with
+theirs, and credits as the small print; the largest pack first, Job Hunter
+recommended (first on a phone). `/credits` has the same order. Under them three
+plain facts and "Two of the three steps are free": true for everybody, so
+nothing is guessed about the reader. No loss, no count of other people, no
+clock. What is not on sale at launch stands under the list as "Coming later"
+with no price (`proSpends`).
+*The small movements* are seven, in `components/motion/` (byte-identical in both
+repos, its header has the rules): relay, hop, cross, pen, trace, sent, fill. No
+eighth without the owner. "Sent" is drawn only after a server said yes (its tick also after a copy): a
+`mailto:` button can never know, so it never says it. A Pro link may hold the
+relay arrow and no other picture.
 *The identity is type (23 Dec 2026, owner).* "MakeMyCV" and a gold PRO badge
 (`ProName`; the menu pill is the same word in gold on navy). There is no icon,
 and the thread, its dots and its lines appear in before and after pictures

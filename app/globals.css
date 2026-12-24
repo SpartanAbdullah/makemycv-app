@@ -4,6 +4,7 @@
    are self-hosted through next/font/local in app/fonts/app.ts — see that file
    for why (gstatic build-time URLs are not hermetic). */
 @import "tailwindcss";
+@import "../components/motion/motion.css";
 /* Tailwind v4 scans every non-ignored file for class names, including
    Markdown. A Windows path in docs/template-audit-2026-10.md (\709c06...)
    parsed as a CSS escape and failed the build (2026-10-24). Prose folders
