@@ -618,7 +618,7 @@ open `PREVIEW/admin/refunds`.
 
 Supabase → Table Editor. Amounts in fils. `…` is an id.
 
-**`pro_payments`** (after 2.10; the cancelled Pro checkout was removed with
+**`pro_payments`** (after 2.10; the cancelled Career Marathon checkout was removed with
 the account because it never became a payment):
 
 | provider | pack_id | credits | amount_minor | currency | status | test | provider_ref | user_id | account_deleted_at | refund_due_minor | refund_done_at |

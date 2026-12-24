@@ -6,10 +6,10 @@ considered done. This is the shared handoff record between Cowork, Claude Code a
 Format:
 
 ```
-## [TIME] The AED 99 pack is called Career Marathon
+## [2026-12-24 16:37] The AED 99 pack is called Career Marathon
 
 **Goal:** owner's brief of 24 Dec: "Pro" is the product, so the largest pack gets a name of its own. Prices, credits, what credits buy, the sale state, the free promise, titles, descriptions and the rubric unchanged.
-**Files:** `lib/pro/content.ts`, `components/pro/pro.module.css` (shared with the site), `lib/credits/pricing.ts`, `lib/analyticsEvents.ts`, `CLAUDE.md`, `docs/{analytics-events,karak-preview-test-pack-2026-12}.md`, tests in `lib/`, `scripts/{pro,gates,credits}-smoke.mjs`
+**Files:** `lib/pro/content.ts`, `components/pro/pro.module.css` (shared with the site), `lib/credits/pricing.ts`, `lib/analyticsEvents.ts`, `CLAUDE.md`, `docs/{analytics-events,karak-preview-test-pack-2026-12,karak-credits-part2-2026-12,karak-credits-part3-redesign-2026-12}.md`, tests in `lib/`, `scripts/{pro,gates,credits}-smoke.mjs`
 **Notes / risks / follow-up:**
 - The new name is on /pro, /credits and the payment page's description. The id stays `pro`: the payments table accepts only `starter`, `job_hunter` and `pro`, and nobody reads it.
 - Analytics: `checkout_started` sends `variant=career_marathon` for this pack. Nothing was ever sold, so no report changes its meaning. GTM passes the word on as it is: no step to add, nothing published.

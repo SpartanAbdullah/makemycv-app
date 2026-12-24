@@ -141,7 +141,7 @@ before the switch show no score.
 
 - "Free, and staying free": six lines, above the packs (`FREE_LIST`).
 - Job Hunter is the hero: first, full width, larger price, the page's one
-  primary button. Starter and Pro sit under it with secondary buttons.
+  primary button. Starter and Career Marathon sit under it with secondary buttons.
 - The launch offer is dated configuration (decision 5): the first day is
   `NEXT_PUBLIC_KARAK_LAUNCH_START` (YYYY-MM-DD, Dubai time), set at
   switch-on, and it runs four weeks: that day and the 27 after it
@@ -336,7 +336,7 @@ entity that will take the money before this is published.
 | Event | Parameters | Values |
 |---|---|---|
 | `pricing_view` | none | |
-| `checkout_started` | `variant`, `rail` | pack id; `ziina` / `paypal` |
+| `checkout_started` | `variant`, `rail` | `starter` / `job_hunter` / `career_marathon` (stored as `pro`); `ziina` / `paypal` |
 | `checkout_completed`, `checkout_pending`, `checkout_failed` | `rail`?, `outcome` | the return word |
 | `credits_spent` | `action`, `context` | `trial`, `tailor`, `job_pack`, `cover_letter`, `linkedin_message`; balance band `none` / `under_1000` / `1000_to_4999` / `5000_plus` |
 | `credits_refused` | `action`, `outcome` | action; `sign_in` / `top_up` |
