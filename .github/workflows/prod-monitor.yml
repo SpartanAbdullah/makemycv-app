@@ -1,17 +1,20 @@
 # Production monitor for app.makemycv.ae (2026-10-31, session 6 ops).
 #
-# What it does, once a day and on demand: hits /api/health and the public
-# pages, then runs the three browser smokes (builder, import, checker) against
-# PRODUCTION, with screenshots and logs uploaded as artifacts. A check counts
+# What it does, every day: hits /api/health and the public pages. On Mondays
+# and on demand it also runs the three browser smokes (builder, import,
+# checker) against PRODUCTION, with screenshots. The other six days are light
+# (2026-12-24), to save requests: the Vercel plan allows 1M in 30 days. Logs are uploaded as artifacts. A check counts
 # as failed only when it fails twice in a row (one retry), so a single network
 # blip does not page anyone.
 #
 # Alert path: a failed run fails the job (GitHub emails the repo owner about
 # failed scheduled runs) AND opens — or comments on — one open issue labelled
-# `prod-monitor`. A green run closes that issue with a "recovered" comment.
+# `prod-monitor`. A green FULL run closes that issue with a "recovered"
+# comment; a green light run leaves it open, because the issue may be about a
+# smoke that did not run.
 # Alert drill: `gh workflow run prod-monitor.yml --ref <branch> -f simulate_failure=true`
 # adds one fake failing row so the issue + failed-job path can be tested; the
-# next normal run closes the issue again.
+# next full run closes the issue again.
 #
 # Guardrails:
 #   - No AI content is generated. The builder smoke never calls an AI route;
@@ -34,7 +37,10 @@ name: Production monitor
 
 on:
   schedule:
-    - cron: "0 4 * * *" # 04:00 UTC = 08:00 UAE
+    # 04:00 UTC = 08:00 UAE. FULL_RUN below compares the light line as text:
+    # change it in both places.
+    - cron: "0 4 * * 1" # Mondays: everything
+    - cron: "0 4 * * 0,2-6" # the other days: health and public pages only
   workflow_dispatch:
     inputs:
       simulate_failure:
@@ -62,6 +68,8 @@ defaults:
 env:
   APP_BASE: https://app.makemycv.ae
   ART: monitor-artifacts
+  # Only the light schedule makes a light run; anything else runs everything.
+  FULL_RUN: ${{ github.event_name != 'schedule' || github.event.schedule != '0 4 * * 0,2-6' }}
 
 jobs:
   monitor:
@@ -82,6 +90,7 @@ jobs:
       # The smokes try the runner's Google Chrome first and fall back to
       # Playwright's Chromium; installing it keeps the fallback available.
       - run: npx playwright install --with-deps chromium
+        if: env.FULL_RUN == 'true'
 
       - run: mkdir -p "$ART"
 
@@ -111,6 +120,7 @@ jobs:
 
       - name: smoke:builder (production)
         id: builder
+        if: env.FULL_RUN == 'true'
         continue-on-error: true
         env:
           SMOKE_BASE: ${{ env.APP_BASE }}
@@ -125,6 +135,7 @@ jobs:
 
       - name: smoke:import (production)
         id: import
+        if: env.FULL_RUN == 'true'
         continue-on-error: true
         env:
           SMOKE_BASE: ${{ env.APP_BASE }}
@@ -135,6 +146,7 @@ jobs:
 
       - name: smoke:checker (production, parse stubbed)
         id: checker
+        if: env.FULL_RUN == 'true'
         continue-on-error: true
         env:
           SMOKE_BASE: ${{ env.APP_BASE }}
@@ -146,7 +158,7 @@ jobs:
           npm run smoke:checker 2>&1 | tee -a "$ART/smoke-checker.log"
 
       - name: Screenshots
-        if: always()
+        if: always() && env.FULL_RUN == 'true'
         continue-on-error: true
         env:
           SMOKE_BASE: ${{ env.APP_BASE }}
@@ -177,10 +189,16 @@ jobs:
           rows=(
             "health endpoint|$R_HEALTH|health.log"
             "public pages|$R_PAGES|pages.log"
-            "smoke:builder|$R_BUILDER|smoke-builder.log"
-            "smoke:import|$R_IMPORT|smoke-import.log"
-            "smoke:checker|$R_CHECKER|smoke-checker.log"
           )
+          # A light run has no smoke rows. On a full run a smoke that was
+          # skipped is not "success", so it counts as a failure.
+          if [ "$FULL_RUN" = true ]; then
+            rows+=(
+              "smoke:builder|$R_BUILDER|smoke-builder.log"
+              "smoke:import|$R_IMPORT|smoke-import.log"
+              "smoke:checker|$R_CHECKER|smoke-checker.log"
+            )
+          fi
           if [ "$R_DRILL" = true ]; then
             echo "simulate_failure=true: this run only tests the alert path; nothing is wrong." > "$ART/drill.log"
             rows+=("alert drill (simulated, not a real fault)|failure|drill.log")
@@ -207,7 +225,9 @@ jobs:
 
           if [ ${#failed[@]} -eq 0 ]; then
             echo "All checks passed." >> "$GITHUB_STEP_SUMMARY"
-            if [ -n "$open" ]; then
+            if [ "$FULL_RUN" != true ]; then
+              echo "Light run: the browser smokes run on Mondays or by hand. An open issue stays open until a full run passes." >> "$GITHUB_STEP_SUMMARY"
+            elif [ -n "$open" ]; then
               gh issue comment "$open" --body "Recovered: all checks passed in $RUN_URL"
               gh issue close "$open"
             fi
