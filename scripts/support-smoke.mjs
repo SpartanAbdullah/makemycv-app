@@ -22,6 +22,8 @@ const context = async (width, height) => {
   await ctx.route(/googletagmanager|google-analytics|clarity\.ms|sentry|vercel-insights|vercel-scripts|ko-fi\.com/, (r) => r.abort());
   return ctx;
 };
+/** A few pages at a time: twenty at once starve a local server, and whatever else is using it. */
+const few = async (list, fn) => { for (let i = 0; i < list.length; i += 3) await Promise.all(list.slice(i, i + 3).map(fn)); };
 const shot = async (target, name, opts = {}) => { if (SHOTS) { fs.mkdirSync(SHOTS, { recursive: true }); await target.screenshot({ path: `${SHOTS}/${name}.png`, ...opts }); } };
 const axe = async (page, scope) => { await page.addScriptTag({ path: axePath }); return page.evaluate(async (s) => (await window.axe.run(s, { runOnly: ["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"] })).violations.map((v) => `${v.id}: ${v.nodes[0].html.slice(0, 120)}`), scope); };
 const tips = (page) => page.evaluate(() => (window.dataLayer ?? []).filter((e) => e?.event === "tip_click").map((e) => Object.fromEntries(Object.entries(e).filter(([k, v]) => v !== undefined && !k.startsWith("gtm")))));
@@ -81,16 +83,16 @@ async function pages(w, h) {
   // Nothing that sells, on either side, asks for a tip.
   const none = [`${APP}/pro`, `${APP}/jd-match`, `${APP}/cover-letter`, `${APP}/linkedin-message`, `${APP}/resume-checker`, ...(OPEN ? [`${APP}/credits`, `${APP}/dashboard`] : [])];
   if (SITE) none.push(`${SITE}/pro`, `${SITE}/human-cv-review`, ...(OPEN ? [`${SITE}/terms`, `${SITE}/refunds`] : []));
-  await Promise.all(none.map(async (url) => {
+  await few(none, async (url) => {
     const { page, status } = await visit(url);
     await page.waitForTimeout(600);
     const got = await asks(page);
     check(status === 200 && got.length === 0, `${url.replace(/^https?:\/\//, "")} @${w}: no tip link`, { status, got });
     await page.close();
-  }));
+  });
   if (SITE) {
     // A missing address has the prebuilt 404 page: its footer must not change under React.
-    await Promise.all(["/credits", "/dashboard", "/pro/missing", "/nope", ...(OPEN ? [] : ["/terms", "/refunds"])].map(async (path) => {
+    await few(["/credits", "/dashboard", "/pro/missing", "/nope", ...(OPEN ? [] : ["/terms", "/refunds"])], async (path) => {
       const page = await ctx.newPage();
       const errors = [];
       page.on("pageerror", (e) => errors.push(String(e).slice(0, 120)));
@@ -98,7 +100,7 @@ async function pages(w, h) {
       await page.waitForTimeout(800);
       check(res.status() === 404 && errors.length === 0, `www ${path} @${w}: a clean 404`, { status: res.status(), errors });
       await page.close();
-    }));
+    });
     for (const [query, tip] of [["", true], ["?subscribed=1", false], ["?subscribed=expired", false], ["?unsubscribed=1", false]]) {
       const { page } = await visit(`${SITE}/thanks${query}`);
       await page.waitForTimeout(500);
