@@ -148,7 +148,8 @@ after, and the account count below becomes 8.
 3. On Job Hunter press **Get 12,000 credits**. Expect Ziina's page asking
    for AED 59.00. Pay with the test card as before. No real charge.
 4. **R2, thank-you screen.** Expect a navy screen with no packs under it:
-   "Congratulations, you're all set", "Just added **+12,000** credits",
+   a crown, "You're Pro.", "Your credits are ready — fit your CV to the
+   next job.", "Payment received for your Job Hunter pack.", "Just added **+12,000** credits",
    "Your balance **24,000**", and three buttons with "Tailor my CV for a
    job" in gold. A little confetti falls once (none if your device is set
    to reduce motion).

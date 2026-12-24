@@ -325,7 +325,7 @@ export default function Dashboard() {
             )}
             {later && (
               <p style={{ margin: 0, fontSize: 13, color: "rgba(255,255,255,0.8)" }} data-testid="dashboard-valid">
-                Nothing expires for {n(later.days as number)} days.
+                {later.credits === balance ? "They" : `${n(later.credits)} of them`} expire in {n(later.days as number)} days.
               </p>
             )}
             {tailors > 0 && (

@@ -290,7 +290,7 @@ async function on(viewport, name) {
     check((await s.page.getByTestId("credits-back").getAttribute("data-back")) === "paid" && /\+12,000/.test(await s.page.getByTestId("credits-back").innerText()), `${name}: paid although the person pressed Back: it says so, with the credits`);
     // The same payment on a later, plain visit is one quiet line, not the thank-you screen again.
     await s.page.goto(`${BASE}/credits`, { waitUntil: "networkidle" });
-    check((await s.page.getByTestId("credits-back").count()) === 0 && /12,000 credits were added/.test(await s.page.getByTestId("credits-last-paid").innerText()), `${name}: on a plain visit a payment just made is one line`);
+    check((await s.page.getByTestId("credits-back").count()) === 0 && /Job Hunter, 12,000 credits added\./.test(await s.page.getByTestId("credits-last-paid").innerText()), `${name}: on a plain visit a payment just made is one line`);
     await s.ctx.close();
   }
   {

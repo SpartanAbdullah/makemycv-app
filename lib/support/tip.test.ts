@@ -37,6 +37,18 @@ test("no other file asks: not at an AI limit, not on /pro, /credits or the dashb
   }
 });
 
+/** Everything a buyer reads: before, at and after a payment, on the dashboard, and by email. */
+const BUYER = [...["app/credits", "app/dashboard", "app/pro", "components/credits", "components/dashboard", "components/account", "components/pro", "lib/credits", "lib/dashboard", "lib/payments", "lib/pro"].flatMap(files), "components/nav/AppNav.tsx", "lib/server/checkout.ts", "lib/server/creditsHttp.ts", "lib/server/paymentAlerts.ts", "lib/server/spendGate.ts"];
+const SOUNDS_LIKE_A_TIP = /\bback(?:ing|ed|ers?)\s+(?:us|MakeMyCV|the)\b|\bsupport(?:ing|ers?|ed)?\s+(?:us|MakeMyCV|the|our)\b|\bdonat|\bcontribution|\bgenerous\b|\b(?:a|your|the)\s+tips?\b|thank(?:s| you) for (?!paying)|\b(?:your|kind) support\b|\bhelp(?:s|ing)?\s+(?:us|cover|keep|pay)\b|\bkeep(?:s|ing)?\s[^.<"`]{0,30}\bfree\b|free stays free/i;
+
+test("a pack is a purchase: nothing a buyer reads sounds like a tip", () => {
+  for (const said of ["Thank you for backing MakeMyCV: it helps", "keep the builder free for everyone", "Thanks for supporting us", "your tip helps", "Your purchase helps keep the builder free.", "Your support keeps the builder free.", "You're helping us keep MakeMyCV free", "Your pack helps cover hosting and AI", "everything free stays free"]) assert.match(said, SOUNDS_LIKE_A_TIP, said);
+  for (const said of ["Your CV and its downloads stay free.", "Payment received for your Job Hunter pack.", "Keep or skip each change", "The CV builder and your downloads never need credits."]) assert.doesNotMatch(said, SOUNDS_LIKE_A_TIP, said);
+  for (const f of BUYER) assert.doesNotMatch(code(f).replace(/&apos;/g, "'").replace(/\s+/g, " "), SOUNDS_LIKE_A_TIP, f);
+  const mail = code("lib/server/email.ts");
+  assert.doesNotMatch(mail.slice(mail.indexOf("signInCodeEmail"), mail.indexOf("confirmEmail")), SOUNDS_LIKE_A_TIP, "the sign-in email a buyer gets");
+});
+
 test("JD Match, where Pro does its work, asks for no tip, and the card with the tip has no Pro row", () => {
   assert.match(code("components/jdmatch/JdMatchPanel.tsx"), /recordCvExport\([^;]*, false\)\);/);
   assert.match(code("components/builder/BuilderShell.tsx"), /recordCvExport\([^;]*, true\);/);

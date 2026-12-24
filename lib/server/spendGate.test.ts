@@ -770,11 +770,12 @@ describe("the redesign (22 Dec 2026): pricing compare, the thank-you screen, the
     assert.ok(page().includes("We can&apos;t promise the job."), "the thank-you screen says what we cannot promise");
   });
 
-  test("the thank-you screen is a whole state, with what was added, the balance and three next steps", () => {
+  test("the screen after a payment is a whole state, with what was added, the balance and three next steps", () => {
     const src = page();
     const success = src.slice(src.indexOf('if (back === "paid") {'), src.indexOf("return (\n    <div style={shell} data-testid=\"credits-page\" data-view=\"pricing\">"));
     assert.ok(success.length > 1500);
-    assert.ok(success.includes('data-view="success"') && success.includes("Congratulations") && success.includes("Thank you") && success.includes("Payment received."));
+    assert.ok(success.includes('data-view="success"') && success.includes('markKnown && isMember ? "You\'re Pro." : "Payment received."'), "Pro is said only when the server says so, like the crown");
+    assert.ok(success.includes("Your credits are ready \\u2014 fit your CV to the next job.") && success.includes("No subscription, nothing renews."));
     assert.ok(success.includes('data-testid="credits-added"') && success.includes("+{n(added)}") && success.includes("data-balance"));
     for (const [next, href] of [["tailor", "/jd-match"], ["dashboard", "/dashboard"], ["build", "/builder"]]) {
       assert.ok(new RegExp(`href="${href}"[^>]*data-next="${next}"`).test(success), next);

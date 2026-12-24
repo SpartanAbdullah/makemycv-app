@@ -60,7 +60,7 @@ keyboard.
 
 | State | What the person sees |
 |---|---|
-| **Paid** | A whole screen, no packs under it. Karak badge, "Congratulations, you're all set", "Payment received. Thank you for backing MakeMyCV: it helps keep the builder free for everyone.", **"Just added +12,000 credits"**, **the new balance**, big. Then: "Next: pick a job you actually want and let's make your CV speak to that ad. We can't promise the job. We can make sure the person reading sees why it should be you." Three actions: **Tailor my CV for a job** (gold, primary), Go to my dashboard, Build my CV. "See the packs again" underneath. |
+| **Paid** | A whole screen, no packs under it. (Reworded 24 Dec 2026: a purchase, never a tip.) The member's crown, "You're Pro.", "Your credits are ready — fit your CV to the next job.", "Payment received for your Job Hunter pack. No subscription, nothing renews.", **"Just added +12,000 credits"**, **the new balance**, big, with how many fitted CVs it is enough for. Then: "Pick a job you actually want. We can't promise the job. We can make sure the person reading sees why it should be you." Three actions: **Tailor my CV for a job** (gold, primary), Go to my dashboard, Build my CV. "See the packs again" underneath. |
 | **Pending** | "Almost there: your payment is being confirmed". "**No credits have been added yet.**" "You do not need to pay again." **Check again** (kept). When the provider confirms, the same button turns the page into the Paid screen with the credits that were added. The packs stay below. |
 | **Failed** | "That payment did not go through". "…you were not charged. Nothing was added to your balance." **Choose a pack** jumps to the packs. No badge, no confetti. |
 | **Cancelled** | "No payment was made". "You left the payment page. Nothing was charged and nothing was added." **Choose a pack**. |
@@ -108,7 +108,7 @@ Phone first, top to bottom:
 1. **Welcome card** (navy, Karak badge): "Welcome back, <first name>", the
    balance large, what it is enough for ("Enough for 1 tailored CV, or 1
    full job pack"), the expiry ("300 of them expire in 14 days" inside the
-   last 30 days, otherwise "Nothing expires for N days"), the free tailored
+   last 30 days, otherwise "They expire in N days"), the free tailored
    CV if it is still unused, and the encouragement line.
 2. **Quick actions**: **Tailor for a new job** (the one primary button),
    then Check my CV, Build my CV, Top up.
